@@ -1,0 +1,194 @@
+import type { Coordinates } from "@/lib/geo";
+
+export const DOCTOR_STATUSES = ["published", "pending", "draft", "suspended"] as const;
+
+export type DoctorStatus = (typeof DOCTOR_STATUSES)[number];
+
+export const WEEKDAYS = [
+  "saturday",
+  "sunday",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+] as const;
+
+export type Weekday = (typeof WEEKDAYS)[number];
+
+export const SLOT_DURATIONS = [10, 15, 20, 30] as const;
+
+export interface Education {
+  degree: string;
+  institution: string;
+  country: string;
+  year: number;
+}
+
+export interface Experience {
+  role: string;
+  organization: string;
+  startYear: number;
+  endYear: number | null;
+}
+
+export interface ScheduleDay {
+  day: Weekday;
+  isOpen: boolean;
+  opensAt: string;
+  closesAt: string;
+}
+
+export interface BookingSettings {
+  dailyLimit: number;
+  advanceDays: number;
+  autoConfirm: boolean;
+}
+
+export const DEFAULT_BOOKING: BookingSettings = {
+  dailyLimit: 40,
+  advanceDays: 10,
+  autoConfirm: false,
+};
+
+export interface Chamber {
+  id: number;
+  name: string;
+  hospitalSlug: string | null;
+  booking: BookingSettings;
+  address: string;
+  area: string;
+  city: string;
+  phone: string;
+  fee: number;
+  slotMinutes: number;
+  schedule: ScheduleDay[];
+}
+
+export type ChamberInput = Omit<Chamber, "id">;
+
+export interface SocialLinks {
+  facebook: string;
+  youtube: string;
+  website: string;
+  linkedin: string;
+}
+
+export const EMPTY_SOCIAL: SocialLinks = { facebook: "", youtube: "", website: "", linkedin: "" };
+
+export interface DoctorLocalized {
+  fullName: string;
+  headline: string;
+  bio: string;
+  services: string[];
+}
+
+export interface Doctor {
+  id: number;
+  slug: string;
+  title: string;
+  firstName: string;
+  lastName: string;
+  specialty: string;
+  degrees: string;
+  headline: string;
+  bio: string;
+  email: string;
+  phone: string;
+  profilePhotoUrl: string | null;
+  registrationNumber: string;
+  yearsOfExperience: number;
+  currency: string;
+  languages: string[];
+  services: string[];
+  education: Education[];
+  experience: Experience[];
+  chambers: Chamber[];
+  bn: DoctorLocalized | null;
+  social: SocialLinks;
+  rating: number;
+  reviewCount: number;
+  status: DoctorStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type DoctorSummary = Pick<
+  Doctor,
+  | "id"
+  | "slug"
+  | "title"
+  | "firstName"
+  | "lastName"
+  | "specialty"
+  | "degrees"
+  | "headline"
+  | "email"
+  | "profilePhotoUrl"
+  | "status"
+  | "rating"
+  | "reviewCount"
+  | "yearsOfExperience"
+  | "currency"
+  | "createdAt"
+  | "social"
+> & {
+  areas: string[];
+  city: string;
+  minFee: number | null;
+  distanceKm: number | null;
+  visits: Pick<ScheduleDay, "day" | "opensAt" | "closesAt">[];
+  bn: Pick<DoctorLocalized, "fullName" | "headline"> | null;
+};
+
+export interface DoctorListParams {
+  search?: string;
+  specialty?: string;
+  area?: string;
+  status?: DoctorStatus;
+  near?: Coordinates;
+  page?: number;
+  perPage?: number;
+}
+
+export interface DoctorStats {
+  total: number;
+  published: number;
+  pending: number;
+  draft: number;
+  suspended: number;
+}
+
+export interface SpecialtyOption {
+  name: string;
+  doctorCount: number;
+}
+
+export interface AreaOption {
+  name: string;
+  city: string;
+  doctorCount: number;
+}
+
+export type DoctorUpdateInput = Pick<
+  Doctor,
+  | "title"
+  | "firstName"
+  | "lastName"
+  | "specialty"
+  | "degrees"
+  | "headline"
+  | "bio"
+  | "email"
+  | "phone"
+  | "registrationNumber"
+  | "yearsOfExperience"
+  | "languages"
+  | "services"
+  | "education"
+  | "experience"
+  | "bn"
+  | "social"
+> & {
+  status?: DoctorStatus;
+};

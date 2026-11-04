@@ -1,0 +1,40 @@
+export const siteConfig = {
+  name: "Docora",
+  description:
+    "Find trusted doctors near you, check chamber schedules and book appointments online.",
+  currency: "BDT",
+};
+
+export const routes = {
+  home: "/",
+  doctors: "/doctors",
+  doctorProfile: (slug: string) => `/doctors/${slug}`,
+  doctorBooking: (slug: string, chamberId?: number) =>
+    `/doctors/${slug}/book${chamberId ? `?chamber=${chamberId}` : ""}`,
+  doctorBlogs: (slug: string) => `/doctors/${slug}/blogs`,
+  doctorBlog: (slug: string, blogSlug: string) => `/doctors/${slug}/blogs/${blogSlug}`,
+  hospitals: "/hospitals",
+  hospital: (slug: string) => `/hospitals/${slug}`,
+  aiAssistant: "/ai-assistant",
+  login: "/login",
+  register: "/register",
+  dashboard: "/dashboard",
+  dashboardAppointments: "/dashboard/appointments",
+  dashboardAppointmentNew: "/dashboard/appointments/new",
+  dashboardAppointmentEdit: (id: number) => `/dashboard/appointments/${id}/edit`,
+  rxWriteFor: (appointmentId: number) => `/dashboard/prescriptions/write?appointment=${appointmentId}`,
+  dashboardProfile: "/dashboard/profile",
+  dashboardChambers: "/dashboard/chambers",
+  dashboardAssistants: "/dashboard/assistants",
+  dashboardReviews: "/dashboard/reviews",
+  dashboardBlogs: "/dashboard/blogs",
+  dashboardBlogNew: "/dashboard/blogs/new",
+  dashboardBlogEdit: (id: number) => `/dashboard/blogs/${id}/edit`,
+  rxList: "/dashboard/prescriptions",
+  rxWrite: "/dashboard/prescriptions/write",
+  rxLayout: "/dashboard/prescriptions/layout",
+  rxPrintLayout: "/dashboard/prescriptions/print-layout",
+  rxPresets: "/dashboard/prescriptions/presets",
+  adminDoctors: "/admin/doctors",
+  adminDoctorEdit: (id: number) => `/admin/doctors/${id}/edit`,
+};

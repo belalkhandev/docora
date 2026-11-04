@@ -1,0 +1,30 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    level: 5
+    paths:
+        - app
+        - config
+        - routes
+    databaseMigrationsPath:
+        - database/migrations
+        - app/Modules/Appointments/Database/Migrations
+        - app/Modules/Assistants/Database/Migrations
+        - app/Modules/Auth/Database/Migrations
+        - app/Modules/Blogs/Database/Migrations
+        - app/Modules/Catalog/Database/Migrations
+        - app/Modules/Chambers/Database/Migrations
+        - app/Modules/Doctors/Database/Migrations
+        - app/Modules/Hospitals/Database/Migrations
+        - app/Modules/Prescriptions/Database/Migrations
+        - app/Modules/Reviews/Database/Migrations
+        - app/Modules/Seo/Database/Migrations
+        - app/Modules/Sms/Database/Migrations
+    ignoreErrors:
+        - '#Access to an undefined property Illuminate\\Database\\Eloquent\\Model::\$#'
+        - '#Call to an undefined method Illuminate\\Database\\Eloquent\\Model::#'
+        - '#Call to an undefined method Illuminate\\Database\\Eloquent\\Builder<Illuminate\\Database\\Eloquent\\Model>::#'
+        - '#expects App\\Modules\\[A-Za-z\\]+, Illuminate\\Database\\Eloquent\\Model(\|null)? given#'
+        - '#(should return|returns) .*Illuminate\\Database\\Eloquent\\Model#'
+        - '#Illuminate\\Database\\Eloquent\\Collection<int,Illuminate\\Database\\Eloquent\\Model>::map\(\) expects#'

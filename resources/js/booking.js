@@ -1,0 +1,225 @@
+const intlLocale = () => (document.documentElement.lang === 'bn' ? 'bn-BD' : 'en');
+
+const daysIn = (year, month) => (month ? new Date(year || 2000, month, 0).getDate() : 31);
+
+function ageFromDob(iso) {
+    const [year, month, day] = (iso || '').split('-').map(Number);
+
+    if (!year || !month || !day) {
+        return null;
+    }
+
+    const birth = new Date(year, month - 1, day);
+    const today = new Date();
+
+    if (Number.isNaN(birth.getTime()) || birth > today) {
+        return null;
+    }
+
+    let years = today.getFullYear() - birth.getFullYear();
+    let months = today.getMonth() - birth.getMonth();
+    let days = today.getDate() - birth.getDate();
+
+    if (days < 0) {
+        months -= 1;
+        days += new Date(today.getFullYear(), today.getMonth(), 0).getDate();
+    }
+
+    if (months < 0) {
+        years -= 1;
+        months += 12;
+    }
+
+    return { years, months, days };
+}
+
+function dobFromAge({ years, months, days }) {
+    const date = new Date();
+    date.setFullYear(date.getFullYear() - years);
+    date.setMonth(date.getMonth() - months);
+    date.setDate(date.getDate() - days);
+
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+export default function booking({ doctor, chambers, initialChamberId, apiUrl, copy }) {
+    return {
+        doctor,
+        chambers,
+        copy,
+        chamberId: initialChamberId,
+        date: '',
+        ageMode: 'age',
+        values: { patient_name: '', patient_phone: '', years: '', months: '', days: '', dob: '', patient_gender: 'female', weight: '', height: '', blood_group: '', reason: '' },
+        dobParts: { day: 0, month: 0, year: 0 },
+        errors: {},
+        message: '',
+        submitting: false,
+        confirmed: null,
+
+        init() {
+            this.date = this.firstOpen(this.chamber);
+        },
+
+        get chamber() {
+            return this.chambers.find((item) => item.id === this.chamberId) ?? this.chambers[0];
+        },
+
+        firstOpen(chamber) {
+            return chamber.dates.find((entry) => !entry.full)?.date ?? '';
+        },
+
+        pickChamber(chamber) {
+            this.chamberId = chamber.id;
+            this.date = this.firstOpen(chamber);
+            this.message = '';
+        },
+
+        get allFull() {
+            return this.chamber.dates.every((entry) => entry.full);
+        },
+
+        fmt(value, options) {
+            return new Intl.DateTimeFormat(intlLocale(), options).format(new Date(`${value}T00:00:00`));
+        },
+
+        money(amount) {
+            return new Intl.NumberFormat(intlLocale(), { style: 'currency', currency: this.doctor.currency, currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 }).format(amount);
+        },
+
+        number(value) {
+            return new Intl.NumberFormat(intlLocale()).format(value);
+        },
+
+        time(value) {
+            const [hours, minutes] = value.split(':').map(Number);
+
+            return new Intl.DateTimeFormat(intlLocale(), { hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(2000, 0, 1, hours, minutes));
+        },
+
+        months() {
+            return Array.from({ length: 12 }, (_, index) => new Intl.DateTimeFormat(intlLocale(), { month: 'long' }).format(new Date(2000, index, 1)));
+        },
+
+        get thisYear() {
+            return new Date().getFullYear();
+        },
+
+        get maxDay() {
+            return daysIn(this.dobParts.year || null, this.dobParts.month || null);
+        },
+
+        updateDob() {
+            const { day, month, year } = this.dobParts;
+
+            if (day > daysIn(year || null, month || null)) {
+                this.dobParts.day = 0;
+            }
+
+            this.values.dob = year && month && this.dobParts.day ? `${year}-${String(month).padStart(2, '0')}-${String(this.dobParts.day).padStart(2, '0')}` : '';
+        },
+
+        switchMode(mode) {
+            if (mode === this.ageMode) {
+                return;
+            }
+
+            if (mode === 'dob') {
+                const empty = !this.values.years && !this.values.months && !this.values.days;
+                this.values.dob = empty ? '' : dobFromAge({ years: Number(this.values.years) || 0, months: Number(this.values.months) || 0, days: Number(this.values.days) || 0 });
+                const [year, month, day] = this.values.dob ? this.values.dob.split('-').map(Number) : [0, 0, 0];
+                this.dobParts = { year, month, day };
+            } else {
+                const parts = ageFromDob(this.values.dob);
+
+                if (parts) {
+                    this.values.years = String(parts.years);
+                    this.values.months = String(parts.months);
+                    this.values.days = String(parts.days);
+                }
+            }
+
+            this.ageMode = mode;
+        },
+
+        get derivedAge() {
+            return this.ageMode === 'dob' && this.values.dob ? ageFromDob(this.values.dob) : null;
+        },
+
+        get dobInFuture() {
+            return this.ageMode === 'dob' && Boolean(this.values.dob) && this.derivedAge === null;
+        },
+
+        get hasAge() {
+            return Boolean(this.values.years || this.values.months || this.values.days);
+        },
+
+        get approxDob() {
+            if (this.ageMode !== 'age' || !this.hasAge) {
+                return null;
+            }
+
+            const iso = dobFromAge({ years: Number(this.values.years) || 0, months: Number(this.values.months) || 0, days: Number(this.values.days) || 0 });
+
+            return new Intl.DateTimeFormat(intlLocale(), { month: 'long', year: 'numeric' }).format(new Date(iso));
+        },
+
+        describeAge(parts) {
+            const items = [[parts.years, this.copy.years], [parts.months, this.copy.months], [parts.days, this.copy.days]];
+            const shown = items.filter(([count]) => count > 0).map(([count, name]) => `${count} ${name.toLowerCase()}`);
+
+            return shown.length ? shown.join(', ') : `0 ${this.copy.days.toLowerCase()}`;
+        },
+
+        payload() {
+            const base = {
+                chamber_id: this.chamberId,
+                date: this.date,
+                patient_name: this.values.patient_name,
+                patient_phone: this.values.patient_phone,
+                patient_gender: this.values.patient_gender,
+                patient_weight: this.values.weight.trim() || null,
+                patient_height: this.values.height.trim() || null,
+                patient_blood_group: this.values.blood_group || null,
+                reason: this.values.reason || null,
+            };
+
+            if (this.ageMode === 'dob') {
+                const parts = ageFromDob(this.values.dob);
+
+                return { ...base, patient_age: parts ? parts.years : -1, patient_age_months: parts ? parts.months : 0, patient_age_days: parts ? parts.days : 0, patient_dob: this.values.dob || null };
+            }
+
+            const empty = !this.hasAge;
+
+            return { ...base, patient_age: empty ? -1 : Number(this.values.years) || 0, patient_age_months: Number(this.values.months) || 0, patient_age_days: Number(this.values.days) || 0, patient_dob: null };
+        },
+
+        async submit() {
+            this.submitting = true;
+            this.errors = {};
+            this.message = '';
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'Accept-Language': document.documentElement.lang },
+                    body: JSON.stringify(this.payload()),
+                });
+                const body = await response.json();
+
+                if (response.ok) {
+                    this.confirmed = body.data;
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                } else {
+                    this.errors = Object.fromEntries(Object.entries(body.errors ?? {}).map(([key, messages]) => [key, messages[0]]));
+                    this.message = body.message ?? '';
+                }
+            } catch {
+                this.message = this.copy.networkError;
+            } finally {
+                this.submitting = false;
+            }
+        },
+    };
+}

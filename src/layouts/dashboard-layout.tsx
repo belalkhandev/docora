@@ -1,0 +1,183 @@
+import { usePage } from "@inertiajs/react";
+import {
+  Building2,
+  FileText,
+  Hospital,
+  MessageSquareText,
+  Tags,
+  Users,
+  CalendarDays,
+  ExternalLink,
+  FilePenLine,
+  LayoutDashboard,
+  Pill,
+  Star,
+  UserRound,
+  UsersRound,
+} from "lucide-react";
+import type { ReactNode } from "react";
+import { AppToaster } from "@/components/layout/toaster";
+import { PanelShell, type PanelNavItem } from "@/components/layout/panel-shell";
+import { Avatar } from "@/components/ui/avatar";
+import { routes } from "@/config/site";
+import { submit } from "@/lib/api/client";
+import { capitalize } from "@/lib/utils";
+
+interface PanelDoctor {
+  slug: string;
+  fullName: string;
+  firstName: string;
+  lastName: string;
+  specialty: string;
+  email: string;
+  phone: string;
+  registrationNumber: string;
+  status: "draft" | "pending" | "published";
+  profilePhotoUrl: string | null;
+  chambers: { id: number; name: string; area: string }[];
+}
+
+interface Panel {
+  kind: "doctor" | "assistant" | "admin";
+  doctor: PanelDoctor | null;
+  assistant: { name: string; email: string } | null;
+}
+
+const icon = "h-5 w-5 shrink-0";
+
+const navItems: PanelNavItem[] = [
+  { href: routes.dashboard, label: "Overview", icon: <LayoutDashboard className={icon} />, exact: true },
+  { href: routes.dashboardAppointments, label: "Appointments", icon: <CalendarDays className={icon} /> },
+  {
+    href: routes.rxList,
+    label: "Prescription",
+    icon: <Pill className={icon} />,
+    children: [
+      { href: routes.rxList, label: "Prescriptions", exact: true },
+      { href: routes.rxWrite, label: "Write prescription" },
+      { href: routes.rxLayout, label: "Prescription layout" },
+      { href: routes.rxPrintLayout, label: "Print layout" },
+      { href: routes.rxPresets, label: "Preset data" },
+    ],
+  },
+  { href: routes.dashboardReviews, label: "Reviews", icon: <Star className={icon} /> },
+  { href: routes.dashboardBlogs, label: "Articles", icon: <FilePenLine className={icon} /> },
+  { href: routes.dashboardProfile, label: "My profile", icon: <UserRound className={icon} /> },
+  { href: routes.dashboardChambers, label: "Chambers", icon: <Building2 className={icon} /> },
+  { href: routes.dashboardAssistants, label: "Assistants", icon: <UsersRound className={icon} /> },
+];
+
+const assistantNav: PanelNavItem[] = [
+  { href: routes.dashboardAppointments, label: "Appointments", icon: <CalendarDays className={icon} /> },
+];
+
+const adminNav: PanelNavItem[] = [
+  { href: "/admin", label: "Overview", icon: <LayoutDashboard className={icon} />, exact: true, native: true },
+  { href: routes.adminDoctors, label: "Doctors", icon: <Users className={icon} /> },
+  { href: "/admin/hospitals", label: "Hospitals", icon: <Hospital className={icon} />, native: true },
+  { href: "/admin/specialties", label: "Specialties", icon: <Tags className={icon} />, native: true },
+  { href: "/admin/reviews", label: "Reviews", icon: <Star className={icon} />, native: true },
+  { href: "/admin/articles", label: "Articles", icon: <FileText className={icon} />, native: true },
+  { href: "/admin/users", label: "Users", icon: <UsersRound className={icon} />, native: true },
+  { href: "/admin/sms", label: "SMS log", icon: <MessageSquareText className={icon} />, native: true },
+];
+
+async function logout() {
+  try {
+    await submit("/logout", "POST");
+  } finally {
+    window.location.assign(routes.login);
+  }
+}
+
+export default function DashboardLayout({ children }: { children: ReactNode }) {
+  const panel = usePage<{ panel: Panel | null }>().props.panel;
+
+  if (!panel) return <>{children}</>;
+
+  const toaster = <AppToaster />;
+
+  const { doctor, assistant } = panel;
+
+  if (panel.kind === "admin" || !doctor) {
+    return (
+      <PanelShell
+        label="Administration"
+        homeHref={routes.adminDoctors}
+        navItems={adminNav}
+        account={{
+          name: "Super Admin",
+          caption: "Platform administrator",
+          avatar: (
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-brand-600 text-xs font-semibold text-white">
+              SA
+            </span>
+          ),
+          details: [{ label: "Role", value: "Administrator" }],
+          logout,
+        }}
+      >
+        {children}
+        {toaster}
+      </PanelShell>
+    );
+  }
+
+  if (assistant) {
+    const [first = "", ...rest] = assistant.name.split(" ");
+
+    return (
+      <PanelShell
+        label="Assistant panel"
+        homeHref={routes.dashboardAppointments}
+        navItems={assistantNav}
+        account={{
+          name: assistant.name,
+          caption: `Assistant · ${doctor.fullName}`,
+          avatar: <Avatar firstName={first} lastName={rest.join(" ")} src={null} />,
+          email: assistant.email,
+          badge: { label: "Assistant", tone: "neutral" },
+          details: [{ label: "Doctor", value: doctor.fullName }],
+          chambers: doctor.chambers,
+          logout,
+        }}
+      >
+        {children}
+        {toaster}
+      </PanelShell>
+    );
+  }
+
+  return (
+    <PanelShell
+      label="Doctor panel"
+      homeHref={routes.dashboard}
+      navItems={navItems}
+      account={{
+        name: doctor.fullName,
+        caption: doctor.specialty,
+        avatar: <Avatar firstName={doctor.firstName} lastName={doctor.lastName} src={doctor.profilePhotoUrl} className="object-top" />,
+        email: doctor.email,
+        badge: {
+          label: capitalize(doctor.status),
+          tone: doctor.status === "published" ? "success" : doctor.status === "pending" ? "warning" : "neutral",
+        },
+        details: [
+          { label: "Phone", value: doctor.phone },
+          { label: "BMDC reg.", value: doctor.registrationNumber },
+        ],
+        links: [
+          { href: routes.dashboardProfile, label: "My profile", icon: <UserRound /> },
+          ...(doctor.status === "published"
+            ? [{ href: routes.doctorProfile(doctor.slug), label: "View public profile", icon: <ExternalLink />, external: true }]
+            : []),
+        ],
+        chambers: doctor.chambers,
+        logout,
+      }}
+    >
+      {children}
+      {toaster}
+    </PanelShell>
+  );
+}

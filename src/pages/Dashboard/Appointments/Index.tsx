@@ -1,0 +1,103 @@
+import { Head, Link } from "@inertiajs/react";
+import { CalendarCheck, CalendarClock, CalendarDays, Hourglass, Plus } from "lucide-react";
+import { AppointmentFilters } from "@/components/dashboard/appointment-filters";
+import { AppointmentList } from "@/components/dashboard/appointment-list";
+import { SmsOutbox } from "@/components/dashboard/sms-outbox";
+import { PageHeader } from "@/components/layout/page-header";
+import { buttonStyles } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { routes } from "@/config/site";
+import { buildAppointmentQuery, type AppointmentQuery } from "@/lib/appointments/query";
+import { mapAppointment, mapSms } from "@/lib/map";
+import { capitalize, cn } from "@/lib/utils";
+import { APPOINTMENT_VIEWS, type AppointmentView } from "@/types/appointment";
+
+interface Props {
+  appointments: unknown[];
+  stats: { today: number; pending: number; upcoming: number; completed: number };
+  filters: { view: AppointmentView; search: string | null; chamber_id: number | null; status: AppointmentQuery["status"] | null };
+  chambers: { id: number; name: string }[];
+  sms: unknown[];
+  canPrescribe: boolean;
+}
+
+const emptyLabels: Record<AppointmentView, string> = {
+  today: "No appointments for today.",
+  upcoming: "No upcoming appointments.",
+  past: "No past appointments.",
+  all: "No appointments yet.",
+};
+
+export default function AppointmentsIndex({ appointments, stats, filters, chambers, sms, canPrescribe }: Props) {
+  const query: AppointmentQuery = {
+    view: filters.view,
+    search: filters.search ?? undefined,
+    chamberId: filters.chamber_id ?? undefined,
+    status: filters.status ?? undefined,
+  };
+  const filtered = Boolean(query.search || query.chamberId || query.status);
+  const cards = [
+    { label: "Today", value: stats.today, icon: CalendarDays },
+    { label: "Awaiting confirmation", value: stats.pending, icon: Hourglass },
+    { label: "Upcoming", value: stats.upcoming, icon: CalendarClock },
+    { label: "Completed", value: stats.completed, icon: CalendarCheck },
+  ];
+
+  return (
+    <>
+      <Head title="Appointments · Dashboard" />
+      <PageHeader
+        title="Appointments"
+        actions={
+          <Link href={routes.dashboardAppointmentNew} className={buttonStyles()}>
+            <Plus className="h-4 w-4" />
+            Add appointment
+          </Link>
+        }
+      />
+
+      <div className="space-y-5">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+          {cards.map(({ label, value, icon: Icon }) => (
+            <Card key={label} className="flex items-center gap-3 p-4">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
+                <Icon className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-2xl font-semibold leading-7 text-slate-900">{value}</p>
+                <p className="truncate text-xs text-slate-500">{label}</p>
+              </div>
+            </Card>
+          ))}
+        </div>
+
+        <Card>
+          <nav aria-label="Appointment views" className="flex gap-1 overflow-x-auto border-b border-slate-100 p-2">
+            {APPOINTMENT_VIEWS.map((item) => (
+              <Link
+                key={item}
+                href={`${routes.dashboardAppointments}${buildAppointmentQuery({ ...query, view: item })}`}
+                aria-current={item === query.view ? "page" : undefined}
+                className={cn(
+                  "whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium transition-colors",
+                  item === query.view ? "bg-brand-50 text-brand-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
+                )}
+              >
+                {capitalize(item)}
+              </Link>
+            ))}
+          </nav>
+          <AppointmentFilters chambers={chambers.map(({ id, name }) => ({ id, name }))} values={query} />
+          <AppointmentList
+            appointments={appointments.map(mapAppointment)}
+            showDate={query.view !== "today"}
+            canPrescribe={canPrescribe}
+            emptyLabel={filtered ? "No appointments match your filters." : emptyLabels[query.view]}
+          />
+        </Card>
+
+        <SmsOutbox messages={sms.map(mapSms)} />
+      </div>
+    </>
+  );
+}

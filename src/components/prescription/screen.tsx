@@ -1,0 +1,340 @@
+"use client";
+
+import type { CSSProperties, ReactNode } from "react";
+import { Plus, Trash2, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import type { RxLayout, RxPatient, RxPatientField, RxPrintLayout, RxSectionKey } from "@/types/prescription";
+import { PATIENT_FIELD_DEFS, PadCells, patientFieldValue, type PadContext } from "./cells";
+import type { PanelOffset } from "./editor/ui";
+import type { SheetChamber, SheetDoctor } from "./sheet";
+
+export const SECTION_ORDER = [
+  "complaints",
+  "history",
+  "examinations",
+  "diagnoses",
+  "investigations",
+  "medicines",
+  "advices",
+  "followUp",
+] as const satisfies readonly RxSectionKey[];
+
+const DEFAULT_TITLES: Record<RxSectionKey, string> = {
+  complaints: "Chief Complaints",
+  history: "Past History",
+  examinations: "On Examination",
+  diagnoses: "Diagnosis",
+  investigations: "Investigation",
+  medicines: "Rx",
+  advices: "Advise",
+  followUp: "Follow-up",
+};
+
+export interface PlacedSection {
+  key: RxSectionKey;
+  title: string;
+  column: "left" | "right";
+  printed: boolean;
+}
+
+export function placeSections(layout: RxLayout) {
+  const placed: PlacedSection[] = SECTION_ORDER.map((key) => {
+    const found = layout.sections.find((section) => section.key === key);
+
+    return {
+      key,
+      title: found?.title || DEFAULT_TITLES[key],
+      column: found?.column ?? "left",
+      printed: found ? found.visible : true,
+    };
+  });
+  const ordered = [...placed].sort(
+    (a, b) =>
+      layout.sections.findIndex((section) => section.key === a.key) -
+      layout.sections.findIndex((section) => section.key === b.key),
+  );
+  const left = ordered.filter((section) => section.column === "left");
+  const right = ordered.filter((section) => section.column === "right");
+  const single = left.length === 0 || right.length === 0;
+
+  return {
+    single,
+    leftWidth: Math.min(60, Math.max(20, layout.leftWidth)),
+    left: single ? [...left, ...right] : left,
+    right: single ? [] : right,
+  };
+}
+
+export function offsetFor(section: PlacedSection, single: boolean): PanelOffset {
+  if (section.key === "medicines") {
+    return section.column === "right" && !single ? { x: 116, y: -254 } : { x: 0, y: 48 };
+  }
+
+  return section.column === "left" || single ? { x: 184, y: -160 } : { align: "right", y: 48 };
+}
+
+export function ScreenHeader({
+  doctor,
+  chamber,
+  print,
+  context,
+}: {
+  doctor: SheetDoctor;
+  chamber: SheetChamber | null;
+  print: RxPrintLayout;
+  context: PadContext;
+}) {
+  if (!print.showHeader) {
+    return (
+      <section className="flex min-h-[6rem] items-center justify-center rounded-md border border-dashed border-slate-200 text-xs text-slate-400">
+        Header left blank for the pre-printed pad
+      </section>
+    );
+  }
+
+  if (print.headerBanner) {
+    return (
+      <section className="pb-1">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={print.headerBanner} alt="" className="block h-auto w-full" />
+      </section>
+    );
+  }
+
+  if (print.headerCells.length > 0) {
+    return (
+      <section className="min-h-[6rem] pb-1">
+        <PadCells cells={print.headerCells} context={context} />
+      </section>
+    );
+  }
+
+  const small = "text-xs text-slate-600";
+
+  return (
+    <section className="flex min-h-[6rem] justify-between gap-6 pb-1">
+      <div className="w-1/2">
+        <p className="text-base font-bold text-slate-800">{doctor.name}</p>
+        <p className={small}>{doctor.degrees}</p>
+        <p className={small}>{doctor.specialty} specialist</p>
+        <p className={small}>BMDC Reg. No: {doctor.registrationNumber}</p>
+      </div>
+      {chamber ? (
+        <div className="w-1/2 text-right">
+          <p className="text-base font-semibold text-slate-800">{chamber.name}</p>
+          <p className={small}>{chamber.address}</p>
+          <p className={small}>
+            {chamber.area}, {chamber.city}
+          </p>
+          <p className={small}>Phone: {chamber.phone}</p>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+export function ScreenFooter({
+  print,
+  context,
+  signatureLine = true,
+}: {
+  print: RxPrintLayout;
+  context: PadContext;
+  signatureLine?: boolean;
+}) {
+  if (!print.showFooter) return null;
+
+  if (print.footerBanner) {
+    return (
+      <section className="pt-0">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={print.footerBanner} alt="" className="block h-auto w-full" />
+      </section>
+    );
+  }
+
+  if (print.footerCells.length > 0) {
+    return (
+      <section className="pt-0">
+        <PadCells cells={print.footerCells} context={context} signatureLine={signatureLine} hideSignature />
+      </section>
+    );
+  }
+
+  if (!print.footerText) return null;
+
+  return (
+    <section className="text-center text-sm text-slate-600">
+      <p className="whitespace-pre-line">{print.footerText}</p>
+    </section>
+  );
+}
+
+export function PatientBar({
+  patient,
+  fields,
+  date,
+  number,
+  onRemove,
+}: {
+  patient: RxPatient;
+  fields: RxPatientField[];
+  date: string;
+  number: string | null;
+  onRemove?: () => void;
+}) {
+  return (
+    <section className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-1 border-y border-slate-500 px-2 py-2 text-base text-slate-900">
+      {fields.map((field) => {
+        const definition = PATIENT_FIELD_DEFS.find((item) => item.key === field);
+        const value = patientFieldValue(field, patient, date, number);
+        if (!definition || (!value && field !== "name" && field !== "date")) return null;
+
+        return (
+          <span key={field} className={cn("whitespace-nowrap", field === "gender" && "capitalize")}>
+            <span className="font-semibold">{definition.label}</span>: {value}
+          </span>
+        );
+      })}
+      <span className="ml-auto flex items-center gap-3 text-slate-600">
+        {onRemove ? (
+          <button type="button" onClick={onRemove} title="Change patient" aria-label="Change patient" className="hover:text-slate-900">
+            <X className="h-5 w-5" strokeWidth={1.5} />
+          </button>
+        ) : null}
+      </span>
+    </section>
+  );
+}
+
+export function ScreenColumns({
+  layout,
+  render,
+}: {
+  layout: RxLayout;
+  render: (section: PlacedSection, single: boolean) => ReactNode;
+}) {
+  const { single, leftWidth, left, right } = placeSections(layout);
+
+  return (
+    <section
+      style={single ? undefined : ({ "--left-width": `${leftWidth}%` } as CSSProperties)}
+      className="flex flex-col border-b border-slate-500 md:flex-row"
+    >
+      <div
+        className={cn(
+          "shrink-0 pb-6 pt-6",
+          single ? "w-full" : "md:w-[var(--left-width)] md:pr-6",
+        )}
+      >
+        {left.map((section) => (
+          <div key={section.key}>{render(section, single)}</div>
+        ))}
+      </div>
+      {!single ? <div className="my-4 hidden w-px shrink-0 self-stretch bg-slate-500 md:block" /> : null}
+      {!single ? (
+        <div className="relative flex-1 pb-6 pt-4 md:pl-10 md:pt-10">
+          {right.map((section) => (
+            <div key={section.key}>{render(section, single)}</div>
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+export function SectionBlock({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={cn("relative min-h-[8rem] pb-4", className)}>
+      {children}
+    </div>
+  );
+}
+
+export function RxGlyph() {
+  return (
+    <span className="relative inline-flex h-9 w-[46px] items-end">
+      <svg viewBox="0 0 40 46" className="h-9 w-8" fill="none" stroke="#000" strokeWidth="4.4" strokeLinejoin="round">
+        <path d="M5 44V4h12a9.5 9.5 0 0 1 0 19H5" />
+        <path d="M15 23l21 21M36.5 26L21 44" />
+      </svg>
+      <Plus className="absolute bottom-0 right-0 h-[15px] w-[15px] text-slate-900" strokeWidth={1.5} />
+    </span>
+  );
+}
+
+export function SectionTitle({
+  title,
+  hint,
+  active,
+  empty,
+  onClick,
+  showIcon = true,
+}: {
+  title: string;
+  hint?: string;
+  active?: boolean;
+  empty?: boolean;
+  onClick?: () => void;
+  showIcon?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "group flex w-full items-center gap-2 border-b py-1.5 text-left transition",
+        active ? "border-[#136AFB]" : "border-slate-200 hover:border-slate-400",
+        empty ? "text-gray-300" : "text-slate-900",
+      )}
+    >
+      <h3 className="text-xs font-bold uppercase">
+        {title}
+        {hint ? <span className="ml-2 text-[10px] font-normal normal-case tracking-normal text-slate-400">{hint}</span> : null}
+      </h3>
+      {showIcon ? (
+        <span
+          className={cn(
+            "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-blue-400 bg-blue-50 text-[#136AFB] transition",
+            active ? "" : "group-hover:border-[#136AFB] group-hover:bg-blue-100",
+          )}
+        >
+          <Plus className="h-[13px] w-[13px]" strokeWidth={2.25} />
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
+export function BulletRow({
+  children,
+  onClick,
+  onDelete,
+}: {
+  children: ReactNode;
+  onClick?: () => void;
+  onDelete?: () => void;
+}) {
+  return (
+    <div
+      className={cn("group flex items-start gap-2 rounded pr-1 hover:bg-slate-50", onClick && "cursor-pointer")}
+      onClick={onClick}
+    >
+      <span className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-slate-300" />
+      <div className="min-w-0 flex-1 text-[15px] leading-6 text-slate-900">{children}</div>
+      {onDelete ? (
+        <button
+          type="button"
+          aria-label="Remove"
+          onClick={(event) => {
+            event.stopPropagation();
+            onDelete();
+          }}
+          className="p-1 opacity-0 transition group-hover:opacity-100"
+        >
+          <Trash2 className="h-4 w-4 text-red-500" />
+        </button>
+      ) : null}
+    </div>
+  );
+}

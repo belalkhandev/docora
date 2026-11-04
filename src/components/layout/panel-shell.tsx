@@ -1,0 +1,233 @@
+"use client";
+
+import { useState, type CSSProperties, type ReactNode } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { ChevronDown, Menu, ChevronsLeft, ChevronsRight, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useStoredState } from "@/lib/use-stored-state";
+import { AccountMenu, type PanelAccount } from "./account-menu";
+import { Brand } from "./brand";
+import { Tooltip } from "./tooltip";
+import { PANEL_ACTIONS_SLOT, PANEL_TITLE_SLOT } from "./page-header";
+
+export interface PanelNavItem {
+  href: string;
+  label: string;
+  icon: ReactNode;
+  exact?: boolean;
+  native?: boolean;
+  children?: { href: string; label: string; exact?: boolean }[];
+}
+
+interface PanelShellProps {
+  label: string;
+  homeHref: string;
+  navItems: PanelNavItem[];
+  account: PanelAccount;
+  children: ReactNode;
+}
+
+const itemBase =
+  "flex items-center rounded-lg text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600";
+const itemIdle = "text-slate-600 hover:bg-slate-100 hover:text-slate-900";
+const itemActive = "bg-brand-50 text-brand-700";
+const iconButton =
+  "flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900";
+
+function isActive(pathname: string, href: string, exact = false) {
+  return exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function NavGroup({ item, collapsed }: { item: PanelNavItem; collapsed: boolean }) {
+  const pathname = usePathname();
+  const children = item.children ?? [];
+  const active = children.some((child) => isActive(pathname, child.href, child.exact));
+  const [open, setOpen] = useState(active);
+
+  if (collapsed) {
+    return (
+      <Tooltip label={item.label}>
+        <Link
+          href={children[0].href}
+          aria-label={item.label}
+          className={cn(itemBase, "h-12 w-12 justify-center", active ? itemActive : itemIdle)}
+        >
+          {item.icon}
+        </Link>
+      </Tooltip>
+    );
+  }
+
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className={cn(itemBase, "w-full gap-3 px-3 py-2.5", active ? "text-brand-700" : itemIdle)}
+      >
+        {item.icon}
+        <span className="flex-1 text-left">{item.label}</span>
+        <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
+      </button>
+      {open ? (
+        <div className="ml-5 mt-1 space-y-1 border-l border-slate-200 pl-3">
+          {children.map((child) => (
+            <Link
+              key={child.href}
+              href={child.href}
+              aria-current={isActive(pathname, child.href, child.exact) ? "page" : undefined}
+              className={cn(
+                itemBase,
+                "px-3 py-2",
+                isActive(pathname, child.href, child.exact) ? itemActive : itemIdle,
+              )}
+            >
+              {child.label}
+            </Link>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function NavItems({ items, collapsed }: { items: PanelNavItem[]; collapsed: boolean }) {
+  const pathname = usePathname();
+
+  return (
+    <nav className={cn("flex flex-col gap-1", collapsed ? "px-0" : "px-3")}>
+      {items.map((item) => {
+        if (item.children?.length) {
+          return <NavGroup key={item.label} item={item} collapsed={collapsed} />;
+        }
+
+        const active = isActive(pathname, item.href, item.exact);
+        const Anchor = item.native ? "a" : Link;
+
+        return (
+          <Tooltip key={item.href} label={item.label} enabled={collapsed}>
+            <Anchor
+              href={item.href}
+              aria-label={collapsed ? item.label : undefined}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                itemBase,
+                collapsed ? "h-12 w-12 justify-center" : "gap-3 px-3 py-2.5",
+                active ? itemActive : itemIdle,
+              )}
+            >
+              {item.icon}
+              {collapsed ? null : item.label}
+            </Anchor>
+          </Tooltip>
+        );
+      })}
+    </nav>
+  );
+}
+
+export function PanelShell({ label, homeHref, navItems, account, children }: PanelShellProps) {
+  const [sidebar, setSidebar] = useStoredState<"open" | "collapsed">("panel-sidebar", "open");
+  const [theme, setTheme] = useStoredState<"light" | "dark">("panel-theme", "light");
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const collapsed = sidebar === "collapsed";
+  const dark = theme === "dark";
+
+  return (
+    <div
+      className={cn("min-h-screen bg-slate-50 text-slate-900", dark && "theme-dark")}
+      style={{ "--panel-left": collapsed ? "100px" : "16rem" } as CSSProperties}
+    >
+      <aside
+        className={cn(
+          "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-slate-200 bg-white transition-[width] duration-200 lg:flex",
+          collapsed ? "w-[100px]" : "w-64",
+        )}
+      >
+        <div className={cn("flex h-16 shrink-0 items-center", collapsed ? "justify-center" : "px-5")}>
+          <Brand href={homeHref} compact={collapsed} />
+        </div>
+        {collapsed ? null : (
+          <p className="px-6 pb-2 pt-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+            {label}
+          </p>
+        )}
+        <div className={cn("flex-1 overflow-y-auto pb-6", collapsed && "pt-3")}>
+          <NavItems items={navItems} collapsed={collapsed} />
+        </div>
+        <div className="border-t border-slate-200 px-3 pt-3">
+          <Tooltip label="Expand sidebar" enabled={collapsed}>
+          <button
+            type="button"
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-pressed={collapsed}
+            onClick={() => setSidebar(collapsed ? "open" : "collapsed")}
+            className={cn(
+              "flex items-center rounded-lg text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900",
+              collapsed ? "h-10 w-10 justify-center" : "w-full gap-3 px-3 py-2.5",
+            )}
+          >
+            {collapsed ? (
+              <ChevronsRight className="h-5 w-5" />
+            ) : (
+              <>
+                <ChevronsLeft className="h-5 w-5" />
+                Collapse
+              </>
+            )}
+          </button>
+          </Tooltip>
+        </div>
+        <AccountMenu account={account} collapsed={collapsed} theme={theme} onThemeChange={setTheme} />
+      </aside>
+
+      {mobileOpen ? (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <button
+            type="button"
+            aria-label="Close menu"
+            onClick={() => setMobileOpen(false)}
+            className="absolute inset-0 bg-black/40"
+          />
+          <aside className="relative flex h-full w-72 max-w-[85%] flex-col border-r border-slate-200 bg-white">
+            <div className="flex h-16 items-center justify-between px-5">
+              <Brand href={homeHref} />
+              <button
+                type="button"
+                aria-label="Close menu"
+                onClick={() => setMobileOpen(false)}
+                className={iconButton}
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto pb-6" onClick={() => setMobileOpen(false)}>
+              <NavItems items={navItems} collapsed={false} />
+            </div>
+            <AccountMenu account={account} collapsed={false} theme={theme} onThemeChange={setTheme} />
+          </aside>
+        </div>
+      ) : null}
+
+      <div className={cn("transition-[padding] duration-200", collapsed ? "lg:pl-[100px]" : "lg:pl-64")}>
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white px-6">
+          <div className="flex min-w-0 items-center gap-2">
+            <button
+              type="button"
+              aria-label="Open menu"
+              onClick={() => setMobileOpen(true)}
+              className={cn(iconButton, "lg:hidden")}
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <div id={PANEL_TITLE_SLOT} className="flex min-w-0 items-center gap-6" />
+          </div>
+          <div id={PANEL_ACTIONS_SLOT} className="flex shrink-0 items-center gap-2" />
+        </header>
+        <main className="w-full p-6">{children}</main>
+      </div>
+    </div>
+  );
+}

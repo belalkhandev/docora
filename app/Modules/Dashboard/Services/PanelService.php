@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Dashboard\Services;
+
+use App\Modules\Assistants\Models\Assistant;
+use App\Modules\Auth\Enums\UserRole;
+use App\Modules\Auth\Models\User;
+use App\Modules\Doctors\Models\Doctor;
+
+final class PanelService
+{
+    public function for(?User $user): ?array
+    {
+        if ($user === null) {
+            return null;
+        }
+
+        return match ($user->role) {
+            UserRole::Doctor => $this->doctorPanel($user),
+            UserRole::Assistant => $this->assistantPanel($user),
+            UserRole::Admin => ['kind' => 'admin', 'doctor' => null, 'assistant' => null],
+            default => null,
+        };
+    }
+
+    private function doctorPanel(User $user): ?array
+    {
+        $doctor = Doctor::query()
+            ->with(['specialty:id,name', 'chambers' => fn ($query) => $query->select(['id', 'doctor_id', 'name', 'area_id'])->with('area:id,name')])
+            ->where('user_id', $user->id)
+            ->first();
+
+        return $doctor ? ['kind' => 'doctor', 'doctor' => $this->doctor($doctor), 'assistant' => null] : null;
+    }
+
+    private function assistantPanel(User $user): ?array
+    {
+        $assistant = Assistant::query()
+            ->with(['user:id,name,email', 'doctor.specialty:id,name', 'chambers' => fn ($query) => $query->select(['chambers.id', 'name', 'area_id'])->with('area:id,name')])
+            ->where('user_id', $user->id)
+            ->first();
+
+        if ($assistant === null) {
+            return null;
+        }
+
+        return [
+            'kind' => 'assistant',
+            'doctor' => $this->doctor($assistant->doctor, $assistant->chambers),
+            'assistant' => ['name' => $assistant->user->name, 'email' => $assistant->user->email],
+        ];
+    }
+
+    private function doctor(Doctor $doctor, $chambers = null): array
+    {
+        return [
+            'slug' => $doctor->slug,
+            'title' => $doctor->title,
+            'fullName' => $doctor->fullName(),
+            'firstName' => $doctor->first_name,
+            'lastName' => $doctor->last_name,
+            'specialty' => $doctor->specialty->name,
+            'email' => (string) $doctor->email,
+            'phone' => (string) $doctor->phone,
+            'registrationNumber' => (string) $doctor->registration_number,
+            'status' => $doctor->status->value,
+            'profilePhotoUrl' => $doctor->profile_photo_url,
+            'chambers' => ($chambers ?? $doctor->chambers)->map(fn ($chamber) => [
+                'id' => $chamber->id,
+                'name' => $chamber->name,
+                'area' => (string) $chamber->area?->name,
+            ])->values()->all(),
+        ];
+    }
+}

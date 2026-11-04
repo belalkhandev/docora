@@ -1,0 +1,7 @@
+<?php
+
+use Illuminate\Support\Facades\Schedule;
+
+Schedule::command('queue:work --stop-when-empty --max-time=55 --tries=3')->everyMinute()->withoutOverlapping();
+Schedule::command('queue:prune-failed --hours=168')->daily();
+Schedule::command('sanctum:prune-expired --hours=720')->daily();

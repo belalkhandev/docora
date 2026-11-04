@@ -1,0 +1,77 @@
+export const APPOINTMENT_STATUSES = ["pending", "confirmed", "completed", "cancelled"] as const;
+
+export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
+
+export const APPOINTMENT_VIEWS = ["today", "upcoming", "past", "all"] as const;
+
+export type AppointmentView = (typeof APPOINTMENT_VIEWS)[number];
+
+export const GENDERS = ["female", "male", "other"] as const;
+
+export type Gender = (typeof GENDERS)[number];
+
+export interface Appointment {
+  id: number;
+  reference: string;
+  doctorId: number;
+  chamberId: number;
+  chamberName: string;
+  patientName: string;
+  patientPhone: string;
+  patientAge: number;
+  patientAgeMonths: number;
+  patientAgeDays: number;
+  patientDob: string | null;
+  patientGender: Gender;
+  patientWeight: string;
+  patientHeight: string;
+  patientBloodGroup: string;
+  reason: string;
+  date: string;
+  serial: number | null;
+  expectedTime: string | null;
+  status: AppointmentStatus;
+  createdAt: string;
+}
+
+export type AppointmentInput = Pick<
+  Appointment,
+  | "doctorId"
+  | "chamberId"
+  | "date"
+  | "patientName"
+  | "patientPhone"
+  | "patientAge"
+  | "patientAgeMonths"
+  | "patientAgeDays"
+  | "patientDob"
+  | "patientGender"
+  | "patientWeight"
+  | "patientHeight"
+  | "patientBloodGroup"
+  | "reason"
+>;
+
+export type AppointmentFormInput = Omit<AppointmentInput, "doctorId"> & {
+  status: AppointmentStatus;
+};
+
+export interface AppointmentFilters {
+  search?: string;
+  chamberId?: number;
+  status?: AppointmentStatus;
+}
+
+export interface AppointmentStats {
+  today: number;
+  pending: number;
+  upcoming: number;
+  completed: number;
+}
+
+export interface DateAvailability {
+  date: string;
+  taken: number;
+  limit: number;
+  full: boolean;
+}

@@ -1,0 +1,193 @@
+"use client";
+
+import { useState, useTransition, type FormEvent } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { CircleAlert, LoaderCircle } from "lucide-react";
+import { saveAppointment } from "@/actions/appointments";
+import { Button, buttonStyles } from "@/components/ui/button";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { Field, Input, Select } from "@/components/ui/field";
+import {
+  PatientFields,
+  toPatientPayload,
+  type PatientValues,
+} from "@/components/patient/patient-fields";
+import { routes } from "@/config/site";
+import { toastAction } from "@/lib/toast";
+import { capitalize, formatCurrency, toISODate } from "@/lib/utils";
+import type { ActionFailure } from "@/types/api";
+import { APPOINTMENT_STATUSES } from "@/types/appointment";
+import type { AppointmentStatus } from "@/types/appointment";
+import type { Chamber } from "@/types/doctor";
+
+export interface AppointmentFormValues {
+  chamberId: number;
+  date: string;
+  patient: PatientValues;
+  status: AppointmentStatus;
+}
+
+interface AppointmentFormProps {
+  id: number | null;
+  chambers: Pick<Chamber, "id" | "name" | "area" | "fee">[];
+  currency: string;
+  initialValues: AppointmentFormValues;
+  serial?: number | null;
+}
+
+export function AppointmentForm({
+  id,
+  chambers,
+  currency,
+  initialValues,
+  serial = null,
+}: AppointmentFormProps) {
+  const router = useRouter();
+  const [values, setValues] = useState(initialValues);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
+  const [isSaving, startSaving] = useTransition();
+  const errors = failure?.fieldErrors ?? {};
+  const chamber =
+    chambers.find((item) => item.id === values.chamberId) ?? chambers[0];
+  function set<K extends keyof AppointmentFormValues>(
+    key: K,
+    value: AppointmentFormValues[K],
+  ) {
+    setValues((current) => ({ ...current, [key]: value }));
+  }
+
+  function setPatient(patch: Partial<PatientValues>) {
+    setValues((current) => ({
+      ...current,
+      patient: { ...current.patient, ...patch },
+    }));
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    startSaving(async () => {
+      const result = await toastAction(
+        saveAppointment(id, {
+          chamberId: values.chamberId,
+          date: values.date,
+          ...toPatientPayload(values.patient),
+          status: values.status,
+        }),
+        id === null ? "Adding appointment…" : "Saving appointment…",
+      );
+      if (result.ok) router.push(`${routes.dashboardAppointments}?view=all`);
+      else setFailure(result);
+    });
+  }
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      noValidate
+      className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
+    >
+      <Card>
+        <CardHeader title="Patient" />
+        <CardBody>
+          <PatientFields
+            idPrefix="apt"
+            values={values.patient}
+            errors={errors}
+            onChange={setPatient}
+            reasonRows={4}
+          />
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader title="Appointment" />
+        <CardBody className="space-y-5">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Chamber" htmlFor="apt-chamber">
+              <Select
+                id="apt-chamber"
+                value={values.chamberId}
+                onChange={(event) =>
+                  set("chamberId", Number(event.target.value))
+                }
+              >
+                {chambers.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name} — {item.area}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Date" htmlFor="apt-date" error={errors.date}>
+              <Input
+                id="apt-date"
+                type="date"
+                min={id === null ? toISODate(new Date()) : undefined}
+                value={values.date}
+                onChange={(event) => set("date", event.target.value)}
+              />
+            </Field>
+          </div>
+
+          <p className="rounded-md bg-slate-50 px-4 py-3 text-xs text-slate-600">
+            {serial
+              ? `Serial No. ${serial} is already issued for this appointment. Moving it to another date issues a new serial and the patient is notified by SMS.`
+              : "The serial number is issued when the appointment is confirmed, and the patient is notified by SMS."}
+          </p>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Status" htmlFor="apt-status">
+              <Select
+                id="apt-status"
+                value={values.status}
+                onChange={(event) =>
+                  set("status", event.target.value as AppointmentStatus)
+                }
+              >
+                {APPOINTMENT_STATUSES.filter(
+                  (status) =>
+                    id !== null ||
+                    status === "confirmed" ||
+                    status === "pending",
+                ).map((status) => (
+                  <option key={status} value={status}>
+                    {capitalize(status)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <div className="rounded-md bg-slate-50 px-4 py-2.5">
+              <p className="text-xs text-slate-500">Consultation fee</p>
+              <p className="text-base font-bold text-slate-900">
+                {chamber ? formatCurrency(chamber.fee, currency) : "—"}
+              </p>
+            </div>
+          </div>
+        </CardBody>
+      </Card>
+
+      <div className="flex flex-wrap items-center justify-end gap-3 xl:col-span-2">
+        {failure && Object.keys(errors).length === 0 ? (
+          <p
+            role="alert"
+            className="mr-auto flex items-center gap-2 text-sm text-rose-600"
+          >
+            <CircleAlert className="h-4 w-4" />
+            {failure.message}
+          </p>
+        ) : null}
+        <Link
+          href={routes.dashboardAppointments}
+          className={buttonStyles({ variant: "secondary" })}
+        >
+          Cancel
+        </Link>
+        <Button type="submit" disabled={isSaving || !values.date}>
+          {isSaving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null}
+          {id === null ? "Add appointment" : "Save changes"}
+        </Button>
+      </div>
+    </form>
+  );
+}

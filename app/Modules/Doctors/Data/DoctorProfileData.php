@@ -1,0 +1,109 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Doctors\Data;
+
+use App\Modules\Doctors\Models\Doctor;
+use Spatie\LaravelData\Data;
+
+final class DoctorProfileData extends Data
+{
+    public function __construct(
+        public string $title,
+        public string $first_name,
+        public string $last_name,
+        public string $specialty,
+        public string $degrees,
+        public ?string $headline,
+        public ?string $bio,
+        public ?string $email,
+        public ?string $phone,
+        public ?string $registration_number,
+        public int $years_of_experience,
+        public array $languages,
+        public array $services,
+        public array $education,
+        public array $experience,
+        public array $social,
+        public ?array $bn = null,
+        public ?string $profile_photo_url = null,
+        public ?string $slug = null,
+        public ?string $status = null,
+    ) {}
+
+    public static function rules(): array
+    {
+        return [
+            'title' => ['required', 'string', 'max:20'],
+            'first_name' => ['required', 'string', 'max:60'],
+            'last_name' => ['required', 'string', 'max:60'],
+            'specialty' => ['required', 'string', 'exists:specialties,slug'],
+            'degrees' => ['required', 'string', 'max:255'],
+            'headline' => ['nullable', 'string', 'max:255'],
+            'bio' => ['nullable', 'string', 'max:3000'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'phone' => ['nullable', 'regex:/^\+?[0-9\s\-]{10,18}$/'],
+            'registration_number' => ['nullable', 'string', 'max:40'],
+            'years_of_experience' => ['required', 'integer', 'between:0,70'],
+            'languages' => ['required', 'array', 'min:1', 'max:10'],
+            'languages.*' => ['string', 'max:40'],
+            'services' => ['present', 'array', 'max:30'],
+            'services.*' => ['string', 'max:100'],
+            'education' => ['present', 'array', 'max:15'],
+            'education.*.degree' => ['required', 'string', 'max:120'],
+            'education.*.institution' => ['required', 'string', 'max:150'],
+            'education.*.country' => ['required', 'string', 'max:60'],
+            'education.*.year' => ['required', 'integer', 'between:1950,2100'],
+            'experience' => ['present', 'array', 'max:15'],
+            'experience.*.role' => ['required', 'string', 'max:120'],
+            'experience.*.organization' => ['required', 'string', 'max:150'],
+            'experience.*.startYear' => ['required', 'integer', 'between:1950,2100'],
+            'experience.*.endYear' => ['nullable', 'integer', 'between:1950,2100'],
+            'social' => ['present', 'array'],
+            'social.facebook' => ['nullable', 'url', 'max:255'],
+            'social.youtube' => ['nullable', 'url', 'max:255'],
+            'social.website' => ['nullable', 'url', 'max:255'],
+            'social.linkedin' => ['nullable', 'url', 'max:255'],
+            'bn' => ['nullable', 'array'],
+            'bn.full_name' => ['nullable', 'string', 'max:255'],
+            'bn.headline' => ['nullable', 'string', 'max:255'],
+            'bn.bio' => ['nullable', 'string', 'max:3000'],
+            'bn.services' => ['nullable', 'array', 'max:30'],
+            'bn.services.*' => ['string', 'max:100'],
+        ];
+    }
+
+    public static function fromModel(Doctor $doctor): self
+    {
+        $bn = $doctor->translations->firstWhere('locale', 'bn');
+
+        return new self(
+            title: $doctor->title,
+            first_name: $doctor->first_name,
+            last_name: $doctor->last_name,
+            specialty: $doctor->specialty->slug,
+            degrees: $doctor->degrees,
+            headline: $doctor->headline,
+            bio: $doctor->bio,
+            email: $doctor->email,
+            phone: $doctor->phone,
+            registration_number: $doctor->registration_number,
+            years_of_experience: $doctor->years_of_experience,
+            languages: $doctor->languages,
+            services: $doctor->services,
+            education: $doctor->education,
+            experience: $doctor->experience,
+            social: [...['facebook' => '', 'youtube' => '', 'website' => '', 'linkedin' => ''], ...$doctor->social],
+            bn: $bn ? [
+                'full_name' => $bn->full_name,
+                'headline' => $bn->headline,
+                'bio' => $bn->bio,
+                'services' => $bn->services ?? [],
+            ] : null,
+            profile_photo_url: $doctor->profile_photo_url,
+            slug: $doctor->slug,
+            status: $doctor->status->value,
+        );
+    }
+}

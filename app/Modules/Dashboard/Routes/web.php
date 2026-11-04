@@ -1,0 +1,55 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Dashboard\Http\Controllers\AppointmentController;
+use App\Modules\Dashboard\Http\Controllers\AssistantController;
+use App\Modules\Dashboard\Http\Controllers\BlogController;
+use App\Modules\Dashboard\Http\Controllers\ChamberController;
+use App\Modules\Dashboard\Http\Controllers\OverviewController;
+use App\Modules\Dashboard\Http\Controllers\ProfileController;
+use App\Modules\Dashboard\Http\Controllers\ReviewController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware(['auth', 'role:doctor,assistant', 'inertia'])
+    ->prefix('dashboard')
+    ->name('dashboard.')
+    ->group(function (): void {
+        Route::get('/', OverviewController::class)->name('index');
+
+        Route::prefix('appointments')->name('appointments.')->group(function (): void {
+            Route::get('/', [AppointmentController::class, 'index'])->name('index');
+            Route::get('new', [AppointmentController::class, 'create'])->name('create');
+            Route::post('/', [AppointmentController::class, 'store'])->name('store');
+            Route::get('{id}/edit', [AppointmentController::class, 'edit'])->whereNumber('id')->name('edit');
+            Route::put('{id}', [AppointmentController::class, 'update'])->whereNumber('id')->name('update');
+            Route::patch('{id}/status', [AppointmentController::class, 'status'])->whereNumber('id')->name('status');
+        });
+
+        Route::middleware('role:doctor')->group(function (): void {
+            Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
+            Route::put('profile', [ProfileController::class, 'update'])->name('profile.update');
+            Route::post('profile/photo', [ProfileController::class, 'photo'])->name('profile.photo');
+
+            Route::get('chambers', [ChamberController::class, 'index'])->name('chambers.index');
+            Route::post('chambers', [ChamberController::class, 'store'])->name('chambers.store');
+            Route::put('chambers/{id}', [ChamberController::class, 'update'])->whereNumber('id')->name('chambers.update');
+            Route::delete('chambers/{id}', [ChamberController::class, 'destroy'])->whereNumber('id')->name('chambers.destroy');
+
+            Route::get('reviews', ReviewController::class)->name('reviews.index');
+
+            Route::prefix('blogs')->name('blogs.')->group(function (): void {
+                Route::get('/', [BlogController::class, 'index'])->name('index');
+                Route::get('new', [BlogController::class, 'create'])->name('create');
+                Route::post('/', [BlogController::class, 'store'])->name('store');
+                Route::get('{id}/edit', [BlogController::class, 'edit'])->whereNumber('id')->name('edit');
+                Route::put('{id}', [BlogController::class, 'update'])->whereNumber('id')->name('update');
+                Route::delete('{id}', [BlogController::class, 'destroy'])->whereNumber('id')->name('destroy');
+            });
+
+            Route::get('assistants', [AssistantController::class, 'index'])->name('assistants.index');
+            Route::post('assistants', [AssistantController::class, 'store'])->name('assistants.store');
+            Route::put('assistants/{id}', [AssistantController::class, 'update'])->whereNumber('id')->name('assistants.update');
+            Route::delete('assistants/{id}', [AssistantController::class, 'destroy'])->whereNumber('id')->name('assistants.destroy');
+        });
+    });

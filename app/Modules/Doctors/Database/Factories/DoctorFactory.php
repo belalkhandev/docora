@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Doctors\Database\Factories;
+
+use App\Modules\Catalog\Models\Specialty;
+use App\Modules\Doctors\Enums\DoctorStatus;
+use App\Modules\Doctors\Models\Doctor;
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Str;
+
+final class DoctorFactory extends Factory
+{
+    protected $model = Doctor::class;
+
+    public function definition(): array
+    {
+        $first = fake()->firstName();
+        $last = fake()->lastName();
+
+        return [
+            'slug' => Str::slug("dr {$first} {$last}").'-'.fake()->unique()->numerify('###'),
+            'specialty_id' => Specialty::query()->inRandomOrder()->value('id') ?? 1,
+            'title' => 'Dr.',
+            'first_name' => $first,
+            'last_name' => $last,
+            'degrees' => 'MBBS, FCPS',
+            'headline' => fake()->sentence(8),
+            'bio' => fake()->paragraph(),
+            'email' => fake()->unique()->safeEmail(),
+            'phone' => fake()->numerify('01#########'),
+            'registration_number' => 'A-'.fake()->unique()->numerify('#####'),
+            'years_of_experience' => fake()->numberBetween(2, 30),
+            'currency' => 'BDT',
+            'languages' => ['Bangla', 'English'],
+            'services' => ['Consultation'],
+            'education' => [],
+            'experience' => [],
+            'social' => ['facebook' => '', 'youtube' => '', 'website' => '', 'linkedin' => ''],
+            'rating' => 4.5,
+            'reviews_count' => 10,
+            'min_fee' => 800,
+            'status' => DoctorStatus::Published,
+            'published_at' => now(),
+            'search_text' => '',
+        ];
+    }
+
+    public function status(DoctorStatus $status): static
+    {
+        return $this->state(['status' => $status]);
+    }
+}

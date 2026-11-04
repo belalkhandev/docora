@@ -1,0 +1,280 @@
+import type { CSSProperties, ReactNode } from "react";
+import { followUpText, historyLines, stepText, vitalLines } from "@/lib/prescription/content";
+import type {
+  RxBullet,
+  RxContent,
+  RxLayout,
+  RxPatient,
+  RxPrintLayout,
+  RxSectionLayout,
+  RxSectionStyle,
+} from "@/types/prescription";
+import { PATIENT_FIELD_DEFS, patientFieldValue, type PadContext } from "./cells";
+import {
+  INK,
+  MUTED,
+  SheetFooter,
+  SheetHeader,
+  SheetSignature,
+  paperDims,
+  type SheetChamber,
+  type SheetDoctor,
+} from "./sheet";
+
+export const DEFAULT_SECTION_STYLE: RxSectionStyle = {
+  size: 10,
+  bold: true,
+  italic: false,
+  underline: false,
+  color: "#1E293B",
+  gap: 11,
+  bullet: "dot",
+};
+
+export function sectionStyle(section: RxSectionLayout): RxSectionStyle {
+  return { ...DEFAULT_SECTION_STYLE, ...section.style };
+}
+
+interface PadProps {
+  doctor: SheetDoctor;
+  chamber: SheetChamber | null;
+  layout: RxLayout;
+  print: RxPrintLayout;
+  patient: RxPatient | null;
+  date: string;
+  number?: string | null;
+  content: RxContent;
+  hideChrome?: boolean;
+  zoom?: number;
+}
+
+const muted = (text: string) => <span style={{ color: MUTED }}>{text}</span>;
+
+function List({ bullet, children }: { bullet: RxBullet; children: ReactNode }) {
+  const style: CSSProperties =
+    bullet === "none"
+      ? { listStyle: "none", paddingLeft: 0 }
+      : { listStyle: bullet === "number" ? "decimal" : "disc", paddingLeft: "1.3em" };
+
+  return (
+    <ul style={style} className="space-y-[0.25em] marker:text-slate-400">
+      {children}
+    </ul>
+  );
+}
+
+function PadSection({ section, content }: { section: RxSectionLayout; content: RxContent }) {
+  const style = sectionStyle(section);
+
+  if (section.key === "medicines") {
+    return (
+      <div style={{ marginBottom: `${style.gap}px` }}>
+        <p style={{ color: style.color, fontSize: "2em" }} className="font-serif font-bold leading-none">
+          ℞
+        </p>
+        <ol className="mt-[0.7em]">
+          {content.medicines.map((medicine, index) => (
+            <li key={index} className="flex items-start gap-[0.5em] py-[0.5em] first:pt-0">
+              <span style={{ color: MUTED }}>{index + 1}.</span>
+              <div className="flex-1">
+                <p className="font-semibold">
+                  {medicine.name || "Medicine"}{" "}
+                  {medicine.generic ? (
+                    <span className="font-normal" style={{ color: MUTED }}>
+                      ({medicine.generic})
+                    </span>
+                  ) : null}
+                </p>
+                {medicine.steps
+                  .filter((step) => stepText(step))
+                  .map((step, stepIndex) => (
+                    <p key={stepIndex} style={{ color: MUTED }}>
+                      {stepText(step)}
+                    </p>
+                  ))}
+                {medicine.note ? (
+                  <p style={{ color: MUTED }} className="italic">
+                    {medicine.note}
+                  </p>
+                ) : null}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
+    );
+  }
+
+  let body: ReactNode = null;
+  let empty = true;
+
+  if (section.key === "complaints") {
+    empty = content.complaints.length === 0;
+    body = content.complaints.map((item, index) => (
+      <li key={index}>
+        {item.text} {item.duration ? muted(item.duration) : null}
+        {item.note ? muted(` - ${item.note}`) : null}
+      </li>
+    ));
+  } else if (section.key === "history") {
+    const lines = historyLines(content.history);
+    empty = lines.length === 0;
+    body = lines.map((line, index) => (
+      <li key={index}>
+        <span style={{ color: line.key === "allergies" ? "#b91c1c" : MUTED }}>{line.prefix}:</span> {line.text}{" "}
+        {line.note ? muted(`(${line.note})`) : null}
+      </li>
+    ));
+  } else if (section.key === "examinations") {
+    const vitals = vitalLines(content.vitals);
+    empty = vitals.length + content.examinations.length === 0;
+    body = (
+      <>
+        {vitals.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+        {content.examinations.map((item, index) => (
+          <li key={index}>
+            {item.text}
+            {item.value ? muted(`: ${item.value}`) : null}
+          </li>
+        ))}
+      </>
+    );
+  } else if (section.key === "diagnoses") {
+    empty = content.diagnoses.length === 0;
+    body = content.diagnoses.map((item, index) => (
+      <li key={index}>
+        {item.text} {item.certainty !== "confirmed" ? muted(`(${item.certainty})`) : null}
+      </li>
+    ));
+  } else if (section.key === "investigations") {
+    empty = content.investigations.length === 0;
+    body = content.investigations.map((item, index) => (
+      <li key={index}>
+        {item.text} {item.instruction ? muted(`(${item.instruction})`) : null}
+      </li>
+    ));
+  } else if (section.key === "advices") {
+    empty = content.advices.length === 0;
+    body = content.advices.map((item, index) => <li key={index}>{item}</li>);
+  } else if (section.key === "followUp") {
+    const text = followUpText(content.followUp);
+    empty = !text && !content.followUp.note;
+    body = empty ? null : (
+      <li>
+        {text} {content.followUp.note ? muted(`${text ? "- " : ""}${content.followUp.note}`) : null}
+      </li>
+    );
+  }
+
+  return (
+    <div style={{ marginBottom: `${style.gap}px` }}>
+      <p
+        style={{
+          color: style.color,
+          fontSize: `${style.size}pt`,
+          fontWeight: style.bold ? 700 : 400,
+          fontStyle: style.italic ? "italic" : "normal",
+          textDecoration: style.underline ? "underline" : "none",
+        }}
+        className="mb-[0.5em] pb-[0.2em] uppercase"
+      >
+        {section.title}
+      </p>
+      {!empty ? <List bullet={style.bullet}>{body}</List> : null}
+    </div>
+  );
+}
+
+export function PrescriptionPad({
+  doctor,
+  chamber,
+  layout,
+  print,
+  patient,
+  date,
+  number = null,
+  content,
+  hideChrome = false,
+  zoom,
+}: PadProps) {
+  const paper = paperDims(print);
+  const visible = layout.sections.filter((section) => section.visible);
+  const single = !visible.some((section) => section.column === "left") || !visible.some((section) => section.column === "right");
+  const left = single ? visible : visible.filter((section) => section.column === "left");
+  const right = single ? [] : visible.filter((section) => section.column === "right");
+  const { margins } = print;
+  const context: PadContext = { doctor, chamber, number, dated: date };
+
+  return (
+    <div
+      className="rx-print rx-pad flex flex-col"
+      style={{
+        width: `${paper.width}mm`,
+        minHeight: `${paper.height}mm`,
+        padding: `${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm`,
+        fontSize: `${print.fontSize}pt`,
+        lineHeight: 1.45,
+        color: INK,
+        background: "#ffffff",
+        zoom,
+      }}
+    >
+      {hideChrome ? (
+        <div style={{ height: `${print.headerSpace}mm` }} />
+      ) : (
+        <SheetHeader doctor={doctor} chamber={chamber} print={print} context={context} />
+      )}
+
+      <div
+        style={{ borderTop: `1px solid ${MUTED}`, borderBottom: `1px solid ${MUTED}` }}
+        className="mt-[0.8em] flex flex-wrap items-center gap-x-[1.5em] gap-y-[0.2em] px-[0.5em] py-[0.5em]"
+      >
+        {patient
+          ? print.patientFields.map((field) => {
+              const definition = PATIENT_FIELD_DEFS.find((item) => item.key === field);
+              if (!definition) return null;
+
+              return (
+                <span key={field} className="whitespace-nowrap">
+                  <b>{print.patientLabels[field] || definition.label}:</b>{" "}
+                  {patientFieldValue(field, patient, date, number) || "—"}
+                </span>
+              );
+            })
+          : null}
+      </div>
+
+      <div className="flex flex-1 pt-[1em]">
+        <div
+          style={{
+            width: single ? "100%" : `${layout.leftWidth}%`,
+          }}
+          className={single ? "" : "pr-[1.2em]"}
+        >
+          {left.map((section) => (
+            <PadSection key={section.key} section={section} content={content} />
+          ))}
+        </div>
+        {!single && layout.divider ? (
+          <div style={{ background: MUTED }} className="mb-[1em] w-px shrink-0 self-stretch" />
+        ) : null}
+        {!single ? (
+          <div className="flex flex-1 flex-col pl-[1.4em]">
+            <div>
+              {right.map((section) => (
+                <PadSection key={section.key} section={section} content={content} />
+              ))}
+            </div>
+            <SheetSignature doctor={doctor} print={print} line={layout.signatureLine} />
+          </div>
+        ) : null}
+      </div>
+
+      {single ? <SheetSignature doctor={doctor} print={print} line={layout.signatureLine} /> : null}
+
+      {hideChrome ? null : <SheetFooter print={print} context={context} signatureLine={layout.signatureLine} />}
+    </div>
+  );
+}

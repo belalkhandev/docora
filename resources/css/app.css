@@ -1,0 +1,335 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource-variable/noto-sans-bengali';
+@import '@fontsource-variable/geist-mono';
+
+@font-face {
+    font-family: 'Li Ador Noirrit';
+    src: url('/fonts/li-ador-noirrit-vr.woff2') format('woff2');
+    font-weight: 100 900;
+    font-display: swap;
+}
+
+@theme {
+    --font-sans: 'Plus Jakarta Sans Variable', 'Noto Sans Bengali Variable', system-ui, sans-serif;
+    --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+    --font-display: 'Plus Jakarta Sans Variable', 'Li Ador Noirrit', 'Noto Sans Bengali Variable', sans-serif;
+}
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../views';
+@source '../../app/Modules/**/*.blade.php';
+
+
+
+@theme {
+  --container-site: 90rem;
+
+  --color-paper: #f7f9fc;
+
+  --color-brand-50: #eff7ff;
+  --color-brand-100: #dbeeff;
+  --color-brand-200: #bfe0ff;
+  --color-brand-300: #93cbff;
+  --color-brand-400: #5aaeff;
+  --color-brand-500: #2b95fb;
+  --color-brand-600: #0080f6;
+  --color-brand-700: #0066d1;
+  --color-brand-800: #0052a8;
+  --color-brand-900: #0a3a6e;
+  --color-brand-950: #07223f;
+
+  --color-accent-100: #f6ead6;
+  --color-accent-500: #c98a2e;
+  --color-accent-700: #8f5d17;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-slate-900);
+  font-family: var(--font-sans);
+}
+
+::selection {
+  background: var(--color-brand-200);
+}
+
+html:lang(bn) * {
+  letter-spacing: 0 !important;
+}
+
+.theme-dark {
+  color-scheme: dark;
+
+  --color-white: #131c2e;
+  --color-paper: #0b1220;
+  --color-slate-50: #0d1526;
+  --color-slate-100: #1b2538;
+  --color-slate-200: #283349;
+  --color-slate-300: #3a475f;
+  --color-slate-400: #6b7a92;
+  --color-slate-500: #94a3b8;
+  --color-slate-600: #b6c2d2;
+  --color-slate-700: #cfd8e3;
+  --color-slate-800: #e2e8f0;
+  --color-slate-900: #f4f7fb;
+
+  --color-brand-50: #0d2a4a;
+  --color-brand-100: #123a66;
+  --color-brand-200: #1b4f88;
+  --color-brand-700: #6db6ff;
+  --color-brand-800: #93cbff;
+
+  --color-emerald-50: #0d2f26;
+  --color-emerald-200: #1d5a48;
+  --color-emerald-700: #6ee7b7;
+  --color-amber-50: #33270c;
+  --color-amber-200: #6b5216;
+  --color-amber-700: #fcd34d;
+  --color-rose-50: #3a1420;
+  --color-rose-200: #7a2a3f;
+  --color-rose-400: #fb7185;
+  --color-rose-600: #fb7185;
+  --color-rose-700: #fda4af;
+  --color-accent-100: #33270c;
+  --color-accent-700: #f0b65c;
+}
+
+.theme-dark .text-white {
+  color: #fff;
+}
+
+.article-body {
+  color: var(--color-slate-700);
+  font-size: 1.125rem;
+  line-height: 2rem;
+}
+
+.article-body > * + * {
+  margin-top: 1.25rem;
+}
+
+.article-body > p:first-child {
+  color: var(--color-slate-800);
+  font-size: 1.25rem;
+  line-height: 2.25rem;
+}
+
+.article-body h2 {
+  margin-top: 3rem;
+  color: var(--color-slate-900);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 2rem;
+}
+
+.article-body h3 {
+  margin-top: 2rem;
+  color: var(--color-slate-900);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.article-body ul,
+.article-body ol {
+  padding-left: 1.5rem;
+}
+
+.article-body ul {
+  list-style: disc;
+}
+
+.article-body ol {
+  list-style: decimal;
+}
+
+.article-body li + li {
+  margin-top: 0.5rem;
+}
+
+.article-body li::marker {
+  color: var(--color-brand-600);
+}
+
+.article-body blockquote {
+  border-left: 3px solid var(--color-brand-600);
+  padding-left: 1.25rem;
+  color: var(--color-slate-800);
+  font-style: italic;
+}
+
+.article-body a {
+  color: var(--color-brand-700);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.article-body strong {
+  color: var(--color-slate-900);
+  font-weight: 600;
+}
+
+.rich-editor .ProseMirror {
+  min-height: 20rem;
+  padding: 1.25rem;
+  outline: none;
+  font-size: 1rem;
+  line-height: 1.75rem;
+}
+
+.rich-editor .ProseMirror > p:first-child {
+  font-size: 1rem;
+  line-height: 1.75rem;
+}
+
+.rich-editor .ProseMirror h2 {
+  margin-top: 1.75rem;
+}
+
+.rich-editor .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--color-slate-400);
+  pointer-events: none;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .rx-print,
+  .rx-print * {
+    visibility: visible;
+  }
+
+  .rx-print {
+    position: absolute;
+    left: 0;
+    top: 0;
+    margin: 0 !important;
+    box-shadow: none !important;
+    zoom: 1 !important;
+  }
+}
+
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+@media print {
+  .panel-bottom-bar {
+    display: none !important;
+  }
+}
+
+.panel-bottom-bar {
+  left: 0;
+}
+
+@media (min-width: 1024px) {
+  .panel-bottom-bar {
+    left: var(--panel-left, 16rem);
+  }
+}
+
+.thin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.thin-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.thin-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.thin-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 9999px;
+}
+
+.thin-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: #94a3b8;
+}
+
+@layer base {
+  button,
+  [role="button"],
+  a[href],
+  label[for],
+  select,
+  summary,
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="range"],
+  input[type="file"],
+  input[type="color"],
+  label:has(> input[type="checkbox"]),
+  label:has(> input[type="radio"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [role="button"][aria-disabled="true"],
+  a[aria-disabled="true"],
+  select:disabled,
+  input:disabled {
+    cursor: not-allowed;
+  }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.js [data-reveal],
+.js [data-stagger-item] {
+  opacity: 0;
+  transform: translateY(var(--reveal-y, 28px));
+  transition:
+    opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0s),
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0s);
+}
+
+.js [data-stagger-item] {
+  --reveal-y: 24px;
+  transition-duration: 0.6s;
+}
+
+.js [data-reveal].is-visible,
+.js [data-stagger-item].is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .js [data-reveal],
+  .js [data-stagger-item] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+
+[x-cloak] {
+  display: none !important;
+}

@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Admin\Http\Controllers\CatalogController;
+use App\Modules\Admin\Http\Controllers\DashboardController;
+use App\Modules\Admin\Http\Controllers\DoctorController;
+use App\Modules\Admin\Http\Controllers\HospitalController;
+use App\Modules\Admin\Http\Controllers\ModerationController;
+use App\Modules\Admin\Http\Controllers\UserController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function (): void {
+    Route::get('/', DashboardController::class)->name('index');
+
+    Route::middleware('inertia')->group(function (): void {
+        Route::get('doctors', [DoctorController::class, 'index'])->name('doctors.index');
+        Route::get('doctors/{id}/edit', [DoctorController::class, 'edit'])->whereNumber('id')->name('doctors.edit');
+    });
+    Route::put('doctors/{id}', [DoctorController::class, 'update'])->whereNumber('id')->name('doctors.update');
+    Route::patch('doctors/{id}/status', [DoctorController::class, 'status'])->whereNumber('id')->name('doctors.status');
+
+    Route::get('reviews', [ModerationController::class, 'reviews'])->name('reviews.index');
+    Route::patch('reviews/{id}', [ModerationController::class, 'review'])->whereNumber('id')->name('reviews.update');
+    Route::get('articles', [ModerationController::class, 'articles'])->name('articles.index');
+    Route::patch('articles/{id}', [ModerationController::class, 'article'])->whereNumber('id')->name('articles.update');
+
+    Route::get('specialties', [CatalogController::class, 'index'])->name('specialties.index');
+    Route::post('specialties', [CatalogController::class, 'store'])->name('specialties.store');
+    Route::put('specialties/{id}', [CatalogController::class, 'update'])->whereNumber('id')->name('specialties.update');
+    Route::delete('specialties/{id}', [CatalogController::class, 'destroy'])->whereNumber('id')->name('specialties.destroy');
+
+    Route::get('hospitals', [HospitalController::class, 'index'])->name('hospitals.index');
+    Route::get('hospitals/new', [HospitalController::class, 'create'])->name('hospitals.create');
+    Route::post('hospitals', [HospitalController::class, 'store'])->name('hospitals.store');
+    Route::get('hospitals/{id}/edit', [HospitalController::class, 'edit'])->whereNumber('id')->name('hospitals.edit');
+    Route::put('hospitals/{id}', [HospitalController::class, 'update'])->whereNumber('id')->name('hospitals.update');
+    Route::delete('hospitals/{id}', [HospitalController::class, 'destroy'])->whereNumber('id')->name('hospitals.destroy');
+
+    Route::get('users', [UserController::class, 'index'])->name('users.index');
+    Route::patch('users/{id}', [UserController::class, 'active'])->whereNumber('id')->name('users.update');
+    Route::get('sms', [UserController::class, 'sms'])->name('sms.index');
+});

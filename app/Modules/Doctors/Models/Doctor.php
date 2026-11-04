@@ -1,0 +1,103 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Doctors\Models;
+
+use App\Modules\Auth\Models\User;
+use App\Modules\Catalog\Models\Specialty;
+use App\Modules\Chambers\Models\Chamber;
+use App\Modules\Doctors\Database\Factories\DoctorFactory;
+use App\Modules\Doctors\Enums\DoctorStatus;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Doctor extends Model
+{
+    use HasFactory;
+
+    public const array LISTING_COLUMNS = [
+        'id', 'slug', 'specialty_id', 'title', 'first_name', 'last_name', 'degrees', 'headline',
+        'profile_photo_url', 'social', 'rating', 'reviews_count', 'years_of_experience', 'currency', 'min_fee', 'status',
+    ];
+
+    protected $guarded = [];
+
+    protected $casts = [
+        'languages' => 'array',
+        'services' => 'array',
+        'education' => 'array',
+        'experience' => 'array',
+        'social' => 'array',
+        'rating' => 'float',
+        'status' => DoctorStatus::class,
+        'published_at' => 'datetime',
+    ];
+
+    protected static function newFactory(): DoctorFactory
+    {
+        return DoctorFactory::new();
+    }
+
+    public function scopePublished(Builder $query): void
+    {
+        $query->where('doctors.status', DoctorStatus::Published->value);
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function specialty(): BelongsTo
+    {
+        return $this->belongsTo(Specialty::class);
+    }
+
+    public function chambers(): HasMany
+    {
+        return $this->hasMany(Chamber::class)->orderBy('position');
+    }
+
+    public function translations(): HasMany
+    {
+        return $this->hasMany(DoctorTranslation::class);
+    }
+
+    public function fullName(): string
+    {
+        return trim("{$this->title} {$this->first_name} {$this->last_name}");
+    }
+
+    public function localizedName(): string
+    {
+        return $this->translation()?->full_name ?: $this->fullName();
+    }
+
+    public function localizedHeadline(): ?string
+    {
+        return $this->translation()?->headline ?: $this->headline;
+    }
+
+    public function localizedBio(): ?string
+    {
+        return $this->translation()?->bio ?: $this->bio;
+    }
+
+    public function localizedServices(): array
+    {
+        return $this->translation()?->services ?: $this->services;
+    }
+
+    private function translation(): ?DoctorTranslation
+    {
+        if (app()->getLocale() === config('docora.default_locale') || ! $this->relationLoaded('translations')) {
+            return null;
+        }
+
+        return $this->translations->firstWhere('locale', app()->getLocale());
+    }
+}

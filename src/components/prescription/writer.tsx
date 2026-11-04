@@ -1,0 +1,1095 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  AlertOctagon,
+  AlertTriangle,
+  CheckCircle2,
+  CloudOff,
+  LayoutTemplate,
+  LoaderCircle,
+  RefreshCw,
+  Search,
+  Trash2,
+} from "lucide-react";
+import { toast } from "sonner";
+import {
+  amendRx,
+  checkRxSafety,
+  finalizeRx,
+  saveRxDraft,
+  saveRxTemplate,
+  startFromAppointment,
+  voidRx,
+} from "@/actions/prescriptions";
+import { CHAMBER_STORAGE_KEY } from "@/components/layout/account-menu";
+import { PageHeader } from "@/components/layout/page-header";
+import { routes } from "@/config/site";
+import { emptyContent, historyLines, mergeTemplate, stepText, followUpText, vitalLines } from "@/lib/prescription/content";
+import { formatAge } from "@/lib/patient";
+import { toastAction } from "@/lib/toast";
+import { useStoredState } from "@/lib/use-stored-state";
+import { cn, formatDay, formatTime } from "@/lib/utils";
+import type { Appointment } from "@/types/appointment";
+import type { Chamber } from "@/types/doctor";
+import type {
+  RxAlert,
+  RxContent,
+  RxDocument,
+  RxListKey,
+  RxMedicine,
+  RxSectionKey,
+  RxSettings,
+  RxTemplate,
+} from "@/types/prescription";
+import { RxDialog, dialogConfirm } from "./dialog";
+import {
+  AdvicePanel,
+  ComplaintsPanel,
+  DiagnosisPanel,
+  ExaminationPanel,
+  FollowUpPanel,
+  HistoryPanel,
+  InvestigationPanel,
+} from "./editor/list-panels";
+import { MedicinePanel } from "./editor/medicine-panel";
+import { FloatingPanel, useOutside } from "./editor/ui";
+import { InputDialog } from "./input-dialog";
+import { PrescriptionPad } from "./pad";
+import { PATIENT_SEARCH_ID, PatientPicker } from "./patient-picker";
+import { SerialPicker, type PatientSerial } from "./serial-picker";
+import {
+  BulletRow,
+  PatientBar,
+  RxGlyph,
+  ScreenColumns,
+  ScreenFooter,
+  ScreenHeader,
+  SectionBlock,
+  SectionTitle,
+  offsetFor,
+  type PlacedSection,
+} from "./screen";
+import type { SheetDoctor } from "./sheet";
+import { paperDims } from "./sheet";
+import { formatPadDate, type PadContext } from "./cells";
+
+interface WriterProps {
+  doctor: SheetDoctor;
+  chambers: Chamber[];
+  settings: RxSettings;
+  templates: RxTemplate[];
+  appointments: Appointment[];
+  document: RxDocument | null;
+}
+
+type SaveState = "idle" | "saving" | "saved" | "error" | "conflict";
+
+const primaryButton =
+  "inline-flex h-9 items-center justify-center gap-2 rounded-md bg-[#136AFB] px-4 text-sm font-medium text-white hover:bg-[#0f57d1] disabled:opacity-40 sm:px-6";
+const outlineButton =
+  "inline-flex h-9 items-center justify-center rounded-md border border-[#136AFB] bg-white px-4 text-sm font-medium text-[#136AFB] hover:bg-blue-50 disabled:opacity-40 sm:px-6";
+const barLink =
+  "text-sm text-slate-600 underline-offset-4 hover:text-[#136AFB] hover:underline disabled:pointer-events-none disabled:opacity-40";
+
+function BottomBar({ children }: { children: ReactNode }) {
+  const mounted = useSyncExternalStore(
+    () => () => undefined,
+    () => true,
+    () => false,
+  );
+  if (!mounted) return null;
+
+  return createPortal(
+    <div className="panel-bottom-bar fixed bottom-0 right-0 z-40 flex flex-col gap-2 border-t border-slate-200 bg-white px-4 py-2 shadow-[0_-1px_4px_rgba(0,0,0,0.08)] transition-[left] duration-200 ease-in-out sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6 print:hidden">
+      {children}
+    </div>,
+    document.body,
+  );
+}
+
+function templateMeta(template: RxTemplate) {
+  const { content } = template;
+  const counts: [string, number][] = [
+    ["complaints", content.complaints.length],
+    ["findings", content.examinations.length],
+    ["diagnoses", content.diagnoses.length],
+    ["investigations", content.investigations.length],
+    ["medicines", content.medicines.length],
+    ["advices", content.advices.length],
+  ];
+
+  return (
+    counts
+      .filter(([, count]) => count > 0)
+      .map(([name, count]) => `${count} ${name}`)
+      .join(" · ") || "Empty"
+  );
+}
+
+function TemplateSearch({
+  templates,
+  canApply,
+  onApply,
+}: {
+  templates: RxTemplate[];
+  canApply: boolean;
+  onApply: (template: RxTemplate, mode: "merge" | "replace") => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState<RxTemplate | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => {
+    setOpen(false);
+    setPicked(null);
+  }, []);
+  useOutside(box, close, open);
+
+  const term = query.trim().toLowerCase();
+  const list = templates.filter((template) => !term || template.name.toLowerCase().includes(term));
+
+  return (
+    <div ref={box} className="relative w-64 min-w-0 lg:w-[22rem]">
+      <Search className="pointer-events-none absolute left-3 top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-slate-500" />
+      <input
+        value={query}
+        onFocus={() => setOpen(true)}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          setOpen(true);
+        }}
+        placeholder="Search prescription templates"
+        aria-label="Search prescription templates"
+        className="h-9 w-full rounded-md border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-700 placeholder:text-slate-500 focus:border-[#136AFB] focus:outline-none"
+      />
+      {open ? (
+        <div className="absolute z-50 mt-1 max-h-80 w-full overflow-y-auto rounded-lg bg-white shadow-lg ring-1 ring-slate-200">
+          {list.map((template) => (
+            <div
+              key={template.id}
+              className={cn(
+                "flex items-center gap-3 border-b border-slate-100 px-4 py-2.5 last:border-0",
+                picked?.id === template.id ? "bg-slate-50" : "hover:bg-slate-50",
+              )}
+            >
+              <LayoutTemplate className="h-[18px] w-[18px] shrink-0 text-[#136AFB]" />
+              <button type="button" onClick={() => setPicked(template)} className="min-w-0 flex-1 text-left">
+                <span className="block truncate text-sm font-medium text-slate-900">{template.name}</span>
+                <span className="block truncate text-xs text-slate-500">{templateMeta(template)}</span>
+              </button>
+              {picked?.id === template.id ? (
+                <span className="flex gap-1.5">
+                  <button
+                    type="button"
+                    disabled={!canApply}
+                    onClick={() => {
+                      onApply(template, "merge");
+                      close();
+                    }}
+                    className="rounded-md bg-[#136AFB] px-3 py-1 text-xs font-semibold text-white disabled:opacity-40"
+                  >
+                    Merge
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canApply}
+                    onClick={() => {
+                      onApply(template, "replace");
+                      close();
+                    }}
+                    className="rounded-md border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+                  >
+                    Replace
+                  </button>
+                </span>
+              ) : null}
+            </div>
+          ))}
+          {list.length === 0 ? (
+            <p className="px-4 py-6 text-center text-sm text-slate-500">No template found</p>
+          ) : null}
+          {!canApply && list.length > 0 ? (
+            <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-400">
+              Pick a patient first to use a template
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function HeaderActions({
+  showNew,
+  serials,
+  onStartSerial,
+}: {
+  showNew: boolean;
+  serials: PatientSerial[];
+  onStartSerial: (id: number) => void;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <SerialPicker serials={serials} onPick={onStartSerial} />
+      {showNew ? (
+        <Link
+          href={routes.rxWrite}
+          className="inline-flex h-9 shrink-0 items-center gap-2 rounded-md bg-[#136AFB] px-4 text-sm font-semibold text-white hover:bg-[#0f57d1]"
+        >
+          New Prescription
+        </Link>
+      ) : (
+        <button
+          type="button"
+          disabled
+          className="inline-flex h-9 shrink-0 cursor-not-allowed items-center gap-2 rounded-md bg-[#136AFB] px-4 text-sm font-semibold text-white opacity-50"
+        >
+          New Prescription
+        </button>
+      )}
+      <Link
+        href={routes.rxLayout}
+        title="Edit layout"
+        aria-label="Edit prescription layout"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#136AFB] bg-white text-[#136AFB] hover:bg-blue-50"
+      >
+        <LayoutTemplate className="h-[18px] w-[18px]" strokeWidth={1.8} />
+      </Link>
+    </div>
+  );
+}
+
+function EmptySection({ section, onClick }: { section: PlacedSection; onClick: () => void }) {
+  if (section.key === "medicines") {
+    return (
+      <div className="mb-4 min-h-[8rem]">
+        <button
+          type="button"
+          onClick={onClick}
+          aria-label="Add medicine"
+          className="relative flex h-[46px] w-[60px] items-center rounded p-2 focus:bg-slate-200"
+        >
+          <RxGlyph />
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <SectionBlock>
+      <SectionTitle title={section.title} hint={section.printed ? undefined : "not printed"} onClick={onClick} />
+    </SectionBlock>
+  );
+}
+
+function MedicineReadRow({
+  medicine,
+  index,
+  onClick,
+  onDelete,
+}: {
+  medicine: RxMedicine;
+  index: number;
+  onClick?: () => void;
+  onDelete?: () => void;
+}) {
+  const lines = medicine.steps.map(stepText).filter(Boolean);
+
+  return (
+    <div className="flex w-full items-start justify-between py-2.5 pl-2 pr-3">
+      <div className={cn("w-[80%] flex-grow", onClick && "cursor-pointer")} onClick={onClick}>
+        <h6 className="inline text-base font-bold text-[#1E293B]">
+          {index + 1}. {medicine.name || "Medicine"}
+        </h6>
+        {medicine.generic ? <span className="ml-1.5 text-xs text-slate-500">{medicine.generic}</span> : null}
+        {lines.map((line, lineIndex) => (
+          <p key={lineIndex} className="text-sm font-light text-slate-800">
+            {line}
+          </p>
+        ))}
+        {lines.length === 0 ? <p className="text-sm text-amber-600">Dose not set</p> : null}
+        {medicine.note ? (
+          <p className="mt-1.5 rounded-md border border-dashed border-yellow-50 bg-gray-100 px-1.5 text-sm text-slate-800">
+            {medicine.note}
+          </p>
+        ) : null}
+      </div>
+      {onDelete ? (
+        <button type="button" onClick={onDelete} aria-label={`Remove medicine ${index + 1}`} className="p-1.5">
+          <Trash2 className="h-5 w-5 text-red-600" strokeWidth={1.6} />
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function SafetyCard({
+  alerts,
+  acknowledged,
+  onAcknowledge,
+}: {
+  alerts: RxAlert[];
+  acknowledged: boolean;
+  onAcknowledge: (value: boolean) => void;
+}) {
+  if (alerts.length === 0) return null;
+
+  return (
+    <div className="rounded-2xl bg-white p-4 ring-1 ring-gray-100" role="alert">
+      <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-800">Safety checks</h3>
+      <div className="space-y-2">
+        {alerts.map((alert) => (
+          <div
+            key={alert.id}
+            className={cn(
+              "flex flex-wrap items-center gap-2 rounded-sm p-2.5 text-sm ring-1",
+              acknowledged
+                ? "bg-gray-50 text-gray-600 ring-gray-100"
+                : "bg-red-50 text-red-800 ring-red-100",
+            )}
+          >
+            {acknowledged ? <CheckCircle2 className="h-[15px] w-[15px]" /> : <AlertOctagon className="h-[15px] w-[15px]" />}
+            <span className="min-w-0 flex-1">{alert.message}</span>
+          </div>
+        ))}
+      </div>
+      <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-700">
+        <input
+          type="checkbox"
+          checked={acknowledged}
+          onChange={(event) => onAcknowledge(event.target.checked)}
+          className="h-4 w-4 rounded accent-[#136AFB]"
+        />
+        I have reviewed these alerts
+      </label>
+    </div>
+  );
+}
+
+function AllergyBanner({ allergies, onOpen }: { allergies: RxContent["history"]["allergies"]; onOpen?: () => void }) {
+  if (allergies.length === 0) return null;
+
+  return (
+    <div className="rounded-2xl bg-red-50 p-3 ring-1 ring-red-100">
+      <div className="flex items-center gap-2 text-sm font-semibold text-red-800">
+        <AlertTriangle className="h-4 w-4" />
+        Allergy
+        {onOpen ? (
+          <button type="button" onClick={onOpen} className="ml-auto text-xs font-normal underline">
+            Review history
+          </button>
+        ) : null}
+      </div>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {allergies.map((allergy) => (
+          <span
+            key={allergy.text}
+            className="inline-flex items-center gap-1.5 rounded-sm bg-white px-2 py-1 text-xs text-red-800 ring-1 ring-red-100"
+          >
+            <span className="font-medium">{allergy.text}</span>
+            {allergy.note ? <span className="text-red-600">{allergy.note}</span> : null}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function PrescriptionWriter({
+  doctor,
+  chambers,
+  settings,
+  templates,
+  appointments,
+  document: initial,
+}: WriterProps) {
+  const router = useRouter();
+  const [storedChamber] = useStoredState<string>(CHAMBER_STORAGE_KEY, "");
+  const [doc, setDoc] = useState(initial);
+  const [content, setContent] = useState<RxContent>(initial?.content ?? emptyContent());
+  const [open, setOpen] = useState<RxSectionKey | null>(null);
+  const [saveState, setSaveState] = useState<SaveState>("idle");
+  const [alerts, setAlerts] = useState<RxAlert[]>([]);
+  const [acknowledged, setAcknowledged] = useState(false);
+  const [errors, setErrors] = useState<string[] | null>(null);
+  const [hideChrome, setHideChrome] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [dialog, setDialog] = useState<"template" | "amend" | "void" | null>(null);
+  const [dialogError, setDialogError] = useState<string>();
+  const [isPending, startTransition] = useTransition();
+  const dirty = useRef(false);
+  const revision = useRef(0);
+  const lock = useRef(initial?.lockVersion ?? 0);
+  const { layout, print, presets } = settings;
+  const paper = paperDims(print);
+  const editable = doc?.status === "draft";
+  const date = doc?.date ?? new Date().toISOString().slice(0, 10);
+  const defaultChamber =
+    chambers.find((item) => String(item.id) === storedChamber)?.id ?? chambers[0]?.id ?? null;
+  const chamberId = doc?.chamberId ?? defaultChamber;
+  const chamber = chambers.find((item) => item.id === chamberId) ?? null;
+  const padContext: PadContext = { doctor, chamber, number: doc?.number ?? null, dated: formatPadDate(date) };
+  const serials: PatientSerial[] = appointments
+    .filter(
+      (appointment) =>
+        appointment.status === "confirmed" &&
+        appointment.serial !== null &&
+        !(doc?.status === "finalized" && doc.appointmentId === appointment.id),
+    )
+    .sort((a, b) => (a.serial ?? 0) - (b.serial ?? 0))
+    .map((appointment) => ({
+      id: appointment.id,
+      serial: appointment.serial ?? 0,
+      name: appointment.patientName,
+      time: appointment.expectedTime ? formatTime(appointment.expectedTime) : "",
+      age: formatAge({
+        years: appointment.patientAge,
+        months: appointment.patientAgeMonths,
+        days: appointment.patientAgeDays,
+      }),
+      gender: appointment.patientGender,
+      phone: appointment.patientPhone,
+      reason: appointment.reason,
+      status: appointment.status,
+    }));
+  const env = { presets };
+  const { medicines } = content;
+  const allergies = content.history.allergies;
+
+  const change = useCallback((next: (current: RxContent) => RxContent) => {
+    dirty.current = true;
+    revision.current += 1;
+    setContent(next);
+  }, []);
+
+  const flush = useCallback(async () => {
+    if (!doc) return false;
+    const sent = revision.current;
+    setSaveState("saving");
+    const result = await saveRxDraft(doc.id, {
+      content,
+      chamberId,
+      date: doc.date,
+      lockVersion: lock.current,
+    });
+
+    if (result.ok && result.data) {
+      lock.current = result.data.lockVersion;
+      if (revision.current === sent) dirty.current = false;
+      setSaveState("saved");
+      return true;
+    }
+
+    setSaveState(/changed elsewhere/.test(result.message) ? "conflict" : "error");
+    return false;
+  }, [doc, content, chamberId]);
+
+  useEffect(() => {
+    if (!editable || !dirty.current) return;
+    const timer = window.setTimeout(() => void flush(), 900);
+    return () => window.clearTimeout(timer);
+  }, [editable, flush]);
+
+  useEffect(() => {
+    if (!editable) return;
+    const timer = window.setTimeout(async () => {
+      setAlerts(await checkRxSafety({ medicines, allergies }));
+      setAcknowledged(false);
+    }, 400);
+
+    return () => window.clearTimeout(timer);
+  }, [editable, medicines, allergies]);
+
+  function nudge() {
+    setNotice("Please select patient first");
+    document.getElementById(PATIENT_SEARCH_ID)?.focus();
+    window.setTimeout(() => setNotice(""), 1800);
+  }
+
+  function toggle(key: RxSectionKey) {
+    if (!doc) return nudge();
+    if (!editable) return;
+    setOpen((current) => (current === key ? null : key));
+  }
+
+  function removeItem(key: RxListKey | "medicines" | "followUp", index: number) {
+    change((current) => {
+      if (key === "followUp") return { ...current, followUp: emptyContent().followUp };
+      return { ...current, [key]: (current[key] as unknown[]).filter((_, i) => i !== index) };
+    });
+  }
+
+  function finalize(printAfter: boolean) {
+    if (!doc) return;
+    startTransition(async () => {
+      const result = await toastAction(
+        finalizeRx(
+          doc.id,
+          { content, chamberId, date: doc.date, lockVersion: lock.current },
+          acknowledged,
+        ),
+        "Saving prescription…",
+      );
+
+      if (result.ok && result.data) {
+        lock.current = result.data.lockVersion;
+        dirty.current = false;
+        setDoc(result.data);
+        setErrors(null);
+        setOpen(null);
+        if (printAfter) window.setTimeout(() => window.print(), 150);
+      } else if (!result.ok) {
+        if (result.fieldErrors.safety) {
+          toast.error(result.message);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        } else {
+          setErrors(Object.values(result.fieldErrors));
+        }
+      }
+    });
+  }
+
+  function saveTemplate(name: string) {
+    startTransition(async () => {
+      const { history, ...template } = content;
+      void history;
+      const result = await toastAction(
+        saveRxTemplate(name, {
+          ...template,
+          medicines: template.medicines.filter((medicine) => medicine.name.trim()),
+        }),
+        "Saving template…",
+      );
+      if (result.ok) {
+        setDialog(null);
+        setDialogError(undefined);
+        router.refresh();
+      } else {
+        setDialogError(Object.values(result.fieldErrors)[0] ?? result.message);
+      }
+    });
+  }
+
+  function amend(reason: string) {
+    if (!doc) return;
+    startTransition(async () => {
+      const result = await toastAction(amendRx(doc.id, reason), "Creating amendment…");
+      if (result.ok && result.data) router.push(`${routes.rxWrite}/${result.data}`);
+      else if (!result.ok) setDialogError(Object.values(result.fieldErrors)[0] ?? result.message);
+    });
+  }
+
+  function voidIt(reason: string) {
+    if (!doc) return;
+    startTransition(async () => {
+      const result = await toastAction(voidRx(doc.id, reason), "Voiding prescription…");
+      if (result.ok && result.data) {
+        setDoc(result.data);
+        setDialog(null);
+        setDialogError(undefined);
+      } else if (!result.ok) {
+        setDialogError(Object.values(result.fieldErrors)[0] ?? result.message);
+      }
+    });
+  }
+
+  function applyTemplate(template: RxTemplate, mode: "merge" | "replace") {
+    if (mode === "merge") {
+      change((current) => mergeTemplate(current, template.content));
+    } else {
+      change((current) => ({
+        ...emptyContent(),
+        ...structuredClone(template.content),
+        history: current.history,
+      }));
+    }
+    toast.success(`Template “${template.name}” applied`);
+  }
+
+  function startFromSerial(id: number) {
+    startTransition(async () => {
+      const result = await startFromAppointment(id);
+      if (result.ok && result.data) router.push(`${routes.rxWrite}/${result.data}`);
+      else toast.error(result.ok ? "Could not start the prescription." : result.message);
+    });
+  }
+
+  function renderPanel(section: PlacedSection, single: boolean) {
+    const offset = offsetFor(section, single);
+    const close = () => setOpen(null);
+    const panel = (body: ReactNode) => (
+      <FloatingPanel title={section.title} onClose={close} offset={offset}>
+        {body}
+      </FloatingPanel>
+    );
+
+    switch (section.key) {
+      case "complaints":
+        return panel(
+          <ComplaintsPanel
+            items={content.complaints}
+            env={env}
+            onChange={(complaints) => change((c) => ({ ...c, complaints }))}
+          />,
+        );
+      case "history":
+        return panel(
+          <HistoryPanel history={content.history} onChange={(history) => change((c) => ({ ...c, history }))} />,
+        );
+      case "examinations":
+        return panel(
+          <ExaminationPanel
+            items={content.examinations}
+            vitals={content.vitals}
+            env={env}
+            onChange={(examinations) => change((c) => ({ ...c, examinations }))}
+            onVitalsChange={(vitals) => change((c) => ({ ...c, vitals }))}
+          />,
+        );
+      case "diagnoses":
+        return panel(
+          <DiagnosisPanel
+            items={content.diagnoses}
+            env={env}
+            onChange={(diagnoses) => change((c) => ({ ...c, diagnoses }))}
+          />,
+        );
+      case "investigations":
+        return panel(
+          <InvestigationPanel
+            items={content.investigations}
+            env={env}
+            onChange={(investigations) => change((c) => ({ ...c, investigations }))}
+          />,
+        );
+      case "medicines":
+        return (
+          <MedicinePanel
+            items={content.medicines}
+            presets={presets}
+            onChange={(next) => change((c) => ({ ...c, medicines: next }))}
+            onClose={close}
+            offset={offset}
+          />
+        );
+      case "advices":
+        return panel(
+          <AdvicePanel
+            items={content.advices}
+            env={env}
+            onChange={(advices) => change((c) => ({ ...c, advices }))}
+          />,
+        );
+      case "followUp":
+        return panel(
+          <FollowUpPanel
+            value={content.followUp}
+            onChange={(followUp) => change((c) => ({ ...c, followUp }))}
+            onClose={close}
+          />,
+        );
+    }
+  }
+
+  function renderSection(section: PlacedSection, single: boolean): ReactNode {
+    const readOnly = !editable;
+    const isOpen = open === section.key;
+    const remove = (key: RxListKey | "medicines", index: number) =>
+      readOnly ? undefined : () => removeItem(key, index);
+    const title = (hasContent: boolean) => (
+      <SectionTitle
+        title={section.title}
+        hint={section.printed ? undefined : "not printed"}
+        active={isOpen}
+        empty={readOnly && !hasContent}
+        showIcon={!readOnly}
+        onClick={() => toggle(section.key)}
+      />
+    );
+    const click = () => toggle(section.key);
+    const muted = (text: string) => <span className="text-gray-600">{text}</span>;
+
+    switch (section.key) {
+      case "complaints":
+        return (
+          <SectionBlock>
+            {title(content.complaints.length > 0)}
+            {content.complaints.map((item, index) => (
+              <BulletRow key={index} onClick={click} onDelete={remove("complaints", index)}>
+                {item.text} {item.duration ? muted(item.duration) : null}{" "}
+                {item.note ? muted(`- ${item.note}`) : null}
+              </BulletRow>
+            ))}
+            {isOpen ? renderPanel(section, single) : null}
+          </SectionBlock>
+        );
+      case "history": {
+        const lines = historyLines(content.history);
+
+        return (
+          <SectionBlock>
+            {title(lines.length > 0)}
+            {lines.map((line, index) => (
+              <BulletRow key={index} onClick={click}>
+                <span className={line.key === "allergies" ? "text-red-600" : "text-gray-600"}>{line.prefix}:</span>{" "}
+                {line.text} {line.note ? muted(`(${line.note})`) : null}
+              </BulletRow>
+            ))}
+            {isOpen ? renderPanel(section, single) : null}
+          </SectionBlock>
+        );
+      }
+      case "examinations": {
+        const vitals = vitalLines(content.vitals);
+
+        return (
+          <SectionBlock>
+            {title(content.examinations.length > 0 || vitals.length > 0)}
+            {vitals.map((line) => (
+              <BulletRow key={line} onClick={click}>
+                {line}
+              </BulletRow>
+            ))}
+            {content.examinations.map((item, index) => (
+              <BulletRow key={index} onClick={click} onDelete={remove("examinations", index)}>
+                {item.text}
+                {item.value ? muted(`: ${item.value}`) : null}
+              </BulletRow>
+            ))}
+            {isOpen ? renderPanel(section, single) : null}
+          </SectionBlock>
+        );
+      }
+      case "diagnoses":
+        return (
+          <SectionBlock>
+            {title(content.diagnoses.length > 0)}
+            {content.diagnoses.map((item, index) => (
+              <BulletRow key={index} onClick={click} onDelete={remove("diagnoses", index)}>
+                {item.text} {item.certainty !== "confirmed" ? muted(`(${item.certainty})`) : null}
+              </BulletRow>
+            ))}
+            {isOpen ? renderPanel(section, single) : null}
+          </SectionBlock>
+        );
+      case "investigations":
+        return (
+          <SectionBlock>
+            {title(content.investigations.length > 0)}
+            {content.investigations.map((item, index) => (
+              <BulletRow key={index} onClick={click} onDelete={remove("investigations", index)}>
+                {item.text} {item.instruction ? muted(`(${item.instruction})`) : null}
+              </BulletRow>
+            ))}
+            {isOpen ? renderPanel(section, single) : null}
+          </SectionBlock>
+        );
+      case "medicines":
+        return (
+          <div className="relative mb-4 min-h-[8rem]">
+            {readOnly ? (
+              <span className="block px-2 font-serif text-3xl font-bold">℞</span>
+            ) : (
+              <button
+                type="button"
+                onClick={click}
+                aria-label="Edit medicines"
+                className={cn(
+                  "relative flex h-[46px] w-[60px] items-center rounded p-2 transition",
+                  isOpen ? "bg-slate-200" : "focus:bg-slate-200",
+                )}
+              >
+                <RxGlyph />
+              </button>
+            )}
+            <div className="w-full divide-y divide-dashed divide-[#CBD5E1]">
+              {content.medicines.map((medicine, index) => (
+                <MedicineReadRow
+                  key={index}
+                  index={index}
+                  medicine={medicine}
+                  onClick={readOnly ? undefined : click}
+                  onDelete={remove("medicines", index)}
+                />
+              ))}
+            </div>
+            {isOpen ? renderPanel(section, single) : null}
+          </div>
+        );
+      case "advices":
+        return (
+          <SectionBlock>
+            {title(content.advices.length > 0)}
+            {content.advices.map((item, index) => (
+              <BulletRow key={index} onClick={click} onDelete={remove("advices", index)}>
+                {item}
+              </BulletRow>
+            ))}
+            {isOpen ? renderPanel(section, single) : null}
+          </SectionBlock>
+        );
+      case "followUp": {
+        const text = followUpText(content.followUp);
+        const hasFollowUp = !!text || !!content.followUp.note;
+
+        return (
+          <SectionBlock>
+            {title(hasFollowUp)}
+            {hasFollowUp ? (
+              <BulletRow onClick={click} onDelete={readOnly ? undefined : () => removeItem("followUp", 0)}>
+                {text} {content.followUp.note ? muted(`${text ? "- " : ""}${content.followUp.note}`) : null}
+              </BulletRow>
+            ) : null}
+            {isOpen ? renderPanel(section, single) : null}
+          </SectionBlock>
+        );
+      }
+    }
+  }
+
+  const saveLabel: Record<SaveState, string> = {
+    idle: "",
+    saving: "Saving…",
+    saved: "Draft saved",
+    error: "Not saved",
+    conflict: "Changed elsewhere - reload",
+  };
+  const finalizedDate = doc?.finalizedAt
+    ? formatDay(doc.finalizedAt.slice(0, 10), { day: "numeric", month: "short", year: "numeric" })
+    : "";
+
+  return (
+    <div className="pb-32 sm:pb-16">
+      <style>{`@page { size: ${paper.width}mm ${paper.height}mm; margin: 0; }`}</style>
+
+      <PageHeader
+        title={doc?.number ? `Prescription ${doc.number}` : "Prescription"}
+        lead={<TemplateSearch templates={templates} canApply={editable} onApply={applyTemplate} />}
+        actions={
+          <HeaderActions showNew={!!doc} serials={serials} onStartSerial={startFromSerial} />
+        }
+      />
+
+      <div className="print:hidden">
+        <div className={cn("rounded-lg border border-slate-200 bg-white p-4 sm:p-8")}>
+          {hideChrome ? null : <ScreenHeader doctor={doctor} chamber={chamber} print={print} context={padContext} />}
+          {doc ? (
+            <PatientBar
+              patient={doc.patient}
+              fields={print.patientFields}
+              date={date}
+              number={doc.number}
+              onRemove={editable && doc.revision === 1 ? () => router.push(routes.rxWrite) : undefined}
+            />
+          ) : (
+            <PatientPicker chamberId={defaultChamber} />
+          )}
+          <ScreenColumns
+            layout={layout}
+            render={(section, single) =>
+              doc ? (
+                renderSection(section, single)
+              ) : (
+                <EmptySection section={section} onClick={nudge} />
+              )
+            }
+          />
+          {hideChrome ? null : <ScreenFooter print={print} context={padContext} signatureLine={layout.signatureLine} />}
+        </div>
+      </div>
+
+      <div className="hidden print:block">
+        <PrescriptionPad
+          doctor={doctor}
+          chamber={chamber}
+          layout={layout}
+          print={print}
+          patient={doc?.patient ?? null}
+          date={date}
+          number={doc?.number ?? null}
+          content={content}
+          hideChrome={hideChrome}
+        />
+      </div>
+
+      {notice ? (
+        <div className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-md bg-red-500 px-4 py-2.5 text-sm font-medium text-white shadow-lg print:hidden">
+          {notice}
+        </div>
+      ) : null}
+
+      <BottomBar>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          <button
+            type="button"
+            disabled={!editable}
+            onClick={() => {
+              setDialogError(undefined);
+              setDialog("template");
+            }}
+            className={barLink}
+          >
+            Save as Template
+          </button>
+          <button
+            type="button"
+            onClick={() => setHideChrome((current) => !current)}
+            aria-pressed={hideChrome}
+            className={cn(
+              "text-sm underline-offset-4 transition hover:underline",
+              hideChrome ? "text-[#136AFB]" : "text-slate-600 hover:text-[#136AFB]",
+            )}
+          >
+            {hideChrome ? "Show header & footer" : "Hide header & footer"}
+          </button>
+          {editable && saveState !== "idle" ? (
+            <span
+              role="status"
+              className={cn(
+                "inline-flex items-center gap-1 text-xs",
+                saveState === "saved" && "text-emerald-600",
+                saveState === "saving" && "text-slate-500",
+                saveState === "error" && "text-amber-600",
+                saveState === "conflict" && "text-red-600",
+              )}
+            >
+              {saveState === "saving" ? <LoaderCircle className="h-3 w-3 animate-spin" /> : null}
+              {saveState === "saved" ? <CheckCircle2 className="h-3 w-3" /> : null}
+              {saveState === "error" ? <CloudOff className="h-3 w-3" /> : null}
+              {saveState === "conflict" ? <RefreshCw className="h-3 w-3" /> : null}
+              {saveState === "conflict" ? (
+                <button type="button" onClick={() => window.location.reload()} className="hover:underline">
+                  {saveLabel.conflict}
+                </button>
+              ) : (
+                saveLabel[saveState]
+              )}
+            </span>
+          ) : null}
+          {doc?.status === "finalized" ? (
+            <span className="inline-flex items-center gap-1.5 text-sm text-emerald-700">
+              <CheckCircle2 className="h-3.5 w-3.5" /> Saved {finalizedDate}
+              {doc.number ? ` · ${doc.number}` : ""}
+            </span>
+          ) : null}
+          {doc?.status === "voided" ? <span className="text-sm text-slate-500">Voided</span> : null}
+        </div>
+
+        <div className="flex items-center justify-end gap-3">
+          {!doc || editable ? (
+            <>
+              <button type="button" disabled={!doc} onClick={() => window.print()} className={barLink}>
+                Preview
+              </button>
+              <button
+                type="button"
+                disabled={!doc || isPending || saveState === "conflict"}
+                onClick={() => finalize(false)}
+                className={outlineButton}
+              >
+                Save
+              </button>
+              <button
+                type="button"
+                disabled={!doc || isPending || saveState === "conflict"}
+                onClick={() => finalize(true)}
+                className={primaryButton}
+              >
+                {isPending ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null}
+                Save &amp; Print
+              </button>
+            </>
+          ) : doc.status === "finalized" ? (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setDialogError(undefined);
+                  setDialog("void");
+                }}
+                className="text-sm text-red-600 underline-offset-4 hover:underline"
+              >
+                Void
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDialogError(undefined);
+                  setDialog("amend");
+                }}
+                className={outlineButton}
+              >
+                Amend
+              </button>
+              <button type="button" onClick={() => window.print()} className={primaryButton}>
+                Print
+              </button>
+            </>
+          ) : null}
+        </div>
+      </BottomBar>
+
+      <RxDialog
+        open={errors !== null}
+        onClose={() => setErrors(null)}
+        title="Cannot save yet"
+        description="Fix these items and try again."
+      >
+        <ul className="list-disc space-y-1 pl-5 text-sm text-gray-700">
+          {(errors ?? []).map((error) => (
+            <li key={error}>{error}</li>
+          ))}
+        </ul>
+        <div className="mt-4 flex justify-end">
+          <button type="button" onClick={() => setErrors(null)} className={dialogConfirm}>
+            OK
+          </button>
+        </div>
+      </RxDialog>
+
+      <InputDialog
+        open={dialog === "template"}
+        busy={isPending}
+        title="Save as template"
+        description="Give this template a name you will recognise later."
+        label="Template name"
+        placeholder="e.g. Fever - adult"
+        confirmLabel="Save template"
+        error={dialogError}
+        onClose={() => setDialog(null)}
+        onSubmit={saveTemplate}
+      />
+      <InputDialog
+        open={dialog === "amend"}
+        busy={isPending}
+        multiline
+        title="Amend prescription"
+        description="A new draft revision is created. The current one stays valid until the amendment is saved."
+        label="Reason"
+        placeholder="Reason"
+        confirmLabel="Create amendment"
+        error={dialogError}
+        onClose={() => setDialog(null)}
+        onSubmit={amend}
+      />
+      <InputDialog
+        open={dialog === "void"}
+        busy={isPending}
+        multiline
+        title="Void prescription"
+        description="The prescription is marked void and stays on record as cancelled."
+        label="Reason"
+        placeholder="Reason"
+        confirmLabel="Void"
+        danger
+        error={dialogError}
+        onClose={() => setDialog(null)}
+        onSubmit={voidIt}
+      />
+    </div>
+  );
+}

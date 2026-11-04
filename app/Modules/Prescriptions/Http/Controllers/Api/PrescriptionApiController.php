@@ -1,0 +1,146 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Prescriptions\Http\Controllers\Api;
+
+use App\Modules\Doctors\Support\DoctorScope;
+use App\Modules\Prescriptions\Data\DraftInputData;
+use App\Modules\Prescriptions\Data\PatientData;
+use App\Modules\Prescriptions\Data\PatientInputData;
+use App\Modules\Prescriptions\Data\RxFilterData;
+use App\Modules\Prescriptions\Data\StartInputData;
+use App\Modules\Prescriptions\Data\TemplateInputData;
+use App\Modules\Prescriptions\Services\DrugService;
+use App\Modules\Prescriptions\Services\PatientService;
+use App\Modules\Prescriptions\Services\PrescriptionService;
+use App\Modules\Prescriptions\Services\RxSettingsService;
+use App\Modules\Prescriptions\Support\RxRules;
+use App\Support\Http\Controllers\ApiController;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+final class PrescriptionApiController extends ApiController
+{
+    public function __construct(
+        private readonly PrescriptionService $prescriptions,
+        private readonly PatientService $patients,
+        private readonly DrugService $drugs,
+        private readonly RxSettingsService $settings,
+    ) {}
+
+    public function drugs(Request $request): JsonResponse
+    {
+        return $this->ok($this->drugs->search($request->query('q')));
+    }
+
+    public function terms(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['type' => ['required', 'in:complaint,diagnosis,investigation,advice,instruction,dose'], 'q' => ['nullable', 'string', 'max:80']]);
+
+        return $this->ok($this->drugs->terms($validated['type'], $validated['q'] ?? null));
+    }
+
+    public function generic(Request $request): JsonResponse
+    {
+        return $this->ok($this->drugs->generic((string) $request->query('name')));
+    }
+
+    public function safety(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'medicines' => ['present', 'array', 'max:40'],
+            'medicines.*.name' => ['nullable', 'string', 'max:150'],
+            'medicines.*.generic' => ['nullable', 'string', 'max:150'],
+            'allergies' => ['present', 'array', 'max:30'],
+            'allergies.*.text' => ['nullable', 'string', 'max:200'],
+        ]);
+
+        return $this->ok($this->drugs->allergyAlerts($validated['medicines'], $validated['allergies']));
+    }
+
+    public function patients(Request $request, DoctorScope $scope): JsonResponse
+    {
+        return $this->ok($this->patients->search($scope, $request->query('q')));
+    }
+
+    public function storePatient(PatientInputData $data, DoctorScope $scope): JsonResponse
+    {
+        return $this->created(PatientData::fromModel($this->patients->create($scope, $data)));
+    }
+
+    public function templates(DoctorScope $scope): JsonResponse
+    {
+        return $this->ok($this->prescriptions->templates($scope));
+    }
+
+    public function storeTemplate(TemplateInputData $data, DoctorScope $scope): JsonResponse
+    {
+        return $this->created($this->prescriptions->createTemplate($scope, $data->name, $data->content));
+    }
+
+    public function settings(DoctorScope $scope): JsonResponse
+    {
+        return $this->ok($this->settings->get($scope));
+    }
+
+    public function saveSettings(Request $request, DoctorScope $scope, string $part): JsonResponse
+    {
+        $rules = match ($part) {
+            'layout' => RxRules::layout(),
+            'print' => RxRules::print(),
+            default => RxRules::presets(),
+        };
+
+        return $this->ok($this->settings->save($scope, $part, $request->validate($rules)));
+    }
+
+    public function index(RxFilterData $filters, DoctorScope $scope): JsonResponse
+    {
+        return $this->paginated($this->prescriptions->list($scope, $filters));
+    }
+
+    public function overview(DoctorScope $scope): JsonResponse
+    {
+        return $this->ok($this->prescriptions->overview($scope));
+    }
+
+    public function written(DoctorScope $scope): JsonResponse
+    {
+        return $this->ok($this->prescriptions->writtenAppointmentIds($scope));
+    }
+
+    public function start(StartInputData $data, DoctorScope $scope): JsonResponse
+    {
+        return $this->created($this->prescriptions->start($scope, $data));
+    }
+
+    public function show(int $id, DoctorScope $scope): JsonResponse
+    {
+        return $this->ok($this->prescriptions->find($scope, $id));
+    }
+
+    public function update(int $id, DraftInputData $data, DoctorScope $scope): JsonResponse
+    {
+        return $this->ok($this->prescriptions->saveDraft($scope, $id, $data));
+    }
+
+    public function finalize(int $id, DoctorScope $scope): JsonResponse
+    {
+        return $this->ok($this->prescriptions->finalize($scope, $id));
+    }
+
+    public function amend(int $id, Request $request, DoctorScope $scope): JsonResponse
+    {
+        $reason = $request->validate(['reason' => ['required', 'string', 'max:255']])['reason'];
+
+        return $this->created($this->prescriptions->amend($scope, $id, $reason));
+    }
+
+    public function void(int $id, Request $request, DoctorScope $scope): JsonResponse
+    {
+        $reason = $request->validate(['reason' => ['required', 'string', 'max:255']])['reason'];
+
+        return $this->ok($this->prescriptions->void($scope, $id, $reason));
+    }
+}

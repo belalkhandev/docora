@@ -1,0 +1,84 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Doctors\Services;
+
+use App\Modules\Catalog\Actions\RefreshCatalogCountsAction;
+use App\Modules\Catalog\Models\Specialty;
+use App\Modules\Doctors\Actions\SyncDoctorIndexAction;
+use App\Modules\Doctors\Data\AdminDoctorData;
+use App\Modules\Doctors\Enums\DoctorStatus;
+use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Seo\Services\SitemapCache;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
+
+final readonly class DoctorAdminService
+{
+    public function __construct(
+        private SyncDoctorIndexAction $index,
+        private RefreshCatalogCountsAction $counts,
+        private SitemapCache $sitemap,
+    ) {}
+
+    public function paginate(?string $search, ?string $status, int $page, int $perPage = 20, ?string $specialty = null): LengthAwarePaginator
+    {
+        return Doctor::query()
+            ->with(['specialty:id,name', 'chambers:id,doctor_id,area_id', 'chambers.area:id,name,city_id', 'chambers.area.city:id,name'])
+            ->when($status, fn (Builder $query, string $value) => $query->where('status', $value))
+            ->when($specialty, fn (Builder $query, string $value) => $query->whereHas('specialty', fn (Builder $inner) => $inner->where('name', $value)))
+            ->when($search, fn (Builder $query, string $term) => $query->where(fn (Builder $inner) => $inner
+                ->where('first_name', 'like', "{$term}%")
+                ->orWhere('last_name', 'like', "{$term}%")
+                ->orWhere('email', 'like', "{$term}%")
+                ->orWhere('registration_number', 'like', "{$term}%")
+                ->orWhere('phone', 'like', "{$term}%")
+                ->orWhereHas('specialty', fn (Builder $specialtyQuery) => $specialtyQuery->where('name', 'like', "{$term}%"))))
+            ->orderByRaw("status = 'pending' DESC")
+            ->orderByDesc('id')
+            ->paginate($perPage, ['id', 'slug', 'specialty_id', 'title', 'first_name', 'last_name', 'email', 'phone', 'registration_number', 'status', 'rating', 'reviews_count', 'profile_photo_url', 'created_at'], 'page', $page);
+    }
+
+    public function stats(): array
+    {
+        $counts = Doctor::query()->groupBy('status')->selectRaw('status, COUNT(*) AS total')->pluck('total', 'status');
+
+        return collect(DoctorStatus::cases())
+            ->mapWithKeys(fn (DoctorStatus $status): array => [$status->value => (int) ($counts[$status->value] ?? 0)])
+            ->all();
+    }
+
+    public function update(Doctor $doctor, AdminDoctorData $data): Doctor
+    {
+        $doctor->update([
+            'specialty_id' => Specialty::query()->where('slug', $data->specialty)->value('id'),
+            'title' => $data->title,
+            'first_name' => $data->first_name,
+            'last_name' => $data->last_name,
+            'degrees' => $data->degrees,
+            'headline' => $data->headline,
+            'bio' => $data->bio,
+            'email' => $data->email,
+            'phone' => $data->phone,
+            'registration_number' => $data->registration_number,
+            'years_of_experience' => $data->years_of_experience,
+        ]);
+
+        return $this->setStatus($doctor, DoctorStatus::from($data->status));
+    }
+
+    public function setStatus(Doctor $doctor, DoctorStatus $status): Doctor
+    {
+        $doctor->update([
+            'status' => $status,
+            'published_at' => $status === DoctorStatus::Published ? ($doctor->published_at ?? now()) : $doctor->published_at,
+        ]);
+
+        $this->index->handle($doctor);
+        $this->counts->handle();
+        $this->sitemap->flush();
+
+        return $doctor;
+    }
+}

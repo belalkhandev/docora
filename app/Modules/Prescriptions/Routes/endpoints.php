@@ -1,0 +1,29 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Prescriptions\Http\Controllers\Api\PrescriptionApiController as Rx;
+use Illuminate\Support\Facades\Route;
+
+return function (): void {
+    Route::get('drugs', [Rx::class, 'drugs'])->name('drugs');
+    Route::get('terms', [Rx::class, 'terms'])->name('terms');
+    Route::get('generic', [Rx::class, 'generic'])->name('generic');
+    Route::post('safety-check', [Rx::class, 'safety'])->name('safety');
+    Route::get('patients', [Rx::class, 'patients'])->name('patients.index');
+    Route::post('patients', [Rx::class, 'storePatient'])->name('patients.store');
+    Route::get('templates', [Rx::class, 'templates'])->name('templates.index');
+    Route::post('templates', [Rx::class, 'storeTemplate'])->name('templates.store');
+    Route::get('settings', [Rx::class, 'settings'])->name('settings.show');
+    Route::put('settings/{part}', [Rx::class, 'saveSettings'])->whereIn('part', ['layout', 'print', 'presets'])->name('settings.save');
+
+    Route::get('prescriptions', [Rx::class, 'index'])->name('index');
+    Route::get('prescriptions/overview', [Rx::class, 'overview'])->name('overview');
+    Route::get('prescriptions/written', [Rx::class, 'written'])->name('written');
+    Route::post('prescriptions', [Rx::class, 'start'])->name('start');
+    Route::get('prescriptions/{id}', [Rx::class, 'show'])->whereNumber('id')->name('show');
+    Route::put('prescriptions/{id}', [Rx::class, 'update'])->whereNumber('id')->name('update');
+    Route::post('prescriptions/{id}/finalize', [Rx::class, 'finalize'])->whereNumber('id')->name('finalize');
+    Route::post('prescriptions/{id}/amend', [Rx::class, 'amend'])->whereNumber('id')->name('amend');
+    Route::post('prescriptions/{id}/void', [Rx::class, 'void'])->whereNumber('id')->name('void');
+};

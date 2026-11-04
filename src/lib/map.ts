@@ -1,0 +1,145 @@
+import { camel, snake, snakeTop } from "@/lib/api/client";
+import type { Appointment } from "@/types/appointment";
+import type { Assistant } from "@/types/assistant";
+import type { BlogPost, BlogPostSummary } from "@/types/blog";
+import type { Chamber, ChamberInput, Doctor, DoctorUpdateInput, Weekday } from "@/types/doctor";
+import type { Review } from "@/types/review";
+import type { SmsMessage } from "@/types/sms";
+
+interface ApiChamber {
+  id: number;
+  name: string;
+  address: string;
+  phone: string | null;
+  fee: number;
+  slot_minutes: number;
+  daily_limit: number;
+  advance_days: number;
+  auto_confirm: boolean;
+  area: { name: string; city: string } | null;
+  hospital_slug: string | null;
+  schedule: { day: Weekday; is_open: boolean; opens_at: string; closes_at: string }[];
+}
+
+export function mapChamber(raw: ApiChamber): Chamber {
+  return {
+    id: raw.id,
+    name: raw.name,
+    hospitalSlug: raw.hospital_slug,
+    booking: { dailyLimit: raw.daily_limit, advanceDays: raw.advance_days, autoConfirm: raw.auto_confirm },
+    address: raw.address,
+    area: raw.area?.name ?? "",
+    city: raw.area?.city ?? "",
+    phone: raw.phone ?? "",
+    fee: raw.fee,
+    slotMinutes: raw.slot_minutes,
+    schedule: raw.schedule.map((day) => ({ day: day.day, isOpen: day.is_open, opensAt: day.opens_at, closesAt: day.closes_at })),
+  };
+}
+
+export function chamberPayload(input: ChamberInput) {
+  return {
+    name: input.name,
+    area: input.area,
+    city: input.city,
+    address: input.address,
+    fee: input.fee,
+    slot_minutes: input.slotMinutes,
+    daily_limit: input.booking.dailyLimit,
+    advance_days: input.booking.advanceDays,
+    auto_confirm: input.booking.autoConfirm,
+    hospital: input.hospitalSlug,
+    phone: input.phone,
+    schedule: input.schedule.map((day) => ({ day: day.day, is_open: day.isOpen, opens_at: day.opensAt, closes_at: day.closesAt })),
+  };
+}
+
+interface ApiProfile {
+  title: string;
+  first_name: string;
+  last_name: string;
+  specialty: string;
+  degrees: string;
+  headline: string | null;
+  bio: string | null;
+  email: string | null;
+  phone: string | null;
+  registration_number: string | null;
+  years_of_experience: number;
+  languages: string[];
+  services: string[];
+  education: Doctor["education"];
+  experience: Doctor["experience"];
+  social: Doctor["social"];
+  bn: { full_name: string; headline: string; bio: string; services: string[] } | null;
+  profile_photo_url: string | null;
+  slug: string;
+  status: Doctor["status"];
+}
+
+export interface SpecialtyRef {
+  slug: string;
+  name: string;
+}
+
+export function mapDoctor(raw: ApiProfile, specialties: SpecialtyRef[], chambers: ApiChamber[], extra: { id?: number; rating?: number; reviewCount?: number } = {}): Doctor {
+  return {
+    id: extra.id ?? 0,
+    slug: raw.slug,
+    title: raw.title,
+    firstName: raw.first_name,
+    lastName: raw.last_name,
+    specialty: specialties.find((item) => item.slug === raw.specialty)?.name ?? raw.specialty,
+    degrees: raw.degrees,
+    headline: raw.headline ?? "",
+    bio: raw.bio ?? "",
+    email: raw.email ?? "",
+    phone: raw.phone ?? "",
+    profilePhotoUrl: raw.profile_photo_url,
+    registrationNumber: raw.registration_number ?? "",
+    yearsOfExperience: raw.years_of_experience,
+    currency: "BDT",
+    languages: raw.languages,
+    services: raw.services,
+    education: raw.education,
+    experience: raw.experience,
+    chambers: chambers.map(mapChamber),
+    bn: raw.bn ? { fullName: raw.bn.full_name, headline: raw.bn.headline, bio: raw.bn.bio, services: raw.bn.services ?? [] } : null,
+    social: raw.social,
+    rating: extra.rating ?? 0,
+    reviewCount: extra.reviewCount ?? 0,
+    status: raw.status,
+    createdAt: "",
+    updatedAt: "",
+  };
+}
+
+export function profilePayload(input: DoctorUpdateInput, specialties: SpecialtyRef[]) {
+  const { bn, specialty, ...rest } = input;
+
+  return {
+    ...snakeTop(rest),
+    specialty: specialties.find((item) => item.name === specialty)?.slug ?? specialty,
+    bn: bn ? { full_name: bn.fullName, headline: bn.headline, bio: bn.bio, services: bn.services } : null,
+  };
+}
+
+export const mapAppointment = (raw: unknown) => {
+  const value = camel<Appointment & { patientWeight: string | number | null; patientHeight: string | number | null; patientBloodGroup: string | null }>(raw);
+
+  return {
+    ...value,
+    patientWeight: value.patientWeight === null ? "" : String(value.patientWeight),
+    patientHeight: value.patientHeight === null ? "" : String(value.patientHeight),
+    patientBloodGroup: value.patientBloodGroup ?? "",
+    reason: value.reason ?? "",
+    doctorId: value.doctorId,
+  } as Appointment;
+};
+
+export const mapAssistant = (raw: unknown) => camel<Assistant>(raw);
+export const mapReview = (raw: unknown) => camel<Review>(raw);
+export const mapSms = (raw: unknown) => camel<SmsMessage>(raw);
+export const mapBlog = (raw: unknown) => camel<BlogPost & BlogPostSummary>(raw);
+
+export { snake };

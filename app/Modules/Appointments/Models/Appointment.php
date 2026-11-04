@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Appointments\Models;
+
+use App\Modules\Appointments\Database\Factories\AppointmentFactory;
+use App\Modules\Appointments\Enums\AppointmentStatus;
+use App\Modules\Chambers\Models\Chamber;
+use App\Modules\Doctors\Models\Doctor;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class Appointment extends Model
+{
+    use HasFactory;
+
+    protected $guarded = [];
+
+    protected $casts = [
+        'date' => 'date:Y-m-d',
+        'patient_dob' => 'date:Y-m-d',
+        'patient_weight' => 'float',
+        'patient_height' => 'float',
+        'status' => AppointmentStatus::class,
+    ];
+
+    protected static function newFactory(): AppointmentFactory
+    {
+        return AppointmentFactory::new();
+    }
+
+    public function doctor(): BelongsTo
+    {
+        return $this->belongsTo(Doctor::class);
+    }
+
+    public function chamber(): BelongsTo
+    {
+        return $this->belongsTo(Chamber::class);
+    }
+}

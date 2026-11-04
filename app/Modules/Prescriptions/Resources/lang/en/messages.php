@@ -1,0 +1,12 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'locked' => 'This prescription is locked and can no longer be edited.',
+    'stale' => 'This prescription was changed elsewhere. Reload to continue.',
+    'empty' => 'Add at least one diagnosis or medicine before saving.',
+    'only_saved_amend' => 'Only a saved prescription can be amended.',
+    'only_saved_void' => 'Only a saved prescription can be voided.',
+    'allergy_alert' => 'Patient is allergic to :allergy. :drug may cause a reaction.',
+];

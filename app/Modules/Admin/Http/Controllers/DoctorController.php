@@ -1,0 +1,109 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Admin\Http\Controllers;
+
+use App\Modules\Catalog\Services\CatalogService;
+use App\Modules\Chambers\Models\Chamber;
+use App\Modules\Chambers\Services\ChamberService;
+use App\Modules\Doctors\Data\DoctorProfileData;
+use App\Modules\Doctors\Enums\DoctorStatus;
+use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Services\DoctorAdminService;
+use App\Modules\Doctors\Services\DoctorProfileService;
+use App\Support\Http\Paginate;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Controller;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+final class DoctorController extends Controller
+{
+    public function __construct(
+        private readonly DoctorAdminService $doctors,
+        private readonly DoctorProfileService $profiles,
+    ) {}
+
+    public function index(Request $request, CatalogService $catalog): Response
+    {
+        $page = $this->doctors->paginate(
+            $request->query('q'),
+            $request->query('status'),
+            max(1, (int) $request->query('page', 1)),
+            8,
+            $request->query('specialty'),
+        );
+
+        $page->through($this->summary(...));
+
+        $stats = $this->doctors->stats();
+
+        return Inertia::render('Admin/Doctors/Index', [
+            'doctors' => Paginate::props($page),
+            'stats' => ['total' => array_sum($stats), ...$stats],
+            'specialties' => array_map(fn ($specialty) => $specialty->name, $catalog->specialties()),
+            'filters' => [
+                'search' => $request->query('q'),
+                'specialty' => $request->query('specialty'),
+                'status' => $request->query('status'),
+            ],
+        ]);
+    }
+
+    public function edit(int $id, CatalogService $catalog, ChamberService $chambers): Response
+    {
+        $doctor = Doctor::query()->with(['specialty:id,slug,name', 'translations'])->findOrFail($id);
+
+        return Inertia::render('Admin/Doctors/Edit', [
+            'doctorId' => $doctor->id,
+            'profile' => $this->profiles->show($doctor),
+            'chambers' => $chambers->list($doctor->id),
+            'specialties' => $catalog->specialties(),
+        ]);
+    }
+
+    public function update(int $id, DoctorProfileData $data): RedirectResponse
+    {
+        $doctor = Doctor::query()->findOrFail($id);
+
+        $this->profiles->update($doctor, $data);
+
+        if ($data->status !== null) {
+            $this->doctors->setStatus($doctor->refresh(), DoctorStatus::from($data->status));
+        }
+
+        return back()->with('status', 'Doctor updated.');
+    }
+
+    public function status(int $id, Request $request): RedirectResponse
+    {
+        $validated = $request->validate(['status' => ['required', Rule::enum(DoctorStatus::class)]]);
+
+        $this->doctors->setStatus(Doctor::query()->findOrFail($id), DoctorStatus::from($validated['status']));
+
+        return back()->with('status', 'Status updated.');
+    }
+
+    private function summary(Doctor $doctor): array
+    {
+        return [
+            'id' => $doctor->id,
+            'slug' => $doctor->slug,
+            'title' => $doctor->title,
+            'firstName' => $doctor->first_name,
+            'lastName' => $doctor->last_name,
+            'specialty' => $doctor->specialty->name,
+            'email' => (string) $doctor->email,
+            'profilePhotoUrl' => $doctor->profile_photo_url,
+            'rating' => (float) $doctor->rating,
+            'reviewCount' => $doctor->reviews_count,
+            'status' => $doctor->status->value,
+            'createdAt' => $doctor->created_at->toIso8601String(),
+            'areas' => $doctor->chambers->map(fn (Chamber $chamber): ?string => $chamber->area?->name)->filter()->unique()->values()->all(),
+            'city' => (string) $doctor->chambers->first()?->area?->city?->name,
+        ];
+    }
+}

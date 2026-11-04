@@ -1,0 +1,144 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Auth\Enums\UserRole;
+use App\Modules\Auth\Models\User;
+use App\Modules\Blogs\Models\BlogPost;
+use App\Modules\Catalog\Database\Seeders\CatalogSeeder;
+use App\Modules\Catalog\Models\Specialty;
+use App\Modules\Chambers\Models\Chamber;
+use App\Modules\Doctors\Enums\DoctorStatus;
+use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Hospitals\Models\Hospital;
+use App\Modules\Reviews\Models\Review;
+use App\Modules\Sms\Models\SmsLog;
+use Illuminate\Support\Facades\Cache;
+use Inertia\Testing\AssertableInertia as Assert;
+
+beforeEach(function (): void {
+    $this->seed(CatalogSeeder::class);
+    $this->admin = User::factory()->role(UserRole::Admin)->create();
+});
+
+it('limits the admin area to admins', function (): void {
+    $this->get('/admin')->assertRedirect(route('login'));
+    $this->actingAs(User::factory()->create())->get('/admin')->assertForbidden();
+
+    foreach (['/admin', '/admin/doctors', '/admin/reviews', '/admin/articles', '/admin/specialties', '/admin/hospitals', '/admin/hospitals/new', '/admin/users', '/admin/sms'] as $path) {
+        $this->actingAs($this->admin)->get($path)->assertOk();
+    }
+});
+
+it('approves a pending doctor, which publishes the profile and refreshes counts and sitemap', function (): void {
+    Cache::flush();
+    $doctor = Doctor::factory()->create(['slug' => 'dr-pending', 'status' => DoctorStatus::Pending, 'published_at' => null]);
+    Chamber::factory()->create(['doctor_id' => $doctor->id]);
+
+    $this->get('/doctors/dr-pending')->assertNotFound();
+    $this->get('/sitemap-doctors.xml')->assertDontSee('dr-pending');
+
+    $this->actingAs($this->admin)->get('/admin')->assertSee('Awaiting approval')->assertSee($doctor->first_name);
+    $this->actingAs($this->admin)->patch("/admin/doctors/{$doctor->id}/status", ['status' => 'published'])->assertRedirect();
+
+    $doctor->refresh();
+    expect($doctor->status)->toBe(DoctorStatus::Published)->and($doctor->published_at)->not->toBeNull();
+
+    $this->get('/doctors/dr-pending')->assertOk();
+    $this->get('/sitemap-doctors.xml')->assertSee('dr-pending');
+    expect(Specialty::query()->whereKey($doctor->specialty_id)->value('doctors_count'))->toBe(1);
+
+    $this->actingAs($this->admin)->patch("/admin/doctors/{$doctor->id}/status", ['status' => 'suspended']);
+    $this->get('/doctors/dr-pending')->assertNotFound();
+    $this->actingAs($this->admin)->patch("/admin/doctors/{$doctor->id}/status", ['status' => 'bogus'])->assertSessionHasErrors('status');
+});
+
+it('filters and edits doctors', function (): void {
+    $doctor = Doctor::factory()->create(['first_name' => 'Zakaria', 'last_name' => 'Mamun']);
+    Doctor::factory()->create(['first_name' => 'Other', 'last_name' => 'Person']);
+
+    $this->actingAs($this->admin)->get('/admin/doctors?q=zakaria')->assertInertia(fn (Assert $page) => $page
+        ->component('Admin/Doctors/Index')->where('doctors.meta.total', 1)->where('doctors.data.0.firstName', 'Zakaria'));
+
+    $payload = [
+        'title' => 'Prof.', 'first_name' => 'Zakaria', 'last_name' => 'Mamun', 'specialty' => 'neurology', 'degrees' => 'MBBS, MD',
+        'years_of_experience' => 22, 'status' => 'published', 'headline' => 'Updated', 'email' => 'z@example.com',
+        'languages' => ['English'], 'services' => [], 'education' => [], 'experience' => [], 'social' => [],
+    ];
+
+    $this->actingAs($this->admin)->put("/admin/doctors/{$doctor->id}", $payload)->assertRedirect();
+    expect($doctor->refresh()->title)->toBe('Prof.')->and($doctor->years_of_experience)->toBe(22);
+
+    $this->actingAs($this->admin)->put("/admin/doctors/{$doctor->id}", [...$payload, 'specialty' => 'missing'])->assertSessionHasErrors('specialty');
+});
+
+it('moderates reviews and articles', function (): void {
+    $doctor = Doctor::factory()->create(['slug' => 'dr-mod']);
+    $this->postJson('/api/v1/doctors/dr-mod/reviews', ['patient_name' => 'A', 'phone' => '01711111111', 'rating' => 1, 'comment' => 'Not a good experience at all.']);
+    $this->postJson('/api/v1/doctors/dr-mod/reviews', ['patient_name' => 'B', 'phone' => '01722222222', 'rating' => 5, 'comment' => 'Wonderful and attentive care.']);
+    $review = Review::query()->where('rating', 1)->firstOrFail();
+
+    $this->actingAs($this->admin)->patch("/admin/reviews/{$review->id}", ['visible' => 0])->assertRedirect();
+    expect($doctor->refresh()->rating)->toBe(5.0)->and($review->refresh()->status)->toBe('hidden');
+
+    $this->actingAs($this->admin)->get('/admin/reviews?status=hidden')->assertSee('Not a good experience');
+
+    $post = BlogPost::query()->create(['doctor_id' => $doctor->id, 'slug' => 'a-post', 'title' => 'A post', 'excerpt' => 'x', 'category' => 'c', 'content_html' => '<p>body</p>', 'status' => 'published', 'published_at' => now()]);
+    $this->actingAs($this->admin)->patch("/admin/articles/{$post->id}", ['status' => 'draft'])->assertRedirect();
+    expect($post->refresh()->status)->toBe('draft');
+    $this->get('/doctors/dr-mod/blogs/a-post')->assertNotFound();
+});
+
+it('manages specialties and protects those in use', function (): void {
+    $this->actingAs($this->admin)->post('/admin/specialties', ['name' => 'Nephrology', 'name_bn' => 'কিডনিরোগ'])->assertRedirect();
+    $specialty = Specialty::query()->where('slug', 'nephrology')->firstOrFail();
+
+    $this->actingAs($this->admin)->post('/admin/specialties', ['name' => 'Nephrology'])->assertSessionHasErrors('name');
+    $this->actingAs($this->admin)->put("/admin/specialties/{$specialty->id}", ['name' => 'Renal medicine', 'name_bn' => 'কিডনি'])->assertRedirect();
+    expect($specialty->refresh()->name)->toBe('Renal medicine')->and($specialty->slug)->toBe('nephrology');
+
+    Doctor::factory()->create(['specialty_id' => $specialty->id]);
+    $this->actingAs($this->admin)->delete("/admin/specialties/{$specialty->id}")->assertSessionHasErrors('specialty');
+
+    $unused = Specialty::query()->where('slug', 'psychiatry')->firstOrFail();
+    $this->actingAs($this->admin)->delete("/admin/specialties/{$unused->id}")->assertRedirect();
+    expect(Specialty::query()->whereKey($unused->id)->exists())->toBeFalse();
+});
+
+it('creates, updates and deletes hospitals', function (): void {
+    $payload = [
+        'name' => 'City Care Hospital', 'ownership' => 'Private', 'area' => 'gulshan', 'address' => 'Road 1', 'phone' => '029999999',
+        'about' => 'A hospital.', 'departments' => 'Cardiology, ENT, Cardiology', 'featured' => 1, 'beds' => 120,
+    ];
+
+    $this->actingAs($this->admin)->post('/admin/hospitals', $payload)->assertRedirect(route('admin.hospitals.index'));
+    $hospital = Hospital::query()->firstOrFail();
+
+    expect($hospital->slug)->toBe('city-care-hospital')->and($hospital->departments)->toBe(['Cardiology', 'ENT'])->and($hospital->featured)->toBeTrue();
+    $this->get('/hospitals/city-care-hospital')->assertOk()->assertSee('City Care Hospital');
+
+    $this->actingAs($this->admin)->put("/admin/hospitals/{$hospital->id}", [...$payload, 'name' => 'City Care Hospital Ltd', 'area' => 'uttara'])->assertRedirect();
+    expect($hospital->refresh()->name)->toBe('City Care Hospital Ltd')->and($hospital->slug)->toBe('city-care-hospital');
+
+    $this->actingAs($this->admin)->post('/admin/hospitals', [...$payload, 'area' => 'nowhere'])->assertSessionHasErrors('area');
+
+    $doctor = Doctor::factory()->create();
+    $chamber = Chamber::factory()->create(['doctor_id' => $doctor->id, 'hospital_id' => $hospital->id]);
+    $this->actingAs($this->admin)->delete("/admin/hospitals/{$hospital->id}")->assertRedirect();
+    expect($chamber->refresh()->hospital_id)->toBeNull();
+});
+
+it('deactivates users, revokes tokens and blocks self deactivation', function (): void {
+    $user = User::factory()->role(UserRole::Patient)->create(['email' => 'p@example.com']);
+    $user->createToken('mobile');
+
+    $this->actingAs($this->admin)->patch("/admin/users/{$user->id}", ['active' => 0])->assertRedirect();
+    expect($user->refresh()->is_active)->toBeFalse()->and($user->tokens()->count())->toBe(0);
+
+    $this->postJson('/api/v1/auth/login', ['email' => 'p@example.com', 'password' => 'password'])->assertUnprocessable();
+    $this->actingAs($this->admin)->patch("/admin/users/{$this->admin->id}", ['active' => 0])->assertSessionHasErrors('user');
+
+    $this->actingAs($this->admin)->get('/admin/users?role=patient&search=p@')->assertSee('p@example.com');
+    SmsLog::query()->create(['recipient' => '01711111111', 'kind' => 'received', 'body' => 'Hello there', 'status' => 'sent']);
+    $this->actingAs($this->admin)->get('/admin/sms')->assertSee('Hello there');
+});

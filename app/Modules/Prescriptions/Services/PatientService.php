@@ -1,0 +1,82 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Prescriptions\Services;
+
+use App\Modules\Appointments\Models\Appointment;
+use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Support\DoctorScope;
+use App\Modules\Prescriptions\Data\PatientData;
+use App\Modules\Prescriptions\Data\PatientInputData;
+use App\Modules\Prescriptions\Models\Patient;
+use Illuminate\Support\Facades\DB;
+
+final class PatientService
+{
+    public function search(DoctorScope $scope, ?string $term, int $limit = 10): array
+    {
+        $term = trim((string) $term);
+
+        return Patient::query()
+            ->where('doctor_id', $scope->doctorId)
+            ->when($term !== '', fn ($query) => $query->where(fn ($inner) => $inner
+                ->where('name', 'like', "%{$term}%")
+                ->orWhere('phone', 'like', "{$term}%")
+                ->orWhere('code', 'like', "{$term}%")))
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get()
+            ->map(PatientData::fromModel(...))
+            ->all();
+    }
+
+    public function create(DoctorScope $scope, PatientInputData $data): Patient
+    {
+        return DB::transaction(function () use ($scope, $data): Patient {
+            Doctor::query()->whereKey($scope->doctorId)->lockForUpdate()->value('id');
+
+            $next = (int) Patient::query()->where('doctor_id', $scope->doctorId)->max('id') + 1;
+
+            return Patient::query()->create([
+                'doctor_id' => $scope->doctorId,
+                'code' => sprintf('PT-%05d', $next),
+                'name' => $data->name,
+                'phone' => $data->phone ? preg_replace('/\D/', '', $data->phone) : null,
+                'age' => $data->age,
+                'gender' => $data->gender,
+                'weight' => $data->weight,
+                'blood_group' => $data->blood_group,
+            ]);
+        });
+    }
+
+    public function fromAppointment(DoctorScope $scope, Appointment $appointment): Patient
+    {
+        $existing = Patient::query()
+            ->where('doctor_id', $scope->doctorId)
+            ->where('phone', $appointment->patient_phone)
+            ->where('name', $appointment->patient_name)
+            ->first();
+
+        return $existing ?? $this->create($scope, new PatientInputData(
+            name: $appointment->patient_name,
+            gender: $appointment->patient_gender,
+            phone: $appointment->patient_phone,
+            age: $this->ageLabel($appointment),
+            weight: $appointment->patient_weight ? (string) $appointment->patient_weight : null,
+            blood_group: $appointment->patient_blood_group,
+        ));
+    }
+
+    private function ageLabel(Appointment $appointment): string
+    {
+        $parts = array_filter([
+            $appointment->patient_age ? "{$appointment->patient_age}y" : null,
+            $appointment->patient_age_months ? "{$appointment->patient_age_months}m" : null,
+            $appointment->patient_age_days ? "{$appointment->patient_age_days}d" : null,
+        ]);
+
+        return $parts === [] ? '0y' : implode(' ', $parts);
+    }
+}

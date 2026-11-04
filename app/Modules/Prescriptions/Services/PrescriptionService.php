@@ -1,0 +1,267 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Prescriptions\Services;
+
+use App\Modules\Appointments\Enums\AppointmentStatus;
+use App\Modules\Appointments\Queries\ScopedAppointments;
+use App\Modules\Doctors\Support\DoctorScope;
+use App\Modules\Prescriptions\Data\DraftInputData;
+use App\Modules\Prescriptions\Data\PatientData;
+use App\Modules\Prescriptions\Data\PrescriptionData;
+use App\Modules\Prescriptions\Data\PrescriptionSummaryData;
+use App\Modules\Prescriptions\Data\RxFilterData;
+use App\Modules\Prescriptions\Data\StartInputData;
+use App\Modules\Prescriptions\Enums\RxStatus;
+use App\Modules\Prescriptions\Models\Patient;
+use App\Modules\Prescriptions\Models\Prescription;
+use App\Modules\Prescriptions\Models\RxTemplate;
+use App\Modules\Prescriptions\Support\RxDefaults;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+final readonly class PrescriptionService
+{
+    public function __construct(private PatientService $patients) {}
+
+    public function list(DoctorScope $scope, RxFilterData $filters): LengthAwarePaginator
+    {
+        $term = $filters->search;
+
+        return Prescription::query()
+            ->where('doctor_id', $scope->doctorId)
+            ->with('patient:id,code,name,phone,age,gender')
+            ->when($filters->status, fn (Builder $query, RxStatus $status) => $query->where('status', $status->value))
+            ->when($filters->from, fn (Builder $query, string $from) => $query->where('date', '>=', $from))
+            ->when($filters->to, fn (Builder $query, string $to) => $query->where('date', '<=', $to))
+            ->when($term, fn (Builder $query, string $term) => $query->where(fn (Builder $inner) => $inner
+                ->where('number', 'like', "{$term}%")
+                ->orWhereHas('patient', fn (Builder $patient) => $patient
+                    ->where('name', 'like', "%{$term}%")
+                    ->orWhere('code', 'like', "{$term}%")
+                    ->orWhere('phone', 'like', "{$term}%"))))
+            ->orderByDesc('id')
+            ->paginate($filters->per_page, ['id', 'patient_id', 'number', 'status', 'revision', 'date', 'content', 'created_at', 'finalized_at'], page: $filters->page)
+            ->through(PrescriptionSummaryData::fromModel(...));
+    }
+
+    public function overview(DoctorScope $scope): array
+    {
+        $now = CarbonImmutable::now();
+
+        $row = Prescription::query()
+            ->where('doctor_id', $scope->doctorId)
+            ->selectRaw("COALESCE(SUM(status = 'draft'), 0) AS drafts")
+            ->selectRaw("COALESCE(SUM(status = 'finalized' AND finalized_at >= ?), 0) AS today", [$now->startOfDay()])
+            ->selectRaw("COALESCE(SUM(status = 'finalized' AND finalized_at >= ?), 0) AS month", [$now->startOfMonth()])
+            ->selectRaw("COALESCE(SUM(status = 'voided'), 0) AS voided")
+            ->toBase()
+            ->first();
+
+        return [
+            'drafts' => (int) $row->drafts,
+            'finalized_today' => (int) $row->today,
+            'finalized_this_month' => (int) $row->month,
+            'voided' => (int) $row->voided,
+        ];
+    }
+
+    public function writtenAppointmentIds(DoctorScope $scope): array
+    {
+        return Prescription::query()
+            ->where('doctor_id', $scope->doctorId)
+            ->where('status', RxStatus::Finalized->value)
+            ->whereNotNull('appointment_id')
+            ->pluck('appointment_id')
+            ->all();
+    }
+
+    public function start(DoctorScope $scope, StartInputData $data): PrescriptionData
+    {
+        return DB::transaction(function () use ($scope, $data): PrescriptionData {
+            $appointment = $data->appointment_id
+                ? ScopedAppointments::for($scope)->findOrFail($data->appointment_id)
+                : null;
+
+            $patient = $appointment
+                ? $this->patients->fromAppointment($scope, $appointment)
+                : Patient::query()->where('doctor_id', $scope->doctorId)->findOrFail($data->patient_id);
+
+            $existing = Prescription::query()
+                ->where('doctor_id', $scope->doctorId)
+                ->where('status', RxStatus::Draft->value)
+                ->when($appointment, fn (Builder $query) => $query->where('appointment_id', $appointment->id),
+                    fn (Builder $query) => $query->where('patient_id', $patient->id))
+                ->with('patient')
+                ->first();
+
+            if ($existing) {
+                return PrescriptionData::fromModel($existing);
+            }
+
+            $prescription = Prescription::query()->create([
+                'doctor_id' => $scope->doctorId,
+                'patient_id' => $patient->id,
+                'appointment_id' => $appointment?->id,
+                'chamber_id' => $data->chamber_id ?? $appointment?->chamber_id,
+                'status' => RxStatus::Draft,
+                'revision' => 1,
+                'lock_version' => 1,
+                'date' => CarbonImmutable::now()->toDateString(),
+                'content' => RxDefaults::content(),
+            ]);
+
+            return PrescriptionData::fromModel($prescription->setRelation('patient', $patient));
+        });
+    }
+
+    public function find(DoctorScope $scope, int $id): PrescriptionData
+    {
+        return PrescriptionData::fromModel($this->owned($scope, $id));
+    }
+
+    public function saveDraft(DoctorScope $scope, int $id, DraftInputData $data): PrescriptionData
+    {
+        return DB::transaction(function () use ($scope, $id, $data): PrescriptionData {
+            $prescription = $this->owned($scope, $id, lock: true);
+
+            abort_if($prescription->status !== RxStatus::Draft, 409, __('prescriptions::messages.locked'));
+            abort_if($prescription->lock_version !== $data->lock_version, 409, __('prescriptions::messages.stale'));
+
+            $prescription->update([
+                'content' => RxDefaults::normalize($data->content),
+                'chamber_id' => $data->chamber_id,
+                'date' => $data->date,
+                'lock_version' => $prescription->lock_version + 1,
+            ]);
+
+            return PrescriptionData::fromModel($prescription);
+        });
+    }
+
+    public function finalize(DoctorScope $scope, int $id): PrescriptionData
+    {
+        return DB::transaction(function () use ($scope, $id): PrescriptionData {
+            $prescription = $this->owned($scope, $id, lock: true);
+
+            abort_if($prescription->status !== RxStatus::Draft, 409, __('prescriptions::messages.locked'));
+
+            $medicines = $prescription->content['medicines'] ?? [];
+            $diagnoses = $prescription->content['diagnoses'] ?? [];
+
+            if ($medicines === [] && $diagnoses === []) {
+                throw ValidationException::withMessages(['content' => __('prescriptions::messages.empty')]);
+            }
+
+            $suffix = $prescription->revision > 1 ? "-R{$prescription->revision}" : '';
+
+            $prescription->update([
+                'status' => RxStatus::Finalized,
+                'number' => $prescription->number ?? sprintf('RX-%06d%s', $prescription->id, $suffix),
+                'finalized_at' => now(),
+                'lock_version' => $prescription->lock_version + 1,
+            ]);
+
+            if ($prescription->amends_id) {
+                Prescription::query()
+                    ->where('doctor_id', $scope->doctorId)
+                    ->whereKey($prescription->amends_id)
+                    ->update(['status' => RxStatus::Voided->value, 'void_reason' => 'Amended by '.$prescription->number]);
+            }
+
+            if ($prescription->appointment_id) {
+                ScopedAppointments::for($scope)
+                    ->whereKey($prescription->appointment_id)
+                    ->where('status', AppointmentStatus::Confirmed->value)
+                    ->update(['status' => AppointmentStatus::Completed->value]);
+            }
+
+            return PrescriptionData::fromModel($prescription);
+        });
+    }
+
+    public function amend(DoctorScope $scope, int $id, string $reason): PrescriptionData
+    {
+        return DB::transaction(function () use ($scope, $id, $reason): PrescriptionData {
+            $original = $this->owned($scope, $id, lock: true);
+
+            if ($original->status !== RxStatus::Finalized) {
+                throw ValidationException::withMessages(['status' => __('prescriptions::messages.only_saved_amend')]);
+            }
+
+            $existing = Prescription::query()->where('doctor_id', $scope->doctorId)->where('amends_id', $original->id)
+                ->where('status', RxStatus::Draft->value)->with('patient')->first();
+
+            $copy = $existing ?? Prescription::query()->create([
+                'doctor_id' => $scope->doctorId,
+                'patient_id' => $original->patient_id,
+                'appointment_id' => $original->appointment_id,
+                'chamber_id' => $original->chamber_id,
+                'amends_id' => $original->id,
+                'status' => RxStatus::Draft,
+                'lock_version' => 1,
+                'revision' => $original->revision + 1,
+                'date' => $original->date->toDateString(),
+                'content' => $original->content,
+                'void_reason' => $reason,
+            ])->setRelation('patient', $original->patient);
+
+            return PrescriptionData::fromModel($copy);
+        });
+    }
+
+    public function void(DoctorScope $scope, int $id, string $reason): PrescriptionData
+    {
+        return DB::transaction(function () use ($scope, $id, $reason): PrescriptionData {
+            $prescription = $this->owned($scope, $id, lock: true);
+
+            if ($prescription->status !== RxStatus::Finalized) {
+                throw ValidationException::withMessages(['status' => __('prescriptions::messages.only_saved_void')]);
+            }
+
+            $prescription->update([
+                'status' => RxStatus::Voided,
+                'void_reason' => $reason,
+                'lock_version' => $prescription->lock_version + 1,
+            ]);
+
+            return PrescriptionData::fromModel($prescription);
+        });
+    }
+
+    public function templates(DoctorScope $scope): array
+    {
+        return RxTemplate::query()->where('doctor_id', $scope->doctorId)->orderBy('name')->get(['id', 'name', 'content'])->toArray();
+    }
+
+    public function createTemplate(DoctorScope $scope, string $name, array $content): array
+    {
+        unset($content['history']);
+
+        $template = RxTemplate::query()->create([
+            'doctor_id' => $scope->doctorId,
+            'name' => $name,
+            'content' => $content,
+        ]);
+
+        return $template->only(['id', 'name', 'content']);
+    }
+
+    public function patientFor(Prescription $prescription): PatientData
+    {
+        return PatientData::fromModel($prescription->patient);
+    }
+
+    private function owned(DoctorScope $scope, int $id, bool $lock = false): Prescription
+    {
+        return Prescription::query()
+            ->where('doctor_id', $scope->doctorId)
+            ->with('patient')
+            ->when($lock, fn (Builder $query) => $query->lockForUpdate())
+            ->findOrFail($id);
+    }
+}

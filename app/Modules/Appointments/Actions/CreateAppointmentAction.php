@@ -1,0 +1,48 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Appointments\Actions;
+
+use App\Modules\Appointments\Data\AppointmentInputData;
+use App\Modules\Appointments\Enums\AppointmentStatus;
+use App\Modules\Appointments\Models\Appointment;
+use App\Modules\Appointments\Services\AppointmentNotifier;
+use App\Modules\Appointments\Services\AppointmentWriter;
+use App\Modules\Chambers\Models\Chamber;
+use App\Modules\Doctors\Support\DoctorScope;
+use App\Modules\Sms\Enums\SmsKind;
+use Illuminate\Support\Facades\DB;
+
+final readonly class CreateAppointmentAction
+{
+    public function __construct(
+        private AppointmentWriter $writer,
+        private AppointmentNotifier $notifier,
+    ) {}
+
+    public function handle(DoctorScope $scope, AppointmentInputData $data): Appointment
+    {
+        abort_unless($scope->allows($data->chamber_id), 403);
+
+        return DB::transaction(function () use ($scope, $data): Appointment {
+            $chamber = Chamber::query()
+                ->where('doctor_id', $scope->doctorId)
+                ->lockForUpdate()
+                ->findOrFail($data->chamber_id);
+
+            $this->writer->assertNotPast($data->date);
+            $this->writer->assertNoDuplicate($chamber->id, $data->date, $data->normalizedPhone());
+
+            $status = $data->status ?? AppointmentStatus::Pending;
+            $appointment = $this->writer->persist($chamber, $data, $status, 'dashboard');
+            $appointment->setRelation('chamber', $chamber);
+
+            if ($status === AppointmentStatus::Confirmed) {
+                $this->notifier->notify(SmsKind::Confirmed, $appointment);
+            }
+
+            return $appointment;
+        });
+    }
+}

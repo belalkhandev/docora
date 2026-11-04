@@ -1,0 +1,174 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Doctors\Queries;
+
+use App\Modules\Chambers\Models\Chamber;
+use App\Modules\Doctors\Data\DoctorSearchData;
+use App\Modules\Doctors\Models\Doctor;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Pagination\LengthAwarePaginator;
+
+final class DoctorSearchQuery
+{
+    private const float KM_PER_DEGREE = 111.0;
+
+    public function paginate(DoctorSearchData $filters): LengthAwarePaginator
+    {
+        return $this->builder($filters)
+            ->with($this->relations())
+            ->paginate($filters->per_page, page: $filters->page);
+    }
+
+    public function builder(DoctorSearchData $filters): Builder
+    {
+        $query = Doctor::query()->published()->select(array_map(
+            fn (string $column): string => "doctors.{$column}",
+            Doctor::LISTING_COLUMNS,
+        ));
+
+        $this->filter($query, $filters);
+
+        $coordinates = $filters->coordinates();
+
+        if ($coordinates !== null) {
+            $query->addSelect(['distance_km' => $this->distanceSubquery($coordinates)]);
+        }
+
+        $this->sort($query, $filters, $coordinates !== null);
+
+        return $query;
+    }
+
+    public function relations(): array
+    {
+        $relations = [
+            'specialty:id,slug,name,name_bn',
+            'chambers:id,doctor_id,area_id,position,schedule',
+            'chambers.area:id,city_id,slug,name,name_bn',
+            'chambers.area.city:id,slug,name,name_bn',
+        ];
+
+        if (app()->getLocale() !== config('docora.default_locale')) {
+            $relations['translations'] = fn ($query) => $query
+                ->select(['id', 'doctor_id', 'locale', 'full_name', 'headline'])
+                ->where('locale', app()->getLocale());
+        }
+
+        return $relations;
+    }
+
+    private function filter(Builder $query, DoctorSearchData $filters): void
+    {
+        if ($filters->q !== null) {
+            $this->search($query, $filters->q);
+        }
+
+        if ($filters->specialty !== null) {
+            $query->whereIn('doctors.specialty_id', fn (QueryBuilder $sub) => $sub
+                ->select('id')->from('specialties')->where('slug', $filters->specialty));
+        }
+
+        if ($filters->area !== null || $filters->city !== null || $filters->hospital !== null) {
+            $query->whereExists(fn (QueryBuilder $sub) => $this->chamberFilter($sub, $filters));
+        }
+
+        $coordinates = $filters->coordinates();
+
+        if ($coordinates !== null && $filters->radius_km !== null) {
+            $query->whereExists(fn (QueryBuilder $sub) => $this->withinRadius($sub, $coordinates, $filters->radius_km));
+        }
+    }
+
+    private function chamberFilter(QueryBuilder $sub, DoctorSearchData $filters): void
+    {
+        $sub->selectRaw('1')->from('chambers')->whereColumn('chambers.doctor_id', 'doctors.id');
+
+        if ($filters->area !== null || $filters->city !== null) {
+            $sub->whereIn('chambers.area_id', function (QueryBuilder $areas) use ($filters): void {
+                $areas->select('areas.id')->from('areas');
+
+                if ($filters->area !== null) {
+                    $areas->where('areas.slug', $filters->area);
+                }
+
+                if ($filters->city !== null) {
+                    $areas->whereIn('areas.city_id', fn (QueryBuilder $cities) => $cities
+                        ->select('id')->from('cities')->where('slug', $filters->city));
+                }
+            });
+        }
+
+        if ($filters->hospital !== null) {
+            $sub->whereIn('chambers.hospital_id', fn (QueryBuilder $hospitals) => $hospitals
+                ->select('id')->from('hospitals')->where('slug', $filters->hospital));
+        }
+    }
+
+    private function withinRadius(QueryBuilder $sub, array $coordinates, float $radius): void
+    {
+        $latDelta = $radius / self::KM_PER_DEGREE;
+        $lngDelta = $radius / (self::KM_PER_DEGREE * max(cos(deg2rad($coordinates['lat'])), 0.01));
+
+        $sub->selectRaw('1')->from('chambers')
+            ->whereColumn('chambers.doctor_id', 'doctors.id')
+            ->whereBetween('chambers.latitude', [$coordinates['lat'] - $latDelta, $coordinates['lat'] + $latDelta])
+            ->whereBetween('chambers.longitude', [$coordinates['lng'] - $lngDelta, $coordinates['lng'] + $lngDelta]);
+    }
+
+    private function search(Builder $query, string $term): void
+    {
+        $words = preg_split('/\s+/u', trim($term), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $clean = array_values(array_filter(array_map(
+            fn (string $word): string => preg_replace('/[^\p{L}\p{N}]/u', '', $word) ?? '',
+            $words,
+        )));
+
+        if ($clean === []) {
+            return;
+        }
+
+        $fulltext = config('docora.search.fulltext')
+            && collect($clean)->every(fn (string $word): bool => mb_strlen($word) >= 3);
+
+        if ($fulltext) {
+            $boolean = collect($clean)->map(fn (string $word): string => "+{$word}*")->implode(' ');
+            $query->whereRaw('MATCH(doctors.search_text) AGAINST (? IN BOOLEAN MODE)', [$boolean]);
+
+            return;
+        }
+
+        foreach ($clean as $word) {
+            $query->where('doctors.search_text', 'like', '%'.$word.'%');
+        }
+    }
+
+    private function distanceSubquery(array $coordinates): Builder
+    {
+        return Chamber::query()
+            ->selectRaw(
+                'MIN(6371 * ACOS(LEAST(1, COS(RADIANS(?)) * COS(RADIANS(latitude)) * COS(RADIANS(longitude) - RADIANS(?)) + SIN(RADIANS(?)) * SIN(RADIANS(latitude)))))',
+                [$coordinates['lat'], $coordinates['lng'], $coordinates['lat']],
+            )
+            ->whereColumn('chambers.doctor_id', 'doctors.id')
+            ->whereNotNull('latitude');
+    }
+
+    private function sort(Builder $query, DoctorSearchData $filters, bool $hasLocation): void
+    {
+        $sort = $filters->sort ?? ($hasLocation ? 'distance' : 'rating');
+
+        match ($sort) {
+            'distance' => $hasLocation
+                ? $query->orderByRaw('distance_km IS NULL')->orderBy('distance_km')
+                : $query->orderByDesc('doctors.rating'),
+            'experience' => $query->orderByDesc('doctors.years_of_experience'),
+            'fee' => $query->orderByRaw('doctors.min_fee IS NULL')->orderBy('doctors.min_fee'),
+            default => $query->orderByDesc('doctors.rating'),
+        };
+
+        $query->orderByDesc('doctors.reviews_count')->orderBy('doctors.id');
+    }
+}

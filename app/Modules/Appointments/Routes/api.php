@@ -1,0 +1,25 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Appointments\Http\Controllers\Api\V1\BookingController;
+use App\Modules\Appointments\Http\Controllers\Api\V1\DoctorAppointmentController;
+use App\Modules\Appointments\Http\Controllers\Api\V1\PatientAppointmentController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('chambers/{chamber}/availability', [BookingController::class, 'availability'])->whereNumber('chamber')->name('chambers.availability');
+Route::post('appointments', [BookingController::class, 'store'])->middleware('throttle:20,1')->name('appointments.store');
+
+Route::middleware('auth:sanctum')->group(function (): void {
+    Route::get('me/appointments', [PatientAppointmentController::class, 'index'])->name('me.appointments.index');
+    Route::post('me/appointments/{reference}/cancel', [PatientAppointmentController::class, 'cancel'])->name('me.appointments.cancel');
+
+    Route::middleware('role:doctor,assistant')->prefix('doctor/appointments')->name('doctor.appointments.')->group(function (): void {
+        Route::get('/', [DoctorAppointmentController::class, 'index'])->name('index');
+        Route::get('stats', [DoctorAppointmentController::class, 'stats'])->name('stats');
+        Route::post('/', [DoctorAppointmentController::class, 'store'])->name('store');
+        Route::get('{id}', [DoctorAppointmentController::class, 'show'])->whereNumber('id')->name('show');
+        Route::put('{id}', [DoctorAppointmentController::class, 'update'])->whereNumber('id')->name('update');
+        Route::patch('{id}/status', [DoctorAppointmentController::class, 'status'])->whereNumber('id')->name('status');
+    });
+});

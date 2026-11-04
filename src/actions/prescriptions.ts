@@ -1,0 +1,187 @@
+import { failure } from "@/lib/actions";
+import { api } from "@/lib/api/client";
+import { formatAge } from "@/lib/patient";
+import type { ActionResult, Paginated } from "@/types/api";
+import type {
+  CatalogDrug,
+  RxAlert,
+  RxContent,
+  RxDocument,
+  RxLayout,
+  RxListParams,
+  RxPatient,
+  RxPresets,
+  RxPrintLayout,
+  RxSummary,
+  RxTemplateContent,
+} from "@/types/prescription";
+
+const RX = "/dashboard/rx-api";
+
+export interface DraftPayload {
+  content: RxContent;
+  chamberId: number | null;
+  date: string;
+  lockVersion: number;
+}
+
+export interface SafetyInput {
+  medicines: RxContent["medicines"];
+  allergies: RxContent["history"]["allergies"];
+}
+
+export interface PatientInput {
+  name: string;
+  phone: string;
+  age: string;
+  gender: string;
+  weight: string;
+  bloodGroup: string;
+}
+
+async function guard<T>(task: () => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
+  try {
+    return await task();
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+async function saveSettings(part: "layout" | "print" | "presets", body: unknown, message: string): Promise<ActionResult> {
+  return guard(async () => {
+    await api(`${RX}/settings/${part}`, { method: "PUT", body, raw: true });
+    return { ok: true, message };
+  });
+}
+
+export const saveRxLayout = (layout: RxLayout) => saveSettings("layout", layout, "Layout saved.");
+export const saveRxPrintLayout = (print: RxPrintLayout) => saveSettings("print", print, "Print layout saved.");
+export const saveRxPresets = (presets: RxPresets) => saveSettings("presets", presets, "Preset data saved.");
+
+export const saveRxTemplate = (name: string, content: RxTemplateContent): Promise<ActionResult> =>
+  guard(async () => {
+    await api(`${RX}/templates`, { method: "POST", body: { name, content }, raw: true });
+    return { ok: true, message: `Template “${name}” saved.` };
+  });
+
+export async function listPrescriptions(params: RxListParams): Promise<Paginated<RxSummary>> {
+  return api<Paginated<RxSummary>>(`${RX}/prescriptions`, {
+    query: { search: params.search, status: params.status, from: params.from, to: params.to, page: params.page, per_page: params.perPage },
+  });
+}
+
+export type RxTermType = "complaint" | "diagnosis" | "investigation" | "advice" | "instruction" | "dose";
+
+export async function searchRxTerms(type: RxTermType, query: string): Promise<string[]> {
+  try {
+    return (await api<{ data: string[] }>(`${RX}/terms`, { query: { type, q: query.slice(0, 80) } })).data;
+  } catch {
+    return [];
+  }
+}
+
+export async function searchRxDrugs(query: string): Promise<CatalogDrug[]> {
+  try {
+    return (await api<{ data: CatalogDrug[] }>(`${RX}/drugs`, { query: { q: query.slice(0, 60) } })).data;
+  } catch {
+    return [];
+  }
+}
+
+export async function searchPatients(query: string): Promise<RxPatient[]> {
+  try {
+    return (await api<{ data: RxPatient[] }>(`${RX}/patients`, { query: { q: query.slice(0, 60) } })).data;
+  } catch {
+    return [];
+  }
+}
+
+export const createPatient = (input: PatientInput): Promise<ActionResult<RxPatient>> =>
+  guard(async () => {
+    const patient = (await api<{ data: RxPatient }>(`${RX}/patients`, { method: "POST", body: input })).data;
+    return { ok: true, message: `${patient.name} added.`, data: patient };
+  });
+
+export const startPrescription = (
+  patientId: number,
+  appointmentId: number | null = null,
+  chamberId: number | null = null,
+): Promise<ActionResult<number>> =>
+  guard(async () => {
+    const document = (
+      await api<{ data: RxDocument }>(`${RX}/prescriptions`, {
+        method: "POST",
+        body: { patientId, appointmentId, chamberId },
+      })
+    ).data;
+    return { ok: true, message: "Prescription started.", data: document.id };
+  });
+
+export const startFromAppointment = (appointmentId: number): Promise<ActionResult<number>> =>
+  guard(async () => {
+    const document = (
+      await api<{ data: RxDocument }>(`${RX}/prescriptions`, { method: "POST", body: { appointmentId } })
+    ).data;
+    return { ok: true, message: "Prescription started.", data: document.id };
+  });
+
+const draftBody = (payload: DraftPayload) => ({
+  content: payload.content,
+  date: payload.date,
+  lock_version: payload.lockVersion,
+  chamber_id: payload.chamberId,
+});
+
+export const saveRxDraft = (id: number, payload: DraftPayload): Promise<ActionResult<RxDocument>> =>
+  guard(async () => {
+    const document = (
+      await api<{ data: RxDocument }>(`${RX}/prescriptions/${id}`, { method: "PUT", body: draftBody(payload), raw: true })
+    ).data;
+    return { ok: true, message: "Draft saved.", data: document };
+  });
+
+export async function checkRxSafety(input: SafetyInput): Promise<RxAlert[]> {
+  try {
+    return (await api<{ data: RxAlert[] }>(`${RX}/safety-check`, { method: "POST", body: input, raw: true })).data;
+  } catch {
+    return [];
+  }
+}
+
+export const finalizeRx = (
+  id: number,
+  payload: DraftPayload,
+  acknowledgedAlerts: boolean,
+): Promise<ActionResult<RxDocument>> =>
+  guard(async () => {
+    const alerts = await checkRxSafety({
+      medicines: payload.content.medicines,
+      allergies: payload.content.history.allergies,
+    });
+
+    if (alerts.length > 0 && !acknowledgedAlerts) {
+      return {
+        ok: false,
+        message: "Acknowledge the safety alerts before saving.",
+        fieldErrors: { safety: alerts[0].message },
+      };
+    }
+
+    await api(`${RX}/prescriptions/${id}`, { method: "PUT", body: draftBody(payload), raw: true });
+    const document = (await api<{ data: RxDocument }>(`${RX}/prescriptions/${id}/finalize`, { method: "POST" })).data;
+    return { ok: true, message: `Prescription ${document.number} saved.`, data: document };
+  });
+
+export const amendRx = (id: number, reason: string): Promise<ActionResult<number>> =>
+  guard(async () => {
+    const document = (await api<{ data: RxDocument }>(`${RX}/prescriptions/${id}/amend`, { method: "POST", body: { reason } })).data;
+    return { ok: true, message: "Amendment draft created.", data: document.id };
+  });
+
+export const voidRx = (id: number, reason: string): Promise<ActionResult<RxDocument>> =>
+  guard(async () => {
+    const document = (await api<{ data: RxDocument }>(`${RX}/prescriptions/${id}/void`, { method: "POST", body: { reason } })).data;
+    return { ok: true, message: "Prescription voided.", data: document };
+  });
+
+export { formatAge };

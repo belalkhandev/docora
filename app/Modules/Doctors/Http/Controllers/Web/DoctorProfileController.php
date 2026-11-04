@@ -1,0 +1,41 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Doctors\Http\Controllers\Web;
+
+use App\Modules\Blogs\Services\BlogService;
+use App\Modules\Doctors\Schemas\PhysicianSchema;
+use App\Modules\Doctors\Services\DoctorDirectoryService;
+use App\Modules\Reviews\Services\ReviewService;
+use App\Modules\Seo\Services\SeoBuilder;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Controller;
+use Illuminate\View\View;
+
+final class DoctorProfileController extends Controller
+{
+    public function __invoke(string $doctor, Request $request, DoctorDirectoryService $directory, ReviewService $reviews, BlogService $blogs, SeoBuilder $seo): View
+    {
+        $profile = $directory->profile($doctor);
+
+        $seo->title("{$profile->name} – {$profile->specialty->name}")
+            ->description($profile->headline ?? $profile->bio ?? '')
+            ->image($profile->photo_url)
+            ->type('profile')
+            ->schema(PhysicianSchema::make($profile))
+            ->breadcrumbs([
+                ['name' => __('site::messages.home'), 'url' => locale_route('home')],
+                ['name' => __('doctors::messages.doctors'), 'url' => locale_route('doctors.index')],
+                ['name' => $profile->specialty->name, 'url' => locale_route('specialties.show', ['specialty' => $profile->specialty->slug])],
+                ['name' => $profile->name, 'url' => $profile->url],
+            ]);
+
+        return view('doctors::show', [
+            'doctor' => $profile,
+            'reviews' => $reviews->forDoctor($profile->id, 1, 24),
+            'reviewSummary' => $reviews->summary($profile->id),
+            'articles' => $blogs->latest($profile->id, $profile->slug),
+        ]);
+    }
+}

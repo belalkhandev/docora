@@ -1,0 +1,64 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Appointments\Queries;
+
+use App\Modules\Appointments\Data\AppointmentFilterData;
+use App\Modules\Appointments\Data\AppointmentStatsData;
+use App\Modules\Appointments\Enums\AppointmentView;
+use App\Modules\Doctors\Support\DoctorScope;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
+
+final class AppointmentListQuery
+{
+    public function paginate(DoctorScope $scope, AppointmentFilterData $filters): LengthAwarePaginator
+    {
+        $today = CarbonImmutable::now()->toDateString();
+        $query = ScopedAppointments::for($scope)->with('chamber:id,name');
+
+        match ($filters->view) {
+            AppointmentView::Today => $query->where('date', $today),
+            AppointmentView::Upcoming => $query->where('date', '>', $today),
+            AppointmentView::Past => $query->where('date', '<', $today),
+            AppointmentView::All => null,
+        };
+
+        if ($filters->search !== null) {
+            $term = $filters->search;
+            $query->where(fn (Builder $inner) => $inner
+                ->where('patient_name', 'like', "%{$term}%")
+                ->orWhere('patient_phone', 'like', "{$term}%")
+                ->orWhere('reference', 'like', "{$term}%"));
+        }
+
+        $query
+            ->when($filters->chamber_id, fn (Builder $inner, int $id) => $inner->where('chamber_id', $id))
+            ->when($filters->status, fn (Builder $inner, $status) => $inner->where('status', $status->value));
+
+        if ($filters->view === AppointmentView::Past) {
+            $query->orderByDesc('date')->orderByDesc('id');
+        } else {
+            $query->orderBy('date')->orderByRaw('serial IS NULL')->orderBy('serial')->orderBy('id');
+        }
+
+        return $query->paginate($filters->per_page, page: $filters->page);
+    }
+
+    public function stats(DoctorScope $scope): AppointmentStatsData
+    {
+        $today = CarbonImmutable::now()->toDateString();
+
+        $row = ScopedAppointments::for($scope)
+            ->selectRaw("COALESCE(SUM(date = ? AND status <> 'cancelled'), 0) AS today", [$today])
+            ->selectRaw("COALESCE(SUM(status = 'pending'), 0) AS pending")
+            ->selectRaw("COALESCE(SUM(date > ? AND status <> 'cancelled'), 0) AS upcoming", [$today])
+            ->selectRaw("COALESCE(SUM(status = 'completed'), 0) AS completed")
+            ->toBase()
+            ->first();
+
+        return new AppointmentStatsData((int) $row->today, (int) $row->pending, (int) $row->upcoming, (int) $row->completed);
+    }
+}

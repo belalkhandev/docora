@@ -1,0 +1,85 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { Search, X } from "lucide-react";
+import { buildRxListQuery } from "@/lib/prescription/list-params";
+import type { RxListParams, RxStatus } from "@/types/prescription";
+
+const input =
+  "rounded-sm border border-gray-200 bg-white px-4 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 transition";
+
+export function PrescriptionFilters({ values }: { values: RxListParams }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [search, setSearch] = useState(values.search ?? "");
+  const first = useRef(true);
+
+  function apply(next: Partial<RxListParams>) {
+    router.replace(`${pathname}${buildRxListQuery({ ...values, ...next, page: 1 })}`);
+  }
+
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      router.replace(`${pathname}${buildRxListQuery({ ...values, search: search.trim() || undefined, page: 1 })}`);
+    }, 300);
+
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search]);
+
+  return (
+    <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+      <div className="relative max-w-sm flex-1">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
+        <input
+          type="text"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Search prescription no, patient or mobile…"
+          aria-label="Search prescriptions"
+          className={`${input} w-full pl-9 pr-8`}
+        />
+        {search ? (
+          <button
+            type="button"
+            onClick={() => setSearch("")}
+            aria-label="Clear search"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        ) : null}
+      </div>
+      <select
+        value={values.status ?? ""}
+        onChange={(event) => apply({ status: (event.target.value || undefined) as RxStatus | undefined })}
+        aria-label="Status"
+        className={input}
+      >
+        <option value="">All statuses</option>
+        <option value="draft">Draft</option>
+        <option value="finalized">Finalized</option>
+        <option value="voided">Voided</option>
+      </select>
+      <input
+        type="date"
+        value={values.from ?? ""}
+        onChange={(event) => apply({ from: event.target.value || undefined })}
+        aria-label="From date"
+        className={input}
+      />
+      <input
+        type="date"
+        value={values.to ?? ""}
+        onChange={(event) => apply({ to: event.target.value || undefined })}
+        aria-label="To date"
+        className={input}
+      />
+    </div>
+  );
+}
