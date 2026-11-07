@@ -9,6 +9,48 @@ use Illuminate\View\View;
 
 final class SpecialtyController extends DoctorListingController
 {
+    private const int EXPLORER_PER_PAGE = 8;
+
+    public function index(DoctorSearchData $filters): View
+    {
+        $title = ui('home.specialties.indexTitle');
+        $description = ui('home.specialties.indexDescription');
+        $specialties = $this->catalog->specialties();
+        $areas = $this->catalog->areas();
+
+        if (! collect($specialties)->contains('slug', $filters->specialty)) {
+            $filters->specialty = null;
+        }
+
+        if (! collect($areas)->contains('slug', $filters->area)) {
+            $filters->area = null;
+        }
+
+        $filters->city = null;
+        $filters->q = $filters->q !== null && trim($filters->q) !== '' ? trim($filters->q) : null;
+        $filters->per_page = self::EXPLORER_PER_PAGE;
+
+        $doctors = $this->directory->search($filters);
+
+        $this->seo
+            ->title($title)
+            ->description($description)
+            ->breadcrumbs($this->crumbs([['name' => ui('home.specialties.indexEyebrow'), 'url' => locale_route('specialties.index')]]));
+
+        if ($filters->isFiltered()) {
+            $this->seo->noindex();
+        }
+
+        return view('doctors::specialties', [
+            'specialties' => $specialties,
+            'areas' => $areas,
+            'doctors' => $doctors,
+            'filters' => $filters,
+            'title' => $title,
+            'description' => $description,
+        ]);
+    }
+
     public function show(string $specialty, DoctorSearchData $filters): View
     {
         $model = $this->catalog->specialtyBySlug($specialty);

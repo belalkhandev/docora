@@ -20,10 +20,10 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <x-favicon />
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title }} · Admin · {{ config('docora.site.name') }}</title>
     <meta name="robots" content="noindex, nofollow">
-    <link rel="icon" href="/favicon.ico">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-full">
@@ -45,10 +45,8 @@
         :class="collapsed ? 'w-[100px]' : 'w-64'"
     >
         <div class="flex h-16 shrink-0 items-center" :class="collapsed ? 'justify-center' : 'px-5'">
-            <a href="{{ route('admin.doctors.index') }}" aria-label="{{ config('docora.site.name') }}" class="inline-flex items-center gap-2.5">
-                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-brand-600 text-white"><x-lucide-plus class="h-5 w-5" stroke-width="2.75" /></span>
-                <span x-show="!collapsed" class="font-display text-[1.35rem] font-bold leading-none tracking-tight text-slate-900">{{ config('docora.site.name') }}</span>
-            </a>
+            <div x-show="collapsed" x-cloak><x-brand :href="route('admin.doctors.index')" compact /></div>
+            <div x-show="!collapsed"><x-brand :href="route('admin.doctors.index')" /></div>
         </div>
         <p x-show="!collapsed" class="px-6 pb-2 pt-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Administration</p>
         <div class="flex-1 overflow-y-auto pb-6" :class="collapsed && 'pt-3'">

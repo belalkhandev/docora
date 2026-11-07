@@ -84,10 +84,14 @@ return [
     'home' => [
         'hero' => [
             'eyebrow' => 'Doctor appointments',
-            'title' => 'Good doctors,',
-            'titleAccent' => 'close to home.',
+            'title' => 'Find the right doctor,',
+            'titleAccent' => 'book your visit from home.',
             'description' => 'Choose your area, see which specialists sit nearby and when, and reserve a serial before you leave the house.',
-            'popularAreas' => 'Popular areas',
+            'popularSpecialties' => 'Popular specialties',
+            'stats' => [
+                'specialties' => 'Specialties',
+                'areas' => 'Areas',
+            ],
             'assurances' => [
                 'BMDC registration checked',
                 'No booking fee',
@@ -98,6 +102,18 @@ return [
             'eyebrow' => 'Specialties',
             'title' => 'What do you need help with?',
             'description' => 'Start with the kind of care you are looking for. The number shows how many doctors are taking appointments.',
+            'viewAll' => 'View all specialties',
+            'total' => 'specialties',
+            'areaSearch' => 'Search an area…',
+            'areaNone' => 'No area found.',
+            'findDoctor' => 'Find a doctor',
+            'searchPlaceholder' => 'Doctor name or keyword',
+            'resultsFor' => 'Showing results for “{query}”',
+            'clear' => 'Clear',
+            'doctorsResults' => 'Doctors',
+            'indexEyebrow' => 'All specialties',
+            'indexTitle' => 'Browse every specialty',
+            'indexDescription' => 'Pick a specialty to see the doctors taking appointments.',
         ],
         'featured' => [
             'nearEyebrow' => 'Near you',
@@ -270,6 +286,7 @@ return [
         'atHospital' => 'At this hospital',
     ],
     'doctorSite' => [
+        'visitWebsite' => 'Visit website',
         'nav' => [
             'about' => 'About',
             'services' => 'Services',

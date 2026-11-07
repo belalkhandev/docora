@@ -17,6 +17,7 @@ Route::localized(function (): void {
 
     Route::get('doctors', DoctorIndexController::class)->name('doctors.index');
     Route::get('doctors/{doctor}', DoctorProfileController::class)->name('doctors.show');
+    Route::get('specialties', [SpecialtyController::class, 'index'])->name('specialties.index');
     Route::get('specialties/{specialty}', [SpecialtyController::class, 'show'])->name('specialties.show');
     Route::get('specialties/{specialty}/{city}', [SpecialtyController::class, 'city'])->name('specialties.city');
     Route::get('areas/{city}/{area}', [AreaController::class, 'show'])->name('areas.show');

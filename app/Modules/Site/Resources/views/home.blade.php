@@ -6,35 +6,41 @@
         'neurology' => 'brain', 'gynecology' => 'flower-2', 'ent' => 'ear', 'endocrinology' => 'droplet',
         'gastroenterology' => 'pill', 'ophthalmology' => 'eye', 'psychiatry' => 'smile',
     ];
+    $topSpecialties = collect($specialties)->sortByDesc('doctors_count')->take(6);
 @endphp
 
 <x-layouts.public>
+    <div class="bg-white">
     <div data-auto-locate='@json($centres)' hidden></div>
 
-    <section class="border-b border-slate-200">
-        <div class="mx-auto max-w-5xl px-4 py-16 text-center sm:px-6 sm:py-24 lg:px-8">
-            <div data-reveal data-immediate data-y="16">
-                <p class="text-xs font-semibold uppercase tracking-[0.16em] text-brand-700">{{ $hero['eyebrow'] }} · {{ $cities->implode(' · ') }}</p>
-            </div>
+    <section class="relative isolate -mt-[5.25rem] overflow-hidden border-b border-slate-200 bg-gradient-to-b from-brand-50 via-white to-white">
+        <div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10 [background-image:radial-gradient(var(--color-brand-200)_1.2px,transparent_1.2px)] [background-size:24px_24px] [mask-image:linear-gradient(to_bottom,black,transparent_80%)]"></div>
+        <div aria-hidden="true" class="pointer-events-none absolute -left-24 top-8 -z-10 h-72 w-72 rounded-full bg-brand-200/50 blur-3xl"></div>
+        <div aria-hidden="true" class="pointer-events-none absolute -right-24 top-40 -z-10 h-72 w-72 rounded-full bg-accent-100/70 blur-3xl"></div>
+
+        <div class="mx-auto max-w-6xl px-4 pt-[8.5rem] text-center sm:px-6 sm:pt-[10rem] lg:px-8">
             <div data-reveal data-immediate data-delay="0.08">
-                <h1 class="mt-5 font-display text-[2.75rem] font-bold leading-[1.12] tracking-[-0.03em] text-slate-900 sm:text-6xl lg:text-7xl">{{ $hero['title'] }} <span class="text-brand-600">{{ $hero['titleAccent'] }}</span></h1>
+                <h1 class="font-display text-4xl font-bold leading-[1.15] tracking-[-0.03em] text-slate-900 sm:text-[clamp(1.75rem,4.4vw,3.5rem)]"><span class="block text-balance sm:whitespace-nowrap">{{ $hero['title'] }}</span><span class="block text-balance bg-gradient-to-r from-brand-600 to-brand-400 bg-clip-text text-transparent sm:whitespace-nowrap">{{ $hero['titleAccent'] }}</span></h1>
             </div>
             <div data-reveal data-immediate data-delay="0.18" data-y="20">
                 <p class="mx-auto mt-6 max-w-2xl text-lg leading-8 text-slate-600">{{ $hero['description'] }}</p>
             </div>
             <div data-reveal data-immediate data-delay="0.3" data-y="24">
-                <x-doctor.search-form :areas="$areas" :specialties="$specialties" class="mt-10 text-left" />
+                <x-doctor.search-form :areas="$areas" :specialties="$specialties" class="mx-auto mt-10 max-w-5xl text-left" />
             </div>
             <div data-reveal data-immediate data-delay="0.42" data-y="12">
-                <p class="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-sm text-slate-500">
-                    {{ $hero['popularAreas'] }}
-                    @foreach (array_slice($areas, 0, 5) as $area)
-                        <a href="{{ locale_route('areas.show', ['city' => $area->city_slug, 'area' => $area->slug]) }}" class="font-medium text-slate-800 underline decoration-slate-300 underline-offset-4 hover:decoration-brand-700">{{ $area->name }}</a>
+                <div class="mt-6 flex flex-wrap items-center justify-center gap-2">
+                    <span class="mr-1 text-sm text-slate-500">{{ $hero['popularSpecialties'] }}</span>
+                    @foreach ($topSpecialties as $specialty)
+                        <a href="{{ locale_route('specialties.show', ['specialty' => $specialty->slug]) }}" class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:border-brand-600 hover:text-brand-700">
+                            <x-dynamic-component :component="'lucide-'.($iconFor[$specialty->slug] ?? 'stethoscope')" class="h-3.5 w-3.5 text-brand-600" />
+                            {{ $specialty->name }}
+                        </a>
                     @endforeach
-                </p>
+                </div>
             </div>
             <div data-reveal data-immediate data-delay="0.5" data-y="12">
-                <ul class="mt-10 flex flex-wrap justify-center gap-x-8 gap-y-2">
+                <ul class="mt-8 flex flex-wrap justify-center gap-x-8 gap-y-2">
                     @foreach ($hero['assurances'] as $item)
                         <li class="flex items-center gap-2 text-sm text-slate-700">
                             <x-lucide-check class="h-4 w-4 text-brand-600" stroke-width="2.5" />
@@ -43,26 +49,37 @@
                     @endforeach
                 </ul>
             </div>
+            <div data-reveal data-immediate data-delay="0.58" data-y="12">
+                <dl class="mx-auto mt-12 grid max-w-3xl grid-cols-3 divide-x divide-slate-200 rounded-t-2xl border border-b-0 border-slate-200 bg-white/70 backdrop-blur">
+                    @foreach ([[$featured->total(), ui('common.doctors')], [count($specialties), $hero['stats']['specialties']], [count($areas), $hero['stats']['areas']]] as [$value, $label])
+                        <div class="px-3 py-5 sm:py-6">
+                            <dt class="font-display text-3xl font-bold tabular-nums text-slate-900 sm:text-4xl">{{ ui_number($value) }}</dt>
+                            <dd class="mt-1 text-xs font-medium uppercase tracking-[0.12em] text-slate-500 sm:text-sm">{{ $label }}</dd>
+                        </div>
+                    @endforeach
+                </dl>
+            </div>
         </div>
     </section>
 
     <x-landing.section id="specialties" :eyebrow="ui('home.specialties.eyebrow')" :title="ui('home.specialties.title')" :description="ui('home.specialties.description')">
         <ul data-stagger class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-            @foreach ($specialties as $specialty)
-                <li data-stagger-item>
-                    <a href="{{ locale_route('specialties.show', ['specialty' => $specialty->slug]) }}" class="group flex h-full flex-col items-center rounded-lg border border-slate-200 bg-white px-4 py-7 text-center transition-all duration-300 hover:-translate-y-1 hover:border-brand-600">
-                        <span class="flex h-14 w-14 items-center justify-center rounded-full bg-brand-50 text-brand-600 transition-colors group-hover:bg-brand-600 group-hover:text-white">
-                            <x-dynamic-component :component="'lucide-'.($iconFor[$specialty->slug] ?? 'stethoscope')" class="h-6 w-6" />
-                        </span>
-                        <span class="mt-4 text-base font-semibold text-slate-900">{{ $specialty->name }}</span>
-                        <span class="mt-1 text-sm text-slate-500">{{ ui_number($specialty->doctors_count) }} {{ $specialty->doctors_count === 1 ? ui('common.doctor') : ui('common.doctors') }}</span>
-                    </a>
-                </li>
+            @foreach (collect($specialties)->take(11) as $specialty)
+                <li data-stagger-item><x-landing.specialty-tile :specialty="$specialty" :index="$loop->index" /></li>
             @endforeach
+            <li data-stagger-item>
+                <a href="{{ locale_route('specialties.index') }}" class="group flex h-full flex-col items-center rounded-2xl border border-slate-200 bg-white px-4 pb-6 pt-8 text-center transition-all duration-300 hover:-translate-y-1.5 hover:border-brand-600 hover:shadow-lg hover:shadow-brand-900/10">
+                    <span class="flex h-[4.5rem] w-[4.5rem] items-center justify-center rounded-2xl bg-slate-100 text-slate-600 transition-all duration-300 group-hover:-rotate-3 group-hover:scale-105 group-hover:bg-brand-600 group-hover:text-white">
+                        <x-lucide-layout-grid class="h-8 w-8" stroke-width="1.75" />
+                    </span>
+                    <span class="mt-5 text-base font-semibold leading-snug text-slate-900">{{ ui('home.specialties.viewAll') }}</span>
+                    <span class="mt-2 inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">{{ ui_number(count($specialties)) }} {{ ui('home.specialties.total') }}</span>
+                </a>
+            </li>
         </ul>
     </x-landing.section>
 
-    <x-landing.section :eyebrow="$near ? ui('home.featured.nearEyebrow') : ui('home.featured.eyebrow')" :title="$near ? ui('home.featured.nearTitle') : ui('home.featured.title')" class="border-y border-slate-200 bg-white">
+    <x-landing.section :eyebrow="$near ? ui('home.featured.nearEyebrow') : ui('home.featured.eyebrow')" :title="$near ? ui('home.featured.nearTitle') : ui('home.featured.title')"  class="border-y border-slate-200">
         <x-slot:action>
             <a href="{{ locale_route('doctors.index') }}" class="inline-flex items-center gap-2 text-sm font-semibold text-brand-700 underline decoration-brand-300 underline-offset-4 hover:decoration-brand-700">
                 {{ ui('home.featured.seeAll', ['count' => ui_number($featured->total())]) }}
@@ -70,9 +87,9 @@
             </a>
         </x-slot:action>
 
-        <div data-stagger class="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+        <div data-stagger class="grid gap-5 lg:grid-cols-2">
             @foreach ($featured as $doctor)
-                <div data-stagger-item><x-doctor.card :doctor="$doctor" /></div>
+                <div data-stagger-item class="h-full"><x-doctor.card :doctor="$doctor" /></div>
             @endforeach
         </div>
     </x-landing.section>
@@ -95,7 +112,7 @@
         </dl>
     </x-landing.section>
 
-    <x-landing.section id="how-it-works" :eyebrow="ui('home.how.eyebrow')" :title="ui('home.how.title')" class="border-t border-slate-200 bg-white">
+    <x-landing.section id="how-it-works" :eyebrow="ui('home.how.eyebrow')" :title="ui('home.how.title')" class="border-t border-slate-200">
         <ol data-stagger class="grid gap-10 md:grid-cols-3 md:gap-8">
             @foreach (ui('home.how.steps') as $index => $step)
                 <li data-stagger-item class="border-t-2 border-brand-800 pt-6">
@@ -133,7 +150,7 @@
     </section>
 
     @php($doctorsCopy = ui('home.forDoctors'))
-    <section id="for-doctors" class="scroll-mt-24 border-b border-slate-200 bg-white py-16 sm:py-24">
+    <section id="for-doctors" class="scroll-mt-24 border-b border-slate-200 py-16 sm:py-24">
         <div class="mx-auto grid max-w-site gap-12 px-4 sm:px-6 lg:grid-cols-[1fr_1.5fr] lg:gap-20 lg:px-8">
             <div data-reveal class="lg:sticky lg:top-28 lg:self-start">
                 <p class="text-xs font-semibold uppercase tracking-[0.16em] text-brand-700">{{ $doctorsCopy['eyebrow'] }}</p>
@@ -181,7 +198,7 @@
         </div>
     </x-landing.section>
 
-    <x-landing.section id="faq" :eyebrow="ui('home.faq.eyebrow')" :title="ui('home.faq.title')" class="border-t border-slate-200 bg-white">
+    <x-landing.section id="faq" :eyebrow="ui('home.faq.eyebrow')" :title="ui('home.faq.title')" class="border-t border-slate-200">
         <div class="max-w-4xl border-t border-slate-300">
             @foreach (ui('home.faq.items') as $item)
                 <details class="group border-b border-slate-200">
@@ -205,4 +222,5 @@
             </div>
         </div>
     </section>
+    </div>
 </x-layouts.public>

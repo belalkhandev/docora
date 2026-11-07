@@ -93,6 +93,14 @@ html:lang(bn) * {
   --color-accent-700: #f0b65c;
 }
 
+.theme-dark .brand-logo-dark {
+  display: none;
+}
+
+.theme-dark .brand-logo-light {
+  display: block;
+}
+
 .theme-dark .text-white {
   color: #fff;
 }

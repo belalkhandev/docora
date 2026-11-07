@@ -75,6 +75,31 @@
                     <x-ui.button variant="secondary" href="#chambers" class="h-12 px-7 text-base">{{ $copy['chambersHours'] }}</x-ui.button>
                 </div>
 
+                @php
+                    $links = collect($doctor->social)->filter(fn ($url) => is_string($url) && preg_match('#^https?://#i', $url));
+                    $website = $links->get('website');
+                    $profiles = [['facebook', 'Facebook', 'facebook', 'hover:text-[#1877F2]'], ['youtube', 'YouTube', 'youtube', 'hover:text-[#FF0000]'], ['linkedin', 'LinkedIn', 'linkedin', 'hover:text-[#0A66C2]']];
+                @endphp
+                @if ($links->isNotEmpty())
+                    <div class="mt-5 flex flex-wrap items-center gap-3">
+                        @if ($website)
+                            <a href="{{ $website }}" target="_blank" rel="nofollow noopener noreferrer" class="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition-colors hover:border-brand-600 hover:text-brand-700">
+                                <x-lucide-globe class="h-4 w-4 text-brand-600" />
+                                {{ ui('doctorSite.visitWebsite') }}
+                                <span class="font-normal text-slate-400">{{ preg_replace('#^www\.#i', '', parse_url($website, PHP_URL_HOST) ?: $website) }}</span>
+                                <x-lucide-arrow-up-right class="h-4 w-4 text-slate-400" />
+                            </a>
+                        @endif
+                        @foreach ($profiles as [$key, $label, $icon, $hover])
+                            @if ($links->has($key))
+                                <a href="{{ $links[$key] }}" target="_blank" rel="nofollow noopener noreferrer" title="{{ $label }}" aria-label="{{ $label }} - {{ $name }}" class="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:border-slate-300 {{ $hover }}">
+                                    <x-doctor.social-icon :name="$icon" class="h-[18px] w-[18px]" />
+                                </a>
+                            @endif
+                        @endforeach
+                    </div>
+                @endif
+
                 <ul class="mt-10 grid grid-cols-3 gap-3">
                     @foreach ($stats as [$icon, $tone, $value, $caption, $href])
                         <li>

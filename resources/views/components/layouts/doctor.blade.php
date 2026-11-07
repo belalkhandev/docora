@@ -20,6 +20,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <x-favicon />
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @include('seo::head')
     <script>document.documentElement.classList.add('js')</script>
@@ -29,8 +30,8 @@
     <div data-scroll-progress aria-hidden="true" class="fixed inset-x-0 top-0 z-50 h-0.5 origin-left scale-x-0 bg-brand-600"></div>
 
     <div class="flex min-h-screen flex-col">
-        <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-            <div class="mx-auto flex h-[4.5rem] max-w-site items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <header x-data="{ stuck: false }" x-init="stuck = window.scrollY > 0" @scroll.window.passive="stuck = window.scrollY > 0" :class="stuck ? 'border-slate-200 bg-white/95 backdrop-blur' : 'border-transparent bg-transparent'" class="sticky top-0 z-30 border-b transition-colors duration-200">
+            <div class="mx-auto flex h-[5.25rem] max-w-site items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
                 <x-brand />
                 <nav class="hidden items-center gap-8 lg:flex">
                     @foreach ($links as [$href, $label])

@@ -95,6 +95,14 @@ html:lang(bn) * {
   --color-accent-700: #f0b65c;
 }
 
+.theme-dark .brand-logo-dark {
+  display: none;
+}
+
+.theme-dark .brand-logo-light {
+  display: block;
+}
+
 .theme-dark .text-white {
   color: #fff;
 }
@@ -353,4 +361,26 @@ html[lang='bn'] .uppercase {
 
 html[lang='bn'] [class*='tracking-'] {
     letter-spacing: normal;
+}
+
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-slate-300) transparent;
+}
+
+.thin-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.thin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.thin-scroll::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: var(--color-slate-300);
+}
+
+.thin-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--color-slate-400);
 }

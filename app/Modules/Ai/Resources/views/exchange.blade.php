@@ -34,7 +34,7 @@
                 <h3 class="text-sm font-semibold text-slate-900">{{ ui('ai.doctorsTitle', ['specialty' => $suggestion->specialty->name]) }}</h3>
                 <x-ui.button variant="ghost" size="sm" :href="locale_route('specialties.show', ['specialty' => $suggestion->specialty->slug])">{{ $copy['viewAll'] }}<x-lucide-arrow-right class="h-3.5 w-3.5" /></x-ui.button>
             </div>
-            <div class="mt-3 grid gap-4 md:grid-cols-2">
+            <div class="mt-3 grid gap-4">
                 @foreach (array_slice($suggestion->doctors, 0, 2) as $doctor)
                     <x-doctor.card :doctor="$doctor" />
                 @endforeach

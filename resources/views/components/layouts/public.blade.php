@@ -5,7 +5,7 @@
     $links = [
         [locale_route('doctors.index'), ui('header.findDoctors')],
         [locale_route('blog.index'), ui('header.blog')],
-        ["{$home}#specialties", ui('header.specialists'), 'specialists'],
+        [locale_route('specialties.index'), ui('header.specialists'), 'specialists'],
         [locale_route('hospitals.index'), ui('header.services'), 'services'],
         [locale_route('hospitals.index'), ui('header.hospitals')],
     ];
@@ -20,6 +20,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <x-favicon />
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @include('seo::head')
     <script>document.documentElement.classList.add('js')</script>
@@ -46,8 +47,8 @@
             </div>
         </div>
 
-        <header class="sticky top-0 z-30 border-b border-slate-200 bg-paper/95 backdrop-blur">
-            <div class="mx-auto flex h-16 max-w-site items-center justify-between gap-4 px-4 sm:px-6 md:grid md:grid-cols-[1fr_auto_1fr] lg:px-8">
+        <header x-data="{ stuck: false }" x-init="stuck = window.scrollY > 0" @scroll.window.passive="stuck = window.scrollY > 0" :class="stuck ? 'border-slate-200 bg-paper/95 backdrop-blur' : 'border-transparent bg-transparent'" class="sticky top-0 z-30 border-b transition-colors duration-200">
+            <div class="mx-auto flex h-[5.25rem] max-w-site items-center justify-between gap-4 px-4 sm:px-6 md:grid md:grid-cols-[1fr_auto_1fr] lg:px-8">
                 <div class="flex items-center justify-start">
                     <x-brand />
                 </div>
@@ -112,7 +113,7 @@
                 [ui('footer.patients'), [
                     [locale_route('doctors.index'), ui('footer.findDoctor')],
                     [locale_route('hospitals.index'), ui('footer.browseHospitals')],
-                    ["{$home}#specialties", ui('footer.browseSpecialties')],
+                    [locale_route('specialties.index'), ui('footer.browseSpecialties')],
                     ["{$home}#areas", ui('footer.browseAreas')],
                     [locale_route('ai.assistant'), ui('footer.aiAssistant')],
                 ]],

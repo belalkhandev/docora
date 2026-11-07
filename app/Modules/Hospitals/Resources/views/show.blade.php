@@ -75,7 +75,7 @@
             @if ($doctors)
                 <p class="mt-2 text-base text-slate-600">{{ $copy['doctorsHereText'] }}</p>
                 <div class="mt-8" x-data="{ visible: 8 }">
-                    <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                    <div class="grid gap-5 lg:grid-cols-2">
                         @foreach ($doctors as $index => $doctor)
                             <div x-show="{{ $index }} < visible" @if ($index >= 8) x-cloak @endif class="contents"><x-doctor.card :doctor="$doctor" /></div>
                         @endforeach
