@@ -108,7 +108,7 @@ final class SeoBuilder
 
         return new SeoData(
             title: $title,
-            description: Str::limit(trim(strip_tags($this->description ?? $site['description'])), 160, ''),
+            description: Str::limit(trim(strip_tags($this->description ?? __('site::messages.description'))), 160, ''),
             canonical: $this->canonical ?? $request->url(),
             image: $this->image,
             type: $this->type,

@@ -423,10 +423,10 @@ return [
         'ask' => 'জিজ্ঞাসা করুন',
         'analysing' => 'বিশ্লেষণ চলছে',
         'examples' => [
-            'I have chest tightness when I climb stairs',
-            'My child has had a fever and cough for three days',
-            'Itchy red rash on my arms',
-            'Frequent headaches and dizziness',
+            'সিঁড়ি দিয়ে উঠলে আমার বুকে চাপ লাগে',
+            'আমার বাচ্চার তিন দিন ধরে জ্বর আর কাশি',
+            'হাতে চুলকানিসহ লাল র‍্যাশ',
+            'প্রায়ই মাথাব্যথা আর মাথা ঘোরা',
         ],
         'suggested' => 'প্রস্তাবিত বিভাগ',
         'urgency' => [

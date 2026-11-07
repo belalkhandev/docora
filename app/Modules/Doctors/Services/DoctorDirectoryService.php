@@ -45,7 +45,7 @@ final readonly class DoctorDirectoryService
                 'specialty:id,slug,name,name_bn',
                 'chambers.area.city',
                 'chambers.hospital:id,slug,name,name_bn',
-                ...($locale !== config('docora.default_locale')
+                ...($locale !== config('docora.base_locale')
                     ? ['translations' => fn ($query) => $query->where('locale', $locale)]
                     : []),
             ])

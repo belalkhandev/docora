@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/plus-jakarta-sans';
-@import '@fontsource-variable/noto-sans-bengali';
+@import '@fontsource-variable/anek-bangla';
 @import '@fontsource-variable/geist-mono';
 
 @font-face {
@@ -11,9 +11,9 @@
 }
 
 @theme {
-    --font-sans: 'Plus Jakarta Sans Variable', 'Noto Sans Bengali Variable', system-ui, sans-serif;
+    --font-sans: 'Plus Jakarta Sans Variable', 'Anek Bangla Variable', system-ui, sans-serif;
     --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
-    --font-display: 'Plus Jakarta Sans Variable', 'Li Ador Noirrit', 'Noto Sans Bengali Variable', sans-serif;
+    --font-display: 'Plus Jakarta Sans Variable', 'Li Ador Noirrit', 'Anek Bangla Variable', sans-serif;
 }
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
@@ -332,4 +332,25 @@ html.lenis body {
 
 [x-cloak] {
   display: none !important;
+}
+
+/* Bangla needs taller lines and no tracked/uppercase text, which breaks conjuncts and matras. */
+html[lang='bn'] {
+    font-synthesis: none;
+}
+
+html[lang='bn'] :is(p, li, dd, dt, blockquote, label, figcaption) {
+    line-height: 1.75;
+}
+
+html[lang='bn'] :is(h1, h2, h3, h4) {
+    line-height: 1.4;
+}
+
+html[lang='bn'] .uppercase {
+    text-transform: none;
+}
+
+html[lang='bn'] [class*='tracking-'] {
+    letter-spacing: normal;
 }

@@ -22,7 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->statefulApi();
 
-        $middleware->encryptCookies(except: ['mp_near']);
+        $middleware->encryptCookies(except: ['mp_near', 'locale']);
 
         $middleware->web(append: [SetLocale::class, SecurityHeaders::class]);
         $middleware->api(prepend: [SetLocale::class], append: [SecurityHeaders::class]);

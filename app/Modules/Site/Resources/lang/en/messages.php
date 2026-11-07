@@ -14,5 +14,6 @@ return [
     'not_found_title' => 'We could not find that page',
     'not_found_body' => 'The link may be outdated or the page may have moved.',
     'forbidden_title' => 'You do not have access to this page',
+    'description' => 'Find trusted doctors near you, check chamber schedules and book appointments online.',
     'forbidden_body' => 'Sign in with the right account or head back home.',
 ];

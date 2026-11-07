@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 it('renders canonical, hreflang, open graph and website schema on the home page', function (): void {
-    $this->get('/')
+    $this->get('/en')
         ->assertOk()
-        ->assertSee('<link rel="canonical" href="'.url('/').'">', false)
-        ->assertSee('hreflang="bn" href="'.url('/bn').'"', false)
+        ->assertSee('<link rel="canonical" href="'.url('/en').'">', false)
+        ->assertSee('hreflang="bn" href="'.url('/').'"', false)
         ->assertSee('hreflang="x-default"', false)
         ->assertSee('property="og:locale" content="en_US"', false)
         ->assertSee('"@type":"WebSite"', false)
@@ -14,7 +14,7 @@ it('renders canonical, hreflang, open graph and website schema on the home page'
 });
 
 it('serves the bangla home page with its own locale metadata', function (): void {
-    $this->get('/bn')
+    $this->get('/')
         ->assertOk()
         ->assertSee('lang="bn"', false)
         ->assertSee('property="og:locale" content="bn_BD"', false)

@@ -12,8 +12,8 @@ it('sends security headers on web and api responses', function (): void {
 });
 
 it('serves styled 404 pages for the website and json for the api', function (): void {
-    $this->get('/definitely-missing')->assertNotFound()->assertSee('We could not find that page');
-    $this->get('/bn/definitely-missing')->assertNotFound();
+    $this->get('/definitely-missing')->assertNotFound()->assertSee('পৃষ্ঠাটি খুঁজে পাওয়া যায়নি');
+    $this->get('/bn/definitely-missing')->assertRedirect('/definitely-missing')->assertStatus(301);
     $this->getJson('/api/v1/definitely-missing')->assertNotFound()->assertJsonStructure(['message']);
 });
 

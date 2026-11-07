@@ -67,14 +67,14 @@ it('falls back to rules when claude errors or answers with an unknown specialty'
 });
 
 it('renders the assistant page and returns exchange html for questions', function (): void {
-    $this->get('/ai-assistant')->assertOk()->assertSee('Which doctor should you see?')->assertSee('index, follow', false);
+    $this->get('/en/ai-assistant')->assertOk()->assertSee('Which doctor should you see?')->assertSee('index, follow', false);
 
-    $html = $this->postJson('/ai-assistant', ['symptoms' => 'Persistent headache and dizziness since last week'])
+    $html = $this->postJson('/en/ai-assistant', ['symptoms' => 'Persistent headache and dizziness since last week'])
         ->assertOk()
         ->json('html');
 
     expect($html)->toContain('Neurology')->toContain('Suggested specialty')->toContain('doctors you can book');
 
-    $this->postJson('/ai-assistant', ['symptoms' => 'short'])->assertUnprocessable();
-    $this->get('/bn/ai-assistant')->assertOk();
+    $this->postJson('/en/ai-assistant', ['symptoms' => 'short'])->assertUnprocessable();
+    $this->get('/ai-assistant')->assertOk();
 });

@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 return [
     'locales' => [
-        'en' => ['name' => 'English', 'og' => 'en_US'],
-        'bn' => ['name' => 'বাংলা', 'og' => 'bn_BD'],
+        'bn' => ['name' => 'বাংলা', 'short' => 'বাং', 'og' => 'bn_BD'],
+        'en' => ['name' => 'English', 'short' => 'EN', 'og' => 'en_US'],
     ],
 
-    'default_locale' => 'en',
+    // Served without a URL prefix (bn at /, en at /en).
+    'default_locale' => 'bn',
+
+    // Language of the base database columns; other locales read the translations tables.
+    'base_locale' => 'en',
 
     'site' => [
         'name' => 'Docora',

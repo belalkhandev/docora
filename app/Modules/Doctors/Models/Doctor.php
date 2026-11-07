@@ -94,7 +94,7 @@ class Doctor extends Model
 
     private function translation(): ?DoctorTranslation
     {
-        if (app()->getLocale() === config('docora.default_locale') || ! $this->relationLoaded('translations')) {
+        if (app()->getLocale() === config('docora.base_locale') || ! $this->relationLoaded('translations')) {
             return null;
         }
 

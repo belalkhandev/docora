@@ -119,7 +119,7 @@ it('lets patients list and cancel their own appointments', function (): void {
 it('renders the booking page with chambers and availability', function (): void {
     $chamber = openChamber([], ['slug' => 'dr-web']);
 
-    $this->get('/doctors/dr-web/book')
+    $this->get('/en/doctors/dr-web/book')
         ->assertOk()
         ->assertSee('noindex', false)
         ->assertSee($chamber->name)

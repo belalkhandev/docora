@@ -10,6 +10,7 @@
     ];
     $alternates = collect($locales->alternates(request()))->except('x-default');
     $other = $alternates->except(app()->getLocale())->keys()->first();
+    $switchUrl = $other ? $alternates[$other].(str_contains($alternates[$other], '?') ? '&' : '?').'lang='.$other : null;
 @endphp
 <!DOCTYPE html>
 <html lang="{{ app()->getLocale() }}" class="h-full antialiased">
@@ -46,6 +47,9 @@
                     </nav>
                 </div>
                 <div class="flex items-center gap-5">
+                    @if ($switchUrl)
+                        <a href="{{ $switchUrl }}" hreflang="{{ $other }}" lang="{{ $other }}" aria-label="{{ ui('header.language') }}: {{ config("docora.locales.{$other}.name") }}" class="rounded-md border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100">{{ config("docora.locales.{$other}.short") }}</a>
+                    @endif
                     @auth
                         <a href="{{ auth()->user()->role->homePath() }}" class="text-sm font-medium text-slate-700 hover:text-slate-900">{{ auth()->user()->name }}</a>
                     @else
@@ -107,7 +111,7 @@
                     <p>© {{ str_replace(',', '', ui_number((int) date('Y'))) }} {{ config('docora.site.name') }}. {{ ui('footer.rights') }}</p>
                     <p>{{ ui('footer.disclaimer') }}</p>
                     @if ($other)
-                        <a href="{{ $alternates[$other] }}" hreflang="{{ $other }}" aria-label="{{ ui('header.language') }}: {{ config("docora.locales.{$other}.name") }}" class="rounded-md border border-brand-700 px-3 py-1.5 text-xs font-semibold text-brand-100 transition-colors hover:bg-brand-800">{{ strtoupper($other) }}</a>
+                        <a href="{{ $switchUrl }}" hreflang="{{ $other }}" aria-label="{{ ui('header.language') }}: {{ config("docora.locales.{$other}.name") }}" class="rounded-md border border-brand-700 px-3 py-1.5 text-xs font-semibold text-brand-100 transition-colors hover:bg-brand-800">{{ strtoupper($other) }}</a>
                     @endif
                 </div>
             </div>

@@ -51,7 +51,7 @@ final class DoctorSearchQuery
             'chambers.area.city:id,slug,name,name_bn',
         ];
 
-        if (app()->getLocale() !== config('docora.default_locale')) {
+        if (app()->getLocale() !== config('docora.base_locale')) {
             $relations['translations'] = fn ($query) => $query
                 ->select(['id', 'doctor_id', 'locale', 'full_name', 'headline'])
                 ->where('locale', app()->getLocale());

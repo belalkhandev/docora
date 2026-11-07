@@ -25,7 +25,7 @@ it('builds a sitemap index and per-source sitemaps with hreflang alternates', fu
     $this->get('/sitemap-doctors.xml')
         ->assertOk()
         ->assertSee('<loc>'.url('/doctors/dr-sitemap').'</loc>', false)
-        ->assertSee('<loc>'.url('/bn/doctors/dr-sitemap').'</loc>', false)
+        ->assertSee('<loc>'.url('/en/doctors/dr-sitemap').'</loc>', false)
         ->assertSee('hreflang="x-default"', false);
 
     $this->get('/sitemap-pages.xml')->assertOk()->assertSee('<loc>'.url('/doctors').'</loc>', false);

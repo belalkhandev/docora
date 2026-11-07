@@ -16,6 +16,14 @@ final class LocaleServiceProvider extends ModuleServiceProvider
         return 'Locale';
     }
 
+    public function boot(): void
+    {
+        parent::boot();
+
+        // Route-level middleware such as auth runs before SetLocale, so start from the URL default.
+        $this->app->setLocale(config('docora.default_locale'));
+    }
+
     public function register(): void
     {
         $this->app->singleton(LocaleService::class);
