@@ -12,6 +12,8 @@ use App\Modules\Auth\Data\RegisterData;
 use App\Modules\Auth\Data\TokenData;
 use App\Modules\Auth\Enums\UserRole;
 use App\Modules\Auth\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 final readonly class AuthService
@@ -53,6 +55,31 @@ final readonly class AuthService
     public function registerApi(RegisterData $data): TokenData
     {
         return $this->issueToken($this->register->handle($data, UserRole::Patient), $data->device_name);
+    }
+
+    /**
+     * Where a freshly signed-in user should land next.
+     */
+    public function landingPath(User $user): string
+    {
+        return $user->hasRole(UserRole::Doctor) && ! $user->hasVerifiedContacts()
+            ? locale_route('verification.show')
+            : $user->role->homePath();
+    }
+
+    /**
+     * Answers an API auth call. A same-site browser request (stateful Sanctum) gets a session
+     * and a redirect target; any other client gets a bearer token.
+     */
+    public function respond(Request $request, User $user, int $status = 200, bool $remember = false, ?string $device = null): JsonResponse
+    {
+        if ($request->hasSession()) {
+            $this->signIn($user, $remember);
+
+            return response()->json(['data' => ['user' => AuthUserData::fromModel($user), 'redirect' => $this->landingPath($user)]], $status);
+        }
+
+        return response()->json(['data' => $this->issueToken($user, $device)], $status);
     }
 
     public function logoutApi(User $user): void

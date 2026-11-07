@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Modules\Doctors\Http\Controllers\Web;
 
 use App\Modules\Auth\Services\AuthService;
-use App\Modules\Catalog\Services\CatalogService;
 use App\Modules\Doctors\Actions\RegisterDoctorAction;
 use App\Modules\Doctors\Data\RegisterDoctorData;
 use App\Modules\Seo\Services\SeoBuilder;
@@ -15,11 +14,11 @@ use Illuminate\View\View;
 
 final class DoctorRegistrationController extends Controller
 {
-    public function create(SeoBuilder $seo, CatalogService $catalog): View
+    public function create(SeoBuilder $seo): View
     {
         $seo->title('Join as a doctor')->noindex();
 
-        return view('doctors::register', ['specialties' => $catalog->specialties()]);
+        return view('doctors::register');
     }
 
     public function store(RegisterDoctorData $data, RegisterDoctorAction $register, AuthService $auth): RedirectResponse
@@ -27,6 +26,6 @@ final class DoctorRegistrationController extends Controller
         $user = $register->handle($data);
         $auth->signIn($user);
 
-        return redirect($user->role->homePath());
+        return redirect()->to(locale_route('verification.show'))->with('status', 'We sent a verification code to your email and phone.');
     }
 }

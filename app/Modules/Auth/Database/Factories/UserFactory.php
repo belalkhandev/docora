@@ -23,6 +23,7 @@ final class UserFactory extends Factory
             'email' => fake()->unique()->safeEmail(),
             'phone' => fake()->unique()->numerify('01#########'),
             'email_verified_at' => now(),
+            'phone_verified_at' => now(),
             'password' => self::$password ??= Hash::make('password'),
             'role' => UserRole::Doctor,
             'is_active' => true,

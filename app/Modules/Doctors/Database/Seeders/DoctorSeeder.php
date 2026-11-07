@@ -33,6 +33,7 @@ final class DoctorSeeder extends Seeder
                 'role' => UserRole::Doctor,
                 'is_active' => true,
             ]);
+            $user->forceFill(['email_verified_at' => now(), 'phone_verified_at' => now()])->save();
 
             $doctor = Doctor::query()->updateOrCreate(['slug' => $row['slug']], [
                 'user_id' => $user->id,

@@ -11,4 +11,5 @@ enum SmsKind: string
     case Rescheduled = 'rescheduled';
     case Cancelled = 'cancelled';
     case Invitation = 'invitation';
+    case Verification = 'verification';
 }

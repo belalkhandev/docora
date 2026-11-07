@@ -76,34 +76,63 @@ beforeEach(function (): void {
     $this->seed(CatalogSeeder::class);
 });
 
-it('registers a doctor profile as pending and signs them in', function (): void {
+it('registers a doctor with only the basics, pending and awaiting verification', function (): void {
     $this->post('/register', [
-        'first_name' => 'Nadia',
-        'last_name' => 'Karim',
+        'title' => 'Prof. Dr.',
+        'full_name' => 'Nadia Rahman Karim',
         'email' => 'nadia@example.com',
         'phone' => '01912345678',
-        'specialty' => 'cardiology',
+        'gender' => 'female',
         'registration_number' => 'A-1234',
         'password' => 'secret-pass',
         'password_confirmation' => 'secret-pass',
-    ])->assertRedirect('/dashboard');
+    ])->assertRedirect('/register/verify');
 
-    $doctor = Doctor::query()->where('slug', 'dr-nadia-karim')->first();
+    $doctor = Doctor::query()->where('slug', 'dr-nadia-rahman-karim')->first();
 
     expect($doctor->status)->toBe(DoctorStatus::Pending)
-        ->and($doctor->user->role)->toBe(UserRole::Doctor);
+        ->and($doctor->first_name)->toBe('Nadia Rahman')
+        ->and($doctor->last_name)->toBe('Karim')
+        ->and($doctor->gender)->toBe('female')
+        ->and($doctor->specialty_id)->toBeNull()
+        ->and($doctor->degrees)->toBe('')
+        ->and($doctor->user->role)->toBe(UserRole::Doctor)
+        ->and($doctor->title)->toBe('Prof. Dr.')
+        ->and($doctor->user->name)->toBe('Prof. Dr. Nadia Rahman Karim')
+        ->and($doctor->user->hasVerifiedContacts())->toBeFalse();
 
     $this->assertAuthenticated();
-    $this->get('/doctors/dr-nadia-karim')->assertNotFound();
+    $this->get('/doctors/dr-nadia-rahman-karim')->assertNotFound();
+});
+
+it('accepts a six character password and rejects a shorter one', function (): void {
+    $payload = [
+        'title' => 'Dr.', 'full_name' => 'Nadia Karim', 'email' => 'n@example.com', 'phone' => '01912345678', 'gender' => 'female',
+        'registration_number' => 'A-9', 'password' => 'abc12', 'password_confirmation' => 'abc12',
+    ];
+
+    $this->post('/register', $payload)->assertSessionHasErrors('password');
+
+    $this->post('/register', [...$payload, 'password' => 'abc123', 'password_confirmation' => 'abc123'])->assertRedirect('/register/verify');
+});
+
+it('validates the registration fields', function (): void {
+    $this->post('/register', [])->assertSessionHasErrors(['title', 'full_name', 'email', 'phone', 'gender', 'registration_number', 'password']);
+
+    $this->post('/register', [
+        'title' => 'Dr.',
+        'title' => 'Dr.', 'full_name' => 'Nadia Karim', 'email' => 'n@example.com', 'phone' => '01912345678', 'gender' => 'female',
+        'registration_number' => 'A-1', 'password' => 'secret-pass', 'password_confirmation' => 'different',
+    ])->assertSessionHasErrors('password');
 });
 
 it('registers a doctor through the api and returns a token', function (): void {
     $this->postJson('/api/v1/doctor/register', [
-        'first_name' => 'Api',
-        'last_name' => 'Doctor',
+        'title' => 'Dr.',
+        'full_name' => 'Api Doctor',
         'email' => 'apidoc@example.com',
         'phone' => '01612345678',
-        'specialty' => 'neurology',
+        'gender' => 'male',
         'registration_number' => 'A-4321',
         'password' => 'secret-pass',
         'password_confirmation' => 'secret-pass',

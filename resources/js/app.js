@@ -1,5 +1,8 @@
 import Alpine from 'alpinejs';
 import booking from './booking';
+import { areaPicker, dropdown } from './dropdown';
+import { otpInput } from './otp';
+import { apiForm } from './api-form';
 import { initAutoLocate } from './auto-locate';
 import symptoms from './symptoms';
 import { initMotion, initScrollEffects } from './motion';
@@ -8,6 +11,10 @@ import { initViewMore } from './view-more';
 window.Alpine = Alpine;
 Alpine.data('booking', booking);
 Alpine.data('symptoms', symptoms);
+Alpine.data('dropdown', dropdown);
+Alpine.data('areaPicker', areaPicker);
+Alpine.data('otpInput', otpInput);
+Alpine.data('apiForm', apiForm);
 Alpine.start();
 
 document.addEventListener('DOMContentLoaded', () => {

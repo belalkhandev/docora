@@ -1,3 +1,5 @@
+@props(['width' => 'max-w-md'])
+
 @php
     $highlights = [
         ['globe', 'A public profile page patients can find by area'],
@@ -35,7 +37,7 @@
         </aside>
         <main class="flex flex-col items-center justify-center bg-white px-4 py-10 sm:px-6">
             <div class="mb-8 lg:hidden"><x-brand /></div>
-            <div class="w-full max-w-md">{{ $slot }}</div>
+            <div class="w-full {{ $width }}">{{ $slot }}</div>
         </main>
     </div>
 </body>

@@ -11,7 +11,7 @@ use App\Modules\Dashboard\Http\Controllers\ProfileController;
 use App\Modules\Dashboard\Http\Controllers\ReviewController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth', 'role:doctor,assistant', 'inertia'])
+Route::middleware(['auth', 'role:doctor,assistant', 'contacts.verified', 'inertia'])
     ->prefix('dashboard')
     ->name('dashboard.')
     ->group(function (): void {

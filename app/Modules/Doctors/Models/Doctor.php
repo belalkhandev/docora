@@ -20,7 +20,7 @@ class Doctor extends Model
     use HasFactory;
 
     public const array LISTING_COLUMNS = [
-        'id', 'slug', 'specialty_id', 'title', 'first_name', 'last_name', 'degrees', 'headline',
+        'id', 'slug', 'specialty_id', 'title', 'first_name', 'last_name', 'gender', 'degrees', 'headline',
         'profile_photo_url', 'social', 'rating', 'reviews_count', 'years_of_experience', 'currency', 'min_fee', 'status',
     ];
 
@@ -54,7 +54,7 @@ class Doctor extends Model
 
     public function specialty(): BelongsTo
     {
-        return $this->belongsTo(Specialty::class);
+        return $this->belongsTo(Specialty::class)->withDefault(['slug' => '', 'name' => '', 'name_bn' => '']);
     }
 
     public function chambers(): HasMany

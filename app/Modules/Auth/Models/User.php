@@ -26,10 +26,16 @@ class User extends Authenticatable
 
     protected $casts = [
         'email_verified_at' => 'datetime',
+        'phone_verified_at' => 'datetime',
         'password' => 'hashed',
         'role' => UserRole::class,
         'is_active' => 'boolean',
     ];
+
+    public function hasVerifiedContacts(): bool
+    {
+        return $this->email_verified_at !== null && $this->phone_verified_at !== null;
+    }
 
     public function hasRole(UserRole ...$roles): bool
     {

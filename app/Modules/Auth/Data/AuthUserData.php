@@ -16,10 +16,11 @@ final class AuthUserData extends Data
         public string $email,
         public ?string $phone,
         public UserRole $role,
+        public bool $contacts_verified = true,
     ) {}
 
     public static function fromModel(User $user): self
     {
-        return new self($user->id, $user->name, $user->email, $user->phone, $user->role);
+        return new self($user->id, $user->name, $user->email, $user->phone, $user->role, $user->hasVerifiedContacts());
     }
 }

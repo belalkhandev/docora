@@ -10,6 +10,7 @@ use App\Modules\Sms\Enums\SmsKind;
 use App\Modules\Sms\Jobs\SendSmsJob;
 use App\Modules\Sms\Models\SmsLog;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Throwable;
 
 final class SmsService
 {
@@ -23,6 +24,24 @@ final class SmsService
         ]);
 
         SendSmsJob::dispatch($log->id)->afterCommit();
+
+        return $log;
+    }
+
+    /**
+     * Deliver immediately instead of through the queue, for time-critical messages such as verification codes.
+     */
+    public function sendNow(string $recipient, SmsKind $kind, string $body): SmsLog
+    {
+        $log = SmsLog::query()->create(['recipient' => $recipient, 'kind' => $kind->value, 'body' => $body]);
+
+        try {
+            SendSmsJob::dispatchSync($log->id);
+        } catch (Throwable $exception) {
+            $log->update(['status' => 'failed', 'error' => $exception->getMessage()]);
+
+            throw $exception;
+        }
 
         return $log;
     }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Auth\Http\Middleware\EnsureContactsVerified;
 use App\Modules\Auth\Http\Middleware\EnsureRole;
 use App\Modules\Locale\Http\Middleware\SetLocale;
 use App\Support\Http\Middleware\HandleInertiaRequests;
@@ -17,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'role' => EnsureRole::class,
+            'contacts.verified' => EnsureContactsVerified::class,
             'inertia' => HandleInertiaRequests::class,
         ]);
 

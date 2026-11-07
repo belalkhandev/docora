@@ -9,11 +9,12 @@ use App\Modules\Doctors\Actions\RegisterDoctorAction;
 use App\Modules\Doctors\Data\RegisterDoctorData;
 use App\Support\Http\Controllers\ApiController;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 final class DoctorRegistrationController extends ApiController
 {
-    public function __invoke(RegisterDoctorData $data, RegisterDoctorAction $register, AuthService $auth): JsonResponse
+    public function __invoke(Request $request, RegisterDoctorData $data, RegisterDoctorAction $register, AuthService $auth): JsonResponse
     {
-        return $this->created($auth->issueToken($register->handle($data), $data->device_name));
+        return $auth->respond($request, $register->handle($data), 201, false, $data->device_name);
     }
 }
