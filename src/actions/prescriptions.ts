@@ -1,5 +1,5 @@
 import { failure } from "@/lib/actions";
-import { api } from "@/lib/api/client";
+import { api, camel } from "@/lib/api/client";
 import { formatAge } from "@/lib/patient";
 import type { ActionResult, Paginated } from "@/types/api";
 import type {
@@ -134,10 +134,12 @@ const draftBody = (payload: DraftPayload) => ({
 
 export const saveRxDraft = (id: number, payload: DraftPayload): Promise<ActionResult<RxDocument>> =>
   guard(async () => {
-    const document = (
-      await api<{ data: RxDocument }>(`${RX}/prescriptions/${id}`, { method: "PUT", body: draftBody(payload), raw: true })
-    ).data;
-    return { ok: true, message: "Draft saved.", data: document };
+    const { data } = await api<{ data: unknown }>(`${RX}/prescriptions/${id}`, {
+      method: "PUT",
+      body: draftBody(payload),
+      raw: true,
+    });
+    return { ok: true, message: "Draft saved.", data: camel<RxDocument>(data) };
   });
 
 export async function checkRxSafety(input: SafetyInput): Promise<RxAlert[]> {
