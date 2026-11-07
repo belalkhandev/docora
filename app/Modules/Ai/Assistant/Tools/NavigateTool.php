@@ -92,7 +92,7 @@ final readonly class NavigateTool implements AssistantTool
             }
 
             $url = locale_route('doctors.index', $query);
-            $label = $specialty?->name ?? $place['name'] ?? 'Doctors';
+            $label = $specialty->name ?? $place['name'] ?? 'Doctors';
         } elseif ($page === 'home') {
             $url = locale_route('home');
             $label = 'Home';

@@ -42,7 +42,7 @@ final readonly class SuggestSpecialtyTool implements AssistantTool
         $specialty = $this->resolver->specialty($result->specialty);
 
         return new ToolResult([
-            'specialty' => $specialty?->name ?? $result->specialty,
+            'specialty' => $specialty->name ?? $result->specialty,
             'specialty_slug' => $specialty?->slug,
             'summary' => $result->summary,
             'urgency' => $result->urgency,
