@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Modules\Locale\Services;
 
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Str;
 
 final class LocaleService
 {
+    public const string COOKIE = 'locale';
+
     public function supported(): array
     {
         return array_keys(config('docora.locales'));
@@ -18,11 +18,6 @@ final class LocaleService
     public function default(): string
     {
         return config('docora.default_locale');
-    }
-
-    public function alternativeLocales(): array
-    {
-        return array_values(array_diff($this->supported(), [$this->default()]));
     }
 
     public function isSupported(string $locale): bool
@@ -35,65 +30,39 @@ final class LocaleService
         return config("docora.locales.{$locale}.og");
     }
 
+    /** The visitor's saved choice, if any; the language is never part of the URL. */
+    public function saved(Request $request): ?string
+    {
+        $saved = $request->cookie(self::COOKIE);
+
+        return is_string($saved) && $this->isSupported($saved) ? $saved : null;
+    }
+
     public function fromRequest(Request $request): string
     {
         if ($request->is('api/*')) {
-            return $request->getPreferredLanguage($this->supported()) ?? $this->default();
+            return $request->headers->has('Accept-Language')
+                ? ($request->getPreferredLanguage($this->supported()) ?? config('docora.base_locale'))
+                : config('docora.base_locale');
         }
 
-        $segment = $request->segment(1);
-
-        return in_array($segment, $this->alternativeLocales(), true) ? $segment : $this->default();
+        return $this->saved($request) ?? $this->default();
     }
 
-    public function routeName(string $name, ?string $locale = null): string
+    public function other(?string $locale = null): ?string
     {
         $locale ??= app()->getLocale();
 
-        return $locale === $this->default() ? $name : "{$locale}.{$name}";
+        return collect($this->supported())->first(fn (string $item): bool => $item !== $locale);
     }
 
-    public function baseName(string $name): string
+    public function switchUrl(string $locale): string
     {
-        foreach ($this->alternativeLocales() as $locale) {
-            if (Str::startsWith($name, "{$locale}.")) {
-                return Str::after($name, "{$locale}.");
-            }
-        }
-
-        return $name;
+        return route('locale.switch', $locale);
     }
 
-    public function route(string $name, mixed $parameters = [], bool $absolute = true, ?string $locale = null): string
+    public function route(string $name, mixed $parameters = [], bool $absolute = true): string
     {
-        return route($this->routeName($name, $locale), $parameters, $absolute);
-    }
-
-    public function alternates(Request $request): array
-    {
-        $route = $request->route();
-        $name = $route?->getName();
-
-        if ($name === null) {
-            return [];
-        }
-
-        $base = $this->baseName($name);
-        $parameters = $route->parameters();
-        $urls = [];
-
-        foreach ($this->supported() as $locale) {
-            $localized = $this->routeName($base, $locale);
-
-            if (Route::has($localized)) {
-                $urls[$locale] = route($localized, $parameters);
-            }
-        }
-
-        if (isset($urls[$this->default()])) {
-            $urls['x-default'] = $urls[$this->default()];
-        }
-
-        return count($urls) > 1 ? $urls : [];
+        return route($name, $parameters, $absolute);
     }
 }

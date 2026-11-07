@@ -20,6 +20,14 @@ return [
         'description' => 'Find trusted doctors near you, check chamber schedules and book appointments online.',
     ],
 
+    // Header "Services" menu: a hospital department to filter by, or null for an information page.
+    'services' => [
+        'icu' => ['department' => 'Critical Care', 'icon' => 'heart-pulse'],
+        'ambulance' => ['department' => null, 'icon' => 'ambulance'],
+        'mri' => ['department' => 'Radiology', 'icon' => 'scan-line'],
+        'blood' => ['department' => null, 'icon' => 'droplet'],
+    ],
+
     'currency' => 'BDT',
 
     'sms' => [

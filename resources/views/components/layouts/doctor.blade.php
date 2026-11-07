@@ -13,8 +13,7 @@
         [locale_route('doctors.blogs.index', ['doctor' => $doctor->slug]), $nav['articles']],
     ];
     $book = Route::has('doctors.book') ? locale_route('doctors.book', ['doctor' => $doctor->slug]) : $profile;
-    $alternates = collect($locales->alternates(request()))->except('x-default');
-    $other = $alternates->except(app()->getLocale())->keys()->first();
+    $other = $locales->other();
 @endphp
 <!DOCTYPE html>
 <html lang="{{ app()->getLocale() }}" class="h-full antialiased">
@@ -85,7 +84,7 @@
                     <p>© {{ date('Y') }} {{ $doctor->name }}. {{ ui('doctorSite.footer.hosted') }} <a href="{{ locale_route('home') }}" class="font-semibold text-brand-200 hover:text-white">{{ config('docora.site.name') }}</a>.</p>
                     <p>{{ ui('doctorSite.footer.disclaimer') }}</p>
                     @if ($other)
-                        <a href="{{ $alternates[$other] }}" hreflang="{{ $other }}" aria-label="{{ ui('header.language') }}: {{ config("docora.locales.{$other}.name") }}" class="rounded-md border border-brand-700 px-3 py-1.5 text-xs font-semibold text-brand-100 transition-colors hover:bg-brand-800">{{ strtoupper($other) }}</a>
+                        <a href="{{ $locales->switchUrl($other) }}" rel="nofollow" lang="{{ $other }}" aria-label="{{ ui('header.language') }}: {{ config("docora.locales.{$other}.name") }}" class="rounded-md border border-brand-700 px-3 py-1.5 text-xs font-semibold text-brand-100 transition-colors hover:bg-brand-800">{{ strtoupper($other) }}</a>
                     @endif
                 </div>
             </div>

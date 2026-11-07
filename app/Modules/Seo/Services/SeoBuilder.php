@@ -115,7 +115,6 @@ final class SeoBuilder
             robots: $this->noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large',
             locale: $this->locales->openGraph($locale),
             siteName: $site['name'],
-            alternates: $this->noindex ? [] : $this->locales->alternates($request),
             schemas: $schemas,
         );
     }

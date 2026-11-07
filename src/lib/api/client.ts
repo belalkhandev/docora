@@ -1,3 +1,9 @@
+/** Language the app sends to the backend (Accept-Language): the saved choice, Bangla by default. */
+export function appLocale(): string {
+  const saved = document.cookie.match(/(?:^|; )locale=([^;]*)/)?.[1];
+  return saved === "en" || saved === "bn" ? saved : "bn";
+}
+
 type Query = Record<string, string | number | boolean | null | undefined>;
 
 export class ApiError extends Error {
@@ -51,6 +57,7 @@ export async function api<T>(
       Accept: "application/json",
       "X-Requested-With": "XMLHttpRequest",
       "X-XSRF-TOKEN": xsrf(),
+      "Accept-Language": appLocale(),
       ...(body === undefined ? {} : { "Content-Type": "application/json" }),
     },
     body: body === undefined ? undefined : JSON.stringify(raw ? body : snake(body)),
@@ -80,6 +87,7 @@ export async function submit(
       Accept: "application/json",
       "X-Requested-With": "XMLHttpRequest",
       "X-XSRF-TOKEN": xsrf(),
+      "Accept-Language": appLocale(),
       ...(body === undefined ? {} : { "Content-Type": "application/json" }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),

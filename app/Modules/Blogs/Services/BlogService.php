@@ -29,6 +29,18 @@ final class BlogService
             ->through(fn (BlogPost $post): BlogPostData => BlogPostData::summary($post, $doctorSlug));
     }
 
+    /** Published articles from every published doctor, newest first. */
+    public function feed(int $page = 1, int $perPage = 12): LengthAwarePaginator
+    {
+        return BlogPost::query()
+            ->published()
+            ->whereHas('doctor', fn ($query) => $query->published())
+            ->with('doctor:id,slug')
+            ->orderByDesc('published_at')->orderByDesc('id')
+            ->paginate($perPage, [...self::LIST_COLUMNS, 'doctor_id'], 'page', $page)
+            ->through(fn (BlogPost $post): BlogPostData => BlogPostData::summary($post, $post->doctor->slug));
+    }
+
     public function latest(int $doctorId, string $doctorSlug, int $limit = 3): array
     {
         return BlogPost::query()

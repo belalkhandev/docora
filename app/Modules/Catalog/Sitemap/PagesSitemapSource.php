@@ -21,7 +21,12 @@ final class PagesSitemapSource implements SitemapSource
         yield new SitemapEntry('home', priority: 1.0);
         yield new SitemapEntry('doctors.index', priority: 0.9);
         yield new SitemapEntry('hospitals.index', priority: 0.7);
+        yield new SitemapEntry('blog.index', priority: 0.6);
         yield new SitemapEntry('ai.assistant', priority: 0.5);
+
+        foreach (array_keys(config('docora.services')) as $service) {
+            yield new SitemapEntry('services.show', ['service' => $service], priority: 0.6);
+        }
 
         foreach (Specialty::query()->where('doctors_count', '>', 0)->get(['slug']) as $specialty) {
             yield new SitemapEntry('specialties.show', ['specialty' => $specialty->slug], priority: 0.8);

@@ -8,9 +8,9 @@ use App\Modules\Catalog\Database\Seeders\CatalogSeeder;
 use App\Modules\Doctors\Models\Doctor;
 
 it('shows noindex login and register pages in both locales', function (): void {
-    $this->get('/en/login')->assertOk()->assertSee('noindex, nofollow', false)->assertSee('Welcome back, doctor');
     $this->get('/login')->assertOk()->assertSee('lang="bn"', false);
-    $this->get('/en/register')->assertOk()->assertSee('BMDC registration no.');
+    $this->withUnencryptedCookie('locale', 'en')->get('/login')->assertOk()->assertSee('noindex, nofollow', false)->assertSee('Welcome back, doctor');
+    $this->withUnencryptedCookie('locale', 'en')->get('/register')->assertOk()->assertSee('BMDC registration no.');
 });
 
 it('logs a doctor in and sends them to the dashboard', function (): void {

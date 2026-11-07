@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Modules\Seo\Http\Controllers;
 
-use App\Modules\Locale\Services\LocaleService;
 use App\Modules\Seo\Contracts\SitemapSource;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
@@ -13,8 +12,6 @@ use Illuminate\Support\Facades\Cache;
 final class SitemapController extends Controller
 {
     private const int TTL = 3600;
-
-    public function __construct(private readonly LocaleService $locales) {}
 
     public function index(): Response
     {
@@ -46,15 +43,8 @@ final class SitemapController extends Controller
     private function groups(SitemapSource $source): \Generator
     {
         foreach ($source->entries() as $entry) {
-            $variants = [];
-
-            foreach ($this->locales->supported() as $locale) {
-                $variants[$locale] = route($this->locales->routeName($entry->route, $locale), $entry->parameters);
-            }
-
             yield [
-                'variants' => $variants,
-                'default' => $variants[$this->locales->default()],
+                'loc' => route($entry->route, $entry->parameters),
                 'lastmod' => $entry->lastModified?->format('Y-m-d'),
                 'priority' => number_format($entry->priority, 1),
             ];

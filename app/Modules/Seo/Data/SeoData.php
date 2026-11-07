@@ -15,7 +15,6 @@ final readonly class SeoData
         public string $robots,
         public string $locale,
         public string $siteName,
-        public array $alternates,
         public array $schemas,
     ) {}
 }

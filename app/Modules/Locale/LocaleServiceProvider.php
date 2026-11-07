@@ -28,12 +28,9 @@ final class LocaleServiceProvider extends ModuleServiceProvider
     {
         $this->app->singleton(LocaleService::class);
 
+        // Kept as a macro so route files stay unchanged; the language is chosen by cookie, not by URL.
         Route::macro('localized', function (Closure $routes): void {
             Route::group([], $routes);
-
-            foreach (app(LocaleService::class)->alternativeLocales() as $locale) {
-                Route::prefix($locale)->name($locale.'.')->group($routes);
-            }
         });
     }
 }

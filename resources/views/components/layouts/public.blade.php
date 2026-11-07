@@ -1,16 +1,19 @@
 @inject('locales', 'App\Modules\Locale\Services\LocaleService')
+@inject('catalog', 'App\Modules\Catalog\Services\CatalogService')
 @php
     $home = locale_route('home');
     $links = [
         [locale_route('doctors.index'), ui('header.findDoctors')],
+        [locale_route('blog.index'), ui('header.blog')],
+        ["{$home}#specialties", ui('header.specialists'), 'specialists'],
+        [locale_route('hospitals.index'), ui('header.services'), 'services'],
         [locale_route('hospitals.index'), ui('header.hospitals')],
-        ["{$home}#specialties", ui('header.specialties')],
-        [locale_route('ai.assistant'), ui('header.aiAssistant')],
-        ["{$home}#for-doctors", ui('header.forDoctors')],
     ];
-    $alternates = collect($locales->alternates(request()))->except('x-default');
-    $other = $alternates->except(app()->getLocale())->keys()->first();
-    $switchUrl = $other ? $alternates[$other].(str_contains($alternates[$other], '?') ? '&' : '?').'lang='.$other : null;
+    $common = ['medicine', 'cardiology', 'gynecology', 'orthopedics', 'dermatology', 'pediatrics', 'neurology', 'ent', 'gastroenterology', 'ophthalmology', 'psychiatry', 'endocrinology', 'urology', 'surgery', 'pulmonology', 'nephrology', 'oncology', 'dentistry'];
+    $bySlug = collect($catalog->specialties())->keyBy('slug');
+    $menuSpecialties = collect($common)->map(fn (string $slug) => $bySlug->get($slug))->filter();
+    $other = $locales->other();
+    $switchUrl = $other ? $locales->switchUrl($other) : null;
 @endphp
 <!DOCTYPE html>
 <html lang="{{ app()->getLocale() }}" class="h-full antialiased">
@@ -30,31 +33,66 @@
                     <x-lucide-phone class="h-3 w-3" />
                     {{ ui('header.emergency') }} <span class="font-semibold text-white">{{ ui_number(999) }}</span>
                 </p>
-                <div class="flex items-center gap-5">
-                    <a href="{{ locale_route('register') }}" class="hidden hover:text-white md:block">{{ ui('header.listPractice') }}</a>
+                <div class="flex items-center gap-3">
+                    <span class="hidden md:inline">{{ ui('header.areYouDoctor') }}</span>
+                    <a href="{{ locale_route('register') }}" class="hidden font-semibold text-white hover:underline md:inline">{{ ui('header.listPractice') }}</a>
+                    <span class="hidden text-brand-300 md:inline" aria-hidden="true">|</span>
+                    @auth
+                        <a href="{{ auth()->user()->role->homePath() }}" class="font-semibold text-white hover:underline">{{ auth()->user()->name }}</a>
+                    @else
+                        <a href="{{ locale_route('login') }}" class="font-semibold text-white hover:underline">{{ ui('header.loginAsDoctor') }}</a>
+                    @endauth
                 </div>
             </div>
         </div>
 
         <header class="sticky top-0 z-30 border-b border-slate-200 bg-paper/95 backdrop-blur">
-            <div class="mx-auto flex h-16 max-w-site items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-                <div class="flex items-center gap-10">
+            <div class="mx-auto flex h-16 max-w-site items-center justify-between gap-4 px-4 sm:px-6 md:grid md:grid-cols-[1fr_auto_1fr] lg:px-8">
+                <div class="flex items-center justify-start">
                     <x-brand />
-                    <nav class="hidden items-center gap-7 md:flex">
-                        @foreach ($links as [$href, $label])
-                            <a href="{{ $href }}" class="text-sm font-medium text-slate-600 hover:text-slate-900">{{ $label }}</a>
-                        @endforeach
-                    </nav>
                 </div>
-                <div class="flex items-center gap-5">
+                <nav class="hidden items-center justify-center gap-7 md:flex">
+                    @foreach ($links as $link)
+                        @if (($link[2] ?? null) === 'specialists')
+                            <div class="group relative">
+                                <a href="{{ $link[0] }}" class="inline-flex items-center gap-1 text-base font-semibold text-slate-600 hover:text-slate-900">
+                                    {{ $link[1] }}
+                                    <x-lucide-chevron-down class="h-4 w-4 transition-transform group-hover:rotate-180 group-focus-within:rotate-180" />
+                                </a>
+                                <div class="invisible absolute left-1/2 top-full z-40 w-[32rem] -translate-x-1/2 pt-3 opacity-0 transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
+                                    <div class="rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
+                                        <ul class="grid grid-cols-2 gap-x-3">
+                                            @foreach ($menuSpecialties as $specialty)
+                                                <li><a href="{{ locale_route('specialties.show', $specialty->slug) }}" class="block rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-brand-50 hover:text-brand-700">{{ $specialty->name }}</a></li>
+                                            @endforeach
+                                        </ul>
+                                        <a href="{{ $link[0] }}" class="mt-2 block border-t border-slate-100 px-3 pt-3 text-sm font-semibold text-brand-700 hover:text-brand-800">{{ ui('header.allSpecialties') }}</a>
+                                    </div>
+                                </div>
+                            </div>
+                        @elseif (($link[2] ?? null) === 'services')
+                            <div class="group relative">
+                                <button type="button" class="inline-flex items-center gap-1 text-base font-semibold text-slate-600 hover:text-slate-900">
+                                    {{ $link[1] }}
+                                    <x-lucide-chevron-down class="h-4 w-4 transition-transform group-hover:rotate-180 group-focus-within:rotate-180" />
+                                </button>
+                                <div class="invisible absolute left-1/2 top-full z-40 w-56 -translate-x-1/2 pt-3 opacity-0 transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
+                                    <ul class="rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
+                                        @foreach (config('docora.services') as $slug => $service)
+                                            <li><a href="{{ locale_route('services.show', $slug) }}" class="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-brand-50 hover:text-brand-700"><x-dynamic-component :component="'lucide-'.$service['icon']" class="h-4 w-4" />{{ ui("services.{$slug}.title") }}</a></li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            </div>
+                        @else
+                            <a href="{{ $link[0] }}" class="text-base font-semibold text-slate-600 hover:text-slate-900">{{ $link[1] }}</a>
+                        @endif
+                    @endforeach
+                </nav>
+                <div class="flex items-center justify-end gap-4">
                     @if ($switchUrl)
-                        <a href="{{ $switchUrl }}" hreflang="{{ $other }}" lang="{{ $other }}" aria-label="{{ ui('header.language') }}: {{ config("docora.locales.{$other}.name") }}" class="rounded-md border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100">{{ config("docora.locales.{$other}.short") }}</a>
+                        <a href="{{ $switchUrl }}" lang="{{ $other }}" rel="nofollow" aria-label="{{ ui('header.language') }}: {{ config("docora.locales.{$other}.name") }}" class="rounded-md border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100">{{ config("docora.locales.{$other}.short") }}</a>
                     @endif
-                    @auth
-                        <a href="{{ auth()->user()->role->homePath() }}" class="text-sm font-medium text-slate-700 hover:text-slate-900">{{ auth()->user()->name }}</a>
-                    @else
-                        <a href="{{ locale_route('login') }}" class="text-sm font-medium text-slate-700 hover:text-slate-900">{{ ui('header.doctorLogin') }}</a>
-                    @endauth
                     <span class="hidden sm:block">
                         <x-ui.button :href="locale_route('doctors.index')">{{ ui('header.bookVisit') }}</x-ui.button>
                     </span>
@@ -110,8 +148,8 @@
                 <div class="mx-auto flex max-w-site flex-col gap-2 px-4 py-5 text-xs text-brand-400 sm:flex-row sm:justify-between sm:px-6 lg:px-8">
                     <p>© {{ str_replace(',', '', ui_number((int) date('Y'))) }} {{ config('docora.site.name') }}. {{ ui('footer.rights') }}</p>
                     <p>{{ ui('footer.disclaimer') }}</p>
-                    @if ($other)
-                        <a href="{{ $switchUrl }}" hreflang="{{ $other }}" aria-label="{{ ui('header.language') }}: {{ config("docora.locales.{$other}.name") }}" class="rounded-md border border-brand-700 px-3 py-1.5 text-xs font-semibold text-brand-100 transition-colors hover:bg-brand-800">{{ strtoupper($other) }}</a>
+                    @if ($switchUrl)
+                        <a href="{{ $switchUrl }}" lang="{{ $other }}" rel="nofollow" aria-label="{{ ui('header.language') }}: {{ config("docora.locales.{$other}.name") }}" class="rounded-md border border-brand-700 px-3 py-1.5 text-xs font-semibold text-brand-100 transition-colors hover:bg-brand-800">{{ strtoupper($other) }}</a>
                     @endif
                 </div>
             </div>

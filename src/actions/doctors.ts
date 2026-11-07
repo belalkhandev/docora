@@ -1,5 +1,5 @@
 import { failure } from "@/lib/actions";
-import { submit } from "@/lib/api/client";
+import { appLocale, submit } from "@/lib/api/client";
 import { routes } from "@/config/site";
 import type { ActionResult } from "@/types/api";
 import { chamberPayload, profilePayload, type SpecialtyRef } from "@/lib/map";
@@ -38,7 +38,7 @@ export async function updateProfilePhoto(photo: string | null): Promise<ActionRe
       method: "POST",
       body: form,
       redirect: "manual",
-      headers: { Accept: "application/json", "X-XSRF-TOKEN": token },
+      headers: { Accept: "application/json", "Accept-Language": appLocale(), "X-XSRF-TOKEN": token },
     });
     if (!response.ok && response.type !== "opaqueredirect") {
       const payload = await response.json().catch(() => null);

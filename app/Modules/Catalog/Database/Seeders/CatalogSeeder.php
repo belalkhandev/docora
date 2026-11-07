@@ -31,6 +31,15 @@ final class CatalogSeeder extends Seeder
         'Gastroenterology' => 'পরিপাকতন্ত্র ও লিভার',
         'Ophthalmology' => 'চক্ষুরোগ',
         'Psychiatry' => 'মানসিক রোগ',
+        'Urology' => 'ইউরোলজি (মূত্রতন্ত্র)',
+        'Surgery' => 'সার্জারি',
+        'Pulmonology' => 'বক্ষব্যাধি ও ফুসফুস',
+        'Nephrology' => 'কিডনি রোগ',
+        'Oncology' => 'ক্যান্সার',
+        'Dentistry' => 'দন্তচিকিৎসা',
+        'Physiotherapy' => 'ফিজিওথেরাপি',
+        'Hematology' => 'রক্তরোগ',
+        'Rheumatology' => 'বাত ও আর্থ্রাইটিস',
     ];
 
     private const array AREAS = [

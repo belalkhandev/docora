@@ -71,7 +71,7 @@ it('excludes hidden reviews from the aggregate and the public list', function ()
 it('shows reviews and the form on the public profile and accepts web submissions', function (): void {
     $this->post('/doctors/dr-review/reviews', reviewPayload())->assertRedirect(route('doctors.show', 'dr-review').'#reviews');
 
-    $this->get('/en/doctors/dr-review')
+    $this->withUnencryptedCookie('locale', 'en')->get('/doctors/dr-review')
         ->assertOk()
         ->assertSee('Rahim Uddin')
         ->assertSee('Write a review')

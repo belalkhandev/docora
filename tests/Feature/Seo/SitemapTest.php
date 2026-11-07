@@ -9,7 +9,7 @@ use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Models\Doctor;
 use Illuminate\Support\Facades\Cache;
 
-it('builds a sitemap index and per-source sitemaps with hreflang alternates', function (): void {
+it('builds a sitemap index and per-source sitemaps', function (): void {
     Cache::flush();
     $this->seed(CatalogSeeder::class);
 
@@ -25,8 +25,7 @@ it('builds a sitemap index and per-source sitemaps with hreflang alternates', fu
     $this->get('/sitemap-doctors.xml')
         ->assertOk()
         ->assertSee('<loc>'.url('/doctors/dr-sitemap').'</loc>', false)
-        ->assertSee('<loc>'.url('/en/doctors/dr-sitemap').'</loc>', false)
-        ->assertSee('hreflang="x-default"', false);
+        ->assertDontSee('hreflang=', false);
 
     $this->get('/sitemap-pages.xml')->assertOk()->assertSee('<loc>'.url('/doctors').'</loc>', false);
     $this->get('/sitemap-unknown.xml')->assertNotFound();

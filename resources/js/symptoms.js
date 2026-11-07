@@ -19,6 +19,7 @@ export default function symptoms({ url }) {
                     headers: {
                         'Content-Type': 'application/json',
                         Accept: 'application/json',
+                        'Accept-Language': document.documentElement.lang,
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
                     },
                     body: JSON.stringify({ symptoms: question }),

@@ -61,6 +61,20 @@ it('serves public listing and article pages with article structured data', funct
     $this->get('/doctors/dr-writer')->assertSee('Living well with high blood pressure');
 });
 
+it('lists published articles from all doctors on the site blog and in the header menu', function (): void {
+    $this->actingAs($this->user)->post('/dashboard/blogs', articlePayload());
+    $this->actingAs($this->user)->post('/dashboard/blogs', articlePayload(['title' => 'Hidden draft', 'status' => 'draft']));
+    auth()->logout();
+
+    $this->withUnencryptedCookie('locale', 'en')->get('/blog')
+        ->assertOk()
+        ->assertSee('Living well with high blood pressure')
+        ->assertDontSee('Hidden draft')
+        ->assertSee('href="'.route('blog.index').'"', false)
+        ->assertSee('href="'.route('specialties.show', 'cardiology').'"', false)
+        ->assertDontSee('For doctors');
+});
+
 it('edits and deletes only the owners articles', function (): void {
     $this->actingAs($this->user)->post('/dashboard/blogs', articlePayload());
     $post = BlogPost::query()->firstOrFail();

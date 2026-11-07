@@ -60,14 +60,14 @@ it('redirects single filter searches to canonical landing pages', function (): v
 it('renders specialty, specialty-city and area landing pages with seo metadata', function (): void {
     makeDoctor('cardiology', 'dhanmondi', ['slug' => 'dr-a']);
 
-    $this->get('/en/specialties/cardiology')
+    $this->withUnencryptedCookie('locale', 'en')->get('/specialties/cardiology')
         ->assertOk()
         ->assertSee('Cardiology doctors', false)
         ->assertSee('"@type":"BreadcrumbList"', false)
-        ->assertSee('<link rel="canonical" href="'.url('/en/specialties/cardiology').'">', false);
+        ->assertSee('<link rel="canonical" href="'.url('/specialties/cardiology').'">', false);
 
-    $this->get('/en/specialties/cardiology/dhaka')->assertOk()->assertSee('Cardiology doctors in Dhaka');
-    $this->get('/en/areas/dhaka/dhanmondi')->assertOk()->assertSee('Doctors in Dhanmondi, Dhaka');
+    $this->withUnencryptedCookie('locale', 'en')->get('/specialties/cardiology/dhaka')->assertOk()->assertSee('Cardiology doctors in Dhaka');
+    $this->withUnencryptedCookie('locale', 'en')->get('/areas/dhaka/dhanmondi')->assertOk()->assertSee('Doctors in Dhanmondi, Dhaka');
     $this->get('/specialties/unknown')->assertNotFound();
 });
 
@@ -93,12 +93,12 @@ it('shows a doctor profile with physician structured data and 404s drafts', func
     $this->get('/doctors/dr-draft')->assertNotFound();
 });
 
-it('serves the bangla directory with localized names and hreflang', function (): void {
+it('serves the bangla directory with localized names', function (): void {
     $doctor = makeDoctor('cardiology', 'dhanmondi', ['slug' => 'dr-bn']);
     $doctor->translations()->create(['locale' => 'bn', 'full_name' => 'ডা. বাংলা নাম', 'headline' => 'শিরোনাম']);
 
     $this->get('/doctors')->assertOk()->assertSee('ডা. বাংলা নাম')->assertSee('হৃদরোগ');
-    $this->get('/en/doctors/dr-bn')->assertSee('hreflang="bn" href="'.url('/doctors/dr-bn').'"', false);
+    $this->withUnencryptedCookie('locale', 'en')->get('/doctors')->assertOk()->assertDontSee('ডা. বাংলা নাম');
 });
 
 it('keeps the listing query count constant', function (): void {

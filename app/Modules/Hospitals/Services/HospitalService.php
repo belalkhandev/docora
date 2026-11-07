@@ -28,6 +28,16 @@ final class HospitalService
 
     private const array RELATIONS = ['city:id,slug,name,name_bn', 'area:id,slug,name,name_bn'];
 
+    /** @return list<HospitalData> */
+    public function withDepartment(string $department): array
+    {
+        return $this->withDoctorCount()
+            ->with(self::RELATIONS)
+            ->whereJsonContains('departments', $department)
+            ->orderByDesc('featured')->orderByDesc('doctors_count')->orderBy('name')
+            ->get()->map(HospitalData::fromModel(...))->all();
+    }
+
     public function paginate(?string $city = null, int $perPage = 12, int $page = 1): LengthAwarePaginator
     {
         return Hospital::query()

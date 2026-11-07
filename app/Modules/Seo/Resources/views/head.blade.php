@@ -2,9 +2,6 @@
 <meta name="description" content="{{ $seo->description }}">
 <meta name="robots" content="{{ $seo->robots }}">
 <link rel="canonical" href="{{ $seo->canonical }}">
-@foreach ($seo->alternates as $hreflang => $url)
-<link rel="alternate" hreflang="{{ $hreflang }}" href="{{ $url }}">
-@endforeach
 <meta property="og:site_name" content="{{ $seo->siteName }}">
 <meta property="og:type" content="{{ $seo->type }}">
 <meta property="og:title" content="{{ $seo->title }}">
