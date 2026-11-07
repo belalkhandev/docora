@@ -2,12 +2,7 @@
     
     <form method="GET" class="mt-4 flex flex-wrap gap-2">
         <input type="search" name="search" value="{{ request('search') }}" placeholder="Name, email or phone" class="min-w-64 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
-        <select name="role" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
-            <option value="">All roles</option>
-            @foreach (['admin', 'doctor', 'assistant', 'patient'] as $role)
-                <option value="{{ $role }}" @selected(request('role') === $role)>{{ ucfirst($role) }}</option>
-            @endforeach
-        </select>
+        <x-form.dropdown name="role" :value="request('role')" :options="collect(['admin', 'doctor', 'assistant', 'patient'])->mapWithKeys(fn ($role) => [$role => ucfirst($role)])->all()" placeholder="All roles" clearable class="w-48" />
         <button class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700">Filter</button>
     </form>
 

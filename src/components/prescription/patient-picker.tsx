@@ -14,6 +14,7 @@ import { GENDERS, type Gender } from "@/types/appointment";
 import type { RxPatient } from "@/types/prescription";
 import { RxDialog, dialogCancel, dialogConfirm, dialogInput } from "./dialog";
 import { useDropdownPosition, useOutside } from "./editor/ui";
+import { Select } from "@/components/ui/select";
 
 function MatchText({ text, term }: { text: string; term: string }) {
   const at = term ? text.toLowerCase().indexOf(term) : -1;
@@ -130,7 +131,7 @@ function PatientModal({ open, initialName, initialPhone, onClose, onSaved }: Pat
               <label htmlFor="pt-gender" className={label}>
                 Gender
               </label>
-              <select
+              <Select bare
                 id="pt-gender"
                 value={values.gender}
                 onChange={(event) => setValues({ ...values, gender: event.target.value as Gender })}
@@ -141,7 +142,7 @@ function PatientModal({ open, initialName, initialPhone, onClose, onSaved }: Pat
                     {capitalize(gender)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           </div>
           <div>

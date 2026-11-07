@@ -3,7 +3,7 @@
     $pageHeading = $areaName ? ui('doctors.titleInArea', ['subject' => $subject, 'area' => $areaName]) : ($specialtyName ? $subject : ui('doctors.findTitle'));
     $query = fn (array $changes) => '?'.http_build_query(array_filter([...request()->except('page'), ...$changes], fn ($value) => $value !== null && $value !== ''));
     $noun = $doctors->total() === 1 ? ui('common.doctor') : ui('common.doctors');
-    $values = ['q' => $filters->q, 'area' => $filters->area, 'specialty' => $filters->specialty, 'near' => $filters->near];
+    $values = ['q' => $filters->q, 'area' => $filters->area, 'city' => $filters->city, 'specialty' => $filters->specialty, 'near' => $filters->near];
 @endphp
 
 <x-layouts.public>

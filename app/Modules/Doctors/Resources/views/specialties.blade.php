@@ -3,6 +3,7 @@
     $base = fn (?string $specialty) => locale_route('specialties.index', array_filter([
         'specialty' => $specialty,
         'area' => $filters->area,
+        'city' => $filters->city,
         'q' => $filters->q,
     ]));
     $activeName = collect($specialties)->firstWhere('slug', $filters->specialty)?->name;
@@ -27,7 +28,7 @@
                         <x-lucide-search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-700" />
                         <input id="explorer-q" type="search" name="q" value="{{ $filters->q }}" placeholder="{{ ui('home.specialties.searchPlaceholder') }}" class="{{ $field }}">
                     </div>
-                    <x-doctor.area-picker :areas="$areas" :selected="$filters->area" />
+                    <x-doctor.area-picker :areas="$areas" :area="$filters->area" :city="$filters->city" />
                     <x-ui.button type="submit" class="h-11 w-full">{{ ui('search.button') }}</x-ui.button>
                 </form>
 
@@ -58,7 +59,7 @@
                     <h2 class="font-display text-2xl font-bold text-slate-900">{{ $activeName ?? ui('home.specialties.doctorsResults') }}</h2>
                     <p class="text-sm text-slate-500">{{ ui('doctors.count', ['count' => ui_number($doctors->total()), 'noun' => $noun]) }}</p>
                 </div>
-                @if ($filters->q || $filters->area)
+                @if ($filters->q || $filters->area || $filters->city)
                     <p class="mt-2 text-sm text-slate-600">
                         @if ($filters->q){{ ui('home.specialties.resultsFor', ['query' => $filters->q]) }}@endif
                         <a href="{{ locale_route('specialties.index', array_filter(['specialty' => $filters->specialty])) }}" class="ml-2 font-semibold text-brand-700 underline underline-offset-4">{{ ui('home.specialties.clear') }}</a>

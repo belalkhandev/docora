@@ -1,6 +1,5 @@
 @php
     $hero = ui('home.hero');
-    $cities = collect($areas)->pluck('city')->unique()->values();
     $iconFor = [
         'cardiology' => 'heart-pulse', 'dermatology' => 'sparkles', 'pediatrics' => 'baby', 'orthopedics' => 'bone',
         'neurology' => 'brain', 'gynecology' => 'flower-2', 'ent' => 'ear', 'endocrinology' => 'droplet',
@@ -25,7 +24,7 @@
             <div data-reveal data-immediate data-delay="0.18" data-y="20">
                 <p class="mx-auto mt-6 max-w-2xl text-lg leading-8 text-slate-600">{{ $hero['description'] }}</p>
             </div>
-            <div data-reveal data-immediate data-delay="0.3" data-y="24">
+            <div data-reveal data-immediate data-delay="0.3" data-y="24" class="relative z-30">
                 <x-doctor.search-form :areas="$areas" :specialties="$specialties" class="mx-auto mt-10 max-w-5xl text-left" />
             </div>
             <div data-reveal data-immediate data-delay="0.42" data-y="12">
@@ -94,23 +93,32 @@
         </div>
     </x-landing.section>
 
-    <x-landing.section id="areas" :eyebrow="ui('home.areas.eyebrow')" :title="ui('home.areas.title')" :description="ui('home.areas.description')">
-        <dl data-stagger class="border-t border-slate-300">
-            @foreach ($cities as $city)
-                <div data-stagger-item class="grid gap-3 border-b border-slate-200 py-6 md:grid-cols-[14rem_1fr] md:items-baseline">
-                    <dt class="font-display text-2xl font-bold text-slate-900">{{ $city }}</dt>
-                    <dd class="flex flex-wrap gap-x-7 gap-y-3">
-                        @foreach (collect($areas)->where('city', $city) as $area)
-                            <a href="{{ locale_route('areas.show', ['city' => $area->city_slug, 'area' => $area->slug]) }}" class="group text-base text-slate-700">
-                                <span class="underline decoration-slate-300 underline-offset-4 group-hover:text-brand-800 group-hover:decoration-brand-700">{{ $area->name }}</span>
-                                <sup class="ml-1 text-xs tabular-nums text-slate-400">{{ ui_number($area->doctors_count) }}</sup>
-                            </a>
-                        @endforeach
-                    </dd>
+    @php($doctorsCopy = ui('home.forDoctors'))
+    <section id="for-doctors" class="scroll-mt-24 border-b border-slate-200 py-16 sm:py-24">
+        <div class="mx-auto grid max-w-site gap-12 px-4 sm:px-6 lg:grid-cols-[1fr_1.5fr] lg:gap-20 lg:px-8">
+            <div data-reveal class="lg:sticky lg:top-28 lg:self-start">
+                <p class="text-xs font-semibold uppercase tracking-[0.16em] text-brand-700">{{ $doctorsCopy['eyebrow'] }}</p>
+                <h2 class="mt-3 font-display text-3xl font-bold leading-tight tracking-tight text-slate-900 sm:text-[2.6rem]">{{ $doctorsCopy['title'] }}</h2>
+                <p class="mt-4 max-w-md text-base leading-7 text-slate-600">{{ $doctorsCopy['description'] }}</p>
+                <div class="mt-8 flex flex-wrap gap-3">
+                    <x-ui.button :href="locale_route('register')" class="h-11 px-5">{{ $doctorsCopy['cta'] }}</x-ui.button>
+                    <x-ui.button variant="secondary" :href="locale_route('login')" class="h-11 px-5">{{ $doctorsCopy['login'] }}</x-ui.button>
                 </div>
-            @endforeach
-        </dl>
-    </x-landing.section>
+            </div>
+
+            <dl data-stagger class="grid gap-x-10 sm:grid-cols-2">
+                @foreach ($doctorsCopy['features'] as $index => $feature)
+                    <div data-stagger-item class="border-t border-slate-200 py-6">
+                        <dt class="flex items-baseline gap-3">
+                            <span class="font-display text-sm text-slate-400">{{ str_pad(ui_number($index + 1), 2, ui_number(0), STR_PAD_LEFT) }}</span>
+                            <span class="font-display text-xl font-bold text-slate-900">{{ $feature['title'] }}</span>
+                        </dt>
+                        <dd class="mt-2 pl-8 text-sm leading-6 text-slate-600">{{ $feature['description'] }}</dd>
+                    </div>
+                @endforeach
+            </dl>
+        </div>
+    </section>
 
     <x-landing.section id="how-it-works" :eyebrow="ui('home.how.eyebrow')" :title="ui('home.how.title')" class="border-t border-slate-200">
         <ol data-stagger class="grid gap-10 md:grid-cols-3 md:gap-8">
@@ -146,33 +154,6 @@
                     <p class="mt-4 border-t border-slate-100 pt-3 text-sm font-semibold text-brand-700">{{ $ai['sampleFooter'] }}</p>
                 </div>
             </div>
-        </div>
-    </section>
-
-    @php($doctorsCopy = ui('home.forDoctors'))
-    <section id="for-doctors" class="scroll-mt-24 border-b border-slate-200 py-16 sm:py-24">
-        <div class="mx-auto grid max-w-site gap-12 px-4 sm:px-6 lg:grid-cols-[1fr_1.5fr] lg:gap-20 lg:px-8">
-            <div data-reveal class="lg:sticky lg:top-28 lg:self-start">
-                <p class="text-xs font-semibold uppercase tracking-[0.16em] text-brand-700">{{ $doctorsCopy['eyebrow'] }}</p>
-                <h2 class="mt-3 font-display text-3xl font-bold leading-tight tracking-tight text-slate-900 sm:text-[2.6rem]">{{ $doctorsCopy['title'] }}</h2>
-                <p class="mt-4 max-w-md text-base leading-7 text-slate-600">{{ $doctorsCopy['description'] }}</p>
-                <div class="mt-8 flex flex-wrap gap-3">
-                    <x-ui.button :href="locale_route('register')" class="h-11 px-5">{{ $doctorsCopy['cta'] }}</x-ui.button>
-                    <x-ui.button variant="secondary" :href="locale_route('login')" class="h-11 px-5">{{ $doctorsCopy['login'] }}</x-ui.button>
-                </div>
-            </div>
-
-            <dl data-stagger class="grid gap-x-10 sm:grid-cols-2">
-                @foreach ($doctorsCopy['features'] as $index => $feature)
-                    <div data-stagger-item class="border-t border-slate-200 py-6">
-                        <dt class="flex items-baseline gap-3">
-                            <span class="font-display text-sm text-slate-400">{{ str_pad(ui_number($index + 1), 2, ui_number(0), STR_PAD_LEFT) }}</span>
-                            <span class="font-display text-xl font-bold text-slate-900">{{ $feature['title'] }}</span>
-                        </dt>
-                        <dd class="mt-2 pl-8 text-sm leading-6 text-slate-600">{{ $feature['description'] }}</dd>
-                    </div>
-                @endforeach
-            </dl>
         </div>
     </section>
 

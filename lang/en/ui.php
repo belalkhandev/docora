@@ -65,6 +65,7 @@ return [
     ],
     'search' => [
         'area' => 'Area',
+        'allInCity' => 'All areas in {city}',
         'allAreas' => 'All areas',
         'specialty' => 'Specialty',
         'allSpecialties' => 'All specialties',
@@ -104,6 +105,7 @@ return [
             'description' => 'Start with the kind of care you are looking for. The number shows how many doctors are taking appointments.',
             'viewAll' => 'View all specialties',
             'total' => 'specialties',
+            'specialtySearch' => 'Search a specialty…',
             'areaSearch' => 'Search an area…',
             'areaNone' => 'No area found.',
             'findDoctor' => 'Find a doctor',

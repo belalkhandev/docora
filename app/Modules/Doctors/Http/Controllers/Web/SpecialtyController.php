@@ -26,7 +26,10 @@ final class SpecialtyController extends DoctorListingController
             $filters->area = null;
         }
 
-        $filters->city = null;
+        if (! collect($areas)->contains('city_slug', $filters->city) || $filters->area !== null) {
+            $filters->city = null;
+        }
+
         $filters->q = $filters->q !== null && trim($filters->q) !== '' ? trim($filters->q) : null;
         $filters->per_page = self::EXPLORER_PER_PAGE;
 

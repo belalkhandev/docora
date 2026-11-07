@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { cn } from "@/lib/utils";
+import { Select } from "@/components/ui/select";
 
 const PRESETS = [
   "3 days",
@@ -236,7 +237,7 @@ export function DurationPicker({
                   +
                 </button>
               </div>
-              <select
+              <Select bare
                 value={unit}
                 onChange={(event) => custom(count, event.target.value)}
                 aria-label="Duration unit"
@@ -247,7 +248,7 @@ export function DurationPicker({
                     {item.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           </div>
         </div>

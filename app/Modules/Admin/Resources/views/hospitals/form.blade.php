@@ -9,12 +9,7 @@
             <x-form.input name="name_bn" label="Name (বাংলা)" :value="$hospital?->name_bn" />
             <x-form.select name="ownership" label="Ownership" :options="['Private' => 'Private', 'Government' => 'Government']" :value="$hospital?->ownership" />
             <div>
-                <label for="area" class="mb-1 block text-sm font-medium">Area</label>
-                <select id="area" name="area" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
-                    @foreach ($areas as $area)
-                        <option value="{{ $area->slug }}" @selected(old('area', $hospital?->area?->slug) === $area->slug)>{{ $area->name }}, {{ $area->city }}</option>
-                    @endforeach
-                </select>
+                <x-doctor.area-picker :areas="$areas" :area="old('area', $hospital?->area?->slug)" :parent-selectable="false" label="Area" placeholder="Select area" />
                 @error('area')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
             </div>
             <x-form.input name="phone" label="Phone" :value="$hospital?->phone" required />

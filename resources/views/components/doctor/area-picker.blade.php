@@ -1,78 +1,101 @@
-@props(['areas', 'selected' => null, 'name' => 'area'])
+@props([
+    'areas',
+    'area' => null,
+    'city' => null,
+    'areaName' => 'area',
+    'cityName' => 'city',
+    'parentSelectable' => true,
+    'variant' => 'field',
+    'label' => null,
+    'placeholder' => null,
+])
 
 @php
-    $options = collect($areas)->map(fn ($area): array => [
-        'slug' => $area->slug,
-        'name' => $area->name,
-        'city' => $area->city,
-        'count' => ui_number($area->doctors_count),
+    $placeholder ??= ui('search.allAreas');
+    $bar = $variant === 'bar';
+    $rows = collect($areas);
+    $payload = $rows->map(fn ($item): array => [
+        'slug' => $item->slug,
+        'name' => $item->name,
+        'city' => $item->city,
+        'citySlug' => $item->city_slug,
+        'count' => ui_number($item->doctors_count),
+        'terms' => array_values(array_filter(explode('|', $item->search ?? ''))),
+        'cityTerms' => array_values(array_filter(explode('|', $item->city_search ?? ''))),
     ])->values()->all();
+    $cityCounts = $rows->groupBy('city_slug')->map(fn ($group) => ui_number($group->sum('doctors_count')))->all();
+    $id = 'area-'.\Illuminate\Support\Str::random(6);
 @endphp
 
 <div
-    x-data="{
-        open: false,
-        query: '',
-        value: @js($selected),
-        active: 0,
-        options: @js($options),
-        get current() { return this.options.find((o) => o.slug === this.value) },
-        get filtered() {
-            const q = this.query.trim().toLowerCase();
-            return q === '' ? this.options : this.options.filter((o) => (o.name + ' ' + o.city).toLowerCase().includes(q));
-        },
-        get groups() {
-            const map = {};
-            this.filtered.forEach((o) => { (map[o.city] ||= []).push(o); });
-            return Object.entries(map);
-        },
-        toggle() {
-            this.open = ! this.open;
-            if (this.open) { this.query = ''; this.active = 0; this.$nextTick(() => this.$refs.search.focus()); }
-        },
-        pick(slug) { this.value = slug; this.open = false; },
-        move(step) {
-            const total = this.filtered.length;
-            if (total === 0) return;
-            this.active = (this.active + step + total) % total;
-            this.$nextTick(() => this.$refs.list.querySelector('[data-active=true]')?.scrollIntoView({ block: 'nearest' }));
-        },
-        choose() { const o = this.filtered[this.active]; if (o) this.pick(o.slug); },
-    }"
-    @keydown.escape.window="open = false"
+    x-data="areaPicker({ areas: @js($payload), area: @js($area), city: @js($parentSelectable ? $city : null), parentSelectable: @js($parentSelectable), allText: @js(ui('search.allInCity', ['city' => '{city}'])), cityCounts: @js($cityCounts) })"
+    @keydown.escape="open = false"
     @click.outside="open = false"
-    class="relative"
+    {{ $attributes->class('relative') }}
 >
-    <input type="hidden" name="{{ $name }}" :value="value ?? ''" :disabled="! value">
+    @if ($label)
+        <span id="{{ $id }}-label" class="mb-1.5 block text-sm font-medium text-slate-700">{{ $label }}</span>
+    @endif
+    <input type="hidden" name="{{ $areaName }}" :value="area ?? ''" :disabled="! area">
+    @if ($parentSelectable && $cityName)
+        <input type="hidden" name="{{ $cityName }}" :value="city ?? ''" :disabled="! city">
+    @endif
 
-    <button type="button" @click="toggle()" :aria-expanded="open" aria-haspopup="listbox" class="flex h-11 w-full items-center gap-2 rounded-lg border bg-white pl-3 pr-2 text-left text-sm transition-colors" :class="open ? 'border-brand-600' : 'border-slate-300 hover:border-slate-400'">
-        <x-lucide-map-pin class="h-4 w-4 shrink-0 text-brand-700" />
-        <span class="min-w-0 flex-1 truncate" :class="current ? 'font-medium text-slate-900' : 'text-slate-400'" x-text="current ? current.name + ', ' + current.city : @js(ui('search.allAreas'))"></span>
-        <span x-show="value" x-cloak role="button" tabindex="0" @click.stop="pick(null)" @keydown.enter.stop.prevent="pick(null)" aria-label="{{ ui('home.specialties.clear') }}" class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700"><x-lucide-x class="h-4 w-4" /></span>
+    <button
+        x-ref="button"
+        type="button"
+        @click="toggle()"
+        @keydown.arrow-down.prevent="move(1)"
+        @keydown.arrow-up.prevent="move(-1)"
+        @keydown.enter="if (open) { $event.preventDefault(); choose(); }"
+        :aria-expanded="open"
+        aria-haspopup="listbox"
+        @if ($label) aria-labelledby="{{ $id }}-label" @endif
+        @class([
+            'flex w-full items-center gap-2 text-left text-sm transition-colors focus:outline-none',
+            'h-16 bg-transparent pb-2 pl-11 pr-4 pt-7 font-medium focus:bg-brand-50/60' => $bar,
+            'h-11 rounded-lg border bg-white pl-3 pr-2 focus:ring-2 focus:ring-brand-500/20' => ! $bar,
+        ])
+        @unless ($bar) :class="open ? 'border-brand-600' : 'border-slate-300 hover:border-slate-400'" @endunless
+    >
+        @unless ($bar)
+            <x-lucide-map-pin class="h-4 w-4 shrink-0 text-brand-700" />
+        @endunless
+        <span class="min-w-0 flex-1 truncate" :class="label ? 'text-slate-900 {{ $bar ? '' : 'font-medium' }}' : 'text-slate-400 {{ $bar ? 'font-normal' : '' }}'" x-text="label ?? @js($placeholder)"></span>
+        <span x-show="area || city" x-cloak role="button" tabindex="-1" @click.stop="pick(null)" aria-label="{{ ui('home.specialties.clear') }}" class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700"><x-lucide-x class="h-4 w-4" /></span>
         <x-lucide-chevron-down class="h-4 w-4 shrink-0 text-slate-400 transition-transform" ::class="open && 'rotate-180'" />
     </button>
 
-    <div x-show="open" x-cloak x-transition.opacity.duration.120ms class="absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl shadow-brand-900/10">
+    <div x-show="open" x-cloak x-transition.opacity.duration.120ms class="absolute left-0 top-full z-40 mt-1.5 w-full min-w-[17rem] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl shadow-brand-900/10">
         <div class="relative border-b border-slate-100 p-2">
             <x-lucide-search class="pointer-events-none absolute left-5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input x-ref="search" x-model="query" @input="active = 0" @keydown.arrow-down.prevent="move(1)" @keydown.arrow-up.prevent="move(-1)" @keydown.enter.prevent="choose()" type="text" autocomplete="off" placeholder="{{ ui('home.specialties.areaSearch') }}" class="h-10 w-full rounded-lg bg-slate-50 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none">
+            <input x-ref="search" x-model="query" @input="active = 0" @keydown.arrow-down.prevent="move(1)" @keydown.arrow-up.prevent="move(-1)" @keydown.enter.prevent="choose()" type="text" autocomplete="off" placeholder="{{ ui('home.specialties.areaSearch') }}" class="h-10 w-full rounded-lg bg-slate-50 pl-9 pr-3 text-sm font-normal text-slate-900 placeholder:text-slate-400 focus:outline-none">
         </div>
-        <ul x-ref="list" data-lenis-prevent role="listbox" class="thin-scroll max-h-64 overflow-y-auto p-1">
-            <template x-for="[city, items] in groups" :key="city">
-                <li role="presentation">
-                    <p class="px-3 pb-1 pt-2 text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-slate-400" x-text="city"></p>
-                    <ul role="presentation">
-                        <template x-for="o in items" :key="o.slug">
-                            <li role="option" :aria-selected="o.slug === value" :data-active="filtered[active] && filtered[active].slug === o.slug" @click="pick(o.slug)" @mousemove="active = filtered.indexOf(o)" class="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm" :class="[filtered[active] && filtered[active].slug === o.slug ? 'bg-brand-50 text-brand-700' : 'text-slate-700', o.slug === value && 'font-semibold']">
-                                <span class="min-w-0 flex-1 truncate" x-text="o.name"></span>
-                                <x-lucide-check x-show="o.slug === value" class="h-4 w-4 shrink-0 text-brand-600" />
-                                <span x-show="o.slug !== value" class="shrink-0 text-xs tabular-nums text-slate-400" x-text="o.count"></span>
-                            </li>
-                        </template>
-                    </ul>
+        <ul x-ref="list" data-lenis-prevent role="listbox" class="thin-scroll max-h-72 overflow-y-auto p-1">
+            <template x-for="row in rows" :key="row.key">
+                <li
+                    :role="row.selectable ? 'option' : 'presentation'"
+                    :aria-selected="row.selectable ? isSelected(row) : null"
+                    :data-active="isActive(row)"
+                    @click="row.selectable && pick(row)"
+                    @mousemove="row.selectable && (active = choices.findIndex((c) => c.key === row.key))"
+                    class="flex items-center justify-between gap-2 rounded-lg px-3 text-sm font-normal"
+                    :class="[
+                        row.kind === 'city' ? 'mt-1 py-2 font-semibold' : 'py-1.5 pl-7',
+                        row.selectable ? 'cursor-pointer' : 'cursor-default',
+                        isActive(row) ? 'bg-brand-50 text-brand-700' : (row.kind === 'city' ? 'text-slate-900' : 'text-slate-700'),
+                        isSelected(row) && '!font-semibold',
+                    ]"
+                >
+                    <span class="flex min-w-0 flex-1 items-center gap-2">
+                        <x-lucide-building-2 x-show="row.kind === 'city'" class="h-3.5 w-3.5 shrink-0 text-brand-600" />
+                        <span class="truncate" x-text="row.text"></span>
+                    </span>
+                    <x-lucide-check x-show="isSelected(row)" class="h-4 w-4 shrink-0 text-brand-600" />
+                    <span x-show="! isSelected(row)" class="shrink-0 text-xs tabular-nums text-slate-400" x-text="row.count"></span>
                 </li>
             </template>
-            <li x-show="filtered.length === 0" class="px-3 py-6 text-center text-sm text-slate-500">{{ ui('home.specialties.areaNone') }}</li>
+            <li x-show="rows.length === 0" class="px-3 py-6 text-center text-sm font-normal text-slate-500">{{ ui('home.specialties.areaNone') }}</li>
         </ul>
     </div>
 </div>

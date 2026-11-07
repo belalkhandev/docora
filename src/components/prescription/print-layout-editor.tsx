@@ -37,6 +37,7 @@ import {
 import { FOOTER_TOKENS, HEADER_TOKENS, PATIENT_FIELD_DEFS, PadCells, type PadContext } from "./cells";
 import { PrescriptionPad } from "./pad";
 import { paperDims, type SheetDoctor } from "./sheet";
+import { Select } from "@/components/ui/select";
 
 type Tab = "setup" | "header" | "patient" | "body" | "footer";
 
@@ -246,7 +247,7 @@ export function PrintLayoutEditor({ doctor, chamber, settings }: PrintLayoutEdit
             <div className="space-y-6 xl:w-1/2">
               <div className="grid grid-cols-2 gap-4">
                 <Field label="Paper size">
-                  <select
+                  <Select bare
                     value={print.paper}
                     onChange={(event) => set({ paper: event.target.value as RxPrintLayout["paper"] })}
                     className={inputClass}
@@ -256,7 +257,7 @@ export function PrintLayoutEditor({ doctor, chamber, settings }: PrintLayoutEdit
                         {paperName}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </Field>
                 <Field label="Orientation">
                   <div className="flex h-11 overflow-hidden rounded-md ring-1 ring-slate-200">
@@ -304,7 +305,7 @@ export function PrintLayoutEditor({ doctor, chamber, settings }: PrintLayoutEdit
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <Field label="Base font size">
-                  <select
+                  <Select bare
                     value={print.fontSize}
                     onChange={(event) => set({ fontSize: Number(event.target.value) })}
                     className={inputClass}
@@ -316,7 +317,7 @@ export function PrintLayoutEditor({ doctor, chamber, settings }: PrintLayoutEdit
                           {size} pt
                         </option>
                       ))}
-                  </select>
+                  </Select>
                 </Field>
               </div>
             </div>

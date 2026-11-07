@@ -36,6 +36,7 @@ import { DEFAULT_SECTION_STYLE } from "./pad";
 import { formatPadDate, type PadContext } from "./cells";
 import { ScreenHeader } from "./screen";
 import { paperDims, type SheetDoctor } from "./sheet";
+import { Select } from "@/components/ui/select";
 
 type Column = 0 | 1;
 type ItemKey = RxSectionKey | "signature";
@@ -424,7 +425,7 @@ export function LayoutEditor({ doctor, chamber, settings }: LayoutEditorProps) {
               <>
                 <div className="flex items-center justify-between text-xs text-slate-600">
                   <span>Column width</span>
-                  <select
+                  <Select bare
                     value={unit}
                     onChange={(event) => setUnit(event.target.value)}
                     aria-label="Width unit"
@@ -435,7 +436,7 @@ export function LayoutEditor({ doctor, chamber, settings }: LayoutEditorProps) {
                         {value}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   <WidthInput label="Left" percent={leftWidth} unit={unit} pageWidthIn={pageWidthIn} onPercent={setColumnWidth} />
@@ -766,7 +767,7 @@ function Inspector({
         <div className="grid grid-cols-2 gap-2">
           <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
             Bullet
-            <select
+            <Select bare
               value={style.bullet}
               onChange={(event) => onStyle({ bullet: event.target.value as RxBullet })}
               className="mt-1 h-8 w-full rounded-sm border border-gray-200 px-2 text-xs text-slate-700 focus:border-blue-500 focus:outline-none"
@@ -774,7 +775,7 @@ function Inspector({
               <option value="dot">Dot</option>
               <option value="number">Number</option>
               <option value="none">None</option>
-            </select>
+            </Select>
           </label>
           <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
             Space after ({style.gap}px)

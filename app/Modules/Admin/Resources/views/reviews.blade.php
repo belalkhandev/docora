@@ -2,11 +2,7 @@
     
     <form method="GET" class="mt-4 flex flex-wrap gap-2">
         <input type="search" name="search" value="{{ request('search') }}" placeholder="Patient or doctor name" class="min-w-64 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
-        <select name="status" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
-            <option value="">All</option>
-            <option value="published" @selected(request('status') === 'published')>Published</option>
-            <option value="hidden" @selected(request('status') === 'hidden')>Hidden</option>
-        </select>
+        <x-form.dropdown name="status" :value="request('status')" :options="['published' => 'Published', 'hidden' => 'Hidden']" placeholder="All statuses" clearable class="w-48" />
         <button class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700">Filter</button>
     </form>
 

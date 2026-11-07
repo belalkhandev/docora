@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Search, X } from "lucide-react";
 import { buildRxListQuery } from "@/lib/prescription/list-params";
 import type { RxListParams, RxStatus } from "@/types/prescription";
+import { Select } from "@/components/ui/select";
 
 const input =
   "rounded-sm border border-gray-200 bg-white px-4 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 transition";
@@ -55,7 +56,7 @@ export function PrescriptionFilters({ values }: { values: RxListParams }) {
           </button>
         ) : null}
       </div>
-      <select
+      <Select bare
         value={values.status ?? ""}
         onChange={(event) => apply({ status: (event.target.value || undefined) as RxStatus | undefined })}
         aria-label="Status"
@@ -65,7 +66,7 @@ export function PrescriptionFilters({ values }: { values: RxListParams }) {
         <option value="draft">Draft</option>
         <option value="finalized">Finalized</option>
         <option value="voided">Voided</option>
-      </select>
+      </Select>
       <input
         type="date"
         value={values.from ?? ""}

@@ -125,23 +125,8 @@
                                 <p x-show="errors.patient_age || errors.patient_dob" class="text-xs text-rose-600" x-text="errors.patient_age || errors.patient_dob"></p>
                             </div>
 
-                            <div class="flex flex-col gap-1.5">
-                                <label for="patient-gender" class="block text-sm font-medium text-slate-700">{{ $copy['gender'] }}</label>
-                                <select id="patient-gender" x-model="values.patient_gender" class="{{ $control }} h-10 pr-8">
-                                    @foreach ($copy['genders'] as $value => $label)
-                                        <option value="{{ $value }}">{{ $label }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div class="flex flex-col gap-1.5">
-                                <label for="patient-blood" class="block text-sm font-medium text-slate-700">{{ $copy['bloodGroup'] }}</label>
-                                <select id="patient-blood" x-model="values.blood_group" class="{{ $control }} h-10 pr-8">
-                                    <option value="">{{ $copy['notSure'] }}</option>
-                                    @foreach (['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as $group)
-                                        <option value="{{ $group }}">{{ $group }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
+                            <x-form.dropdown x-model="values.patient_gender" :options="$copy['genders']" :label="$copy['gender']" />
+                            <x-form.dropdown x-model="values.blood_group" :options="['' => $copy['notSure'], ...array_combine(['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'], ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'])]" :label="$copy['bloodGroup']" />
                             <div class="flex flex-col gap-1.5">
                                 <label for="patient-weight" class="block text-sm font-medium text-slate-700">{{ $copy['weight'] }}</label>
                                 <input id="patient-weight" type="number" min="0" step="0.1" inputmode="decimal" x-model="values.weight" class="{{ $control }} h-10">

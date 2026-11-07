@@ -15,6 +15,10 @@ final class AreaData extends Data
         public string $city_slug,
         public string $city,
         public int $doctors_count,
+        /** Area names in every language, pipe separated, for search. */
+        public string $search = '',
+        /** City names in every language, pipe separated, for search. */
+        public string $city_search = '',
     ) {}
 
     public static function fromModel(Area $area): self
@@ -25,6 +29,8 @@ final class AreaData extends Data
             $area->city->slug,
             $area->city->localizedName(),
             $area->doctors_count ?? 0,
+            implode('|', array_filter([$area->name, $area->name_bn])),
+            implode('|', array_filter([$area->city->name, $area->city->name_bn])),
         );
     }
 }
