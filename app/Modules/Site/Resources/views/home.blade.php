@@ -139,7 +139,7 @@
                 <p class="text-xs font-semibold uppercase tracking-[0.16em] text-brand-300">{{ $ai['eyebrow'] }}</p>
                 <h2 class="mt-3 font-display text-3xl font-bold leading-tight tracking-tight text-white sm:text-[2.6rem]">{{ $ai['title'] }}</h2>
                 <p class="mt-4 max-w-lg text-base leading-7 text-brand-100">{{ $ai['description'] }}</p>
-                <a href="{{ locale_route('ai.assistant') }}" class="mt-8 inline-flex h-11 items-center gap-2 rounded-md bg-white px-5 text-sm font-semibold text-brand-900 hover:bg-brand-50">
+                <a href="{{ locale_route('ai.assistant') }}" onclick="if (window.docoraAssistant) { event.preventDefault(); window.dispatchEvent(new CustomEvent('assistant-open')); }" class="mt-8 inline-flex h-11 items-center gap-2 rounded-md bg-white px-5 text-sm font-semibold text-brand-900 hover:bg-brand-50">
                     {{ $ai['cta'] }}
                     <x-lucide-arrow-right class="h-4 w-4" />
                 </a>

@@ -156,5 +156,6 @@
             </div>
         </footer>
     </div>
+    <x-assistant.widget />
 </body>
 </html>

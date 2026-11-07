@@ -215,3 +215,21 @@ it('lets admins manage the assistant and keeps others out', function (): void {
 
     $this->actingAs($admin)->put('/admin/ai', ['voice' => 'NotAVoice'])->assertSessionHasErrors('voice');
 });
+
+it('shows the chat widget only when it is enabled and configured', function (): void {
+    $this->get('/')->assertOk()->assertSee('assistantWidget(', false)->assertSee('\\u0022voice\\u0022:false', false);
+
+    app(AiSettings::class)->update(['voice_enabled' => true, 'assistant_name' => 'Shefa']);
+    $this->get('/')->assertSee('\\u0022voice\\u0022:true', false)->assertSee('Shefa');
+
+    app(AiSettings::class)->update(['enabled' => false]);
+    $this->get('/')->assertDontSee('assistantWidget(', false);
+
+    app(AiSettings::class)->update(['enabled' => true]);
+    config(['docora.ai.gemini.key' => '']);
+    $this->get('/')->assertDontSee('assistantWidget(', false);
+});
+
+it('renders the widget in bangla with localized suggestions', function (): void {
+    $this->withUnencryptedCookie('locale', 'bn')->get('/')->assertSee('এআই-কে জিজ্ঞেস করুন')->assertSee('আমার বুকে ব্যথা');
+});
