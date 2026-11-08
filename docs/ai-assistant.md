@@ -75,7 +75,7 @@ The API key never reaches the browser.
 ```
 GEMINI_API_KEY=...                       # required; from Google AI Studio
 GEMINI_TEXT_MODEL=gemini-2.5-flash       # default, editable in the admin
-GEMINI_LIVE_MODEL=gemini-2.5-flash-native-audio-preview-09-2025   # default, editable in the admin
+GEMINI_LIVE_MODEL=gemini-3.1-flash-live-preview   # default, editable in the admin
 ```
 
 Then, in the admin, switch voice on if wanted. Voice needs HTTPS (or localhost) for the microphone.

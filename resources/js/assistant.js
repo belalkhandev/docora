@@ -106,6 +106,8 @@ export function assistantWidget(config) {
                 this.statusText = text.connecting;
             } else if (this.voiceState === 'listening') {
                 this.statusText = text.listening;
+            } else if (this.voiceState === 'thinking') {
+                this.statusText = text.thinking;
             } else if (this.voiceState === 'speaking') {
                 this.statusText = text.speaking;
             } else {
@@ -239,7 +241,7 @@ export function assistantWidget(config) {
                         this.handleActions(actions ?? []);
                     },
                     onError: (reason) => {
-                        this.push('assistant', reason === 'mic' ? text.micDenied : text.voiceFailed, { error: true });
+                        this.push('assistant', { mic: text.micDenied, insecure: text.micInsecure, nomic: text.micMissing }[reason] ?? text.voiceFailed, { error: true });
                         this.stopVoice();
                     },
                     onEnd: () => this.stopVoice(),

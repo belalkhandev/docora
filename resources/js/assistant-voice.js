@@ -58,6 +58,10 @@ export class LiveVoice {
         this.stream = null;
         this.sources = new Set();
         this.nextStart = 0;
+        this.current = 'idle';
+        this.talking = false;
+        this.lastLoud = 0;
+        this.stoppedAt = 0;
         this.ready = false;
         this.closed = false;
         this.heard = '';
@@ -67,10 +71,16 @@ export class LiveVoice {
     async start() {
         const session = await this.o.post(this.o.liveUrl, { locale: this.o.locale });
 
+        if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+            this.o.onError('insecure');
+
+            return;
+        }
+
         try {
             this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-        } catch {
-            this.o.onError('mic');
+        } catch (error) {
+            this.o.onError(error?.name === 'NotFoundError' || error?.name === 'OverconstrainedError' ? 'nomic' : 'mic');
 
             return;
         }
@@ -88,11 +98,25 @@ export class LiveVoice {
                 },
                 systemInstruction: { parts: [{ text: session.system_instruction }] },
                 tools: [{ functionDeclarations: session.tools }],
+                realtimeInputConfig: {
+                    automaticActivityDetection: {
+                        startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH',
+                        endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH',
+                        prefixPaddingMs: 100,
+                        silenceDurationMs: 400,
+                    },
+                },
                 inputAudioTranscription: {},
                 outputAudioTranscription: {},
             },
         });
-        this.socket.onmessage = async (event) => this.receive(JSON.parse(typeof event.data === 'string' ? event.data : await event.data.text()));
+        this.queue = Promise.resolve();
+        this.socket.onmessage = (event) => {
+            // Frames can arrive as Blobs (async to decode): chain them so audio and events keep their order.
+            this.queue = this.queue
+                .then(async () => this.receive(JSON.parse(typeof event.data === 'string' ? event.data : await event.data.text())))
+                .catch(() => {});
+        };
         this.socket.onerror = () => !this.closed && this.o.onError('connection');
         this.socket.onclose = () => !this.closed && (this.ready ? this.o.onEnd() : this.o.onError('connection'));
     }
@@ -120,17 +144,47 @@ export class LiveVoice {
         }
     }
 
+    setState(state) {
+        this.current = state;
+        this.o.onState(state);
+    }
+
+    /** The patient just went quiet: show "thinking" instead of "listening" while the reply is on its way. */
+    watchSpeech(level) {
+        const now = performance.now();
+
+        if (this.current === 'speaking') {
+            this.talking = false;
+
+            return;
+        }
+
+        if (level > 0.12) {
+            this.talking = true;
+            this.lastLoud = now;
+
+            if (this.current === 'thinking') {
+                this.setState('listening');
+            }
+        } else if (this.talking && now - this.lastLoud > 600) {
+            this.talking = false;
+            this.stoppedAt = now;
+            this.setState('thinking');
+        }
+    }
+
     async receive(message) {
         if (message.setupComplete) {
             this.ready = true;
             await this.startMic();
-            this.o.onState('listening');
+            this.setState('listening');
             this.send({ realtimeInput: { text: 'Greet the patient in one short sentence and ask how you can help find a doctor.' } });
 
             return;
         }
 
         if (message.toolCall) {
+            this.setState('thinking');
             await this.runTools(message.toolCall.functionCalls ?? []);
 
             return;
@@ -156,6 +210,11 @@ export class LiveVoice {
 
         for (const part of content.modelTurn?.parts ?? []) {
             if (part.inlineData?.data) {
+                if (this.stoppedAt) {
+                    console.debug(`[assistant] first audio ${Math.round(performance.now() - this.stoppedAt)} ms after you stopped talking`);
+                    this.stoppedAt = 0;
+                }
+
                 this.play(fromBase64(part.inlineData.data));
             }
         }
@@ -212,7 +271,9 @@ export class LiveVoice {
                 return;
             }
 
-            this.o.onLevel(Math.min(1, rms(data) * 6));
+            const level = Math.min(1, rms(data) * 6);
+            this.o.onLevel(level);
+            this.watchSpeech(level);
             const length = Math.floor(data.length / ratio);
             const pcm = new Int16Array(length);
 
@@ -247,14 +308,14 @@ export class LiveVoice {
         source.start(this.nextStart);
         this.nextStart += buffer.duration;
         this.sources.add(source);
-        this.o.onState('speaking');
+        this.setState('speaking');
         this.o.onLevel(Math.min(1, rms(channel) * 5));
 
         source.onended = () => {
             this.sources.delete(source);
 
             if (this.sources.size === 0 && !this.closed) {
-                this.o.onState('listening');
+                this.setState('listening');
                 this.o.onLevel(0);
             }
         };

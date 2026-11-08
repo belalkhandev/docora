@@ -42,7 +42,7 @@ return [
             'key' => env('GEMINI_API_KEY'),
             'base_url' => env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com'),
             'text_model' => env('GEMINI_TEXT_MODEL', 'gemini-2.5-flash'),
-            'live_model' => env('GEMINI_LIVE_MODEL', 'gemini-2.5-flash-native-audio-preview-09-2025'),
+            'live_model' => env('GEMINI_LIVE_MODEL', 'gemini-3.1-flash-live-preview'),
         ],
         'key' => env('ANTHROPIC_API_KEY'),
         'url' => env('ANTHROPIC_API_URL', 'https://api.anthropic.com/v1/messages'),
