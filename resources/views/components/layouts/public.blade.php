@@ -4,10 +4,10 @@
     $home = locale_route('home');
     $links = [
         [locale_route('doctors.index'), ui('header.findDoctors')],
-        [locale_route('blog.index'), ui('header.blog')],
         [locale_route('specialties.index'), ui('header.specialists'), 'specialists'],
         [locale_route('hospitals.index'), ui('header.services'), 'services'],
         [locale_route('hospitals.index'), ui('header.hospitals')],
+        [locale_route('blog.index'), ui('header.blog')],
     ];
     $common = ['medicine', 'cardiology', 'gynecology', 'orthopedics', 'dermatology', 'pediatrics', 'neurology', 'ent', 'gastroenterology', 'ophthalmology', 'psychiatry', 'endocrinology', 'urology', 'surgery', 'pulmonology', 'nephrology', 'oncology', 'dentistry'];
     $bySlug = collect($catalog->specialties())->keyBy('slug');
@@ -149,9 +149,6 @@
                 <div class="mx-auto flex max-w-site flex-col gap-2 px-4 py-5 text-xs text-brand-400 sm:flex-row sm:justify-between sm:px-6 lg:px-8">
                     <p>© {{ str_replace(',', '', ui_number((int) date('Y'))) }} {{ config('docora.site.name') }}. {{ ui('footer.rights') }}</p>
                     <p>{{ ui('footer.disclaimer') }}</p>
-                    @if ($switchUrl)
-                        <a href="{{ $switchUrl }}" lang="{{ $other }}" rel="nofollow" aria-label="{{ ui('header.language') }}: {{ config("docora.locales.{$other}.name") }}" class="rounded-md border border-brand-700 px-3 py-1.5 text-xs font-semibold text-brand-100 transition-colors hover:bg-brand-800">{{ strtoupper($other) }}</a>
-                    @endif
                 </div>
             </div>
         </footer>

@@ -5,15 +5,16 @@
     $nav = ui('doctorSite.nav');
     $profile = $doctor->url;
     $links = [
+        ["{$profile}#about", $nav['about']],
         ["{$profile}#services", $nav['services']],
         ["{$profile}#experience", $nav['experience']],
         ["{$profile}#chambers", $nav['chambers']],
-        ["{$profile}#about", $nav['about']],
         ["{$profile}#reviews", $nav['reviews']],
         [locale_route('doctors.blogs.index', ['doctor' => $doctor->slug]), $nav['articles']],
     ];
     $book = Route::has('doctors.book') ? locale_route('doctors.book', ['doctor' => $doctor->slug]) : $profile;
     $other = $locales->other();
+    $switchUrl = $other ? $locales->switchUrl($other) : null;
 @endphp
 <!DOCTYPE html>
 <html lang="{{ app()->getLocale() }}" class="h-full antialiased">
@@ -30,23 +31,46 @@
     <div data-scroll-progress aria-hidden="true" class="fixed inset-x-0 top-0 z-50 h-0.5 origin-left scale-x-0 bg-brand-600"></div>
 
     <div class="flex min-h-screen flex-col">
-        <header x-data="{ stuck: false }" x-init="stuck = window.scrollY > 0" @scroll.window.passive="stuck = window.scrollY > 0" :class="stuck ? 'border-slate-200 bg-white/95 backdrop-blur' : 'border-transparent bg-transparent'" class="sticky top-0 z-30 border-b transition-colors duration-200">
-            <div class="mx-auto flex h-[5.25rem] max-w-site items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-                <x-brand />
-                <nav class="hidden items-center gap-8 lg:flex">
+        <div class="bg-brand-900 text-brand-100">
+            <div class="mx-auto flex h-10 max-w-site items-center justify-between gap-4 px-4 text-xs sm:px-6 lg:px-8">
+                <p class="inline-flex items-center gap-2">
+                    <x-lucide-phone class="h-3 w-3" />
+                    {{ ui('header.emergency') }} <span class="font-semibold text-white">{{ ui_number(999) }}</span>
+                </p>
+                <div class="flex items-center gap-3">
+                    <span class="hidden md:inline">{{ ui('header.areYouDoctor') }}</span>
+                    <a href="{{ locale_route('register') }}" class="hidden font-semibold text-white hover:underline md:inline">{{ ui('header.listPractice') }}</a>
+                    <span class="hidden text-brand-300 md:inline" aria-hidden="true">|</span>
+                    @auth
+                        <a href="{{ auth()->user()->role->homePath() }}" class="font-semibold text-white hover:underline">{{ auth()->user()->name }}</a>
+                    @else
+                        <a href="{{ locale_route('login') }}" class="font-semibold text-white hover:underline">{{ ui('header.loginAsDoctor') }}</a>
+                    @endauth
+                </div>
+            </div>
+        </div>
+
+        <header x-data="{ stuck: false }" x-init="stuck = window.scrollY > 0" @scroll.window.passive="stuck = window.scrollY > 0" :class="stuck ? 'border-slate-200 bg-paper/95 backdrop-blur' : 'border-transparent bg-transparent'" class="sticky top-0 z-30 border-b transition-colors duration-200">
+            <div class="mx-auto flex h-[5.25rem] max-w-site items-center justify-between gap-4 px-4 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:px-8">
+                <div class="flex items-center justify-start">
+                    <x-brand />
+                </div>
+                <nav class="hidden items-center justify-center gap-7 lg:flex">
                     @foreach ($links as [$href, $label])
-                        <a href="{{ $href }}" class="text-sm font-medium text-slate-600 hover:text-brand-700">{{ $label }}</a>
+                        <a href="{{ $href }}" class="text-base font-semibold text-slate-600 hover:text-slate-900">{{ $label }}</a>
                     @endforeach
                 </nav>
-                <div class="flex items-center gap-3">
-                    <x-ui.button :href="$book" class="h-11 px-5">
-                        <x-lucide-calendar-days class="h-4 w-4" />
+                <div class="flex items-center justify-end gap-4">
+                    @if ($switchUrl)
+                        <a href="{{ $switchUrl }}" lang="{{ $other }}" rel="nofollow" aria-label="{{ ui('header.language') }}: {{ config("docora.locales.{$other}.name") }}" class="rounded-md border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100">{{ config("docora.locales.{$other}.short") }}</a>
+                    @endif
+                    <x-ui.button :href="$book">
                         <span class="hidden sm:inline">{{ ui('common.makeAppointment') }}</span>
                         <span class="sm:hidden">{{ ui('common.book') }}</span>
                     </x-ui.button>
                 </div>
             </div>
-            <nav class="flex gap-6 overflow-x-auto border-t border-slate-100 px-4 py-2.5 lg:hidden">
+            <nav class="flex gap-6 overflow-x-auto border-t border-slate-200 px-4 py-2.5 lg:hidden">
                 @foreach ($links as [$href, $label])
                     <a href="{{ $href }}" class="whitespace-nowrap text-sm font-medium text-slate-600">{{ $label }}</a>
                 @endforeach
@@ -84,9 +108,6 @@
                 <div class="mx-auto flex max-w-site flex-col gap-2 px-4 py-5 text-xs text-brand-400 sm:flex-row sm:justify-between sm:px-6 lg:px-8">
                     <p>© {{ date('Y') }} {{ $doctor->name }}. {{ ui('doctorSite.footer.hosted') }} <a href="{{ locale_route('home') }}" class="font-semibold text-brand-200 hover:text-white">{{ config('docora.site.name') }}</a>.</p>
                     <p>{{ ui('doctorSite.footer.disclaimer') }}</p>
-                    @if ($other)
-                        <a href="{{ $locales->switchUrl($other) }}" rel="nofollow" lang="{{ $other }}" aria-label="{{ ui('header.language') }}: {{ config("docora.locales.{$other}.name") }}" class="rounded-md border border-brand-700 px-3 py-1.5 text-xs font-semibold text-brand-100 transition-colors hover:bg-brand-800">{{ strtoupper($other) }}</a>
-                    @endif
                 </div>
             </div>
         </footer>
