@@ -10,12 +10,14 @@ import { summarizeSchedule } from "@/lib/doctors/helpers";
 import { formatCurrency } from "@/lib/utils";
 import { DEFAULT_BOOKING, WEEKDAYS, type Chamber, type ChamberInput } from "@/types/doctor";
 import type { HospitalOption } from "@/types/hospital";
+import { routes } from "@/config/site";
 import { ChamberForm } from "./chamber-form";
 
 interface ChambersManagerProps {
   chambers: Chamber[];
   currency: string;
   hospitals: HospitalOption[];
+  basePath?: string;
 }
 
 const NEW_CHAMBER = "new";
@@ -53,7 +55,7 @@ function toInput(chamber: Chamber): ChamberInput {
   };
 }
 
-export function ChambersManager({ chambers, currency, hospitals }: ChambersManagerProps) {
+export function ChambersManager({ chambers, currency, hospitals, basePath = routes.dashboardChambers }: ChambersManagerProps) {
   const [editing, setEditing] = useState<number | typeof NEW_CHAMBER | null>(null);
   const [isPending, startTransition] = useTransition();
   const close = () => setEditing(null);
@@ -63,7 +65,7 @@ export function ChambersManager({ chambers, currency, hospitals }: ChambersManag
       return;
     }
     startTransition(async () => {
-      await toastAction(deleteChamber(chamber.id), "Removing chamber…");
+      await toastAction(deleteChamber(chamber.id, basePath), "Removing chamber…");
     });
   }
 
@@ -88,6 +90,7 @@ export function ChambersManager({ chambers, currency, hospitals }: ChambersManag
             <CardHeader title={`Edit ${chamber.name}`} />
             <CardBody>
               <ChamberForm
+                basePath={basePath}
                 hospitals={hospitals}
                 id={chamber.id}
                 initialValues={toInput(chamber)}
@@ -173,6 +176,7 @@ export function ChambersManager({ chambers, currency, hospitals }: ChambersManag
           <CardHeader title="New chamber" description="Add a location where you see patients." />
           <CardBody>
             <ChamberForm
+              basePath={basePath}
               id={null}
               initialValues={emptyChamber}
               currency={currency}

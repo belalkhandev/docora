@@ -107,6 +107,40 @@ html:lang(bn) * {
   color: #fff;
 }
 
+/*
+ * Public site (landing, doctor profile, auth): theme is dark | light | system,
+ * resolved by <x-theme.init> which toggles .theme-dark on <html>. The panel
+ * palette above is reused; the always-dark brand bands (header strip, AI
+ * section, CTA, footer) keep light-theme tokens so their white cards and pale
+ * text stay readable.
+ */
+.theme-auto:not(.theme-dark) {
+  color-scheme: light;
+}
+
+.theme-auto.theme-dark :is(.bg-brand-800, .bg-brand-900, .bg-brand-950) {
+  --color-white: #fff;
+  --color-slate-50: #f8fafc;
+  --color-slate-100: #f1f5f9;
+  --color-slate-200: #e2e8f0;
+  --color-slate-300: #cbd5e1;
+  --color-slate-400: #94a3b8;
+  --color-slate-500: #64748b;
+  --color-slate-600: #475569;
+  --color-slate-700: #334155;
+  --color-slate-800: #1e293b;
+  --color-slate-900: #0f172a;
+  --color-brand-50: #eff7ff;
+  --color-brand-100: #dbeeff;
+  --color-brand-200: #bfe0ff;
+  --color-brand-700: #0066d1;
+  --color-brand-800: #0052a8;
+}
+
+.theme-auto.theme-dark .bg-brand-600.hover\:bg-brand-700:hover {
+  background-color: var(--color-brand-500);
+}
+
 .article-body {
   color: var(--color-slate-700);
   font-size: 1.125rem;

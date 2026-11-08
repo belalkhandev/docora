@@ -19,6 +19,10 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
         Route::get('doctors/{id}/edit', [DoctorController::class, 'edit'])->whereNumber('id')->name('doctors.edit');
     });
     Route::put('doctors/{id}', [DoctorController::class, 'update'])->whereNumber('id')->name('doctors.update');
+    Route::post('doctors/{id}/photo', [DoctorController::class, 'photo'])->whereNumber('id')->name('doctors.photo');
+    Route::post('doctors/{id}/chambers', [DoctorController::class, 'storeChamber'])->whereNumber('id')->name('doctors.chambers.store');
+    Route::put('doctors/{id}/chambers/{chamber}', [DoctorController::class, 'updateChamber'])->whereNumber(['id', 'chamber'])->name('doctors.chambers.update');
+    Route::delete('doctors/{id}/chambers/{chamber}', [DoctorController::class, 'destroyChamber'])->whereNumber(['id', 'chamber'])->name('doctors.chambers.destroy');
     Route::patch('doctors/{id}/status', [DoctorController::class, 'status'])->whereNumber('id')->name('doctors.status');
 
     Route::get('reviews', [ModerationController::class, 'reviews'])->name('reviews.index');

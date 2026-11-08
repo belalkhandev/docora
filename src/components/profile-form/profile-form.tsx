@@ -11,6 +11,7 @@ import {
   Briefcase,
   CircleAlert,
   CircleCheck,
+  CircleHelp,
   Eye,
   GraduationCap,
   Languages,
@@ -34,6 +35,7 @@ import {
 import { BanglaFields } from "./bangla-fields";
 import { EducationFields } from "./education-fields";
 import { ExperienceFields } from "./experience-fields";
+import { FaqFields } from "./faq-fields";
 import { TagInput } from "@/components/forms/tag-input";
 
 interface ProfileFormProps {
@@ -48,6 +50,7 @@ type TabKey =
   | "professional"
   | "degrees"
   | "experience"
+  | "faq"
   | "social"
   | "bangla";
 
@@ -57,6 +60,7 @@ const TABS: { key: TabKey; label: string; icon: LucideIcon }[] = [
   { key: "professional", label: "Professional", icon: Stethoscope },
   { key: "degrees", label: "Degrees", icon: GraduationCap },
   { key: "experience", label: "Experience", icon: Briefcase },
+  { key: "faq", label: "FAQ", icon: CircleHelp },
   { key: "social", label: "Social links", icon: Share2 },
   { key: "bangla", label: "Bangla", icon: Languages },
 ];
@@ -65,6 +69,7 @@ function tabOf(field: string): TabKey {
   if (field === "status") return "visibility";
   if (field.startsWith("education")) return "degrees";
   if (field.startsWith("experience")) return "experience";
+  if (field.startsWith("faqs")) return "faq";
   if (field.startsWith("social")) return "social";
   if (field.startsWith("bn")) return "bangla";
   if (
@@ -411,6 +416,23 @@ export function ProfileForm({
                 placeholder="e.g. English"
               />
             </Field>
+          </CardBody>
+        </Card>
+      </TabPanel>
+
+      <TabPanel active={tab} tab="faq">
+        <Card>
+          <CardHeader
+            title="Frequently asked questions"
+            description="Shown on your public profile. Answer what patients usually ask, such as your speciality, chamber, how to book and the conditions you treat."
+          />
+          <CardBody>
+            <FaqFields
+              value={values.faqs}
+              errors={errors}
+              errorPrefix="faqs"
+              onChange={(faqs) => set("faqs", faqs)}
+            />
           </CardBody>
         </Card>
       </TabPanel>

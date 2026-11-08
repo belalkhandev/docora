@@ -26,6 +26,7 @@ final class DoctorProfileData extends Data
         public array $education,
         public array $experience,
         public array $social,
+        public ?array $faqs = null,
         public ?array $bn = null,
         public ?string $profile_photo_url = null,
         public ?string $slug = null,
@@ -60,6 +61,9 @@ final class DoctorProfileData extends Data
             'experience.*.organization' => ['required', 'string', 'max:150'],
             'experience.*.startYear' => ['required', 'integer', 'between:1950,2100'],
             'experience.*.endYear' => ['nullable', 'integer', 'between:1950,2100'],
+            'faqs' => ['sometimes', 'array', 'max:20'],
+            'faqs.*.question' => ['required', 'string', 'max:200'],
+            'faqs.*.answer' => ['required', 'string', 'max:1500'],
             'social' => ['present', 'array'],
             'social.facebook' => ['nullable', 'url', 'max:255'],
             'social.youtube' => ['nullable', 'url', 'max:255'],
@@ -71,6 +75,9 @@ final class DoctorProfileData extends Data
             'bn.bio' => ['nullable', 'string', 'max:3000'],
             'bn.services' => ['nullable', 'array', 'max:30'],
             'bn.services.*' => ['string', 'max:100'],
+            'bn.faqs' => ['nullable', 'array', 'max:20'],
+            'bn.faqs.*.question' => ['required', 'string', 'max:200'],
+            'bn.faqs.*.answer' => ['required', 'string', 'max:1500'],
         ];
     }
 
@@ -94,12 +101,14 @@ final class DoctorProfileData extends Data
             services: $doctor->services,
             education: $doctor->education,
             experience: $doctor->experience,
+            faqs: $doctor->faqs ?? [],
             social: [...['facebook' => '', 'youtube' => '', 'website' => '', 'linkedin' => ''], ...$doctor->social],
             bn: $bn ? [
                 'full_name' => $bn->full_name,
                 'headline' => $bn->headline,
                 'bio' => $bn->bio,
                 'services' => $bn->services ?? [],
+                'faqs' => $bn->faqs ?? [],
             ] : null,
             profile_photo_url: $doctor->profile_photo_url,
             slug: $doctor->slug,

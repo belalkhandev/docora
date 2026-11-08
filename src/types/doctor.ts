@@ -76,11 +76,17 @@ export interface SocialLinks {
 
 export const EMPTY_SOCIAL: SocialLinks = { facebook: "", youtube: "", website: "", linkedin: "" };
 
+export interface Faq {
+  question: string;
+  answer: string;
+}
+
 export interface DoctorLocalized {
   fullName: string;
   headline: string;
   bio: string;
   services: string[];
+  faqs: Faq[];
 }
 
 export interface Doctor {
@@ -103,6 +109,7 @@ export interface Doctor {
   services: string[];
   education: Education[];
   experience: Experience[];
+  faqs: Faq[];
   chambers: Chamber[];
   bn: DoctorLocalized | null;
   social: SocialLinks;
@@ -187,6 +194,7 @@ export type DoctorUpdateInput = Pick<
   | "services"
   | "education"
   | "experience"
+  | "faqs"
   | "bn"
   | "social"
 > & {

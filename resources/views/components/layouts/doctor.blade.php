@@ -9,6 +9,7 @@
         ["{$profile}#services", $nav['services']],
         ["{$profile}#experience", $nav['experience']],
         ["{$profile}#chambers", $nav['chambers']],
+        ...(! empty($doctor->faqs ?? []) ? [["{$profile}#faq", $nav['faq']]] : []),
         ["{$profile}#reviews", $nav['reviews']],
         [locale_route('doctors.blogs.index', ['doctor' => $doctor->slug]), $nav['articles']],
     ];
@@ -17,7 +18,7 @@
     $switchUrl = $other ? $locales->switchUrl($other) : null;
 @endphp
 <!DOCTYPE html>
-<html lang="{{ app()->getLocale() }}" class="h-full antialiased">
+<html lang="{{ app()->getLocale() }}" class="theme-auto h-full antialiased">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -25,6 +26,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @include('seo::head')
     <script>document.documentElement.classList.add('js')</script>
+    <x-theme.init />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-full">
@@ -38,6 +40,7 @@
                     {{ ui('header.emergency') }} <span class="font-semibold text-white">{{ ui_number(999) }}</span>
                 </p>
                 <div class="flex items-center gap-3">
+                    <x-theme.switch />
                     <span class="hidden md:inline">{{ ui('header.areYouDoctor') }}</span>
                     <a href="{{ locale_route('register') }}" class="hidden font-semibold text-white hover:underline md:inline">{{ ui('header.listPractice') }}</a>
                     <span class="hidden text-brand-300 md:inline" aria-hidden="true">|</span>

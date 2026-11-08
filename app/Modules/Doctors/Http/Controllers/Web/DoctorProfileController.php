@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Doctors\Http\Controllers\Web;
 
 use App\Modules\Blogs\Services\BlogService;
+use App\Modules\Doctors\Schemas\FaqSchema;
 use App\Modules\Doctors\Schemas\PhysicianSchema;
 use App\Modules\Doctors\Services\DoctorDirectoryService;
 use App\Modules\Reviews\Services\ReviewService;
@@ -30,6 +31,10 @@ final class DoctorProfileController extends Controller
                 ['name' => $profile->specialty->name, 'url' => locale_route('specialties.show', ['specialty' => $profile->specialty->slug])],
                 ['name' => $profile->name, 'url' => $profile->url],
             ]);
+
+        if (($faqSchema = FaqSchema::make($profile)) !== null) {
+            $seo->schema($faqSchema);
+        }
 
         return view('doctors::show', [
             'doctor' => $profile,

@@ -19,6 +19,11 @@ const link = z
 const currentYear = new Date().getFullYear();
 const year = z.number().int().min(1950, "Enter a valid year").max(currentYear, "Enter a valid year");
 
+const faq = z.object({
+  question: required(200),
+  answer: required(1500),
+});
+
 export const doctorProfileSchema = z.object({
   title: z.string().trim().max(20),
   firstName: required(60),
@@ -54,6 +59,7 @@ export const doctorProfileSchema = z.object({
         message: "Must be after the start year",
       }),
   ),
+  faqs: z.array(faq).max(20, "Add at most 20 questions"),
   social: z.object({
     facebook: link,
     youtube: link,
@@ -66,6 +72,7 @@ export const doctorProfileSchema = z.object({
       headline: z.string().trim().max(200),
       bio: z.string().trim().max(3000),
       services: z.array(z.string().trim().min(1).max(120)),
+      faqs: z.array(faq).max(20),
     })
     .nullable(),
 });
