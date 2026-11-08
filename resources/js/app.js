@@ -3,6 +3,7 @@ import booking from './booking';
 import { areaPicker, dropdown } from './dropdown';
 import { otpInput } from './otp';
 import { apiForm } from './api-form';
+import { assistantWidget } from './assistant';
 import { initAutoLocate } from './auto-locate';
 import symptoms from './symptoms';
 import { initMotion, initScrollEffects } from './motion';
@@ -15,6 +16,7 @@ Alpine.data('dropdown', dropdown);
 Alpine.data('areaPicker', areaPicker);
 Alpine.data('otpInput', otpInput);
 Alpine.data('apiForm', apiForm);
+Alpine.data('assistantWidget', assistantWidget);
 Alpine.start();
 
 document.addEventListener('DOMContentLoaded', () => {

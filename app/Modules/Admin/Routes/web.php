@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Admin\Http\Controllers\AiSettingsController;
 use App\Modules\Admin\Http\Controllers\CatalogController;
 use App\Modules\Admin\Http\Controllers\DashboardController;
 use App\Modules\Admin\Http\Controllers\DoctorController;
@@ -40,4 +41,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('users', [UserController::class, 'index'])->name('users.index');
     Route::patch('users/{id}', [UserController::class, 'active'])->whereNumber('id')->name('users.update');
     Route::get('sms', [UserController::class, 'sms'])->name('sms.index');
+
+    Route::get('ai', [AiSettingsController::class, 'edit'])->name('ai.index');
+    Route::put('ai', [AiSettingsController::class, 'update'])->name('ai.update');
 });

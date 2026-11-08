@@ -111,7 +111,8 @@ it('keeps the listing query count constant', function (): void {
 
     $this->get('/doctors')->assertOk();
 
-    expect(count(DB::getQueryLog()))->toBeLessThanOrEqual(10);
+    // One of these is the assistant widget reading its settings on a cold cache.
+    expect(count(DB::getQueryLog()))->toBeLessThanOrEqual(11);
 });
 
 it('exposes the directory through the versioned api', function (): void {

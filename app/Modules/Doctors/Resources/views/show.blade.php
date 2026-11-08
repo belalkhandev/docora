@@ -86,7 +86,6 @@
                             <a href="{{ $website }}" target="_blank" rel="nofollow noopener noreferrer" class="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition-colors hover:border-brand-600 hover:text-brand-700">
                                 <x-lucide-globe class="h-4 w-4 text-brand-600" />
                                 {{ ui('doctorSite.visitWebsite') }}
-                                <span class="font-normal text-slate-400">{{ preg_replace('#^www\.#i', '', parse_url($website, PHP_URL_HOST) ?: $website) }}</span>
                                 <x-lucide-arrow-up-right class="h-4 w-4 text-slate-400" />
                             </a>
                         @endif
@@ -140,6 +139,20 @@
             </div>
         </div>
     </section>
+
+    <x-doctor.site-section id="about" :eyebrow="$copy['about']['eyebrow']" :title="ui('doctorSite.about.title', ['name' => $name])" class="border-t border-slate-200 bg-white">
+        <div class="grid gap-10 lg:grid-cols-[1.5fr_1fr] lg:gap-16">
+            <p class="whitespace-pre-line text-lg leading-8 text-slate-700">{{ $doctor->bio }}</p>
+            <dl class="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+                @foreach ($details as [$label, $value])
+                    <div class="px-6 py-4">
+                        <dt class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ $label }}</dt>
+                        <dd class="mt-1 text-base font-medium text-slate-900">{{ $value }}</dd>
+                    </div>
+                @endforeach
+            </dl>
+        </div>
+    </x-doctor.site-section>
 
     @if ($doctor->services)
         <x-doctor.site-section id="services" :eyebrow="$copy['services']['eyebrow']" :title="$copy['services']['title']">
@@ -252,22 +265,8 @@
         </x-doctor.site-section>
     @endif
 
-    <x-doctor.site-section id="about" :eyebrow="$copy['about']['eyebrow']" :title="ui('doctorSite.about.title', ['name' => $name])" class="border-y border-slate-200 bg-white">
-        <div class="grid gap-10 lg:grid-cols-[1.5fr_1fr] lg:gap-16">
-            <p class="whitespace-pre-line text-lg leading-8 text-slate-700">{{ $doctor->bio }}</p>
-            <dl class="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
-                @foreach ($details as [$label, $value])
-                    <div class="px-6 py-4">
-                        <dt class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ $label }}</dt>
-                        <dd class="mt-1 text-base font-medium text-slate-900">{{ $value }}</dd>
-                    </div>
-                @endforeach
-            </dl>
-        </div>
-    </x-doctor.site-section>
-
     @php($review = ui('doctorSite.reviewSection'))
-    <x-doctor.site-section id="reviews" :eyebrow="$review['eyebrow']" :title="ui('doctorSite.reviewSection.title', ['name' => $name])">
+    <x-doctor.site-section id="reviews" :eyebrow="$review['eyebrow']" :title="ui('doctorSite.reviewSection.title', ['name' => $name])" class="border-t border-slate-200">
         <div class="space-y-5" x-data="{ visible: 4, writing: {{ $errors->any() ? 'true' : 'false' }}, rating: {{ (int) old('rating', 0) }}, hover: 0, labels: @js($review['ratingLabels']) }">
             <div class="grid overflow-hidden rounded-xl border border-slate-200 bg-white lg:grid-cols-2">
                 <div class="flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:p-8">

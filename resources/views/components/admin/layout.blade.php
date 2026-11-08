@@ -9,6 +9,7 @@
         ['admin.reviews.index', 'Reviews', 'star', false],
         ['admin.articles.index', 'Articles', 'file-text', false],
         ['admin.users.index', 'Users', 'users-round', false],
+        ['admin.ai.index', 'AI assistant', 'bot', false],
         ['admin.sms.index', 'SMS log', 'message-square-text', false],
     ];
     $active = fn (string $route, bool $exact) => request()->routeIs($exact ? $route : str_replace('.index', '.*', $route));
