@@ -88,18 +88,17 @@
         <div class="flex flex-col gap-2.5">
             @foreach ($chambers as $index => $c)
                 <article class="overflow-hidden rounded-[0.875rem] border bg-white transition-colors" :class="open === {{ $index }} ? 'border-brand-300 shadow-sm' : 'border-slate-200'">
-                    <div @click="open = open === {{ $index }} ? -1 : {{ $index }}" class="group grid cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2.5 px-3.5 py-4 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:px-5">
+                    <div @click="open = open === {{ $index }} ? -1 : {{ $index }}" class="group grid cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-2.5 px-3.5 py-4 sm:gap-x-4 sm:px-5">
                         <span class="grid h-[1.875rem] w-[1.875rem] place-items-center rounded-full text-[0.8125rem] font-extrabold" :class="open === {{ $index }} ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-700'">{{ ui_number($index + 1) }}</span>
                         <span class="min-w-0">
                             <span class="block text-base font-bold text-slate-900 group-hover:text-brand-700">{{ $c['name'] }}</span>
                             <span class="block text-[0.8125rem] text-slate-500">{{ $c['short'] }}</span>
                         </span>
-                        <span class="text-right text-base font-extrabold text-slate-900 sm:col-start-3">{{ $c['fee'] }}<small class="block text-[0.6875rem] font-medium text-slate-500">{{ $copy['perVisit'] }}</small></span>
-                        <button type="button" :aria-expanded="open === {{ $index }}" aria-controls="chamber-panel-{{ $c['id'] }}" class="order-last col-span-3 inline-flex h-9 items-center justify-center gap-1.5 rounded-full border px-3.5 text-[0.8125rem] font-semibold transition-colors hover:border-brand-300 hover:text-brand-700 sm:order-none sm:col-span-1 sm:col-start-4 sm:pr-3" :class="open === {{ $index }} ? 'border-brand-300 bg-brand-50 text-brand-700' : 'border-slate-200 bg-white text-slate-700'">
-                            <span x-text="open === {{ $index }} ? @js($copy['hideDetails']) : @js($copy['viewDetails'])">{{ $copy['viewDetails'] }}</span>
+                        <span class="text-right text-base font-extrabold text-slate-900">{{ $c['fee'] }}<small class="block text-[0.6875rem] font-medium text-slate-500">{{ $copy['perVisit'] }}</small></span>
+                        <button type="button" :aria-expanded="open === {{ $index }}" :aria-label="open === {{ $index }} ? @js($copy['hideDetails']) : @js($copy['viewDetails'])" :title="open === {{ $index }} ? @js($copy['hideDetails']) : @js($copy['viewDetails'])" aria-label="{{ $copy['viewDetails'] }}" aria-controls="chamber-panel-{{ $c['id'] }}" class="inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors hover:border-brand-300 hover:text-brand-700" :class="open === {{ $index }} ? 'border-brand-300 bg-brand-50 text-brand-700' : 'border-slate-200 bg-white text-slate-700'">
                             <x-lucide-chevron-down class="h-4 w-4 transition-transform" ::class="open === {{ $index }} && 'rotate-180'" />
                         </button>
-                        <div x-show="open !== {{ $index }}" class="col-span-3 flex flex-wrap gap-2 sm:col-span-3 sm:col-start-2">
+                        <div x-show="open !== {{ $index }}" class="col-span-4 flex flex-wrap gap-2 sm:col-span-3 sm:col-start-2">
                             @if ($c['phone'])
                                 <a href="tel:{{ $c['tel'] }}" @click.stop class="inline-flex min-h-8 items-center gap-2 rounded-lg bg-slate-100 px-3 py-1 text-[0.8125rem] text-slate-700 hover:bg-brand-50 hover:text-brand-700"><x-lucide-phone class="h-3.5 w-3.5 text-slate-500" />{{ $c['phone'] }}</a>
                             @endif
