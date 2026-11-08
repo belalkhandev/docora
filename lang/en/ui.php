@@ -4,7 +4,7 @@ return [
     'common' => [
         'bookNow' => 'Book now',
         'viewProfile' => 'View profile',
-        'makeAppointment' => 'Make an Appointment',
+        'makeAppointment' => 'Book an Appointment',
         'book' => 'Book',
         'consultation' => 'Consultation',
         'visitFee' => 'Visit',
@@ -30,7 +30,7 @@ return [
     'header' => [
         'emergency' => 'Medical emergency? Call',
         'areYouDoctor' => 'Are you a doctor?',
-        'listPractice' => 'List your practice',
+        'listPractice' => 'Join as a doctor',
         'loginAsDoctor' => 'Login as Doctor',
         'findDoctors' => 'All Doctors',
         'hospitals' => 'Hospitals',
@@ -55,7 +55,7 @@ return [
         'browseSpecialties' => 'Browse specialties',
         'browseAreas' => 'Browse areas',
         'aiAssistant' => 'AI health assistant',
-        'listPractice' => 'List your practice',
+        'listPractice' => 'Join as a doctor',
         'doctorLogin' => 'Doctor login',
         'whatYouGet' => 'What you get',
         'howBookingWorks' => 'How booking works',
@@ -106,6 +106,8 @@ return [
         'locationDenied' => 'I could not get your location. Tell me your area instead.',
         'error' => 'Something went wrong. Please try again.',
         'micDenied' => 'Microphone access was blocked. Allow it in the browser to talk.',
+        'micInsecure' => 'Voice needs a secure page (https:// or localhost). Open the site over https to talk.',
+        'micMissing' => 'No microphone was found. Connect one and try again.',
         'voiceFailed' => 'Voice is unavailable right now. You can keep typing.',
         'disclaimer' => 'Guidance only. Not medical advice. In an emergency call 999.',
         'suggestions' => [
@@ -196,7 +198,7 @@ return [
             'eyebrow' => 'For doctors',
             'title' => 'Your chamber, without the phone calls.',
             'description' => 'Set up your profile once, add the places you sit, and let patients reserve their own serial. You and your assistant see the same list.',
-            'cta' => 'List your practice',
+            'cta' => 'Join as a doctor',
             'login' => 'Doctor login',
             'features' => [
                 [

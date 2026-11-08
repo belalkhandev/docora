@@ -37,7 +37,7 @@ final class AiSettings
             'live_model' => (string) config('docora.ai.gemini.live_model'),
             'max_results' => 4,
             'greeting_en' => 'Hi! Tell me what you need: a symptom, a specialty or a doctor\'s name. I can find doctors near you and help you book.',
-            'greeting_bn' => 'আসসালামু আলাইকুম! আপনার সমস্যা, কোন বিশেষজ্ঞ বা ডাক্তারের নাম বলুন। আমি কাছের ডাক্তার খুঁজে দেব এবং অ্যাপয়েন্টমেন্ট নিতে সাহায্য করব।',
+            'greeting_bn' => 'আসসালামু আলাইকুম! আপনার সমস্যা, কোন স্পেশালিষ্ট বা ডাক্তারের নাম বলুন। আমি কাছের ডাক্তার খুঁজে দেব এবং অ্যাপয়েন্টমেন্ট নিতে সাহায্য করব।',
         ];
     }
 
