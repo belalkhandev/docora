@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Prescriptions\Models;
 
 use App\Modules\Appointments\Models\Appointment;
+use App\Modules\Desktop\Concerns\Syncable;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Prescriptions\Enums\RxStatus;
 use Illuminate\Database\Eloquent\Model;
@@ -12,6 +13,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Prescription extends Model
 {
+    use Syncable;
+
     protected $guarded = [];
 
     protected $casts = [

@@ -15,6 +15,7 @@ parameters:
         - app/Modules/Blogs/Database/Migrations
         - app/Modules/Catalog/Database/Migrations
         - app/Modules/Chambers/Database/Migrations
+        - app/Modules/Desktop/Database/Migrations
         - app/Modules/Doctors/Database/Migrations
         - app/Modules/Hospitals/Database/Migrations
         - app/Modules/Prescriptions/Database/Migrations

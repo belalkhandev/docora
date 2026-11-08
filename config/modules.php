@@ -14,6 +14,7 @@ return [
     'Sms',
     'Appointments',
     'Prescriptions',
+    'Desktop',
     'Reviews',
     'Blogs',
     'Ai',

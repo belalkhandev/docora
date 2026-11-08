@@ -170,14 +170,16 @@ final readonly class PrescriptionService
                 Prescription::query()
                     ->where('doctor_id', $scope->doctorId)
                     ->whereKey($prescription->amends_id)
-                    ->update(['status' => RxStatus::Voided->value, 'void_reason' => 'Amended by '.$prescription->number]);
+                    ->get()
+                    ->each->update(['status' => RxStatus::Voided->value, 'void_reason' => 'Amended by '.$prescription->number]);
             }
 
             if ($prescription->appointment_id) {
                 ScopedAppointments::for($scope)
                     ->whereKey($prescription->appointment_id)
                     ->where('status', AppointmentStatus::Confirmed->value)
-                    ->update(['status' => AppointmentStatus::Completed->value]);
+                    ->get()
+                    ->each->update(['status' => AppointmentStatus::Completed->value]);
             }
 
             return PrescriptionData::fromModel($prescription);

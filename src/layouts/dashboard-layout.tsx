@@ -10,6 +10,7 @@ import {
   ExternalLink,
   FilePenLine,
   LayoutDashboard,
+  MonitorSmartphone,
   Pill,
   Star,
   UserRound,
@@ -65,6 +66,7 @@ const navItems: PanelNavItem[] = [
   { href: routes.dashboardProfile, label: "My profile", icon: <UserRound className={icon} /> },
   { href: routes.dashboardChambers, label: "Chambers", icon: <Building2 className={icon} /> },
   { href: routes.dashboardAssistants, label: "Assistants", icon: <UsersRound className={icon} /> },
+  { href: routes.dashboardDevices, label: "Desktop devices", icon: <MonitorSmartphone className={icon} /> },
 ];
 
 const assistantNav: PanelNavItem[] = [

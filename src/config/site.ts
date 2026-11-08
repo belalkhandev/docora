@@ -26,6 +26,7 @@ export const routes = {
   dashboardProfile: "/dashboard/profile",
   dashboardChambers: "/dashboard/chambers",
   dashboardAssistants: "/dashboard/assistants",
+  dashboardDevices: "/dashboard/devices",
   dashboardReviews: "/dashboard/reviews",
   dashboardBlogs: "/dashboard/blogs",
   dashboardBlogNew: "/dashboard/blogs/new",
