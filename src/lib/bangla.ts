@@ -152,5 +152,6 @@ export function generateBanglaProfile(source: BanglaSource): DoctorLocalized {
     headline: headlines[source.specialty] ?? `${specialty} বিশেষজ্ঞ`,
     bio: `${fullName} একজন ${specialty} বিশেষজ্ঞ, যাঁর ${toBanglaDigits(source.yearsOfExperience)} বছরের ক্লিনিক্যাল অভিজ্ঞতা রয়েছে। তিনি প্রমাণভিত্তিক আধুনিক চিকিৎসার সঙ্গে ধৈর্যশীল ও মনোযোগী পরামর্শ দেন এবং প্রতিটি রোগ নির্ণয় ও চিকিৎসা পদ্ধতি সহজ ভাষায় বুঝিয়ে বলেন, যাতে রোগীরা আত্মবিশ্বাসের সঙ্গে নিজের স্বাস্থ্য নিয়ে সিদ্ধান্ত নিতে পারেন।`,
     services: source.services.map((service) => translate(services, service)),
+    faqs: [],
   };
 }

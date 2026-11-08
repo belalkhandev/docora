@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Http\Controllers;
 
 use App\Modules\Catalog\Services\CatalogService;
+use App\Modules\Chambers\Data\ChamberInputData;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Chambers\Services\ChamberService;
 use App\Modules\Doctors\Data\DoctorProfileData;
@@ -12,6 +13,7 @@ use App\Modules\Doctors\Enums\DoctorStatus;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Services\DoctorAdminService;
 use App\Modules\Doctors\Services\DoctorProfileService;
+use App\Modules\Hospitals\Services\HospitalService;
 use App\Support\Http\Paginate;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -53,7 +55,7 @@ final class DoctorController extends Controller
         ]);
     }
 
-    public function edit(int $id, CatalogService $catalog, ChamberService $chambers): Response
+    public function edit(int $id, CatalogService $catalog, ChamberService $chambers, HospitalService $hospitals): Response
     {
         $doctor = Doctor::query()->with(['specialty:id,slug,name', 'translations'])->findOrFail($id);
 
@@ -62,6 +64,7 @@ final class DoctorController extends Controller
             'profile' => $this->profiles->show($doctor),
             'chambers' => $chambers->list($doctor->id),
             'specialties' => $catalog->specialties(),
+            'hospitals' => $hospitals->options(),
         ]);
     }
 
@@ -76,6 +79,36 @@ final class DoctorController extends Controller
         }
 
         return back()->with('status', 'Doctor updated.');
+    }
+
+    public function photo(int $id, Request $request): RedirectResponse
+    {
+        $request->validate(['photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048']]);
+
+        $this->profiles->updatePhoto(Doctor::query()->findOrFail($id), $request->file('photo'));
+
+        return back()->with('status', 'Photo updated.');
+    }
+
+    public function storeChamber(int $id, ChamberInputData $data, ChamberService $chambers): RedirectResponse
+    {
+        $chambers->create(Doctor::query()->findOrFail($id)->id, $data);
+
+        return back()->with('status', 'Chamber saved.');
+    }
+
+    public function updateChamber(int $id, int $chamber, ChamberInputData $data, ChamberService $chambers): RedirectResponse
+    {
+        $chambers->update(Doctor::query()->findOrFail($id)->id, $chamber, $data);
+
+        return back()->with('status', 'Chamber saved.');
+    }
+
+    public function destroyChamber(int $id, int $chamber, ChamberService $chambers): RedirectResponse
+    {
+        $chambers->delete(Doctor::query()->findOrFail($id)->id, $chamber);
+
+        return back()->with('status', 'Chamber removed.');
     }
 
     public function status(int $id, Request $request): RedirectResponse

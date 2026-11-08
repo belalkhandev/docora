@@ -17,7 +17,57 @@
         [$copy['details']['languages'], collect($doctor->languages)->map(fn ($language) => ui_label('languages', $language))->implode(', ')],
         [$copy['bmdc'], $doctor->registration_number],
     ];
-    $chamberData = $chambers->map(function ($chamber) use ($doctor, $book) {
+    $weekOrder = ['saturday', 'sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
+    $shortTime = fn (string $time): string => preg_replace('/[:：][0০]{2}/u', '', $time);
+    $weekly = function ($chamber) use ($weekOrder, $shortTime): array {
+        $schedule = collect($chamber->schedule)->keyBy('day');
+
+        return array_map(function (string $day) use ($schedule, $shortTime): array {
+            $entry = $schedule->get($day);
+            $on = $entry !== null && ($entry['is_open'] ?? false);
+            $from = $on ? ui_time($entry['opens_at']) : '';
+            $to = $on ? ui_time($entry['closes_at']) : '';
+
+            return [
+                'day' => $day,
+                'label' => ui('weekdays.'.$day),
+                'long' => ui('weekdaysLong.'.$day),
+                'on' => $on,
+                'from' => $from,
+                'to' => $to,
+                'fromShort' => $shortTime($from),
+                'toShort' => $shortTime($to),
+            ];
+        }, $weekOrder);
+    };
+    $groupHours = function (array $week): array {
+        $by = [];
+        foreach ($week as $position => $day) {
+            if ($day['on']) {
+                $by[$day['from'].' – '.$day['to']][] = $position;
+            }
+        }
+
+        return array_values(array_map(function (array $positions, string $hours) use ($week): array {
+            $parts = [];
+            for ($i = 0; $i < count($positions); $i = $j + 1) {
+                $j = $i;
+                while (isset($positions[$j + 1]) && $positions[$j + 1] === $positions[$j] + 1) {
+                    $j++;
+                }
+                if ($j - $i >= 2) {
+                    $parts[] = $week[$positions[$i]]['label'].' – '.$week[$positions[$j]]['label'];
+                } else {
+                    for ($m = $i; $m <= $j; $m++) {
+                        $parts[] = $week[$positions[$m]]['label'];
+                    }
+                }
+            }
+
+            return ['label' => implode(', ', $parts), 'hours' => $hours, 'days' => array_map(fn (int $p): string => $week[$p]['day'], $positions)];
+        }, $by, array_keys($by)));
+    };
+    $chamberData = $chambers->map(function ($chamber) use ($doctor, $book, $weekly, $groupHours) {
         $query = rawurlencode("{$chamber->name}, {$chamber->area?->name}, {$chamber->area?->city}, Bangladesh");
 
         return [
@@ -33,11 +83,8 @@
             'book' => $book($chamber->id),
             'directions' => "https://www.google.com/maps/search/?api=1&query={$query}",
             'map' => "https://maps.google.com/maps?q={$query}&z=15&output=embed",
-            'days' => collect($chamber->schedule)->where('is_open', true)->map(fn ($day) => [
-                'day' => $day['day'],
-                'label' => ui('weekdays.'.$day['day']),
-                'hours' => ui_time($day['opens_at']).' – '.ui_time($day['closes_at']),
-            ])->values()->all(),
+            'weekly' => $weekly($chamber),
+            'groups' => $groupHours($weekly($chamber)),
         ];
     })->all();
     $servicePadSm = (2 - (count($doctor->services) % 2)) % 2;
@@ -207,60 +254,22 @@
 
     @if ($chamberData)
         <x-doctor.site-section id="chambers" :eyebrow="$copy['chambers']['eyebrow']" :title="$copy['chambers']['title']">
-            <div x-data="{ chambers: @js($chamberData), selected: 0, today: ['saturday','sunday','monday','tuesday','wednesday','thursday','friday'][(new Date().getDay() + 1) % 7] }" class="grid gap-5 lg:grid-cols-[21rem_1fr]">
-                <ul class="flex gap-3 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0" role="tablist" aria-label="{{ $copy['chambers']['title'] }}">
-                    <template x-for="(item, index) in chambers" :key="item.id">
-                        <li class="min-w-[17rem] lg:min-w-0">
-                            <button type="button" role="tab" :aria-selected="selected === index" @click="selected = index" class="flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-colors" :class="selected === index ? 'border-brand-600 bg-brand-50' : 'border-slate-200 bg-white hover:border-brand-300'">
-                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg" :class="selected === index ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-500'">
-                                    <x-lucide-map-pin class="h-5 w-5" />
-                                </span>
-                                <span class="min-w-0 flex-1">
-                                    <span class="block truncate text-base font-semibold text-slate-900" x-text="item.name"></span>
-                                    <span class="block truncate text-sm text-slate-500" x-text="item.short"></span>
-                                    <span class="mt-1 block text-sm font-semibold text-brand-700"><span x-text="item.fee"></span> <span class="text-xs font-normal text-slate-400">/ {{ mb_strtolower(ui('common.visitFee')) }}</span></span>
-                                </span>
-                            </button>
-                        </li>
-                    </template>
-                </ul>
+            <x-doctor.chambers :chambers="$chamberData" />
+        </x-doctor.site-section>
+    @endif
 
-                <div class="overflow-hidden rounded-xl border border-slate-200 bg-white" role="tabpanel" x-data="{ get c() { return chambers[selected]; } }">
-                    <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 p-5 sm:p-6">
-                        <div class="min-w-0">
-                            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                                <h3 class="font-display text-2xl font-bold text-slate-900">
-                                    <template x-if="c.hospitalUrl"><a :href="c.hospitalUrl" class="hover:text-brand-700" x-text="c.name"></a></template>
-                                    <template x-if="!c.hospitalUrl"><span x-text="c.name"></span></template>
-                                </h3>
-                                <span x-show="c.hospital" class="rounded bg-brand-50 px-2 py-0.5 text-[0.68rem] font-semibold uppercase tracking-wider text-brand-700">{{ $copy['chambers']['hospital'] }}</span>
-                            </div>
-                            <p class="mt-1.5 text-sm leading-6 text-slate-600" x-text="c.place"></p>
-                            <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm">
-                                <a x-show="c.phone" :href="'tel:' + c.tel" class="inline-flex items-center gap-2 text-slate-700 hover:text-brand-700"><x-lucide-phone class="h-4 w-4 text-slate-400" /><span x-text="c.phone"></span></a>
-                                <a :href="c.directions" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 font-medium text-slate-700 hover:text-brand-700"><x-lucide-navigation class="h-4 w-4 text-slate-400" />{{ $copy['chambers']['directions'] }}</a>
-                            </div>
-                        </div>
-                        <a :href="c.book" class="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-brand-600 px-6 text-sm font-medium text-white transition-colors hover:bg-brand-700"><x-lucide-calendar-days class="h-4 w-4" />{{ $copy['chambers']['bookHere'] }}</a>
-                    </div>
-
-                    <div class="grid md:grid-cols-[1fr_1.1fr]">
-                        <div class="p-5 sm:p-6">
-                            <p class="text-[0.68rem] font-semibold uppercase tracking-wider text-slate-500">{{ $copy['chambers']['visiting'] }}</p>
-                            <ul class="mt-3 divide-y divide-slate-100">
-                                <template x-for="entry in c.days" :key="entry.day">
-                                    <li class="flex items-center justify-between gap-3 py-2.5 text-sm" :class="entry.day === today ? 'font-semibold' : ''">
-                                        <span class="flex items-center gap-2 text-slate-900"><x-lucide-check class="h-3.5 w-3.5 text-brand-600" stroke-width="3" /><span x-text="entry.label"></span></span>
-                                        <span class="text-slate-700" x-text="entry.hours"></span>
-                                    </li>
-                                </template>
-                            </ul>
-                        </div>
-                        <div class="min-h-64 border-t border-slate-100 md:border-l md:border-t-0">
-                            <iframe :title="c.name" :src="c.map" loading="lazy" referrerpolicy="no-referrer-when-downgrade" class="h-full min-h-64 w-full border-0"></iframe>
-                        </div>
-                    </div>
-                </div>
+    @if (! empty($doctor->faqs))
+        <x-doctor.site-section id="faq" :eyebrow="ui('doctorSite.faq.eyebrow')" :title="ui('doctorSite.faq.title', ['name' => $name])" class="border-t border-slate-200 bg-white">
+            <div class="max-w-4xl border-t border-slate-300">
+                @foreach ($doctor->faqs as $faq)
+                    <details class="group border-b border-slate-200">
+                        <summary class="flex cursor-pointer list-none items-center justify-between gap-6 py-5 font-display text-xl font-bold text-slate-900 [&::-webkit-details-marker]:hidden">
+                            {{ $faq['question'] }}
+                            <x-lucide-plus class="h-5 w-5 shrink-0 text-slate-400 transition-transform group-open:rotate-45" />
+                        </summary>
+                        <p class="max-w-3xl whitespace-pre-line pb-6 text-base leading-7 text-slate-600">{{ $faq['answer'] }}</p>
+                    </details>
+                @endforeach
             </div>
         </x-doctor.site-section>
     @endif

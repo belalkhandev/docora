@@ -55,6 +55,7 @@ final readonly class DoctorProfileService
                 'education' => array_values($data->education),
                 'experience' => array_values($data->experience),
                 'social' => array_map(fn (?string $value): string => $value ?? '', $data->social),
+                ...($data->faqs !== null ? ['faqs' => $this->cleanFaqs($data->faqs)] : []),
             ]);
 
             $this->syncTranslation($doctor, $data->bn);
@@ -79,6 +80,15 @@ final readonly class DoctorProfileService
         return $doctor->profile_photo_url;
     }
 
+    /** @return list<array{question: string, answer: string}> */
+    private function cleanFaqs(array $faqs): array
+    {
+        return array_values(array_map(fn (array $faq): array => [
+            'question' => trim($faq['question']),
+            'answer' => trim($faq['answer']),
+        ], $faqs));
+    }
+
     private function syncTranslation(Doctor $doctor, ?array $bn): void
     {
         $filled = $bn !== null && ($bn['full_name'] ?? '') !== '';
@@ -94,6 +104,7 @@ final readonly class DoctorProfileService
             'headline' => $bn['headline'] ?? null,
             'bio' => $bn['bio'] ?? null,
             'services' => array_values($bn['services'] ?? []),
+            ...(array_key_exists('faqs', $bn) ? ['faqs' => $this->cleanFaqs($bn['faqs'] ?? [])] : []),
         ]);
     }
 }

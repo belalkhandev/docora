@@ -31,6 +31,7 @@ class Doctor extends Model
         'services' => 'array',
         'education' => 'array',
         'experience' => 'array',
+        'faqs' => 'array',
         'social' => 'array',
         'rating' => 'float',
         'status' => DoctorStatus::class,
@@ -90,6 +91,12 @@ class Doctor extends Model
     public function localizedServices(): array
     {
         return $this->translation()?->services ?: $this->services;
+    }
+
+    /** @return list<array{question: string, answer: string}> */
+    public function localizedFaqs(): array
+    {
+        return array_values($this->translation()?->faqs ?: $this->faqs ?? []);
     }
 
     private function translation(): ?DoctorTranslation

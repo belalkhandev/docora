@@ -7,6 +7,7 @@ import { TagInput } from "@/components/forms/tag-input";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/field";
+import { FaqFields } from "./faq-fields";
 import { toastAction } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { FieldErrors } from "@/types/api";
@@ -18,7 +19,7 @@ interface BanglaFieldsProps {
   onChange: (value: DoctorLocalized) => void;
 }
 
-const emptyBangla: DoctorLocalized = { fullName: "", headline: "", bio: "", services: [] };
+const emptyBangla: DoctorLocalized = { fullName: "", headline: "", bio: "", services: [], faqs: [] };
 
 export function BanglaFields({ source, errors, onChange }: BanglaFieldsProps) {
   const value = source.bn ?? emptyBangla;
@@ -39,7 +40,7 @@ export function BanglaFields({ source, errors, onChange }: BanglaFieldsProps) {
         yearsOfExperience: source.yearsOfExperience,
         services: source.services,
       }), "Generating Bangla version…");
-      if (result.ok && result.data) onChange(result.data);
+      if (result.ok && result.data) onChange({ ...result.data, faqs: value.faqs });
       setStatus({ ok: result.ok, message: result.message });
     });
   }
@@ -115,6 +116,16 @@ export function BanglaFields({ source, errors, onChange }: BanglaFieldsProps) {
             placeholder="যেমন: ইকোকার্ডিওগ্রাফি"
           />
         </Field>
+        <div className="sm:col-span-2">
+          <p className="mb-2 text-sm font-medium text-slate-700">Questions &amp; answers in Bangla</p>
+          <FaqFields
+            value={value.faqs}
+            errors={errors}
+            errorPrefix="bn.faqs"
+            lang="bn"
+            onChange={(faqs) => set("faqs", faqs)}
+          />
+        </div>
       </CardBody>
     </Card>
   );

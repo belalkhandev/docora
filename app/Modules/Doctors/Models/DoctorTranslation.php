@@ -13,6 +13,7 @@ class DoctorTranslation extends Model
 
     protected $casts = [
         'services' => 'array',
+        'faqs' => 'array',
     ];
 
     public function doctor(): BelongsTo

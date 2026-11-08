@@ -23,6 +23,7 @@ export function toDoctorFormValues(doctor: Doctor): DoctorUpdateInput {
     services: doctor.services,
     education: doctor.education,
     experience: doctor.experience,
+    faqs: doctor.faqs,
     bn: doctor.bn,
     social: doctor.social,
     status: doctor.status,
@@ -49,6 +50,7 @@ export function getDoctorContent(doctor: Doctor, locale: Locale) {
     ...getDoctorDisplay(doctor, locale),
     bio: bn?.bio || doctor.bio,
     services: bn?.services.length ? bn.services : doctor.services,
+    faqs: bn?.faqs.length ? bn.faqs : doctor.faqs,
   };
 }
 

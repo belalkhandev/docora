@@ -18,6 +18,8 @@ interface ProfileCardProps {
   specialty: string;
   status: DoctorStatus;
   photoUrl: string | null;
+  /** Upload endpoint; defaults to the signed-in doctor's own photo. */
+  photoEndpoint?: string;
   rows: { label: string; value: ReactNode }[];
   completeness: { percent: number; missing: string[] };
 }
@@ -31,6 +33,7 @@ export function ProfileCard({
   specialty,
   status,
   photoUrl,
+  photoEndpoint,
   rows,
   completeness,
 }: ProfileCardProps) {
@@ -41,7 +44,7 @@ export function ProfileCard({
 
   function save(photo: string | null) {
     startTransition(async () => {
-      const result = await updateProfilePhoto(photo);
+      const result = await updateProfilePhoto(photo, photoEndpoint);
       if (result.ok) {
         setFailed("");
         toast.success(result.message);

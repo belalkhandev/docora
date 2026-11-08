@@ -32,6 +32,7 @@ final class DoctorDetailData extends Data
         public array $services,
         public array $education,
         public array $experience,
+        public array $faqs,
         public array $social,
         #[DataCollectionOf(ChamberData::class)]
         public array $chambers,
@@ -60,6 +61,7 @@ final class DoctorDetailData extends Data
             services: $doctor->localizedServices(),
             education: $doctor->education,
             experience: $doctor->experience,
+            faqs: $doctor->localizedFaqs(),
             social: array_filter($doctor->social),
             chambers: $doctor->chambers->map(ChamberData::fromModel(...))->all(),
             url: locale_route('doctors.show', ['doctor' => $doctor->slug]),

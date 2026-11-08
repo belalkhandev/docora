@@ -70,8 +70,9 @@ interface ApiProfile {
   services: string[];
   education: Doctor["education"];
   experience: Doctor["experience"];
+  faqs?: Doctor["faqs"];
   social: Doctor["social"];
-  bn: { full_name: string; headline: string; bio: string; services: string[] } | null;
+  bn: { full_name: string; headline: string; bio: string; services: string[]; faqs?: Doctor["faqs"] } | null;
   profile_photo_url: string | null;
   slug: string;
   status: Doctor["status"];
@@ -103,8 +104,9 @@ export function mapDoctor(raw: ApiProfile, specialties: SpecialtyRef[], chambers
     services: raw.services,
     education: raw.education,
     experience: raw.experience,
+    faqs: raw.faqs ?? [],
     chambers: chambers.map(mapChamber),
-    bn: raw.bn ? { fullName: raw.bn.full_name, headline: raw.bn.headline, bio: raw.bn.bio, services: raw.bn.services ?? [] } : null,
+    bn: raw.bn ? { fullName: raw.bn.full_name, headline: raw.bn.headline, bio: raw.bn.bio, services: raw.bn.services ?? [], faqs: raw.bn.faqs ?? [] } : null,
     social: raw.social,
     rating: extra.rating ?? 0,
     reviewCount: extra.reviewCount ?? 0,
@@ -120,7 +122,7 @@ export function profilePayload(input: DoctorUpdateInput, specialties: SpecialtyR
   return {
     ...snakeTop(rest),
     specialty: specialties.find((item) => item.name === specialty)?.slug ?? specialty,
-    bn: bn ? { full_name: bn.fullName, headline: bn.headline, bio: bn.bio, services: bn.services } : null,
+    bn: bn ? { full_name: bn.fullName, headline: bn.headline, bio: bn.bio, services: bn.services, faqs: bn.faqs } : null,
   };
 }
 

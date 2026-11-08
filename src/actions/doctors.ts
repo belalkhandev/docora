@@ -17,16 +17,16 @@ async function run(task: () => Promise<void>, message: string): Promise<ActionRe
 export const updateMyProfile = (input: DoctorUpdateInput, specialties: SpecialtyRef[]) =>
   run(() => submit(routes.dashboardProfile, "PUT", profilePayload(input, specialties)), "Profile saved successfully.");
 
-export const saveChamber = (id: number | null, input: ChamberInput) =>
+export const saveChamber = (id: number | null, input: ChamberInput, basePath: string = routes.dashboardChambers) =>
   run(
-    () => (id === null ? submit(routes.dashboardChambers, "POST", chamberPayload(input)) : submit(`${routes.dashboardChambers}/${id}`, "PUT", chamberPayload(input))),
+    () => (id === null ? submit(basePath, "POST", chamberPayload(input)) : submit(`${basePath}/${id}`, "PUT", chamberPayload(input))),
     "Chamber saved successfully.",
   );
 
-export const deleteChamber = (id: number) =>
-  run(() => submit(`${routes.dashboardChambers}/${id}`, "DELETE"), "Chamber removed.");
+export const deleteChamber = (id: number, basePath: string = routes.dashboardChambers) =>
+  run(() => submit(`${basePath}/${id}`, "DELETE"), "Chamber removed.");
 
-export async function updateProfilePhoto(photo: string | null): Promise<ActionResult> {
+export async function updateProfilePhoto(photo: string | null, endpoint: string = `${routes.dashboardProfile}/photo`): Promise<ActionResult> {
   try {
     const form = new FormData();
     if (photo) {
@@ -34,7 +34,7 @@ export async function updateProfilePhoto(photo: string | null): Promise<ActionRe
       form.append("photo", blob, "photo");
     }
     const token = decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]*)/)?.[1] ?? "");
-    const response = await fetch(`${routes.dashboardProfile}/photo`, {
+    const response = await fetch(endpoint, {
       method: "POST",
       body: form,
       redirect: "manual",

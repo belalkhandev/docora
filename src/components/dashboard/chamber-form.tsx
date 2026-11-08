@@ -10,16 +10,19 @@ import { Field, Input, Select } from "@/components/ui/field";
 import type { ActionFailure } from "@/types/api";
 import type { HospitalOption } from "@/types/hospital";
 import { SLOT_DURATIONS, type ChamberInput } from "@/types/doctor";
+import { routes } from "@/config/site";
 
 interface ChamberFormProps {
   id: number | null;
   initialValues: ChamberInput;
   currency: string;
   hospitals: HospitalOption[];
+  /** Where chambers are saved; defaults to the signed-in doctor's own chambers. */
+  basePath?: string;
   onDone: () => void;
 }
 
-export function ChamberForm({ id, initialValues, currency, hospitals, onDone }: ChamberFormProps) {
+export function ChamberForm({ id, initialValues, currency, hospitals, basePath = routes.dashboardChambers, onDone }: ChamberFormProps) {
   const [values, setValues] = useState(initialValues);
   const [failure, setFailure] = useState<ActionFailure | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -54,7 +57,7 @@ export function ChamberForm({ id, initialValues, currency, hospitals, onDone }: 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     startTransition(async () => {
-      const result = await toastAction(saveChamber(id, values), "Saving chamber…");
+      const result = await toastAction(saveChamber(id, values, basePath), "Saving chamber…");
       if (result.ok) onDone();
       else setFailure(result);
     });

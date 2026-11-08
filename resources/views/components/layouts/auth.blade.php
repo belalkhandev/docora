@@ -8,7 +8,7 @@
     ];
 @endphp
 <!DOCTYPE html>
-<html lang="{{ app()->getLocale() }}" class="h-full antialiased">
+<html lang="{{ app()->getLocale() }}" class="theme-auto h-full antialiased">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -16,6 +16,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @include('seo::head')
     <script>document.documentElement.classList.add('js')</script>
+    <x-theme.init />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-full">
