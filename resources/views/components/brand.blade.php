@@ -8,7 +8,6 @@
     @elseif ($light)
         <img src="{{ asset('images/logo-white.svg') }}" alt="{{ config('docora.site.name') }}" width="300" height="82" class="h-11 w-auto">
     @else
-        <img src="{{ asset('images/logo.svg') }}" alt="{{ config('docora.site.name') }}" width="300" height="82" class="brand-logo-dark h-10 w-auto">
-        <img src="{{ asset('images/logo-white.svg') }}" alt="" aria-hidden="true" width="300" height="82" class="brand-logo-light hidden h-10 w-auto">
+        <img src="{{ asset('images/logo.svg') }}" alt="{{ config('docora.site.name') }}" width="300" height="82" class="h-10 w-auto">
     @endif
 </a>

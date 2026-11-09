@@ -61,18 +61,18 @@ html:lang(bn) * {
 .theme-dark {
   color-scheme: dark;
 
-  --color-white: #131c2e;
-  --color-paper: #0b1220;
-  --color-slate-50: #0d1526;
-  --color-slate-100: #1b2538;
-  --color-slate-200: #283349;
-  --color-slate-300: #3a475f;
-  --color-slate-400: #6b7a92;
-  --color-slate-500: #94a3b8;
-  --color-slate-600: #b6c2d2;
-  --color-slate-700: #cfd8e3;
-  --color-slate-800: #e2e8f0;
-  --color-slate-900: #f4f7fb;
+  --color-white: #212631;
+  --color-paper: #0a0e15;
+  --color-slate-50: #0a0e15;
+  --color-slate-100: #2c3340;
+  --color-slate-200: #373f4e;
+  --color-slate-300: #4e576a;
+  --color-slate-400: #667085;
+  --color-slate-500: #bfc6d4;
+  --color-slate-600: #d1d6e0;
+  --color-slate-700: #e0e4eb;
+  --color-slate-800: #f0f1f5;
+  --color-slate-900: #ffffff;
 
   --color-brand-50: #0d2a4a;
   --color-brand-100: #123a66;
@@ -93,14 +93,6 @@ html:lang(bn) * {
   --color-rose-700: #fda4af;
   --color-accent-100: #33270c;
   --color-accent-700: #f0b65c;
-}
-
-.theme-dark .brand-logo-dark {
-  display: none;
-}
-
-.theme-dark .brand-logo-light {
-  display: block;
 }
 
 .theme-dark .text-white {

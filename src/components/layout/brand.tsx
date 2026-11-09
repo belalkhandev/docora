@@ -18,17 +18,7 @@ export function Brand({ href = "/", tone = "dark", compact = false }: BrandProps
       ) : light ? (
         <img src="/images/logo-white.svg" alt={siteConfig.name} width={300} height={82} className="h-10 w-auto" />
       ) : (
-        <>
-          <img src="/images/logo.svg" alt={siteConfig.name} width={300} height={82} className="brand-logo-dark h-10 w-auto" />
-          <img
-            src="/images/logo-white.svg"
-            alt=""
-            aria-hidden="true"
-            width={300}
-            height={82}
-            className="brand-logo-light hidden h-10 w-auto"
-          />
-        </>
+        <img src="/images/logo.svg" alt={siteConfig.name} width={300} height={82} className="h-10 w-auto" />
       )}
     </Link>
   );
