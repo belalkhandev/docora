@@ -7,6 +7,7 @@ import { CircleAlert, LoaderCircle } from "lucide-react";
 import { saveAppointment } from "@/actions/appointments";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Field, Input, Select } from "@/components/ui/field";
 import {
   PatientFields,
@@ -120,12 +121,12 @@ export function AppointmentForm({
               </Select>
             </Field>
             <Field label="Date" htmlFor="apt-date" error={errors.date}>
-              <Input
+              <DatePicker
                 id="apt-date"
-                type="date"
-                min={id === null ? toISODate(new Date()) : undefined}
                 value={values.date}
-                onChange={(event) => set("date", event.target.value)}
+                onChange={(next) => set("date", next ?? "")}
+                disablePast={id === null}
+                invalid={Boolean(errors.date)}
               />
             </Field>
           </div>

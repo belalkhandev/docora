@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Search, X } from "lucide-react";
 import { buildRxListQuery } from "@/lib/prescription/list-params";
 import type { RxListParams, RxStatus } from "@/types/prescription";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Select } from "@/components/ui/select";
 
 const input =
@@ -67,19 +68,19 @@ export function PrescriptionFilters({ values }: { values: RxListParams }) {
         <option value="finalized">Finalized</option>
         <option value="voided">Voided</option>
       </Select>
-      <input
-        type="date"
-        value={values.from ?? ""}
-        onChange={(event) => apply({ from: event.target.value || undefined })}
-        aria-label="From date"
-        className={input}
+      <DatePicker
+        value={values.from ?? null}
+        onChange={(next) => apply({ from: next || undefined })}
+        maxDate={values.to}
+        placeholder="From date"
+        className="w-full lg:w-44"
       />
-      <input
-        type="date"
-        value={values.to ?? ""}
-        onChange={(event) => apply({ to: event.target.value || undefined })}
-        aria-label="To date"
-        className={input}
+      <DatePicker
+        value={values.to ?? null}
+        onChange={(next) => apply({ to: next || undefined })}
+        minDate={values.from}
+        placeholder="To date"
+        className="w-full lg:w-44"
       />
     </div>
   );

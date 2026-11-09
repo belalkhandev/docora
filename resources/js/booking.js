@@ -75,6 +75,18 @@ export default function booking({ doctor, chambers, initialChamberId, apiUrl, co
             this.message = '';
         },
 
+        isOpenDate(ymd) {
+            return this.chamber.dates.some((entry) => entry.date === ymd && !entry.full);
+        },
+
+        get firstDate() {
+            return this.chamber.dates[0]?.date ?? null;
+        },
+
+        get lastDate() {
+            return this.chamber.dates.at(-1)?.date ?? null;
+        },
+
         get allFull() {
             return this.chamber.dates.every((entry) => entry.full);
         },
@@ -109,6 +121,12 @@ export default function booking({ doctor, chambers, initialChamberId, apiUrl, co
             return daysIn(this.dobParts.year || null, this.dobParts.month || null);
         },
 
+        clampPart(key, max) {
+            const digits = String(this.values[key]).replace(/\D/g, '');
+
+            this.values[key] = digits === '' ? '' : String(Math.min(Number(digits), max));
+        },
+
         updateDob() {
             const { day, month, year } = this.dobParts;
 
@@ -135,7 +153,7 @@ export default function booking({ doctor, chambers, initialChamberId, apiUrl, co
                 if (parts) {
                     this.values.years = String(parts.years);
                     this.values.months = String(parts.months);
-                    this.values.days = String(parts.days);
+                    this.values.days = String(Math.min(parts.days, 29));
                 }
             }
 
@@ -152,16 +170,6 @@ export default function booking({ doctor, chambers, initialChamberId, apiUrl, co
 
         get hasAge() {
             return Boolean(this.values.years || this.values.months || this.values.days);
-        },
-
-        get approxDob() {
-            if (this.ageMode !== 'age' || !this.hasAge) {
-                return null;
-            }
-
-            const iso = dobFromAge({ years: Number(this.values.years) || 0, months: Number(this.values.months) || 0, days: Number(this.values.days) || 0 });
-
-            return new Intl.DateTimeFormat(intlLocale(), { month: 'long', year: 'numeric' }).format(new Date(iso));
         },
 
         describeAge(parts) {

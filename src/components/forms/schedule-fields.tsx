@@ -1,4 +1,4 @@
-import { Input } from "@/components/ui/field";
+import { DatePicker } from "@/components/ui/date-picker";
 import { capitalize, cn } from "@/lib/utils";
 import type { FieldErrors } from "@/types/api";
 import type { ScheduleDay } from "@/types/doctor";
@@ -40,20 +40,20 @@ export function ScheduleFields({ value, errors, onChange }: ScheduleFieldsProps)
               </label>
               {item.isOpen ? (
                 <div className="flex items-center gap-2">
-                  <Input
-                    type="time"
+                  <DatePicker
+                    mode="time"
+                    interval={5}
                     value={item.opensAt}
-                    onChange={(event) => update(index, { opensAt: event.target.value })}
-                    aria-label={`${capitalize(item.day)} opening time`}
-                    className="w-32"
+                    onChange={(next) => update(index, { opensAt: next ?? "" })}
+                    className="w-36"
                   />
                   <span className="text-sm text-slate-400">to</span>
-                  <Input
-                    type="time"
+                  <DatePicker
+                    mode="time"
+                    interval={5}
                     value={item.closesAt}
-                    onChange={(event) => update(index, { closesAt: event.target.value })}
-                    aria-label={`${capitalize(item.day)} closing time`}
-                    className="w-32"
+                    onChange={(next) => update(index, { closesAt: next ?? "" })}
+                    className="w-36"
                   />
                 </div>
               ) : (

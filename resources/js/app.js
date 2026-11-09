@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
 import booking from './booking';
+import datePicker from './date-picker';
 import { areaPicker, dropdown } from './dropdown';
 import { otpInput } from './otp';
 import { apiForm } from './api-form';
@@ -11,6 +12,7 @@ import { initViewMore } from './view-more';
 
 window.Alpine = Alpine;
 Alpine.data('booking', booking);
+Alpine.data('datePicker', datePicker);
 Alpine.data('symptoms', symptoms);
 Alpine.data('dropdown', dropdown);
 Alpine.data('areaPicker', areaPicker);

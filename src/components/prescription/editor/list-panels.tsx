@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { CalendarDays, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
+import { DatePicker } from "@/components/ui/date-picker";
 import { cn } from "@/lib/utils";
 import { HISTORY_TABS, VITAL_FIELDS, followUpText } from "@/lib/prescription/content";
 import {
@@ -399,23 +400,20 @@ export function FollowUpPanel({
             />
           </div>
           <span>or</span>
-          <div className="relative w-56">
-            <CalendarDays className="pointer-events-none absolute right-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" />
-            <input
-              type="date"
-              value={value.mode === "date" ? value.date : ""}
-              onChange={(event) =>
-                onChange({
-                  ...value,
-                  mode: event.target.value ? "date" : "none",
-                  date: event.target.value,
-                  value: "",
-                })
-              }
-              aria-label="Follow-up date"
-              className={fieldClass}
-            />
-          </div>
+          <DatePicker
+            className="w-56"
+            value={value.mode === "date" ? value.date : null}
+            onChange={(next) =>
+              onChange({
+                ...value,
+                mode: next ? "date" : "none",
+                date: next ?? "",
+                value: "",
+              })
+            }
+            disablePast
+            placeholder="Follow-up date"
+          />
         </div>
         <textarea
           rows={2}
