@@ -27,6 +27,7 @@ final class ChamberFactory extends Factory
             'daily_limit' => 40,
             'advance_days' => 10,
             'auto_confirm' => false,
+            'is_active' => true,
             'schedule' => self::schedule(),
             'position' => 0,
         ];

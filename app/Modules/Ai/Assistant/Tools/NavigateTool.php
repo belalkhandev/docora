@@ -54,7 +54,7 @@ final readonly class NavigateTool implements AssistantTool
                 return ToolResult::error('doctor_not_found', 'No published doctor has that slug.');
             }
 
-            if ($page === 'booking') {
+            if ($page === 'booking' && $doctor->accepts_appointments) {
                 $url = locale_route('doctors.book', ['doctor' => $doctor->slug]);
                 $url .= isset($arguments['chamber_id']) ? '?chamber='.(int) $arguments['chamber_id'] : '';
                 $label = $doctor->name;

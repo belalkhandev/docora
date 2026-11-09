@@ -21,6 +21,7 @@ class Chamber extends Model
     protected $casts = [
         'schedule' => 'array',
         'auto_confirm' => 'boolean',
+        'is_active' => 'boolean',
         'latitude' => 'float',
         'longitude' => 'float',
     ];

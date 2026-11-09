@@ -21,7 +21,7 @@ class Doctor extends Model
 
     public const array LISTING_COLUMNS = [
         'id', 'slug', 'specialty_id', 'title', 'first_name', 'last_name', 'gender', 'degrees', 'headline',
-        'profile_photo_url', 'social', 'rating', 'reviews_count', 'years_of_experience', 'currency', 'min_fee', 'status',
+        'profile_photo_url', 'social', 'rating', 'reviews_count', 'years_of_experience', 'currency', 'min_fee', 'status', 'accepts_appointments',
     ];
 
     protected $guarded = [];
@@ -35,6 +35,7 @@ class Doctor extends Model
         'social' => 'array',
         'rating' => 'float',
         'status' => DoctorStatus::class,
+        'accepts_appointments' => 'boolean',
         'published_at' => 'datetime',
     ];
 
@@ -61,6 +62,11 @@ class Doctor extends Model
     public function chambers(): HasMany
     {
         return $this->hasMany(Chamber::class)->orderBy('position');
+    }
+
+    public function activeChambers(): HasMany
+    {
+        return $this->hasMany(Chamber::class)->where('is_active', true)->orderBy('position');
     }
 
     public function translations(): HasMany

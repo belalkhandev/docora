@@ -42,6 +42,7 @@ final class DoctorFactory extends Factory
             'reviews_count' => 10,
             'min_fee' => 800,
             'status' => DoctorStatus::Published,
+            'accepts_appointments' => true,
             'published_at' => now(),
             'search_text' => '',
         ];

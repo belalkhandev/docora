@@ -9,6 +9,7 @@ use App\Modules\Dashboard\Http\Controllers\ChamberController;
 use App\Modules\Dashboard\Http\Controllers\OverviewController;
 use App\Modules\Dashboard\Http\Controllers\ProfileController;
 use App\Modules\Dashboard\Http\Controllers\ReviewController;
+use App\Modules\Dashboard\Http\Controllers\SettingsController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'role:doctor,assistant', 'contacts.verified', 'inertia'])
@@ -34,7 +35,11 @@ Route::middleware(['auth', 'role:doctor,assistant', 'contacts.verified', 'inerti
             Route::get('chambers', [ChamberController::class, 'index'])->name('chambers.index');
             Route::post('chambers', [ChamberController::class, 'store'])->name('chambers.store');
             Route::put('chambers/{id}', [ChamberController::class, 'update'])->whereNumber('id')->name('chambers.update');
+            Route::patch('chambers/{id}/active', [ChamberController::class, 'active'])->whereNumber('id')->name('chambers.active');
             Route::delete('chambers/{id}', [ChamberController::class, 'destroy'])->whereNumber('id')->name('chambers.destroy');
+
+            Route::get('settings', [SettingsController::class, 'edit'])->name('settings.edit');
+            Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
 
             Route::get('reviews', ReviewController::class)->name('reviews.index');
 

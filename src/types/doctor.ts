@@ -63,6 +63,7 @@ export interface Chamber {
   fee: number;
   slotMinutes: number;
   schedule: ScheduleDay[];
+  isActive: boolean;
 }
 
 export type ChamberInput = Omit<Chamber, "id">;

@@ -46,7 +46,7 @@
                     <x-doctor.chamber.week :c="$c" />
                 </div>
                 <div class="mt-6 flex flex-wrap gap-2.5">
-                    <a href="{{ $c['book'] }}" class="{{ $primary }}"><x-lucide-calendar-days class="h-4 w-4" />{{ $copy['book'] }}</a>
+                    @if ($c['book'])<a href="{{ $c['book'] }}" class="{{ $primary }}"><x-lucide-calendar-days class="h-4 w-4" />{{ $copy['book'] }}</a>@endif
                     @if ($c['phone'])<a href="tel:{{ $c['tel'] }}" class="{{ $secondary }}"><x-lucide-phone class="h-4 w-4" />{{ $copy['call'] }}</a>@endif
                 </div>
             </div>
@@ -74,7 +74,7 @@
                         <div class="mt-3.5"><x-doctor.chamber.dots :c="$c" /></div>
                         <div class="mt-2.5"><x-doctor.chamber.hours :c="$c" /></div>
                         <div class="mt-auto pt-4">
-                            <a href="{{ $c['book'] }}" class="{{ $primary }} w-full"><x-lucide-calendar-days class="h-4 w-4" />{{ $copy['bookHere'] }}</a>
+                            @if ($c['book'])<a href="{{ $c['book'] }}" class="{{ $primary }} w-full"><x-lucide-calendar-days class="h-4 w-4" />{{ $copy['bookHere'] }}</a>@endif
                             <div class="mt-3 flex flex-wrap justify-center gap-x-5 gap-y-1.5">
                                 @if ($c['phone'])<a href="tel:{{ $c['tel'] }}" class="{{ $textLink }}"><x-lucide-phone class="h-4 w-4 text-slate-400" />{{ $c['phone'] }}</a>@endif
                                 <a href="{{ $c['directions'] }}" target="_blank" rel="noopener noreferrer" class="{{ $textLink }}"><x-lucide-navigation class="h-4 w-4 text-slate-400" />{{ $copy['directions'] }}</a>
@@ -125,7 +125,7 @@
                                 <x-doctor.chamber.week :c="$c" compact />
                             </div>
                             <div class="mt-4 flex flex-wrap gap-2.5">
-                                <a href="{{ $c['book'] }}" class="{{ $primary }} max-sm:flex-1"><x-lucide-calendar-days class="h-4 w-4" />{{ $copy['book'] }}</a>
+                                @if ($c['book'])<a href="{{ $c['book'] }}" class="{{ $primary }} max-sm:flex-1"><x-lucide-calendar-days class="h-4 w-4" />{{ $copy['book'] }}</a>@endif
                                 @if ($c['phone'])<a href="tel:{{ $c['tel'] }}" class="{{ $secondary }} max-sm:flex-1"><x-lucide-phone class="h-4 w-4" />{{ $copy['call'] }}</a>@endif
                             </div>
                         </div>

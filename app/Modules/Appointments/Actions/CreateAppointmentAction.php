@@ -13,6 +13,7 @@ use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Support\DoctorScope;
 use App\Modules\Sms\Enums\SmsKind;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 final readonly class CreateAppointmentAction
 {
@@ -30,6 +31,10 @@ final readonly class CreateAppointmentAction
                 ->where('doctor_id', $scope->doctorId)
                 ->lockForUpdate()
                 ->findOrFail($data->chamber_id);
+
+            if (! $chamber->is_active) {
+                throw ValidationException::withMessages(['chamber_id' => __('appointments::messages.chamber_inactive')]);
+            }
 
             $this->writer->assertNotPast($data->date);
             $this->writer->assertNoDuplicate($chamber->id, $data->date, $data->normalizedPhone());

@@ -18,6 +18,7 @@ final class HospitalService
             ->join('doctors', 'doctors.id', '=', 'chambers.doctor_id')
             ->selectRaw('COUNT(DISTINCT chambers.doctor_id)')
             ->whereColumn('chambers.hospital_id', 'hospitals.id')
+            ->where('chambers.is_active', true)
             ->where('doctors.status', 'published')]);
     }
 

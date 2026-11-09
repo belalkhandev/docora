@@ -5,6 +5,7 @@ import { LoaderCircle } from "lucide-react";
 import { saveChamber } from "@/actions/doctors";
 import { ScheduleFields } from "@/components/forms/schedule-fields";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { toastAction } from "@/lib/toast";
 import { Field, Input, Select } from "@/components/ui/field";
 import type { ActionFailure } from "@/types/api";
@@ -66,6 +67,16 @@ export function ChamberForm({ id, initialValues, currency, hospitals, basePath =
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2">
+        <div className="flex items-start justify-between gap-4 rounded-md border border-slate-200 p-4 sm:col-span-2">
+          <div>
+            <p className="text-sm font-medium text-slate-800">Chamber is open</p>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Switch off when you stop seeing patients here. It is hidden from your public profile and online
+              booking, and your past appointments are kept.
+            </p>
+          </div>
+          <Switch checked={values.isActive} onChange={(next) => set("isActive", next)} label="Chamber is open" />
+        </div>
         <Field
           label="Hospital"
           htmlFor="chamber-hospital"

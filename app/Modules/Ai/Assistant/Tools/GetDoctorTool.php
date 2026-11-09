@@ -64,7 +64,7 @@ final readonly class GetDoctorTool implements AssistantTool
             'profile_url' => $doctor->url,
         ];
 
-        $open = collect($chambers)->contains(fn (array $chamber): bool => $chamber['open_days'] !== []);
+        $open = $doctor->accepts_appointments && collect($chambers)->contains(fn (array $chamber): bool => $chamber['open_days'] !== []);
         $card = [
             'slug' => $doctor->slug,
             'name' => $doctor->name,

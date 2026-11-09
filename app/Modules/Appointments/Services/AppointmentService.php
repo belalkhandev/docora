@@ -40,7 +40,8 @@ final readonly class AppointmentService
     {
         $chamber = Chamber::query()
             ->select(['id', 'doctor_id', 'daily_limit', 'advance_days', 'schedule'])
-            ->whereHas('doctor', fn ($query) => $query->published())
+            ->where('is_active', true)
+            ->whereHas('doctor', fn ($query) => $query->published()->where('accepts_appointments', true))
             ->findOrFail($chamberId);
 
         $dates = $this->calendar->bookableDates($chamber);

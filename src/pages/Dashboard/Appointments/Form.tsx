@@ -16,8 +16,8 @@ interface Props {
 }
 
 export default function AppointmentFormPage({ appointment: raw, chambers: rawChambers }: Props) {
-  const chambers = rawChambers.map(mapChamber);
   const appointment = raw ? mapAppointment(raw) : null;
+  const chambers = rawChambers.map(mapChamber).filter((item) => item.isActive || item.id === appointment?.chamberId);
   const chamber = chambers[0];
 
   if (!appointment && !chamber) {
@@ -29,8 +29,8 @@ export default function AppointmentFormPage({ appointment: raw, chambers: rawCha
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-brand-700">
             <Building2 className="h-6 w-6" />
           </span>
-          <p className="mt-4 text-base font-semibold text-slate-900">Add a chamber first</p>
-          <p className="mt-1 max-w-sm text-sm text-slate-500">Appointments are booked into a chamber&apos;s visiting hours.</p>
+          <p className="mt-4 text-base font-semibold text-slate-900">Switch on a chamber first</p>
+          <p className="mt-1 max-w-sm text-sm text-slate-500">Appointments are booked into a chamber&apos;s visiting hours. Add a chamber or switch one on.</p>
           <Link href={routes.dashboardChambers} className={buttonStyles({ className: "mt-5" })}>
             Go to chambers
           </Link>

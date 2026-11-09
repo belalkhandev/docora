@@ -29,11 +29,15 @@ final readonly class BookAppointmentAction
     {
         return DB::transaction(function () use ($data, $user, $source): Appointment {
             $chamber = Chamber::query()
-                ->with('doctor:id,title,first_name,last_name,status')
+                ->with('doctor:id,title,first_name,last_name,status,accepts_appointments')
                 ->lockForUpdate()
                 ->find($data->chamber_id);
 
             abort_if($chamber === null || $chamber->doctor->status !== DoctorStatus::Published, 404);
+
+            if (! $chamber->doctor->accepts_appointments || ! $chamber->is_active) {
+                throw ValidationException::withMessages(['chamber_id' => __('appointments::messages.not_accepting')]);
+            }
 
             if (! in_array($data->date, $this->calendar->bookableDates($chamber), true)) {
                 throw ValidationException::withMessages(['date' => __('appointments::messages.date_unavailable')]);

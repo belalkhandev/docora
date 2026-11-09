@@ -16,6 +16,7 @@ interface ApiChamber {
   daily_limit: number;
   advance_days: number;
   auto_confirm: boolean;
+  is_active?: boolean;
   area: { name: string; city: string } | null;
   hospital_slug: string | null;
   schedule: { day: Weekday; is_open: boolean; opens_at: string; closes_at: string }[];
@@ -34,6 +35,7 @@ export function mapChamber(raw: ApiChamber): Chamber {
     fee: raw.fee,
     slotMinutes: raw.slot_minutes,
     schedule: raw.schedule.map((day) => ({ day: day.day, isOpen: day.is_open, opensAt: day.opens_at, closesAt: day.closes_at })),
+    isActive: raw.is_active ?? true,
   };
 }
 
@@ -48,6 +50,7 @@ export function chamberPayload(input: ChamberInput) {
     daily_limit: input.booking.dailyLimit,
     advance_days: input.booking.advanceDays,
     auto_confirm: input.booking.autoConfirm,
+    is_active: input.isActive,
     hospital: input.hospitalSlug,
     phone: input.phone,
     schedule: input.schedule.map((day) => ({ day: day.day, is_open: day.isOpen, opens_at: day.opensAt, closes_at: day.closesAt })),

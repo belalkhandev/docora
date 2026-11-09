@@ -54,7 +54,9 @@
             </p>
             <div class="flex items-center gap-2">
                 <x-ui.button variant="secondary" size="sm" :href="$doctor->url" class="h-9 px-3">{{ ui('common.viewProfile') }}</x-ui.button>
-                <x-ui.button size="sm" :href="$bookUrl" class="h-9 px-4">{{ ui('common.bookNow') }}</x-ui.button>
+                @if ($doctor->accepts_appointments)
+                    <x-ui.button size="sm" :href="$bookUrl" class="h-9 px-4">{{ ui('common.bookNow') }}</x-ui.button>
+                @endif
             </div>
         </div>
     </div>

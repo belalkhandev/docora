@@ -23,6 +23,7 @@ final class ChamberInputData extends Data
         public ?string $city = null,
         public ?string $hospital = null,
         public ?string $phone = null,
+        public ?bool $is_active = null,
     ) {}
 
     public static function rules(): array
@@ -34,6 +35,7 @@ final class ChamberInputData extends Data
             'hospital' => ['nullable', 'string', 'exists:hospitals,slug'],
             'address' => ['required', 'string', 'max:255'],
             'phone' => ['nullable', 'regex:/^\+?[0-9\s\-]{10,18}$/'],
+            'is_active' => ['nullable', 'boolean'],
             'fee' => ['required', 'integer', 'between:0,100000'],
             'slot_minutes' => ['required', 'in:'.implode(',', self::SLOT_MINUTES)],
             'daily_limit' => ['required', 'integer', 'between:0,500'],

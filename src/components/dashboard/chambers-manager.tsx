@@ -2,12 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { Building2, Clock, MapPin, Pencil, Phone, Plus, Trash2 } from "lucide-react";
-import { deleteChamber } from "@/actions/doctors";
+import { deleteChamber, setChamberActive } from "@/actions/doctors";
 import { Button } from "@/components/ui/button";
 import { toastAction } from "@/lib/toast";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { Switch } from "@/components/ui/switch";
 import { summarizeSchedule } from "@/lib/doctors/helpers";
-import { formatCurrency } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import { DEFAULT_BOOKING, WEEKDAYS, type Chamber, type ChamberInput } from "@/types/doctor";
 import type { HospitalOption } from "@/types/hospital";
 import { routes } from "@/config/site";
@@ -32,6 +33,7 @@ const emptyChamber: ChamberInput = {
   phone: "",
   fee: 0,
   slotMinutes: 15,
+  isActive: true,
   schedule: WEEKDAYS.map((day) => ({
     day,
     isOpen: day !== "friday",
@@ -52,6 +54,7 @@ function toInput(chamber: Chamber): ChamberInput {
     fee: chamber.fee,
     slotMinutes: chamber.slotMinutes,
     schedule: chamber.schedule,
+    isActive: chamber.isActive,
   };
 }
 
@@ -66,6 +69,12 @@ export function ChambersManager({ chambers, currency, hospitals, basePath = rout
     }
     startTransition(async () => {
       await toastAction(deleteChamber(chamber.id, basePath), "Removing chamber…");
+    });
+  }
+
+  function toggle(chamber: Chamber, active: boolean) {
+    startTransition(async () => {
+      await toastAction(setChamberActive(chamber.id, active, basePath), active ? "Switching on…" : "Switching off…");
     });
   }
 
@@ -100,10 +109,15 @@ export function ChambersManager({ chambers, currency, hospitals, basePath = rout
             </CardBody>
           </Card>
         ) : (
-          <Card key={chamber.id} className="p-5 sm:p-6">
+          <Card key={chamber.id} className={cn("p-5 sm:p-6", !chamber.isActive && "bg-slate-50")}>
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0">
-                <h2 className="text-base font-semibold text-slate-900">{chamber.name}</h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className={cn("text-base font-semibold", chamber.isActive ? "text-slate-900" : "text-slate-500")}>{chamber.name}</h2>
+                  {chamber.isActive ? null : (
+                    <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-600">Switched off</span>
+                  )}
+                </div>
                 <p className="mt-1.5 flex items-start gap-2 text-sm text-slate-600">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
                   {chamber.address}, {chamber.area}, {chamber.city}
@@ -113,7 +127,16 @@ export function ChambersManager({ chambers, currency, hospitals, basePath = rout
                   {chamber.phone}
                 </p>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-3">
+                <span className="flex items-center gap-2 text-sm text-slate-600">
+                  <Switch
+                    checked={chamber.isActive}
+                    label={`${chamber.isActive ? "Switch off" : "Switch on"} ${chamber.name}`}
+                    disabled={isPending || editing !== null}
+                    onChange={(active) => toggle(chamber, active)}
+                  />
+                  {chamber.isActive ? "Open" : "Off"}
+                </span>
                 <Button
                   variant="secondary"
                   size="sm"

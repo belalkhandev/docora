@@ -39,6 +39,16 @@ final readonly class CheckAvailabilityTool implements AssistantTool
             return ToolResult::error('doctor_not_found', 'No published doctor has that slug.');
         }
 
+        if (! $doctor->accepts_appointments) {
+            return new ToolResult([
+                'doctor' => $doctor->name,
+                'slug' => $doctor->slug,
+                'open_for_appointments' => false,
+                'chambers' => [],
+                'note' => 'This doctor is not taking online appointments right now. Share the profile page or offer another doctor.',
+            ]);
+        }
+
         $chambers = [];
 
         foreach ($doctor->chambers as $chamber) {
