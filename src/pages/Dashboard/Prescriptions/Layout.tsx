@@ -12,7 +12,7 @@ interface Props {
 export default function Layout({ doctor, chambers, settings }: Props) {
   return (
     <>
-      <Head title="Prescription layout · Dashboard" />
+      <Head title="Writing layout · Dashboard" />
       <LayoutEditor doctor={doctor} chamber={chambers[0] ? mapChamber(chambers[0]) : null} settings={settings} />
     </>
   );

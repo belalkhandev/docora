@@ -2,14 +2,18 @@ import { z } from "zod";
 import { GENDERS } from "@/types/appointment";
 import {
   RX_CERTAINTIES,
+  RX_CUSTOM_TITLE_MAX,
   RX_FOLLOW_UP_MODES,
   RX_HISTORY_KEYS,
+  RX_MAX_CUSTOM_ITEMS,
+  RX_MAX_CUSTOM_SECTIONS,
   RX_PAPERS,
   RX_PATIENT_FIELDS,
   RX_PRESET_KEYS,
   RX_SECTION_KEYS,
   RX_VITAL_KEYS,
 } from "@/types/prescription";
+import { CUSTOM_KEY_PATTERN, duplicateTitleMessage, isCustomKey } from "@/lib/prescription/custom-sections";
 import { isoDate, phone, required } from "./shared";
 
 const text = z.string().trim().max(200);
@@ -27,22 +31,59 @@ const sectionStyle = z.object({
   bullet: z.enum(["dot", "number", "none"]),
 });
 
-export const rxLayoutSchema = z.object({
-  leftWidth: z.number().min(20).max(60),
-  divider: z.boolean(),
-  signatureLine: z.boolean(),
-  sections: z
-    .array(
-      z.object({
-        key: z.enum(RX_SECTION_KEYS),
-        title: required(40),
-        visible: z.boolean(),
-        column: z.enum(["left", "right"]),
-        style: sectionStyle.optional(),
-      }),
-    )
-    .length(RX_SECTION_KEYS.length),
-});
+const builtinKey = z.enum(RX_SECTION_KEYS);
+const customKey = z.string().regex(CUSTOM_KEY_PATTERN);
+
+const sectionBase = {
+  visible: z.boolean(),
+  column: z.enum(["left", "right"]),
+  print: z.boolean().optional(),
+  style: sectionStyle.optional(),
+};
+
+const layoutSection = z.union([
+  z.object({ key: builtinKey, title: required(RX_CUSTOM_TITLE_MAX), ...sectionBase }),
+  z.object({
+    key: customKey,
+    title: required(RX_CUSTOM_TITLE_MAX),
+    ...sectionBase,
+    custom: z.object({ search: z.boolean(), duration: z.boolean(), note: z.boolean() }),
+  }),
+]);
+
+export const rxLayoutSchema = z
+  .object({
+    leftWidth: z.number().min(20).max(60),
+    divider: z.boolean(),
+    signatureLine: z.boolean(),
+    sections: z.array(layoutSection).max(RX_SECTION_KEYS.length + RX_MAX_CUSTOM_SECTIONS),
+  })
+  .superRefine((layout, context) => {
+    const keys = layout.sections.map((section) => section.key);
+
+    RX_SECTION_KEYS.forEach((key) => {
+      if (keys.filter((item) => item === key).length !== 1) {
+        context.addIssue({ code: "custom", path: ["sections"], message: `Section “${key}” must appear exactly once` });
+      }
+    });
+
+    const titles = layout.sections.map((section) => section.title.trim().toLowerCase());
+    layout.sections.forEach((section, index) => {
+      if (!isCustomKey(section.key)) return;
+      const duplicated = titles.some((title, other) => other !== index && title === titles[index]);
+      if (duplicated) {
+        context.addIssue({
+          code: "custom",
+          path: ["sections", index, "title"],
+          message: duplicateTitleMessage(section.title.trim()),
+        });
+      }
+    });
+
+    if (new Set(keys).size !== keys.length) {
+      context.addIssue({ code: "custom", path: ["sections"], message: "Section keys must be unique" });
+    }
+  });
 
 const cell = z.object({
   width: z.number().min(0).max(100),
@@ -91,6 +132,8 @@ const medicine = z.object({
     .max(10),
 });
 
+const customItem = z.object({ text: line, duration: line, note: line });
+
 export const rxContentSchema = z.object({
   complaints: z.array(z.object({ text: line, duration: line, note: line })).max(100),
   history: z.object(
@@ -117,6 +160,7 @@ export const rxContentSchema = z.object({
     date: z.string().max(10),
     note: line,
   }),
+  custom: z.record(customKey, z.array(customItem).max(RX_MAX_CUSTOM_ITEMS)).optional(),
 });
 
 export const rxDraftSchema = z.object({
@@ -134,6 +178,7 @@ export const rxFinalizeSchema = rxContentSchema.refine(
 export const rxTemplateSchema = z
   .object({
     name: required(80),
+    group: z.string().trim().max(60, "Group must be 60 characters or fewer").optional(),
     content: rxContentSchema.omit({ history: true }),
   })
   .refine(
@@ -143,7 +188,8 @@ export const rxTemplateSchema = z
         content.examinations.length +
         content.diagnoses.length +
         content.investigations.length +
-        content.advices.length >
+        content.advices.length +
+        Object.values(content.custom ?? {}).reduce((total, list) => total + list.length, 0) >
       0,
     { path: ["name"], message: "Write something on the prescription before saving it as a template" },
   );

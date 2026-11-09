@@ -6,6 +6,7 @@ import type {
   CatalogDrug,
   RxAlert,
   RxContent,
+  RxCustomSuggestion,
   RxDocument,
   RxLayout,
   RxListParams,
@@ -58,10 +59,22 @@ export const saveRxLayout = (layout: RxLayout) => saveSettings("layout", layout,
 export const saveRxPrintLayout = (print: RxPrintLayout) => saveSettings("print", print, "Print layout saved.");
 export const saveRxPresets = (presets: RxPresets) => saveSettings("presets", presets, "Preset data saved.");
 
-export const saveRxTemplate = (name: string, content: RxTemplateContent): Promise<ActionResult> =>
+export const updateRxTemplate = (id: number, name: string, group: string): Promise<ActionResult> =>
   guard(async () => {
-    await api(`${RX}/templates`, { method: "POST", body: { name, content }, raw: true });
-    return { ok: true, message: `Template “${name}” saved.` };
+    await api(`${RX}/templates/${id}`, { method: "PUT", body: { name, group: group || null }, raw: true });
+    return { ok: true, message: `Template “${name}” updated.` };
+  });
+
+export const deleteRxTemplate = (id: number): Promise<ActionResult> =>
+  guard(async () => {
+    await api(`${RX}/templates/${id}`, { method: "DELETE", raw: true });
+    return { ok: true, message: "Template deleted." };
+  });
+
+export const saveRxTemplate = (name: string, group: string, content: RxTemplateContent): Promise<ActionResult> =>
+  guard(async () => {
+    await api(`${RX}/templates`, { method: "POST", body: { name, group: group || null, content }, raw: true });
+    return { ok: true, message: `Template “${name}” saved${group ? ` in “${group}”` : ""}.` };
   });
 
 export async function listPrescriptions(params: RxListParams): Promise<Paginated<RxSummary>> {
@@ -75,6 +88,18 @@ export type RxTermType = "complaint" | "diagnosis" | "investigation" | "advice" 
 export async function searchRxTerms(type: RxTermType, query: string): Promise<string[]> {
   try {
     return (await api<{ data: string[] }>(`${RX}/terms`, { query: { type, q: query.slice(0, 80) } })).data;
+  } catch {
+    return [];
+  }
+}
+
+export async function searchCustomSuggestions(section: string, query: string): Promise<RxCustomSuggestion[]> {
+  try {
+    return (
+      await api<{ data: RxCustomSuggestion[] }>(`${RX}/custom-suggestions`, {
+        query: { section, q: query.slice(0, 80) },
+      })
+    ).data;
   } catch {
     return [];
   }

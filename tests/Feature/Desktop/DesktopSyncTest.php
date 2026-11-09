@@ -13,6 +13,7 @@ use App\Modules\Desktop\Models\SyncChange;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Prescriptions\Models\Patient;
 use App\Modules\Prescriptions\Models\Prescription;
+use App\Modules\Prescriptions\Models\RxTemplate;
 use App\Modules\Prescriptions\Support\RxDefaults;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -273,6 +274,34 @@ it('never lets a device reopen a prescription that is final on the server', func
     expect($result['status'])->toBe('conflict')->and($rx->refresh()->status->value)->toBe('finalized');
 });
 
+it('syncs the template group in both directions', function (): void {
+    [$user, $doctor] = desktopDoctor();
+    $headers = desktopHeaders(desktopLogin($this, $user)->json('data.token'));
+    $uuid = (string) Str::uuid();
+
+    $this->postJson('/api/v1/desktop/sync/push', ['changes' => [
+        ['type' => 'rx_template', 'uuid' => $uuid, 'operation' => 'upsert', 'data' => ['name' => 'Fever', 'group' => ' Medicine ', 'content' => RxDefaults::content()]],
+    ]], $headers)->assertJsonPath('data.results.0.status', 'applied');
+
+    $template = RxTemplate::query()->where('uuid', $uuid)->firstOrFail();
+    expect($template->group_name)->toBe('Medicine');
+
+    $template->update(['group_name' => 'Paediatrics']);
+    $pulled = collect($this->getJson('/api/v1/desktop/sync/pull?cursor=0', $headers)->json('data.changes'))->where('uuid', $uuid)->last();
+    expect($pulled['data']['group'])->toBe('Paediatrics')->and($pulled['data']['name'])->toBe('Fever');
+
+    $this->postJson('/api/v1/desktop/sync/push', ['changes' => [
+        ['type' => 'rx_template', 'uuid' => $uuid, 'operation' => 'upsert', 'data' => ['name' => 'Fever', 'content' => RxDefaults::content()]],
+    ]], $headers)->assertJsonPath('data.results.0.status', 'applied');
+    expect($template->refresh()->group_name)->toBeNull();
+});
+
+it('keeps the old devices address working', function (): void {
+    [$user] = desktopDoctor();
+
+    $this->actingAs($user)->get('/dashboard/devices')->assertRedirect('/dashboard/settings/devices');
+});
+
 it('only allows deleting templates', function (): void {
     [$user, $doctor] = desktopDoctor();
     $token = desktopLogin($this, $user)->json('data.token');
@@ -303,7 +332,7 @@ it('records device status so the online dashboard can show what is unsynced', fu
     $device = Device::query()->firstOrFail();
     expect($device->pending)->toBe(['appointment' => 3, 'prescription' => 1])->and($device->failed_count)->toBe(2);
 
-    $this->actingAs($user)->get('/dashboard/devices')->assertInertia(fn ($page) => $page
+    $this->actingAs($user)->get('/dashboard/settings/devices')->assertInertia(fn ($page) => $page
         ->component('Dashboard/Devices/Index')
         ->where('devices.0.pending_push', 4)
         ->where('devices.0.pending_pull', 1)
@@ -315,7 +344,7 @@ it('revokes a device from the dashboard and from the device itself', function ()
     $login = desktopLogin($this, $user)->json('data');
     $device = Device::query()->firstOrFail();
 
-    $this->actingAs($user)->delete("/dashboard/devices/{$device->id}")->assertRedirect();
+    $this->actingAs($user)->delete("/dashboard/settings/devices/{$device->id}")->assertRedirect();
 
     expect($device->refresh()->isRevoked())->toBeTrue();
     $this->app['auth']->forgetGuards();
@@ -332,5 +361,5 @@ it('hides other doctors devices', function (): void {
     desktopLogin($this, $user);
     $device = Device::query()->firstOrFail();
 
-    $this->actingAs($other)->delete("/dashboard/devices/{$device->id}")->assertNotFound();
+    $this->actingAs($other)->delete("/dashboard/settings/devices/{$device->id}")->assertNotFound();
 });

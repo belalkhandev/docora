@@ -1,5 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { followUpText, historyLines, stepText, vitalLines } from "@/lib/prescription/content";
+import { customItemParts, customItems, customOptions, isCustomKey } from "@/lib/prescription/custom-sections";
+import { DEFAULT_SECTION_STYLE } from "@/lib/prescription/defaults";
 import type {
   RxBullet,
   RxContent,
@@ -21,15 +23,7 @@ import {
   type SheetDoctor,
 } from "./sheet";
 
-export const DEFAULT_SECTION_STYLE: RxSectionStyle = {
-  size: 10,
-  bold: true,
-  italic: false,
-  underline: false,
-  color: "#1E293B",
-  gap: 11,
-  bullet: "dot",
-};
+export { DEFAULT_SECTION_STYLE };
 
 export function sectionStyle(section: RxSectionLayout): RxSectionStyle {
   return { ...DEFAULT_SECTION_STYLE, ...section.style };
@@ -68,7 +62,7 @@ function PadSection({ section, content }: { section: RxSectionLayout; content: R
 
   if (section.key === "medicines") {
     return (
-      <div style={{ marginBottom: `${style.gap}px` }}>
+      <div style={{ marginBottom: `${style.gap}px` }} className={section.print === false ? "rx-no-print" : undefined}>
         <p style={{ color: style.color, fontSize: "2em" }} className="font-serif font-bold leading-none">
           ℞
         </p>
@@ -158,6 +152,24 @@ function PadSection({ section, content }: { section: RxSectionLayout; content: R
   } else if (section.key === "advices") {
     empty = content.advices.length === 0;
     body = content.advices.map((item, index) => <li key={index}>{item}</li>);
+  } else if (isCustomKey(section.key)) {
+    const options = customOptions(section.custom);
+    const items = customItems(content, section.key).filter((item) => item.text.trim());
+    empty = items.length === 0;
+    body = items.map((item, index) => {
+      const { text, extras } = customItemParts(item, options);
+
+      return (
+        <li key={index}>
+          {text}
+          {extras.map((extra, extraIndex) => (
+            <span key={extraIndex} style={{ color: MUTED }}>
+              {` - ${extra}`}
+            </span>
+          ))}
+        </li>
+      );
+    });
   } else if (section.key === "followUp") {
     const text = followUpText(content.followUp);
     empty = !text && !content.followUp.note;
@@ -169,7 +181,7 @@ function PadSection({ section, content }: { section: RxSectionLayout; content: R
   }
 
   return (
-    <div style={{ marginBottom: `${style.gap}px` }}>
+    <div style={{ marginBottom: `${style.gap}px` }} className={section.print === false ? "rx-no-print" : undefined}>
       <p
         style={{
           color: style.color,

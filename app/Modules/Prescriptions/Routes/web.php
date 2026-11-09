@@ -10,6 +10,7 @@ Route::middleware(['auth', 'role:doctor'])->prefix('dashboard')->group(function 
         Route::get('/', [PrescriptionPageController::class, 'index'])->name('index');
         Route::get('write', [PrescriptionPageController::class, 'write'])->name('write');
         Route::get('write/{id}', [PrescriptionPageController::class, 'edit'])->whereNumber('id')->name('write.show');
+        Route::get('templates', [PrescriptionPageController::class, 'templates'])->name('templates');
         Route::get('layout', [PrescriptionPageController::class, 'layout'])->name('layout');
         Route::get('print-layout', [PrescriptionPageController::class, 'printLayout'])->name('print-layout');
         Route::get('presets', [PrescriptionPageController::class, 'presets'])->name('presets');

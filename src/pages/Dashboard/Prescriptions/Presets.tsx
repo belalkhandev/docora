@@ -5,7 +5,7 @@ import type { RxSettings } from "@/types/prescription";
 export default function Presets({ settings }: { settings: RxSettings }) {
   return (
     <>
-      <Head title="Preset data · Dashboard" />
+      <Head title="Quick presets · Dashboard" />
       <PresetsEditor initial={settings.presets} />
     </>
   );

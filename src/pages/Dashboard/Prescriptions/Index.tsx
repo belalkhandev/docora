@@ -37,11 +37,11 @@ export default function PrescriptionsIndex({ overview: rawOverview, prescription
 
   return (
     <div className="space-y-4">
-      <Head title="Prescriptions · Dashboard" />
+      <Head title="All prescriptions · Dashboard" />
       <PageHeader
-        title="Prescriptions"
+        title="All prescriptions"
         actions={
-          <Link href={routes.rxWrite} className="inline-flex h-9 items-center rounded-md bg-[#136AFB] px-4 text-sm font-semibold text-white hover:bg-[#0f57d1]">
+          <Link href={routes.rxWriteNew} className="inline-flex h-9 items-center rounded-md bg-[#136AFB] px-4 text-sm font-semibold text-white hover:bg-[#0f57d1]">
             Write Prescription
           </Link>
         }
@@ -70,8 +70,8 @@ export default function PrescriptionsIndex({ overview: rawOverview, prescription
           {!filtered ? (
             <>
               <p className="mx-auto mt-1 max-w-lg text-sm text-gray-500">Start from today&apos;s serials or write a new prescription for a walk-in patient.</p>
-              <Link href={routes.rxWrite} className="mt-4 inline-flex rounded-sm bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
-                Write prescription
+              <Link href={routes.rxWriteNew} className="mt-4 inline-flex rounded-sm bg-[#136AFB] px-4 py-2 text-sm font-medium text-white hover:bg-[#0f57d1]">
+                New prescription
               </Link>
             </>
           ) : null}

@@ -1,6 +1,7 @@
 import { usePage } from "@inertiajs/react";
 import {
   Building2,
+  FilePlus2,
   FileText,
   Hospital,
   MessageSquareText,
@@ -10,8 +11,8 @@ import {
   ExternalLink,
   FilePenLine,
   LayoutDashboard,
-  MonitorSmartphone,
-  Pill,
+  Settings,
+  SlidersHorizontal,
   Star,
   UserRound,
   UsersRound,
@@ -49,24 +50,32 @@ const icon = "h-5 w-5 shrink-0";
 const navItems: PanelNavItem[] = [
   { href: routes.dashboard, label: "Overview", icon: <LayoutDashboard className={icon} />, exact: true },
   { href: routes.dashboardAppointments, label: "Appointments", icon: <CalendarDays className={icon} /> },
+  { href: routes.rxList, label: "All prescriptions", icon: <FileText className={icon} />, exact: true, section: "Prescription" },
   {
-    href: routes.rxList,
-    label: "Prescription",
-    icon: <Pill className={icon} />,
+    href: routes.rxWriteNew,
+    activePath: routes.rxWrite,
+    label: "New prescription",
+    icon: <FilePlus2 className={icon} />,
+    section: "Prescription",
+  },
+  {
+    href: routes.rxTemplates,
+    label: "Settings",
+    icon: <SlidersHorizontal className={icon} />,
+    section: "Prescription",
     children: [
-      { href: routes.rxList, label: "Prescriptions", exact: true },
-      { href: routes.rxWrite, label: "Write prescription" },
-      { href: routes.rxLayout, label: "Prescription layout" },
-      { href: routes.rxPrintLayout, label: "Print layout" },
-      { href: routes.rxPresets, label: "Preset data" },
+      { href: routes.rxTemplates, label: "Templates" },
+      { href: routes.rxLayout, label: "Writing layout" },
+      { href: routes.rxPrintLayout, label: "Print setup" },
+      { href: routes.rxPresets, label: "Quick presets" },
     ],
   },
-  { href: routes.dashboardReviews, label: "Reviews", icon: <Star className={icon} /> },
-  { href: routes.dashboardBlogs, label: "Articles", icon: <FilePenLine className={icon} /> },
-  { href: routes.dashboardProfile, label: "My profile", icon: <UserRound className={icon} /> },
-  { href: routes.dashboardChambers, label: "Chambers", icon: <Building2 className={icon} /> },
-  { href: routes.dashboardAssistants, label: "Assistants", icon: <UsersRound className={icon} /> },
-  { href: routes.dashboardDevices, label: "Desktop devices", icon: <MonitorSmartphone className={icon} /> },
+  { href: routes.dashboardChambers, label: "Chambers", icon: <Building2 className={icon} />, section: "Practice" },
+  { href: routes.dashboardAssistants, label: "Assistants", icon: <UsersRound className={icon} />, section: "Practice" },
+  { href: routes.dashboardSettings, label: "Settings", icon: <Settings className={icon} />, section: "Practice" },
+  { href: routes.dashboardProfile, label: "My profile", icon: <UserRound className={icon} />, section: "Online presence" },
+  { href: routes.dashboardReviews, label: "Reviews", icon: <Star className={icon} />, section: "Online presence" },
+  { href: routes.dashboardBlogs, label: "Articles", icon: <FilePenLine className={icon} />, section: "Online presence" },
 ];
 
 const assistantNav: PanelNavItem[] = [
@@ -104,7 +113,6 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   if (panel.kind === "admin" || !doctor) {
     return (
       <PanelShell
-        label="Administration"
         homeHref={routes.adminDoctors}
         navItems={adminNav}
         account={{
@@ -130,7 +138,6 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
     return (
       <PanelShell
-        label="Assistant panel"
         homeHref={routes.dashboardAppointments}
         navItems={assistantNav}
         account={{
@@ -152,7 +159,6 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
   return (
     <PanelShell
-      label="Doctor panel"
       homeHref={routes.dashboard}
       navItems={navItems}
       account={{

@@ -1,4 +1,14 @@
-import type { RxSettings } from "@/types/prescription";
+import type { RxSectionStyle, RxSettings } from "@/types/prescription";
+
+export const DEFAULT_SECTION_STYLE: RxSectionStyle = {
+  size: 10,
+  bold: true,
+  italic: false,
+  underline: false,
+  color: "#1E293B",
+  gap: 11,
+  bullet: "dot",
+};
 
 export function createDefaultRxSettings(): RxSettings {
   return {

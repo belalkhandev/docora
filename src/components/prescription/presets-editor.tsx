@@ -59,7 +59,7 @@ export function PresetsEditor({ initial }: { initial: RxPresets }) {
   function save() {
     startTransition(async () => {
       const result = await saveRxPresets(presets);
-      if (result.ok) toast.success("Preset data saved");
+      if (result.ok) toast.success("Quick presets saved");
       else toast.error(Object.values(result.fieldErrors)[0] ?? result.message);
     });
   }
@@ -67,7 +67,7 @@ export function PresetsEditor({ initial }: { initial: RxPresets }) {
   return (
     <>
       <PageHeader
-        title="Preset data"
+        title="Quick presets"
         actions={
           <button
             type="button"

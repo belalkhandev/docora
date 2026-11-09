@@ -10,6 +10,7 @@ use App\Modules\Desktop\Enums\SyncType;
 use App\Modules\Prescriptions\Enums\RxStatus;
 use App\Modules\Prescriptions\Models\Patient;
 use App\Modules\Prescriptions\Models\Prescription;
+use App\Modules\Prescriptions\Support\RxDefaults;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -35,7 +36,7 @@ final class PrescriptionSyncer extends BaseSyncer
             'revision' => $model->revision,
             'lock_version' => $model->lock_version,
             'date' => $model->date->toDateString(),
-            'content' => $model->content,
+            'content' => RxDefaults::expose($model->content),
             'finalized_at' => $model->finalized_at?->toIso8601String(),
             'void_reason' => $model->void_reason,
         ]);

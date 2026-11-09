@@ -102,7 +102,7 @@ export function PrintLayoutEditor({ doctor, chamber, settings }: PrintLayoutEdit
   function save() {
     startTransition(async () => {
       const result = await saveRxPrintLayout(payload());
-      if (result.ok) toast.success("Print layout saved");
+      if (result.ok) toast.success("Print setup saved");
       else toast.error(Object.values(result.fieldErrors)[0] ?? result.message);
     });
   }
@@ -743,7 +743,7 @@ function ColumnsEditor({
                         </button>
                       )}
                       {filled(cell) ? (
-                        <span className="invisible absolute inset-0 flex items-center justify-center bg-gray-900/20 transition group-hover:visible">
+                        <span className="invisible absolute inset-0 flex items-center justify-center bg-black/20 transition group-hover:visible">
                           <button
                             type="button"
                             onClick={() =>

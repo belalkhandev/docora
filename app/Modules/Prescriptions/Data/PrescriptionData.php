@@ -6,6 +6,7 @@ namespace App\Modules\Prescriptions\Data;
 
 use App\Modules\Prescriptions\Enums\RxStatus;
 use App\Modules\Prescriptions\Models\Prescription;
+use App\Modules\Prescriptions\Support\RxDefaults;
 use Spatie\LaravelData\Data;
 
 final class PrescriptionData extends Data
@@ -39,7 +40,7 @@ final class PrescriptionData extends Data
             appointment_id: $prescription->appointment_id,
             chamber_id: $prescription->chamber_id,
             date: $prescription->date->toDateString(),
-            content: $prescription->content,
+            content: RxDefaults::expose($prescription->content),
             created_at: $prescription->created_at->toIso8601String(),
             finalized_at: $prescription->finalized_at?->toIso8601String(),
             void_reason: $prescription->void_reason,

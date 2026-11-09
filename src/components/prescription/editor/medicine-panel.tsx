@@ -242,7 +242,7 @@ export function MedicinePanel({ items, onChange, presets, onClose, offset }: Med
               <div className="mb-2 flex items-center justify-between">
                 {!medicine.custom ? (
                   <div className="flex min-w-0 items-center gap-2">
-                    <h5 className="truncate text-sm font-bold text-[#1E293B]">
+                    <h5 className="truncate text-sm font-bold text-slate-800">
                       {index + 1}. {medicine.name || "Medicine"}
                     </h5>
                     {medicine.generic ? (

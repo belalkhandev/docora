@@ -3,7 +3,16 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Plus, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { RxLayout, RxPatient, RxPatientField, RxPrintLayout, RxSectionKey } from "@/types/prescription";
+import { DEFAULT_CUSTOM_TITLE, customOptions, isCustomKey } from "@/lib/prescription/custom-sections";
+import type {
+  RxBuiltinSectionKey,
+  RxCustomOptions,
+  RxLayout,
+  RxPatient,
+  RxPatientField,
+  RxPrintLayout,
+  RxSectionKey,
+} from "@/types/prescription";
 import { PATIENT_FIELD_DEFS, PadCells, patientFieldValue, type PadContext } from "./cells";
 import type { PanelOffset } from "./editor/ui";
 import type { SheetChamber, SheetDoctor } from "./sheet";
@@ -17,9 +26,9 @@ export const SECTION_ORDER = [
   "medicines",
   "advices",
   "followUp",
-] as const satisfies readonly RxSectionKey[];
+] as const satisfies readonly RxBuiltinSectionKey[];
 
-const DEFAULT_TITLES: Record<RxSectionKey, string> = {
+const DEFAULT_TITLES: Record<RxBuiltinSectionKey, string> = {
   complaints: "Chief Complaints",
   history: "Past History",
   examinations: "On Examination",
@@ -35,24 +44,34 @@ export interface PlacedSection {
   title: string;
   column: "left" | "right";
   printed: boolean;
+  custom?: RxCustomOptions;
 }
 
 export function placeSections(layout: RxLayout) {
-  const placed: PlacedSection[] = SECTION_ORDER.map((key) => {
-    const found = layout.sections.find((section) => section.key === key);
-
-    return {
-      key,
-      title: found?.title || DEFAULT_TITLES[key],
-      column: found?.column ?? "left",
-      printed: found ? found.visible : true,
-    };
+  const seen = new Set<string>();
+  const known = layout.sections.filter((section) => {
+    const valid = isCustomKey(section.key) || (SECTION_ORDER as readonly string[]).includes(section.key);
+    if (!valid || seen.has(section.key)) return false;
+    seen.add(section.key);
+    return true;
   });
-  const ordered = [...placed].sort(
-    (a, b) =>
-      layout.sections.findIndex((section) => section.key === a.key) -
-      layout.sections.findIndex((section) => section.key === b.key),
-  );
+  const missing = SECTION_ORDER.filter((key) => !seen.has(key));
+  const ordered: PlacedSection[] = [
+    ...missing.map((key): PlacedSection => ({ key, title: DEFAULT_TITLES[key], column: "left", printed: true })),
+    ...known.map((section): PlacedSection => {
+      const custom = isCustomKey(section.key);
+
+      return {
+        key: section.key,
+        title:
+          section.title ||
+          (custom ? DEFAULT_CUSTOM_TITLE : DEFAULT_TITLES[section.key as RxBuiltinSectionKey]),
+        column: section.column,
+        printed: section.visible && section.print !== false,
+        ...(custom ? { custom: customOptions(section.custom) } : {}),
+      };
+    }),
+  ];
   const left = ordered.filter((section) => section.column === "left");
   const right = ordered.filter((section) => section.column === "right");
   const single = left.length === 0 || right.length === 0;

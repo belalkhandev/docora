@@ -11,11 +11,13 @@ use App\Modules\Appointments\Services\AppointmentService;
 use App\Modules\Chambers\Services\ChamberService;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Support\DoctorScope;
+use App\Modules\Prescriptions\Data\PrescriptionData;
 use App\Modules\Prescriptions\Data\RxFilterData;
 use App\Modules\Prescriptions\Data\StartInputData;
 use App\Modules\Prescriptions\Services\PrescriptionService;
 use App\Modules\Prescriptions\Services\RxSettingsService;
 use App\Support\Http\Paginate;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -24,6 +26,8 @@ use Inertia\Response;
 
 final class PrescriptionPageController extends Controller
 {
+    private const DRAFT_KEY = 'rx.draft';
+
     public function __construct(
         private readonly PrescriptionService $prescriptions,
         private readonly RxSettingsService $settings,
@@ -48,16 +52,33 @@ final class PrescriptionPageController extends Controller
             $prescription = $this->prescriptions->start($scope, StartInputData::validateAndCreate([
                 'appointment_id' => $request->query('appointment'),
             ]));
+            $request->session()->put(self::DRAFT_KEY, $prescription->id);
 
-            return redirect()->route('dashboard.prescriptions.write.show', $prescription->id);
+            return redirect()->route('dashboard.prescriptions.write');
         }
 
-        return $this->writer($scope, null);
+        if ($request->boolean('new')) {
+            $request->session()->forget(self::DRAFT_KEY);
+
+            return redirect()->route('dashboard.prescriptions.write');
+        }
+
+        return $this->writer($scope, $this->current($request, $scope));
     }
 
-    public function edit(int $id, DoctorScope $scope): Response
+    public function edit(int $id, Request $request, DoctorScope $scope): RedirectResponse
     {
-        return $this->writer($scope, $this->prescriptions->find($scope, $id));
+        $this->prescriptions->find($scope, $id);
+        $request->session()->put(self::DRAFT_KEY, $id);
+
+        return redirect()->route('dashboard.prescriptions.write');
+    }
+
+    public function templates(DoctorScope $scope): Response
+    {
+        return Inertia::render('Dashboard/Prescriptions/Templates', [
+            'templates' => $this->prescriptions->templates($scope),
+        ]);
     }
 
     public function layout(DoctorScope $scope): Response
@@ -73,6 +94,23 @@ final class PrescriptionPageController extends Controller
     public function presets(DoctorScope $scope): Response
     {
         return Inertia::render('Dashboard/Prescriptions/Presets', $this->context($scope));
+    }
+
+    private function current(Request $request, DoctorScope $scope): ?PrescriptionData
+    {
+        $id = $request->session()->get(self::DRAFT_KEY);
+
+        if ($id === null) {
+            return null;
+        }
+
+        try {
+            return $this->prescriptions->find($scope, (int) $id);
+        } catch (ModelNotFoundException) {
+            $request->session()->forget(self::DRAFT_KEY);
+
+            return null;
+        }
     }
 
     private function writer(DoctorScope $scope, mixed $document): Response

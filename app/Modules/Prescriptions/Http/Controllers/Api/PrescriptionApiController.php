@@ -10,7 +10,9 @@ use App\Modules\Prescriptions\Data\PatientData;
 use App\Modules\Prescriptions\Data\PatientInputData;
 use App\Modules\Prescriptions\Data\RxFilterData;
 use App\Modules\Prescriptions\Data\StartInputData;
+use App\Modules\Prescriptions\Data\TemplateDetailsData;
 use App\Modules\Prescriptions\Data\TemplateInputData;
+use App\Modules\Prescriptions\Services\CustomSuggestionService;
 use App\Modules\Prescriptions\Services\DrugService;
 use App\Modules\Prescriptions\Services\PatientService;
 use App\Modules\Prescriptions\Services\PrescriptionService;
@@ -19,6 +21,7 @@ use App\Modules\Prescriptions\Support\RxRules;
 use App\Support\Http\Controllers\ApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 final class PrescriptionApiController extends ApiController
 {
@@ -76,7 +79,19 @@ final class PrescriptionApiController extends ApiController
 
     public function storeTemplate(TemplateInputData $data, DoctorScope $scope): JsonResponse
     {
-        return $this->created($this->prescriptions->createTemplate($scope, $data->name, $data->content));
+        return $this->created($this->prescriptions->createTemplate($scope, $data->name, $data->group, $data->content));
+    }
+
+    public function updateTemplate(int $id, TemplateDetailsData $data, DoctorScope $scope): JsonResponse
+    {
+        return $this->ok($this->prescriptions->updateTemplate($scope, $id, $data->name, $data->group));
+    }
+
+    public function destroyTemplate(int $id, DoctorScope $scope): Response
+    {
+        $this->prescriptions->deleteTemplate($scope, $id);
+
+        return $this->noContent();
     }
 
     public function settings(DoctorScope $scope): JsonResponse
@@ -86,13 +101,23 @@ final class PrescriptionApiController extends ApiController
 
     public function saveSettings(Request $request, DoctorScope $scope, string $part): JsonResponse
     {
-        $rules = match ($part) {
-            'layout' => RxRules::layout(),
-            'print' => RxRules::print(),
-            default => RxRules::presets(),
+        $validated = match ($part) {
+            'layout' => RxRules::validateLayout($request->all()),
+            'print' => $request->validate(RxRules::print()),
+            default => $request->validate(RxRules::presets()),
         };
 
-        return $this->ok($this->settings->save($scope, $part, $request->validate($rules)));
+        return $this->ok($this->settings->save($scope, $part, $validated));
+    }
+
+    public function customSuggestions(Request $request, DoctorScope $scope, CustomSuggestionService $suggestions): JsonResponse
+    {
+        $validated = $request->validate([
+            'section' => ['required', 'string', 'regex:'.RxRules::CUSTOM_KEY_PATTERN],
+            'q' => ['nullable', 'string', 'max:200'],
+        ]);
+
+        return $this->ok($suggestions->suggest($scope, $validated['section'], $validated['q'] ?? null));
     }
 
     public function index(RxFilterData $filters, DoctorScope $scope): JsonResponse

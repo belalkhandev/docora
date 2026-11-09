@@ -11,7 +11,17 @@ export const RX_SECTION_KEYS = [
   "followUp",
 ] as const;
 
-export type RxSectionKey = (typeof RX_SECTION_KEYS)[number];
+export type RxBuiltinSectionKey = (typeof RX_SECTION_KEYS)[number];
+
+export type RxCustomKey = `custom_${string}`;
+
+export type RxSectionKey = RxBuiltinSectionKey | RxCustomKey;
+
+export const RX_MAX_CUSTOM_SECTIONS = 30;
+
+export const RX_MAX_CUSTOM_ITEMS = 50;
+
+export const RX_CUSTOM_TITLE_MAX = 60;
 
 export type RxListKey = "complaints" | "examinations" | "diagnoses" | "investigations" | "advices";
 
@@ -29,12 +39,20 @@ export interface RxSectionStyle {
   bullet: RxBullet;
 }
 
+export interface RxCustomOptions {
+  search: boolean;
+  duration: boolean;
+  note: boolean;
+}
+
 export interface RxSectionLayout {
   key: RxSectionKey;
   title: string;
   visible: boolean;
   column: RxColumn;
+  print?: boolean;
   style?: RxSectionStyle;
+  custom?: RxCustomOptions;
 }
 
 export interface RxLayout {
@@ -185,6 +203,21 @@ export type RxHistoryKey = (typeof RX_HISTORY_KEYS)[number];
 
 export type RxHistory = Record<RxHistoryKey, RxHistoryItem[]>;
 
+export interface RxCustomItem {
+  text: string;
+  duration: string;
+  note: string;
+}
+
+export type RxCustomContent = Record<string, RxCustomItem[]>;
+
+export interface RxCustomSuggestion {
+  text: string;
+  duration: string;
+  note: string;
+  uses: number;
+}
+
 export interface RxContent {
   complaints: RxComplaint[];
   history: RxHistory;
@@ -195,6 +228,7 @@ export interface RxContent {
   medicines: RxMedicine[];
   advices: string[];
   followUp: RxFollowUp;
+  custom?: RxCustomContent;
 }
 
 export type RxStatus = "draft" | "finalized" | "voided";
@@ -255,6 +289,7 @@ export type RxTemplateContent = Omit<RxContent, "history">;
 export interface RxTemplate {
   id: number;
   name: string;
+  group: string | null;
   content: RxTemplateContent;
 }
 

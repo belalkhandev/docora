@@ -14,6 +14,7 @@ import {
   type RxVitalKey,
   type RxVitals,
 } from "@/types/prescription";
+import { customItemCount, mergeCustom, sanitizeCustom } from "./custom-sections";
 
 export function emptyHistory(): RxHistory {
   return { allergies: [], conditions: [], medications: [], surgeries: [], family: [] };
@@ -38,6 +39,7 @@ export function emptyContent(): RxContent {
     medicines: [],
     advices: [],
     followUp: emptyFollowUp(),
+    custom: {},
   };
 }
 
@@ -116,6 +118,7 @@ export function isContentEmpty(content: RxContent) {
       content.medicines.length +
       content.advices.length ===
       0 &&
+    customItemCount(content.custom) === 0 &&
     !followUpText(content.followUp)
   );
 }
@@ -182,15 +185,41 @@ export function drugTitle(drug: CatalogDrug) {
   return `${drug.form} ${drug.brand} ${drug.strength}`;
 }
 
+const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
 function mergeByText<T extends { text: string }>(current: T[], incoming: T[]) {
-  return [...current, ...incoming.filter((item) => !current.some((existing) => existing.text === item.text))];
+  const kept = current.filter((item) => item.text.trim());
+  const added = incoming.filter((item) => item.text.trim() && !kept.some((existing) => sameText(existing.text, item.text)));
+
+  return [...kept, ...added.map((item) => structuredClone(item))];
 }
 
-export function mergeTemplate(content: RxContent, template: RxTemplateContent): RxContent {
+function mergeMedicines(current: RxContent["medicines"], incoming: RxContent["medicines"]) {
+  const kept = current.filter((item) => item.name.trim());
+  const added = incoming.filter((item) => item.name.trim() && !kept.some((existing) => sameText(existing.name, item.name)));
+
+  return [...kept, ...added.map((item) => structuredClone(item))];
+}
+
+export function contentItemCount(content: RxTemplateContent | RxContent) {
+  return (
+    content.complaints.length +
+    content.examinations.length +
+    content.diagnoses.length +
+    content.investigations.length +
+    content.advices.length +
+    content.medicines.filter((item) => item.name.trim()).length +
+    customItemCount(content.custom)
+  );
+}
+
+export function mergeTemplate(content: RxContent, template: RxTemplateContent, customKeys?: Iterable<string>): RxContent {
   const vitals = { ...content.vitals };
   RX_VITAL_KEYS.forEach((key) => {
     if (!vitals[key].trim()) vitals[key] = template.vitals[key];
   });
+
+  const advices = content.advices.filter((item) => item.trim());
 
   return {
     ...content,
@@ -199,13 +228,21 @@ export function mergeTemplate(content: RxContent, template: RxTemplateContent): 
     examinations: mergeByText(content.examinations, template.examinations),
     diagnoses: mergeByText(content.diagnoses, template.diagnoses),
     investigations: mergeByText(content.investigations, template.investigations),
-    medicines: [
-      ...content.medicines,
-      ...template.medicines
-        .filter((item) => !content.medicines.some((existing) => existing.name === item.name))
-        .map((item) => structuredClone(item)),
+    medicines: mergeMedicines(content.medicines, template.medicines),
+    advices: [
+      ...advices,
+      ...template.advices.filter((item) => item.trim() && !advices.some((existing) => sameText(existing, item))),
     ],
-    advices: [...content.advices, ...template.advices.filter((item) => !content.advices.includes(item))],
-    followUp: content.followUp.mode === "none" ? template.followUp : content.followUp,
+    followUp: content.followUp.mode === "none" ? structuredClone(template.followUp) : content.followUp,
+    custom: mergeCustom(content.custom, customKeys ? sanitizeCustom(template.custom, customKeys) : template.custom),
+  };
+}
+
+export function replaceWithTemplate(content: RxContent, template: RxTemplateContent, customKeys?: Iterable<string>): RxContent {
+  return {
+    ...emptyContent(),
+    ...structuredClone(template),
+    history: content.history,
+    custom: mergeCustom({}, customKeys ? sanitizeCustom(template.custom, customKeys) : template.custom),
   };
 }

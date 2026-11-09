@@ -13,8 +13,8 @@ interface Props {
 export default function PrintLayout({ doctor, chambers, settings }: Props) {
   return (
     <>
-      <Head title="Print layout · Dashboard" />
-      <PageHeader title="Print layout" />
+      <Head title="Print setup · Dashboard" />
+      <PageHeader title="Print setup" />
       <PrintLayoutEditor doctor={doctor} chamber={chambers[0] ? mapChamber(chambers[0]) : null} settings={settings} />
     </>
   );

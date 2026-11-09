@@ -9,8 +9,9 @@ use App\Modules\Catalog\Database\Seeders\CatalogSeeder;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Prescriptions\Models\Drug;
-use App\Modules\Prescriptions\Models\RxTerm;
 use App\Modules\Prescriptions\Models\Prescription;
+use App\Modules\Prescriptions\Models\RxTemplate;
+use App\Modules\Prescriptions\Models\RxTerm;
 use App\Modules\Prescriptions\Support\RxDefaults;
 use Carbon\CarbonImmutable;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -212,6 +213,26 @@ it('stores presets, layout and print settings with validation and templates', fu
     $this->getJson('/dashboard/rx-api/templates')->assertJsonPath('data.0.name', 'Fever');
 });
 
+it('stores templates with an optional group and trims the values', function (): void {
+    [$user] = rxDoctor();
+    $this->actingAs($user);
+
+    $this->postJson('/dashboard/rx-api/templates', ['name' => '  Fever - adult ', 'group' => ' Medicine ', 'content' => rxContent()])
+        ->assertCreated()
+        ->assertJsonPath('data.name', 'Fever - adult')
+        ->assertJsonPath('data.group', 'Medicine');
+
+    $this->postJson('/dashboard/rx-api/templates', ['name' => 'Cough', 'group' => '   ', 'content' => rxContent()])
+        ->assertCreated()
+        ->assertJsonPath('data.group', null);
+
+    $this->postJson('/dashboard/rx-api/templates', ['name' => 'Rash', 'content' => rxContent()])->assertCreated()->assertJsonPath('data.group', null);
+    $this->postJson('/dashboard/rx-api/templates', ['name' => 'Long', 'group' => str_repeat('g', 61), 'content' => rxContent()])->assertJsonValidationErrors('group');
+
+    $templates = $this->getJson('/dashboard/rx-api/templates')->json('data');
+    expect(collect($templates)->pluck('group', 'name')->all())->toBe(['Cough' => null, 'Fever - adult' => 'Medicine', 'Rash' => null]);
+});
+
 it('renders the prescription pages and keeps assistants out', function (): void {
     [$user, , $chamber] = rxDoctor();
     $appointment = Appointment::factory()->create(['chamber_id' => $chamber->id, 'date' => CarbonImmutable::now()->toDateString()]);
@@ -219,10 +240,10 @@ it('renders the prescription pages and keeps assistants out', function (): void 
     $this->actingAs($user)->get('/dashboard/prescriptions')->assertInertia(fn (Assert $page) => $page
         ->component('Dashboard/Prescriptions/Index')->has('overview')->has('prescriptions.data'));
 
-    $this->actingAs($user)->get("/dashboard/prescriptions/write?appointment={$appointment->id}")->assertRedirect();
+    $this->actingAs($user)->get("/dashboard/prescriptions/write?appointment={$appointment->id}")->assertRedirect('/dashboard/prescriptions/write');
     $draft = Prescription::query()->firstOrFail();
 
-    $this->actingAs($user)->get("/dashboard/prescriptions/write/{$draft->id}")->assertInertia(fn (Assert $page) => $page
+    $this->actingAs($user)->get('/dashboard/prescriptions/write')->assertInertia(fn (Assert $page) => $page
         ->component('Dashboard/Prescriptions/Write')->where('document.id', $draft->id)->has('settings.layout')->has('doctor.name'));
 
     foreach (['Layout' => 'layout', 'PrintLayout' => 'print-layout', 'Presets' => 'presets'] as $component => $path) {
@@ -233,6 +254,54 @@ it('renders the prescription pages and keeps assistants out', function (): void 
     $this->actingAs($assistant)->get('/dashboard/prescriptions')->assertForbidden();
 });
 
+it('renames, regroups and deletes only the doctor\'s own templates', function (): void {
+    [$user] = rxDoctor();
+    [, $otherDoctor] = rxDoctor();
+    $this->actingAs($user);
+
+    $id = $this->postJson('/dashboard/rx-api/templates', ['name' => 'Fever', 'group' => 'Medicine', 'content' => rxContent()])->json('data.id');
+    $foreign = RxTemplate::query()->create(['doctor_id' => $otherDoctor->id, 'name' => 'Theirs', 'content' => rxContent()]);
+
+    $this->putJson("/dashboard/rx-api/templates/{$id}", ['name' => ' Fever - child ', 'group' => ' Paediatrics '])
+        ->assertOk()
+        ->assertJsonPath('data.name', 'Fever - child')
+        ->assertJsonPath('data.group', 'Paediatrics');
+    $this->putJson("/dashboard/rx-api/templates/{$id}", ['name' => 'Fever', 'group' => ''])->assertOk()->assertJsonPath('data.group', null);
+    $this->putJson("/dashboard/rx-api/templates/{$id}", ['name' => ''])->assertJsonValidationErrors('name');
+
+    $this->putJson("/dashboard/rx-api/templates/{$foreign->id}", ['name' => 'Hijack'])->assertNotFound();
+    $this->deleteJson("/dashboard/rx-api/templates/{$foreign->id}")->assertNotFound();
+    expect($foreign->refresh()->name)->toBe('Theirs');
+
+    $this->get('/dashboard/prescriptions/templates')->assertInertia(fn (Assert $page) => $page
+        ->component('Dashboard/Prescriptions/Templates')->has('templates', 1)->where('templates.0.name', 'Fever'));
+
+    $this->deleteJson("/dashboard/rx-api/templates/{$id}")->assertNoContent();
+    expect(RxTemplate::query()->whereKey($id)->exists())->toBeFalse();
+});
+
+it('keeps the write url clean and remembers the draft that is open', function (): void {
+    [$user, , $chamber] = rxDoctor();
+    $this->actingAs($user);
+    $appointment = Appointment::factory()->create(['chamber_id' => $chamber->id, 'date' => CarbonImmutable::now()->toDateString()]);
+
+    $this->get('/dashboard/prescriptions/write')->assertInertia(fn (Assert $page) => $page->where('document', null));
+
+    $this->get("/dashboard/prescriptions/write?appointment={$appointment->id}")->assertRedirect('/dashboard/prescriptions/write');
+    $draft = Prescription::query()->firstOrFail();
+    $this->get('/dashboard/prescriptions/write')->assertInertia(fn (Assert $page) => $page->where('document.id', $draft->id));
+
+    $this->get('/dashboard/prescriptions/write?new=1')->assertRedirect('/dashboard/prescriptions/write');
+    $this->get('/dashboard/prescriptions/write')->assertInertia(fn (Assert $page) => $page->where('document', null));
+
+    $this->get("/dashboard/prescriptions/write/{$draft->id}")->assertRedirect('/dashboard/prescriptions/write');
+    $this->get('/dashboard/prescriptions/write')->assertInertia(fn (Assert $page) => $page->where('document.id', $draft->id));
+
+    $draft->delete();
+    $this->get('/dashboard/prescriptions/write')->assertInertia(fn (Assert $page) => $page->where('document', null));
+    $this->get('/dashboard/prescriptions/write/999999')->assertNotFound();
+});
+
 it('exposes the same endpoints on the versioned api', function (): void {
     [$user] = rxDoctor();
 
@@ -240,4 +309,237 @@ it('exposes the same endpoints on the versioned api', function (): void {
     $patient = $this->postJson('/api/v1/doctor/rx/patients', ['name' => 'Api Patient', 'gender' => 'female'])->assertCreated()->json('data');
     $this->postJson('/api/v1/doctor/rx/prescriptions', ['patient_id' => $patient['id']])->assertCreated();
     $this->getJson('/api/v1/doctor/rx/prescriptions')->assertOk()->assertJsonPath('meta.total', 1);
+});
+
+function rxLayout(array $titles = [], array $flags = ['search' => true, 'duration' => false, 'note' => true]): array
+{
+    $layout = RxDefaults::settings()['layout'];
+
+    foreach (array_values($titles) as $index => $title) {
+        $layout['sections'][] = ['key' => sprintf('custom_%04d', $index + 1), 'title' => $title, 'visible' => true, 'column' => 'right', 'print' => true, 'custom' => $flags];
+    }
+
+    return $layout;
+}
+
+function rxWrite($test, int $patientId, array $custom): array
+{
+    $draft = $test->postJson('/dashboard/rx-api/prescriptions', ['patient_id' => $patientId])->assertCreated()->json('data');
+    $test->putJson("/dashboard/rx-api/prescriptions/{$draft['id']}", draftPayload($draft, rxContent(['custom' => $custom])))->assertOk();
+
+    return $test->postJson("/dashboard/rx-api/prescriptions/{$draft['id']}/finalize")->assertOk()->json('data');
+}
+
+it('saves layouts with custom sections and per section print flags', function (): void {
+    [$user] = rxDoctor();
+    $this->actingAs($user);
+
+    $layout = rxLayout(['Allergy notes', 'Diet plan']);
+    $layout['sections'][0]['print'] = false;
+
+    $saved = $this->putJson('/dashboard/rx-api/settings/layout', $layout)->assertOk()->json('data.layout.sections');
+    expect($saved)->toHaveCount(10)
+        ->and($saved[0]['print'])->toBeFalse()
+        ->and($saved[1])->not->toHaveKey('print')
+        ->and($saved[8]['custom'])->toBe(['search' => true, 'duration' => false, 'note' => true])
+        ->and($saved[9]['title'])->toBe('Diet plan');
+
+    $this->getJson('/dashboard/rx-api/settings')->assertJsonPath('data.layout.sections.9.key', 'custom_0002');
+    $this->putJson('/dashboard/rx-api/settings/layout', rxLayout(array_map(fn (int $i): string => "Section {$i}", range(1, 30))))->assertOk();
+});
+
+it('rejects duplicate custom section names ignoring case and spacing', function (): void {
+    [$user] = rxDoctor();
+    $this->actingAs($user);
+
+    $this->putJson('/dashboard/rx-api/settings/layout', rxLayout(['Diet plan', '  diet PLAN ']))
+        ->assertUnprocessable()
+        ->assertJsonPath('errors', ['sections.9.title' => ['A section named “diet PLAN” already exists.']]);
+
+    $this->putJson('/dashboard/rx-api/settings/layout', rxLayout(['ÉCOLE', 'école']))
+        ->assertJsonValidationErrors(['sections.9.title']);
+
+    $this->putJson('/dashboard/rx-api/settings/layout', rxLayout(['  chief complaints ']))
+        ->assertUnprocessable()
+        ->assertJsonPath('errors', ['sections.8.title' => ['A section named “chief complaints” already exists.']]);
+
+    $renamed = rxLayout(['Notes']);
+    $renamed['sections'][0]['title'] = 'Notes';
+    $this->putJson('/dashboard/rx-api/settings/layout', $renamed)->assertJsonValidationErrors(['sections.8.title']);
+
+    $this->putJson('/dashboard/rx-api/settings/layout', rxLayout(['Diet plan']))->assertOk();
+
+    [$other] = rxDoctor();
+    $this->actingAs($other)->putJson('/dashboard/rx-api/settings/layout', rxLayout(['Diet plan']))->assertOk();
+});
+
+it('rejects malformed layouts around custom sections', function (): void {
+    [$user] = rxDoctor();
+    $this->actingAs($user);
+    $put = fn (array $layout) => $this->putJson('/dashboard/rx-api/settings/layout', $layout);
+
+    $missing = rxLayout(['Notes']);
+    array_splice($missing['sections'], 3, 1);
+    $put($missing)->assertUnprocessable()->assertJsonValidationErrors('sections');
+
+    $dropped = rxLayout();
+    array_pop($dropped['sections']);
+    $put($dropped)->assertUnprocessable();
+
+    $bare = rxLayout(['Notes']);
+    unset($bare['sections'][8]['custom']);
+    $put($bare)->assertJsonValidationErrors('sections.8.custom');
+
+    $partial = rxLayout(['Notes']);
+    unset($partial['sections'][8]['custom']['note']);
+    $put($partial)->assertJsonValidationErrors('sections.8.custom.note');
+
+    $builtIn = rxLayout();
+    $builtIn['sections'][0]['custom'] = ['search' => true, 'duration' => true, 'note' => true];
+    $put($builtIn)->assertJsonValidationErrors('sections.0.custom');
+
+    foreach (['custom_abc', 'custom_ABCD', 'custom_'.str_repeat('a', 17), 'other_1234', 'custom-1234'] as $key) {
+        $bad = rxLayout(['Notes']);
+        $bad['sections'][8]['key'] = $key;
+        $put($bad)->assertJsonValidationErrors('sections.8.key');
+    }
+
+    $twice = rxLayout(['Notes', 'Other']);
+    $twice['sections'][9]['key'] = 'custom_0001';
+    $put($twice)->assertJsonValidationErrors('sections.9.key');
+
+    $long = rxLayout([str_repeat('t', 61)]);
+    $put($long)->assertJsonValidationErrors('sections.8.title');
+
+    $badPrint = rxLayout();
+    $badPrint['sections'][0]['print'] = 'maybe';
+    $put($badPrint)->assertJsonValidationErrors('sections.0.print');
+
+    $put(rxLayout(array_map(fn (int $i): string => "Section {$i}", range(1, 31))))->assertUnprocessable()->assertJsonValidationErrors('sections');
+});
+
+it('accepts, normalizes and rejects custom section content', function (): void {
+    [$user] = rxDoctor();
+    $this->actingAs($user);
+    $patient = $this->postJson('/dashboard/rx-api/patients', ['name' => 'Custom', 'gender' => 'male'])->json('data');
+    $draft = $this->postJson('/dashboard/rx-api/prescriptions', ['patient_id' => $patient['id']])->json('data');
+    $url = "/dashboard/rx-api/prescriptions/{$draft['id']}";
+
+    expect(RxDefaults::content())->toHaveKey('custom', [])->and($draft['content'])->toHaveKey('custom');
+    expect(json_encode($draft['content']['custom']))->toBe('[]');
+    expect($this->get($url)->getContent())->toContain('"custom":{}');
+
+    $custom = ['custom_0001' => [['text' => 'Low salt'], ['text' => 'Walk', 'duration' => null, 'note' => 'Daily']]];
+    $saved = $this->putJson($url, draftPayload($draft, rxContent(['custom' => $custom])))->assertOk()->json('data');
+    expect($saved['content']['custom'])->toEqual(['custom_0001' => [
+        ['text' => 'Low salt', 'duration' => '', 'note' => ''],
+        ['text' => 'Walk', 'duration' => '', 'note' => 'Daily'],
+    ]]);
+
+    $content = rxContent();
+    unset($content['custom']);
+    $cleared = $this->putJson($url, draftPayload($saved, $content))->assertOk()->json('data');
+    expect($cleared['content']['custom'])->toBe([]);
+
+    $nulled = $this->putJson($url, draftPayload($cleared, rxContent(['custom' => null])))->assertOk()->json('data');
+    expect($nulled['content']['custom'])->toBe([]);
+
+    $item = fn (array $fields): array => ['custom' => ['custom_0001' => [['text' => 'a', ...$fields]]]];
+    $rejects = [
+        ['content.custom', ['custom' => 'nope']],
+        ['content.custom', ['custom' => [[['text' => 'List keyed']]]]],
+        ['content.custom', ['custom' => ['Custom_0001' => []]]],
+        ['content.custom', ['custom' => ['custom_abc' => []]]],
+        ['content.custom.custom_0001.0.text', ['custom' => ['custom_0001' => [['text' => '']]]]],
+        ['content.custom.custom_0001.0.text', ['custom' => ['custom_0001' => [['text' => str_repeat('x', 201)]]]]],
+        ['content.custom.custom_0001.0.duration', $item(['duration' => str_repeat('x', 61)])],
+        ['content.custom.custom_0001.0.note', $item(['note' => str_repeat('x', 201)])],
+        ['content.custom.custom_0001', ['custom' => ['custom_0001' => array_fill(0, 51, ['text' => 'a'])]]],
+    ];
+
+    foreach ($rejects as [$field, $override]) {
+        $this->putJson($url, draftPayload($nulled, rxContent($override)))->assertUnprocessable()->assertJsonValidationErrors($field);
+    }
+
+    $edge = ['custom' => ['custom_0001' => array_fill(0, 50, ['text' => str_repeat('x', 200), 'duration' => str_repeat('d', 60), 'note' => str_repeat('n', 200)])]];
+    $this->putJson($url, draftPayload($nulled, rxContent($edge)))->assertOk();
+});
+
+it('keeps custom content in templates, finalized prescriptions and amendments', function (): void {
+    [$user] = rxDoctor();
+    $this->actingAs($user);
+    $patient = $this->postJson('/dashboard/rx-api/patients', ['name' => 'Keep', 'gender' => 'male'])->json('data');
+    $custom = ['custom_0001' => [['text' => 'Low salt', 'duration' => '2 weeks', 'note' => 'Strict']]];
+
+    $template = $this->postJson('/dashboard/rx-api/templates', ['name' => 'With custom', 'content' => rxContent(['custom' => $custom])])->assertCreated()->json('data');
+    expect($template['content']['custom'])->toEqual($custom);
+
+    $plain = rxContent();
+    unset($plain['custom']);
+    $this->postJson('/dashboard/rx-api/templates', ['name' => 'Plain', 'content' => $plain])->assertCreated();
+    $this->postJson('/dashboard/rx-api/templates', ['name' => 'Bad', 'content' => rxContent(['custom' => ['wrong' => []]])])->assertJsonValidationErrors('content.custom');
+    $this->getJson('/dashboard/rx-api/templates')->assertJsonPath('data.1.content.custom.custom_0001.0.text', 'Low salt');
+
+    $final = rxWrite($this, $patient['id'], $custom);
+    expect($final['content']['custom'])->toEqual($custom);
+
+    $amended = $this->postJson("/dashboard/rx-api/prescriptions/{$final['id']}/amend", ['reason' => 'Fix'])->assertCreated()->json('data');
+    expect($amended['content']['custom'])->toEqual($custom);
+
+    $legacy = RxTemplate::query()->create(['doctor_id' => Doctor::query()->where('user_id', $user->id)->value('id'), 'name' => 'Legacy', 'content' => collect(RxDefaults::content())->except('custom')->all()]);
+    $this->getJson('/dashboard/rx-api/templates')->assertOk()->assertJsonFragment(['id' => $legacy->id]);
+});
+
+it('suggests the most used custom entries of the doctor only', function (): void {
+    [$user] = rxDoctor();
+    [$other] = rxDoctor();
+    $this->actingAs($other);
+    $foreignPatient = $this->postJson('/dashboard/rx-api/patients', ['name' => 'Foreign', 'gender' => 'male'])->json('data');
+    rxWrite($this, $foreignPatient['id'], ['custom_0001' => [['text' => 'Foreign only']]]);
+
+    $this->actingAs($user);
+    $patient = $this->postJson('/dashboard/rx-api/patients', ['name' => 'Mine', 'gender' => 'male'])->json('data');
+    rxWrite($this, $patient['id'], ['custom_0001' => [['text' => 'low salt', 'duration' => '1 week', 'note' => 'old']], 'custom_0002' => [['text' => 'Other section']]]);
+    rxWrite($this, $patient['id'], ['custom_0001' => [['text' => 'Walk', 'duration' => '30 min'], ['text' => 'Avoid Sugar']]]);
+    $voidable = rxWrite($this, $patient['id'], ['custom_0001' => [['text' => 'Voided entry'], ['text' => 'Voided entry'], ['text' => 'Voided entry']]]);
+    $this->postJson("/dashboard/rx-api/prescriptions/{$voidable['id']}/void", ['reason' => 'Mistake'])->assertOk();
+    rxWrite($this, $patient['id'], ['custom_0001' => [['text' => '  Low Salt ', 'duration' => '2 weeks', 'note' => 'new'], ['text' => 'LOW SALT'], ['text' => 'Walk', 'duration' => '45 min']]]);
+
+    $rows = $this->getJson('/dashboard/rx-api/custom-suggestions?section=custom_0001')->assertOk()->json('data');
+    expect($rows)->toBe([
+        ['text' => 'Low Salt', 'duration' => '2 weeks', 'note' => 'new', 'uses' => 3],
+        ['text' => 'Walk', 'duration' => '45 min', 'note' => '', 'uses' => 2],
+        ['text' => 'Avoid Sugar', 'duration' => '', 'note' => '', 'uses' => 1],
+    ]);
+
+    $this->getJson('/dashboard/rx-api/custom-suggestions?section=custom_0001&q=SALT')->assertJsonPath('data.0.text', 'Low Salt')->assertJsonCount(1, 'data');
+    $this->getJson('/dashboard/rx-api/custom-suggestions?section=custom_0001&q=%20l%20')->assertJsonCount(2, 'data');
+    $this->getJson('/dashboard/rx-api/custom-suggestions?section=custom_0001&q=zzz')->assertOk()->assertJsonCount(0, 'data');
+    $this->getJson('/dashboard/rx-api/custom-suggestions?section=custom_0002')->assertJsonPath('data.0.text', 'Other section');
+    $this->getJson('/dashboard/rx-api/custom-suggestions?section=custom_0009')->assertOk()->assertJsonCount(0, 'data');
+    $this->getJson('/dashboard/rx-api/custom-suggestions')->assertUnprocessable()->assertJsonValidationErrors('section');
+    $this->getJson('/dashboard/rx-api/custom-suggestions?section=complaints')->assertUnprocessable()->assertJsonValidationErrors('section');
+    $this->getJson('/dashboard/rx-api/custom-suggestions?section=custom_ABCD')->assertUnprocessable();
+});
+
+it('caps suggestions at ten and breaks ties by recency then text', function (): void {
+    [$user] = rxDoctor();
+    $this->actingAs($user);
+    $patient = $this->postJson('/dashboard/rx-api/patients', ['name' => 'Many', 'gender' => 'male'])->json('data');
+
+    rxWrite($this, $patient['id'], ['custom_0001' => array_map(fn (int $i): array => ['text' => sprintf('Item %02d', $i)], range(1, 12))]);
+    rxWrite($this, $patient['id'], ['custom_0001' => [['text' => 'Item 12']]]);
+
+    $rows = $this->getJson('/dashboard/rx-api/custom-suggestions?section=custom_0001')->assertOk()->assertJsonCount(10, 'data')->json('data');
+    expect($rows[0])->toBe(['text' => 'Item 12', 'duration' => '', 'note' => '', 'uses' => 2])
+        ->and(array_column($rows, 'text'))->toBe(['Item 12', 'Item 01', 'Item 02', 'Item 03', 'Item 04', 'Item 05', 'Item 06', 'Item 07', 'Item 08', 'Item 09']);
+
+    $this->getJson('/dashboard/rx-api/custom-suggestions?section=custom_0001&q=item 1')->assertJsonCount(3, 'data');
+});
+
+it('exposes custom suggestions on the versioned api', function (): void {
+    [$user] = rxDoctor();
+
+    $this->actingAs($user, 'sanctum');
+    $this->getJson('/api/v1/doctor/rx/custom-suggestions?section=custom_0001')->assertOk()->assertJsonCount(0, 'data');
 });

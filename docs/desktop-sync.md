@@ -30,5 +30,7 @@ Conflicts: when the device sends `base_updated_at` older than the server copy, o
 final on the server, the server copy wins and is returned for the device to adopt. Appointment serials that collide are
 reassigned. Only templates can be deleted from a device.
 
+Prescription and template `content` may include `custom` (custom section key to a list of `{ text, duration, note }`); `rx_setting.layout.sections` may include up to 30 `custom_xxxx` sections. Both pass through sync unchanged.
+
 Doctors manage devices from `Dashboard > Desktop devices`: what each device still has to upload or download, failures, last
 activity, and removal (which revokes the token).

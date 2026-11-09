@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, Menu, ChevronsLeft, ChevronsRight, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useDocumentTheme } from "@/lib/use-document-theme";
 import { useStoredState } from "@/lib/use-stored-state";
 import { AccountMenu, type PanelAccount } from "./account-menu";
 import { Brand } from "./brand";
@@ -17,11 +18,12 @@ export interface PanelNavItem {
   icon: ReactNode;
   exact?: boolean;
   native?: boolean;
+  section?: string;
+  activePath?: string;
   children?: { href: string; label: string; exact?: boolean }[];
 }
 
 interface PanelShellProps {
-  label: string;
   homeHref: string;
   navItems: PanelNavItem[];
   account: PanelAccount;
@@ -93,47 +95,75 @@ function NavGroup({ item, collapsed }: { item: PanelNavItem; collapsed: boolean 
   );
 }
 
+function NavSection({ label, first, collapsed }: { label: string; first: boolean; collapsed: boolean }) {
+  if (collapsed) return first ? null : <div role="separator" className="mx-3 my-2 border-t border-slate-200" />;
+
+  return (
+    <p
+      className={cn(
+        "px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500",
+        first ? "pt-0" : "pt-4",
+      )}
+    >
+      {label}
+    </p>
+  );
+}
+
 function NavItems({ items, collapsed }: { items: PanelNavItem[]; collapsed: boolean }) {
   const pathname = usePathname();
 
   return (
     <nav className={cn("flex flex-col gap-1", collapsed ? "px-0" : "px-3")}>
-      {items.map((item) => {
+      {items.map((item, index) => {
+        const heading = item.section && item.section !== items[index - 1]?.section ? item.section : null;
+        const section = heading ? <NavSection label={heading} first={index === 0} collapsed={collapsed} /> : null;
+
         if (item.children?.length) {
-          return <NavGroup key={item.label} item={item} collapsed={collapsed} />;
+          return (
+            <Fragment key={item.label}>
+              {section}
+              <NavGroup item={item} collapsed={collapsed} />
+            </Fragment>
+          );
         }
 
-        const active = isActive(pathname, item.href, item.exact);
+        const active = isActive(pathname, item.activePath ?? item.href, item.exact);
         const Anchor = item.native ? "a" : Link;
 
         return (
-          <Tooltip key={item.href} label={item.label} enabled={collapsed}>
-            <Anchor
-              href={item.href}
-              aria-label={collapsed ? item.label : undefined}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                itemBase,
-                collapsed ? "h-12 w-12 justify-center" : "gap-3 px-3 py-2.5",
-                active ? itemActive : itemIdle,
-              )}
-            >
-              {item.icon}
-              {collapsed ? null : item.label}
-            </Anchor>
-          </Tooltip>
+          <Fragment key={item.href}>
+            {section}
+            <Tooltip label={item.label} enabled={collapsed}>
+              <Anchor
+                href={item.href}
+                aria-label={collapsed ? item.label : undefined}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  itemBase,
+                  collapsed ? "h-12 w-12 justify-center" : "gap-3 px-3 py-2.5",
+                  active ? itemActive : itemIdle,
+                )}
+              >
+                {item.icon}
+                {collapsed ? null : item.label}
+              </Anchor>
+            </Tooltip>
+          </Fragment>
         );
       })}
     </nav>
   );
 }
 
-export function PanelShell({ label, homeHref, navItems, account, children }: PanelShellProps) {
+export function PanelShell({ homeHref, navItems, account, children }: PanelShellProps) {
   const [sidebar, setSidebar] = useStoredState<"open" | "collapsed">("panel-sidebar", "open");
   const [theme, setTheme] = useStoredState<"light" | "dark">("panel-theme", "light");
   const [mobileOpen, setMobileOpen] = useState(false);
   const collapsed = sidebar === "collapsed";
   const dark = theme === "dark";
+
+  useDocumentTheme(dark);
 
   return (
     <div
@@ -149,12 +179,7 @@ export function PanelShell({ label, homeHref, navItems, account, children }: Pan
         <div className={cn("flex h-16 shrink-0 items-center", collapsed ? "justify-center" : "px-5")}>
           <Brand href={homeHref} compact={collapsed} />
         </div>
-        {collapsed ? null : (
-          <p className="px-6 pb-2 pt-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
-            {label}
-          </p>
-        )}
-        <div className={cn("flex-1 overflow-y-auto pb-6", collapsed && "pt-3")}>
+        <div className="flex-1 overflow-y-auto pb-6 pt-5">
           <NavItems items={navItems} collapsed={collapsed} />
         </div>
         <div className="border-t border-slate-200 px-3 pt-3">
