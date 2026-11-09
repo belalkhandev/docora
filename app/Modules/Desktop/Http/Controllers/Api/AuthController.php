@@ -23,7 +23,7 @@ final class AuthController extends ApiController
     public function login(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'email' => ['required', 'email'],
+            'email' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string'],
             'device.uid' => ['required', 'uuid'],
             'device.name' => ['required', 'string', 'max:120'],

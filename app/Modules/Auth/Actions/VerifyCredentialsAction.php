@@ -6,6 +6,7 @@ namespace App\Modules\Auth\Actions;
 
 use App\Modules\Auth\Data\LoginData;
 use App\Modules\Auth\Models\User;
+use App\Modules\Auth\Support\PhoneNumber;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
@@ -15,7 +16,7 @@ final class VerifyCredentialsAction
 
     public function handle(LoginData $data): User
     {
-        $user = User::query()->where('email', $data->email)->first();
+        $user = $this->find($data->email);
 
         $valid = Hash::check($data->password, $user instanceof User ? $user->password : self::placeholderHash());
 
@@ -24,6 +25,15 @@ final class VerifyCredentialsAction
         }
 
         return $user;
+    }
+
+    private function find(string $login): ?User
+    {
+        $login = trim($login);
+
+        return str_contains($login, '@')
+            ? User::query()->where('email', $login)->first()
+            : User::query()->whereIn('phone', PhoneNumber::variants($login))->first();
     }
 
     private static function placeholderHash(): string

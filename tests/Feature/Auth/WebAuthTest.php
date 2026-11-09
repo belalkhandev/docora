@@ -22,6 +22,16 @@ it('logs a doctor in and sends them to the dashboard', function (): void {
     $this->assertAuthenticated();
 });
 
+it('logs a doctor in with a phone number and shows the combined label', function (): void {
+    User::factory()->create(['email' => 'doc@example.com', 'phone' => '01755566677']);
+
+    $this->withUnencryptedCookie('locale', 'en')->get('/login')->assertSee('Email or phone');
+
+    $this->post('/login', ['email' => '+8801755566677', 'password' => 'password'])->assertRedirect('/dashboard');
+
+    $this->assertAuthenticated();
+});
+
 it('redirects guests away from the dashboard and blocks other roles', function (): void {
     $this->get('/dashboard')->assertRedirect(route('login'));
 

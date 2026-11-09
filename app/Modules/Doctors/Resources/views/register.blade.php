@@ -14,15 +14,15 @@
         <fieldset class="space-y-1.5">
             <legend class="block text-sm font-medium text-slate-700">Full name</legend>
             <div class="grid grid-cols-[8.5rem_1fr] gap-2">
-                <x-form.dropdown name="title" :options="$titles" value="Dr." placeholder="Title" :invalid="$errors->has('title')" />
-                <input id="full_name" name="full_name" type="text" value="{{ old('full_name') }}" placeholder="e.g. Nadia Rahman Karim" autocomplete="name" aria-label="Full name" class="{{ $control }} h-10 {{ $err('full_name') }}">
+                <x-form.dropdown size="lg" name="title" :options="$titles" value="Dr." placeholder="Title" :invalid="$errors->has('title')" />
+                <input id="full_name" name="full_name" type="text" value="{{ old('full_name') }}" placeholder="e.g. Nadia Rahman Karim" autocomplete="name" aria-label="Full name" class="{{ $control }} h-11 {{ $err('full_name') }}">
             </div>
             @error('title')<p class="text-xs text-rose-600">{{ $message }}</p>@enderror
             @error('full_name')<p class="text-xs text-rose-600">{{ $message }}</p>@enderror
         </fieldset>
         <div class="grid gap-4 sm:grid-cols-2">
-            <x-form.input name="email" type="email" label="Email" placeholder="you@example.com" autocomplete="email" />
-            <x-form.input name="phone" type="tel" label="Mobile number" placeholder="+880 1XXX XXXXXX" autocomplete="tel" />
+            <x-form.input size="lg" name="email" type="email" label="Email" placeholder="you@example.com" autocomplete="email" />
+            <x-form.input size="lg" name="phone" type="tel" label="Mobile number" placeholder="+880 1XXX XXXXXX" autocomplete="tel" />
         </div>
 
         <fieldset class="space-y-1.5">
@@ -31,28 +31,28 @@
                 @foreach ($genders as $value => $label)
                     <label class="cursor-pointer">
                         <input type="radio" name="gender" value="{{ $value }}" class="peer sr-only" @checked(old('gender') === $value)>
-                        <span class="flex h-10 items-center justify-center rounded-md border border-slate-200 bg-white text-sm font-medium text-slate-600 transition-colors hover:border-slate-300 peer-checked:border-brand-600 peer-checked:bg-brand-50 peer-checked:text-brand-700 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500/30 {{ $errors->has('gender') ? 'border-rose-400' : '' }}">{{ $label }}</span>
+                        <span class="flex h-11 items-center justify-center rounded-md border border-slate-200 bg-white text-sm font-medium text-slate-600 transition-colors hover:border-slate-300 peer-checked:border-brand-600 peer-checked:bg-brand-50 peer-checked:text-brand-700 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500/30 {{ $errors->has('gender') ? 'border-rose-400' : '' }}">{{ $label }}</span>
                     </label>
                 @endforeach
             </div>
             @error('gender')<p class="text-xs text-rose-600">{{ $message }}</p>@enderror
         </fieldset>
 
-        <x-form.input name="registration_number" label="BMDC registration no." placeholder="e.g. A-12345" />
+        <x-form.input size="lg" name="registration_number" label="BMDC registration no." placeholder="e.g. A-12345" />
 
         <div class="grid gap-4 sm:grid-cols-2">
             <div class="space-y-1.5">
                 <label for="password" class="block text-sm font-medium text-slate-700">Password</label>
-                <input id="password" name="password" type="password" placeholder="At least 6 characters" autocomplete="new-password" class="{{ $control }} h-10 {{ $err('password') }}">
+                <x-form.password size="lg" name="password" placeholder="At least 6 characters" autocomplete="new-password" :invalid="$errors->has('password')" />
                 @error('password')<p class="text-xs text-rose-600">{{ $message }}</p>@else<p class="text-xs text-slate-500">At least 6 characters.</p>@enderror
             </div>
             <div class="space-y-1.5">
                 <label for="password_confirmation" class="block text-sm font-medium text-slate-700">Confirm password</label>
-                <input id="password_confirmation" name="password_confirmation" type="password" placeholder="Re-enter your password" autocomplete="new-password" class="{{ $control }} h-10">
+                <x-form.password size="lg" name="password_confirmation" placeholder="Re-enter your password" autocomplete="new-password" />
             </div>
         </div>
 
-        <x-ui.button type="submit" class="h-11 w-full" x-bind:disabled="busy" x-bind:class="busy && 'opacity-60'"><span x-text="busy ? 'Creating account…' : 'Create account'">Create account</span></x-ui.button>
+        <x-ui.button type="submit" size="lg" class="w-full" x-bind:disabled="busy" x-bind:class="busy && 'opacity-60'"><span x-text="busy ? 'Creating account…' : 'Create account'">Create account</span></x-ui.button>
     </form>
 
     <p class="mt-6 text-center text-sm text-slate-600">

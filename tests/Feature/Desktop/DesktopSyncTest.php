@@ -69,6 +69,19 @@ it('registers a device and returns the profile needed for offline sign-in', func
         ->and(Device::query()->count())->toBe(1);
 });
 
+it('registers a device with a phone number instead of an email', function (): void {
+    [$user] = desktopDoctor();
+    $user->forceFill(['phone' => '01733344455'])->save();
+
+    foreach (['01733344455', '+8801733344455'] as $phone) {
+        $this->postJson('/api/v1/desktop/login', [
+            'email' => $phone,
+            'password' => 'password',
+            'device' => ['uid' => (string) Str::uuid(), 'name' => 'Clinic PC'],
+        ])->assertCreated()->assertJsonPath('data.user.email', $user->email)->assertJsonPath('data.user.phone', '01733344455');
+    }
+});
+
 it('keeps the same device code when the same device signs in again', function (): void {
     [$user] = desktopDoctor();
     $uid = (string) Str::uuid();
