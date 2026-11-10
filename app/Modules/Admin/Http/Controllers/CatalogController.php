@@ -5,21 +5,26 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Http\Controllers;
 
 use App\Modules\Catalog\Services\SpecialtyAdminService;
-use App\Modules\Seo\Services\SeoBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 final class CatalogController extends Controller
 {
     public function __construct(private readonly SpecialtyAdminService $specialties) {}
 
-    public function index(SeoBuilder $seo): View
+    public function index(): Response
     {
-        $seo->title('Specialties')->noindex();
-
-        return view('admin::specialties', ['specialties' => $this->specialties->all()]);
+        return Inertia::render('Admin/Specialties/Index', [
+            'specialties' => array_map(fn ($specialty): array => [
+                'id' => $specialty->id,
+                'name' => $specialty->name,
+                'name_bn' => $specialty->name_bn,
+                'doctors_count' => (int) $specialty->doctors_count,
+            ], $this->specialties->all()),
+        ]);
     }
 
     public function store(Request $request): RedirectResponse

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Auth\Enums\UserRole;
 use App\Modules\Auth\Models\User;
+use App\Modules\Billing\Services\DoctorBillingService;
 use App\Modules\Blogs\Models\BlogPost;
 use App\Modules\Catalog\Database\Seeders\CatalogSeeder;
 use App\Modules\Catalog\Models\Specialty;
@@ -25,9 +26,36 @@ it('limits the admin area to admins', function (): void {
     $this->get('/admin')->assertRedirect(route('login'));
     $this->actingAs(User::factory()->create())->get('/admin')->assertForbidden();
 
-    foreach (['/admin', '/admin/doctors', '/admin/reviews', '/admin/articles', '/admin/specialties', '/admin/hospitals', '/admin/hospitals/new', '/admin/users', '/admin/sms'] as $path) {
+    foreach (['/admin', '/admin/doctors', '/admin/reviews', '/admin/articles', '/admin/specialties', '/admin/hospitals', '/admin/hospitals/new', '/admin/users', '/admin/sms', '/admin/invoices', '/admin/ai'] as $path) {
         $this->actingAs($this->admin)->get($path)->assertOk();
     }
+});
+
+it('serves every admin page through inertia', function (): void {
+    $pages = [
+        '/admin' => 'Admin/Overview', '/admin/invoices' => 'Admin/Invoices/Index', '/admin/users' => 'Admin/Users/Index',
+        '/admin/reviews' => 'Admin/Reviews/Index', '/admin/articles' => 'Admin/Articles/Index', '/admin/specialties' => 'Admin/Specialties/Index',
+        '/admin/hospitals' => 'Admin/Hospitals/Index', '/admin/hospitals/new' => 'Admin/Hospitals/Form', '/admin/ai' => 'Admin/Ai/Index',
+        '/admin/sms' => 'Admin/Sms/Log',
+    ];
+
+    foreach ($pages as $path => $component) {
+        $this->actingAs($this->admin)->get($path)->assertInertia(fn (Assert $page) => $page->component($component));
+    }
+});
+
+it('lists doctor invoices with the doctor details', function (): void {
+    $doctor = Doctor::factory()->unpaid()->create(['profile_photo_url' => 'https://example.com/p.jpg']);
+    Chamber::factory()->create(['doctor_id' => $doctor->id]);
+    $invoice = app(DoctorBillingService::class)->submit($doctor, ['appointments'], 2, 'bkash', 'TXN-ADMIN-1');
+
+    $this->actingAs($this->admin)->get('/admin/invoices?status=pending')->assertInertia(fn (Assert $page) => $page
+        ->component('Admin/Invoices/Index')
+        ->where('invoices.meta.total', 1)
+        ->where('invoices.data.0.id', $invoice->id)
+        ->where('invoices.data.0.transaction_ref', 'TXN-ADMIN-1')
+        ->where('invoices.data.0.doctor_name', $doctor->fullName())
+        ->where('filters.status', 'pending'));
 });
 
 it('approves a pending doctor, which publishes the profile and refreshes counts and sitemap', function (): void {
@@ -38,7 +66,8 @@ it('approves a pending doctor, which publishes the profile and refreshes counts 
     $this->get('/doctors/dr-pending')->assertNotFound();
     $this->get('/sitemap-doctors.xml')->assertDontSee('dr-pending');
 
-    $this->actingAs($this->admin)->get('/admin')->assertSee('Awaiting approval')->assertSee($doctor->first_name);
+    $this->actingAs($this->admin)->get('/admin')->assertInertia(fn (Assert $page) => $page
+        ->component('Admin/Overview')->where('pending.0.id', $doctor->id)->where('pending.0.name', $doctor->fullName()));
     $this->actingAs($this->admin)->patch("/admin/doctors/{$doctor->id}/status", ['status' => 'published'])->assertRedirect();
 
     $doctor->refresh();
@@ -81,7 +110,8 @@ it('moderates reviews and articles', function (): void {
     $this->actingAs($this->admin)->patch("/admin/reviews/{$review->id}", ['visible' => 0])->assertRedirect();
     expect($doctor->refresh()->rating)->toBe(5.0)->and($review->refresh()->status)->toBe('hidden');
 
-    $this->actingAs($this->admin)->get('/admin/reviews?status=hidden')->assertSee('Not a good experience');
+    $this->actingAs($this->admin)->get('/admin/reviews?status=hidden')->assertInertia(fn (Assert $page) => $page
+        ->component('Admin/Reviews/Index')->where('reviews.meta.total', 1)->where('reviews.data.0.comment', 'Not a good experience at all.'));
 
     $post = BlogPost::query()->create(['doctor_id' => $doctor->id, 'slug' => 'a-post', 'title' => 'A post', 'excerpt' => 'x', 'category' => 'c', 'content_html' => '<p>body</p>', 'status' => 'published', 'published_at' => now()]);
     $this->actingAs($this->admin)->patch("/admin/articles/{$post->id}", ['status' => 'draft'])->assertRedirect();
@@ -138,7 +168,9 @@ it('deactivates users, revokes tokens and blocks self deactivation', function ()
     $this->postJson('/api/v1/auth/login', ['email' => 'p@example.com', 'password' => 'password'])->assertUnprocessable();
     $this->actingAs($this->admin)->patch("/admin/users/{$this->admin->id}", ['active' => 0])->assertSessionHasErrors('user');
 
-    $this->actingAs($this->admin)->get('/admin/users?role=patient&search=p@')->assertSee('p@example.com');
+    $this->actingAs($this->admin)->get('/admin/users?role=patient&search=p@')->assertInertia(fn (Assert $page) => $page
+        ->component('Admin/Users/Index')->where('users.data.0.email', 'p@example.com')->where('selfId', $this->admin->id));
     SmsLog::query()->create(['recipient' => '01711111111', 'kind' => 'received', 'body' => 'Hello there', 'status' => 'sent']);
-    $this->actingAs($this->admin)->get('/admin/sms')->assertSee('Hello there');
+    $this->actingAs($this->admin)->get('/admin/sms')->assertInertia(fn (Assert $page) => $page
+        ->component('Admin/Sms/Log')->where('logs.data.0.body', 'Hello there'));
 });

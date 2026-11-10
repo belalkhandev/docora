@@ -12,13 +12,11 @@ use App\Modules\Admin\Http\Controllers\ModerationController;
 use App\Modules\Admin\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function (): void {
+Route::middleware(['auth', 'role:admin', 'inertia'])->prefix('admin')->name('admin.')->group(function (): void {
     Route::get('/', DashboardController::class)->name('index');
 
-    Route::middleware('inertia')->group(function (): void {
-        Route::get('doctors', [DoctorController::class, 'index'])->name('doctors.index');
-        Route::get('doctors/{id}/edit', [DoctorController::class, 'edit'])->whereNumber('id')->name('doctors.edit');
-    });
+    Route::get('doctors', [DoctorController::class, 'index'])->name('doctors.index');
+    Route::get('doctors/{id}/edit', [DoctorController::class, 'edit'])->whereNumber('id')->name('doctors.edit');
     Route::put('doctors/{id}', [DoctorController::class, 'update'])->whereNumber('id')->name('doctors.update');
     Route::post('doctors/{id}/photo', [DoctorController::class, 'photo'])->whereNumber('id')->name('doctors.photo');
     Route::post('doctors/{id}/chambers', [DoctorController::class, 'storeChamber'])->whereNumber('id')->name('doctors.chambers.store');

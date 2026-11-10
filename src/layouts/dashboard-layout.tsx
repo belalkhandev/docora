@@ -1,5 +1,6 @@
 import { usePage } from "@inertiajs/react";
 import {
+  Bot,
   Building2,
   CreditCard,
   FilePlus2,
@@ -100,15 +101,16 @@ const assistantNav: PanelNavItem[] = [
 ];
 
 const adminNav: PanelNavItem[] = [
-  { href: "/admin", label: "Overview", icon: <LayoutDashboard className={icon} />, exact: true, native: true },
+  { href: routes.admin, label: "Overview", icon: <LayoutDashboard className={icon} />, exact: true },
   { href: routes.adminDoctors, label: "Doctors", icon: <Users className={icon} /> },
-  { href: "/admin/invoices", label: "Invoices", icon: <CreditCard className={icon} />, native: true },
-  { href: "/admin/hospitals", label: "Hospitals", icon: <Hospital className={icon} />, native: true },
-  { href: "/admin/specialties", label: "Specialties", icon: <Tags className={icon} />, native: true },
-  { href: "/admin/reviews", label: "Reviews", icon: <Star className={icon} />, native: true },
-  { href: "/admin/articles", label: "Articles", icon: <FileText className={icon} />, native: true },
-  { href: "/admin/users", label: "Users", icon: <UsersRound className={icon} />, native: true },
-  { href: "/admin/sms", label: "SMS log", icon: <MessageSquareText className={icon} />, native: true },
+  { href: routes.adminInvoices, label: "Invoices", icon: <CreditCard className={icon} /> },
+  { href: routes.adminHospitals, label: "Hospitals", icon: <Hospital className={icon} /> },
+  { href: routes.adminSpecialties, label: "Specialties", icon: <Tags className={icon} /> },
+  { href: routes.adminReviews, label: "Reviews", icon: <Star className={icon} /> },
+  { href: routes.adminArticles, label: "Articles", icon: <FileText className={icon} /> },
+  { href: routes.adminUsers, label: "Users", icon: <UsersRound className={icon} /> },
+  { href: routes.adminAi, label: "AI assistant", icon: <Bot className={icon} /> },
+  { href: routes.adminSms, label: "SMS", icon: <MessageSquareText className={icon} /> },
 ];
 
 async function logout() {
@@ -131,7 +133,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   if (panel.kind === "admin" || !doctor) {
     return (
       <PanelShell
-        homeHref={routes.adminDoctors}
+        homeHref={routes.admin}
         navItems={adminNav}
         account={{
           name: "Super Admin",

@@ -8,30 +8,33 @@ use App\Modules\Catalog\Services\CatalogService;
 use App\Modules\Hospitals\Data\HospitalInputData;
 use App\Modules\Hospitals\Models\Hospital;
 use App\Modules\Hospitals\Services\HospitalAdminService;
-use App\Modules\Seo\Services\SeoBuilder;
+use App\Support\Http\Paginate;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 final class HospitalController extends Controller
 {
     public function __construct(private readonly HospitalAdminService $hospitals) {}
 
-    public function index(Request $request, SeoBuilder $seo): View
+    public function index(Request $request): Response
     {
-        $seo->title('Hospitals')->noindex();
+        $search = $request->query('search');
 
-        return view('admin::hospitals.index', [
-            'hospitals' => $this->hospitals->paginate($request->query('search'), max(1, (int) $request->query('page', 1)))->withQueryString(),
+        $page = $this->hospitals->paginate($search, max(1, (int) $request->query('page', 1)));
+        $page->through($this->summary(...));
+
+        return Inertia::render('Admin/Hospitals/Index', [
+            'hospitals' => Paginate::props($page),
+            'filters' => ['search' => is_string($search) ? $search : null],
         ]);
     }
 
-    public function create(CatalogService $catalog, SeoBuilder $seo): View
+    public function create(CatalogService $catalog): Response
     {
-        $seo->title('New hospital')->noindex();
-
-        return view('admin::hospitals.form', ['hospital' => null, 'areas' => $catalog->areas()]);
+        return Inertia::render('Admin/Hospitals/Form', ['hospital' => null, 'areas' => $this->areaOptions($catalog)]);
     }
 
     public function store(HospitalInputData $data): RedirectResponse
@@ -41,13 +44,29 @@ final class HospitalController extends Controller
         return redirect()->route('admin.hospitals.index')->with('status', 'Hospital created.');
     }
 
-    public function edit(int $id, CatalogService $catalog, SeoBuilder $seo): View
+    public function edit(int $id, CatalogService $catalog): Response
     {
-        $seo->title('Edit hospital')->noindex();
+        $hospital = Hospital::query()->with(['area:id,slug', 'city:id,slug'])->findOrFail($id);
 
-        return view('admin::hospitals.form', [
-            'hospital' => Hospital::query()->with(['area:id,slug', 'city:id,slug'])->findOrFail($id),
-            'areas' => $catalog->areas(),
+        return Inertia::render('Admin/Hospitals/Form', [
+            'hospital' => [
+                'id' => $hospital->id,
+                'name' => $hospital->name,
+                'name_bn' => $hospital->name_bn,
+                'ownership' => $hospital->ownership,
+                'area' => $hospital->area->slug,
+                'address' => $hospital->address,
+                'phone' => $hospital->phone,
+                'emergency_phone' => $hospital->emergency_phone,
+                'website' => $hospital->website,
+                'established' => $hospital->established,
+                'beds' => $hospital->beds,
+                'about' => $hospital->about,
+                'about_bn' => $hospital->about_bn,
+                'departments' => implode(', ', $hospital->departments ?? []),
+                'featured' => (bool) $hospital->featured,
+            ],
+            'areas' => $this->areaOptions($catalog),
         ]);
     }
 
@@ -63,5 +82,24 @@ final class HospitalController extends Controller
         $this->hospitals->delete($id);
 
         return back()->with('status', 'Hospital deleted.');
+    }
+
+    /** @return list<array{slug: string, label: string}> */
+    private function areaOptions(CatalogService $catalog): array
+    {
+        return array_map(fn ($area): array => ['slug' => $area->slug, 'label' => "{$area->name}, {$area->city}"], $catalog->areas());
+    }
+
+    /** @return array<string, mixed> */
+    private function summary(Hospital $hospital): array
+    {
+        return [
+            'id' => $hospital->id,
+            'name' => $hospital->name,
+            'featured' => (bool) $hospital->featured,
+            'area' => $hospital->area->name,
+            'city' => $hospital->city->name,
+            'ownership' => $hospital->ownership,
+        ];
     }
 }
