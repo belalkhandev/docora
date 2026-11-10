@@ -51,21 +51,21 @@ interface Panel {
 const icon = "h-5 w-5 shrink-0";
 
 const navItems: PanelNavItem[] = [
-  { href: routes.dashboard, label: "Overview", icon: <LayoutDashboard className={icon} />, exact: true },
-  { href: routes.dashboardAppointments, label: "Appointments", icon: <CalendarDays className={icon} /> },
+  { href: routes.dashboard, label: "Dashboard", icon: <LayoutDashboard className={icon} />, exact: true },
   {
     href: routes.rxList,
     label: "Prescriptions",
     icon: <FileText className={icon} />,
     match: (path) => path.startsWith(routes.rxList) && !isPrescriptionSettingsPath(path),
   },
-  { href: routes.dashboardChambers, label: "Chambers", icon: <Building2 className={icon} />, section: "Practice" },
-  { href: routes.dashboardAssistants, label: "Assistants", icon: <UsersRound className={icon} />, section: "Practice" },
+  { href: routes.dashboardAppointments, label: "Appointments", icon: <CalendarDays className={icon} /> },
+  { href: routes.dashboardChambers, label: "Chambers", icon: <Building2 className={icon} />, section: "Manage" },
+  { href: routes.dashboardAssistants, label: "Assistants", icon: <UsersRound className={icon} />, section: "Manage" },
   {
     href: routes.dashboardSms,
     label: "SMS",
     icon: <MessageSquareText className={icon} />,
-    section: "Practice",
+    section: "Manage",
     children: [
       { href: routes.dashboardSms, label: "Overview", exact: true },
       { href: routes.dashboardSmsSend, label: "Send SMS" },
@@ -73,17 +73,17 @@ const navItems: PanelNavItem[] = [
       { href: routes.dashboardSmsBuy, label: "Buy SMS" },
     ],
   },
-  { href: routes.dashboardBilling, label: "Billing and plan", icon: <CreditCard className={icon} />, section: "Practice" },
+  { href: routes.dashboardProfile, label: "My profile", icon: <UserRound className={icon} />, section: "Online" },
+  { href: routes.dashboardReviews, label: "Reviews", icon: <Star className={icon} />, section: "Online" },
+  { href: routes.dashboardBlogs, label: "Articles", icon: <FilePenLine className={icon} />, section: "Online" },
+  { href: routes.dashboardBilling, label: "Billing and plan", icon: <CreditCard className={icon} />, section: "Account" },
   {
     href: routes.dashboardSettings,
     label: "Settings",
     icon: <Settings className={icon} />,
-    section: "Practice",
+    section: "Account",
     match: (path) => path.startsWith(routes.dashboardSettings) || isPrescriptionSettingsPath(path),
   },
-  { href: routes.dashboardProfile, label: "My profile", icon: <UserRound className={icon} />, section: "Online presence" },
-  { href: routes.dashboardReviews, label: "Reviews", icon: <Star className={icon} />, section: "Online presence" },
-  { href: routes.dashboardBlogs, label: "Articles", icon: <FilePenLine className={icon} />, section: "Online presence" },
 ];
 
 const alwaysOpen = new Set([routes.dashboardChambers, routes.dashboardProfile, routes.dashboardBilling]);
