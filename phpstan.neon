@@ -12,6 +12,7 @@ parameters:
         - app/Modules/Appointments/Database/Migrations
         - app/Modules/Assistants/Database/Migrations
         - app/Modules/Auth/Database/Migrations
+        - app/Modules/Billing/Database/Migrations
         - app/Modules/Blogs/Database/Migrations
         - app/Modules/Catalog/Database/Migrations
         - app/Modules/Chambers/Database/Migrations

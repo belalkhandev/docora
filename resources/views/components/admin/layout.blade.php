@@ -4,6 +4,7 @@
     $items = [
         ['admin.index', 'Overview', 'layout-dashboard', true],
         ['admin.doctors.index', 'Doctors', 'users', false],
+        ['admin.invoices.index', 'Invoices', 'receipt', false],
         ['admin.hospitals.index', 'Hospitals', 'hospital', false],
         ['admin.specialties.index', 'Specialties', 'tags', false],
         ['admin.reviews.index', 'Reviews', 'star', false],

@@ -3,11 +3,11 @@
 @php
     $home = locale_route('home');
     $links = [
-        [locale_route('doctors.index'), ui('header.findDoctors')],
-        [locale_route('specialties.index'), ui('header.specialists'), 'specialists'],
+        [locale_route('doctors.index'), ui('header.findDoctors'), 'specialists'],
         [locale_route('hospitals.index'), ui('header.services'), 'services'],
         [locale_route('hospitals.index'), ui('header.hospitals')],
         [locale_route('blog.index'), ui('header.blog')],
+        [locale_route('join'), ui('header.listPractice')],
     ];
     $common = ['medicine', 'cardiology', 'gynecology', 'orthopedics', 'dermatology', 'pediatrics', 'neurology', 'ent', 'gastroenterology', 'ophthalmology', 'psychiatry', 'endocrinology', 'urology', 'surgery', 'pulmonology', 'nephrology', 'oncology', 'dentistry'];
     $bySlug = collect($catalog->specialties())->keyBy('slug');
@@ -38,7 +38,7 @@
                 <div class="flex items-center gap-3">
                     <x-theme.switch />
                     <span class="hidden md:inline">{{ ui('header.areYouDoctor') }}</span>
-                    <a href="{{ locale_route('register') }}" class="hidden font-semibold text-white hover:underline md:inline">{{ ui('header.listPractice') }}</a>
+                    <a href="{{ locale_route('join') }}" class="hidden font-semibold text-white hover:underline md:inline">{{ ui('header.listPractice') }}</a>
                     <span class="hidden text-brand-300 md:inline" aria-hidden="true">|</span>
                     @auth
                         <a href="{{ auth()->user()->role->homePath() }}" class="font-semibold text-white hover:underline">{{ auth()->user()->name }}</a>
@@ -69,7 +69,7 @@
                                                 <li><a href="{{ locale_route('specialties.show', $specialty->slug) }}" class="block rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-brand-50 hover:text-brand-700">{{ $specialty->name }}</a></li>
                                             @endforeach
                                         </ul>
-                                        <a href="{{ $link[0] }}" class="mt-2 block border-t border-slate-100 px-3 pt-3 text-sm font-semibold text-brand-700 hover:text-brand-800">{{ ui('header.allSpecialties') }}</a>
+                                        <a href="{{ locale_route('specialties.index') }}" class="mt-2 block border-t border-slate-100 px-3 pt-3 text-sm font-semibold text-brand-700 hover:text-brand-800">{{ ui('header.allSpecialties') }}</a>
                                     </div>
                                 </div>
                             </div>
@@ -120,7 +120,7 @@
                     [locale_route('ai.assistant'), ui('footer.aiAssistant')],
                 ]],
                 [ui('footer.doctors'), [
-                    [locale_route('register'), ui('footer.listPractice')],
+                    [locale_route('join'), ui('footer.listPractice')],
                     [locale_route('login'), ui('footer.doctorLogin')],
                     ["{$home}#for-doctors", ui('footer.whatYouGet')],
                 ]],

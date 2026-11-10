@@ -25,6 +25,7 @@ export const routes = {
   rxWriteFor: (appointmentId: number) => `/dashboard/prescriptions/write?appointment=${appointmentId}`,
   dashboardProfile: "/dashboard/profile",
   dashboardChambers: "/dashboard/chambers",
+  dashboardBilling: "/dashboard/billing",
   dashboardSettings: "/dashboard/settings",
   dashboardAssistants: "/dashboard/assistants",
   dashboardDevices: "/dashboard/settings/devices",

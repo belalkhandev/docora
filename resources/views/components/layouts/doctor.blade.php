@@ -42,7 +42,7 @@
                 <div class="flex items-center gap-3">
                     <x-theme.switch />
                     <span class="hidden md:inline">{{ ui('header.areYouDoctor') }}</span>
-                    <a href="{{ locale_route('register') }}" class="hidden font-semibold text-white hover:underline md:inline">{{ ui('header.listPractice') }}</a>
+                    <a href="{{ locale_route('join') }}" class="hidden font-semibold text-white hover:underline md:inline">{{ ui('header.listPractice') }}</a>
                     <span class="hidden text-brand-300 md:inline" aria-hidden="true">|</span>
                     @auth
                         <a href="{{ auth()->user()->role->homePath() }}" class="font-semibold text-white hover:underline">{{ auth()->user()->name }}</a>

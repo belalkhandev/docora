@@ -7,6 +7,7 @@ use App\Modules\Admin\Http\Controllers\CatalogController;
 use App\Modules\Admin\Http\Controllers\DashboardController;
 use App\Modules\Admin\Http\Controllers\DoctorController;
 use App\Modules\Admin\Http\Controllers\HospitalController;
+use App\Modules\Admin\Http\Controllers\InvoiceController;
 use App\Modules\Admin\Http\Controllers\ModerationController;
 use App\Modules\Admin\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
@@ -25,6 +26,9 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::patch('doctors/{id}/chambers/{chamber}/active', [DoctorController::class, 'activeChamber'])->whereNumber(['id', 'chamber'])->name('doctors.chambers.active');
     Route::delete('doctors/{id}/chambers/{chamber}', [DoctorController::class, 'destroyChamber'])->whereNumber(['id', 'chamber'])->name('doctors.chambers.destroy');
     Route::patch('doctors/{id}/status', [DoctorController::class, 'status'])->whereNumber('id')->name('doctors.status');
+
+    Route::get('invoices', [InvoiceController::class, 'index'])->name('invoices.index');
+    Route::patch('invoices/{id}', [InvoiceController::class, 'review'])->whereNumber('id')->name('invoices.review');
 
     Route::get('reviews', [ModerationController::class, 'reviews'])->name('reviews.index');
     Route::patch('reviews/{id}', [ModerationController::class, 'review'])->whereNumber('id')->name('reviews.update');

@@ -25,11 +25,15 @@ final class ContactVerificationService
 
     private const int RESEND_AFTER_SECONDS = 60;
 
+    private const string FIXED_CODE = '123456';
+
     public function __construct(private readonly SmsService $sms) {}
 
     public function issue(User $user): void
     {
-        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $code = app()->isProduction()
+            ? str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT)
+            : self::FIXED_CODE;
 
         VerificationCode::query()->updateOrCreate(
             ['user_id' => $user->id, 'channel' => self::CHANNEL],

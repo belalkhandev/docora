@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Modules\Prescriptions\Http\Controllers\Web\PrescriptionPageController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth', 'role:doctor'])->prefix('dashboard')->group(function (): void {
+Route::middleware(['auth', 'role:doctor', 'doctor.access:prescriptions'])->prefix('dashboard')->group(function (): void {
     Route::middleware('inertia')->prefix('prescriptions')->name('dashboard.prescriptions.')->group(function (): void {
         Route::get('/', [PrescriptionPageController::class, 'index'])->name('index');
         Route::get('write', [PrescriptionPageController::class, 'write'])->name('write');

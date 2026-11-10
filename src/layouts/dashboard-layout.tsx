@@ -1,6 +1,7 @@
 import { usePage } from "@inertiajs/react";
 import {
   Building2,
+  CreditCard,
   FilePlus2,
   FileText,
   Hospital,
@@ -23,6 +24,7 @@ import { PanelShell, type PanelNavItem } from "@/components/layout/panel-shell";
 import { Avatar } from "@/components/ui/avatar";
 import { routes } from "@/config/site";
 import { submit } from "@/lib/api/client";
+import type { BillingAccess } from "@/types/billing";
 import { capitalize } from "@/lib/utils";
 
 interface PanelDoctor {
@@ -35,6 +37,7 @@ interface PanelDoctor {
   phone: string;
   registrationNumber: string;
   status: "draft" | "pending" | "published";
+  access?: BillingAccess;
   profilePhotoUrl: string | null;
   chambers: { id: number; name: string; area: string }[];
 }
@@ -72,11 +75,25 @@ const navItems: PanelNavItem[] = [
   },
   { href: routes.dashboardChambers, label: "Chambers", icon: <Building2 className={icon} />, section: "Practice" },
   { href: routes.dashboardAssistants, label: "Assistants", icon: <UsersRound className={icon} />, section: "Practice" },
+  { href: routes.dashboardBilling, label: "Billing and plan", icon: <CreditCard className={icon} />, section: "Practice" },
   { href: routes.dashboardSettings, label: "Settings", icon: <Settings className={icon} />, section: "Practice" },
   { href: routes.dashboardProfile, label: "My profile", icon: <UserRound className={icon} />, section: "Online presence" },
   { href: routes.dashboardReviews, label: "Reviews", icon: <Star className={icon} />, section: "Online presence" },
   { href: routes.dashboardBlogs, label: "Articles", icon: <FilePenLine className={icon} />, section: "Online presence" },
 ];
+
+const alwaysOpen = new Set([routes.dashboardChambers, routes.dashboardProfile, routes.dashboardBilling]);
+
+function doctorNav(access?: BillingAccess): PanelNavItem[] {
+  if (!access) return navItems;
+  if (access.stage !== "active") return navItems.filter((item) => alwaysOpen.has(item.href));
+
+  return navItems.filter((item) => {
+    if (item.href === routes.dashboardAppointments) return access.features.appointments.active;
+    if (item.section === "Prescription") return access.features.prescriptions.active;
+    return true;
+  });
+}
 
 const assistantNav: PanelNavItem[] = [
   { href: routes.dashboardAppointments, label: "Appointments", icon: <CalendarDays className={icon} /> },
@@ -85,6 +102,7 @@ const assistantNav: PanelNavItem[] = [
 const adminNav: PanelNavItem[] = [
   { href: "/admin", label: "Overview", icon: <LayoutDashboard className={icon} />, exact: true, native: true },
   { href: routes.adminDoctors, label: "Doctors", icon: <Users className={icon} /> },
+  { href: "/admin/invoices", label: "Invoices", icon: <CreditCard className={icon} />, native: true },
   { href: "/admin/hospitals", label: "Hospitals", icon: <Hospital className={icon} />, native: true },
   { href: "/admin/specialties", label: "Specialties", icon: <Tags className={icon} />, native: true },
   { href: "/admin/reviews", label: "Reviews", icon: <Star className={icon} />, native: true },
@@ -160,7 +178,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
     <PanelShell
       homeHref={routes.dashboard}
-      navItems={navItems}
+      navItems={doctorNav(doctor.access)}
       account={{
         name: doctor.fullName,
         caption: doctor.specialty,

@@ -12,6 +12,7 @@ return [
     'Chambers',
     'Assistants',
     'Sms',
+    'Billing',
     'Appointments',
     'Prescriptions',
     'Desktop',

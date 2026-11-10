@@ -52,7 +52,8 @@ it('keeps the dashboard locked until the code is entered, then verifies both', f
     $this->get('/register/verify')->assertOk()->assertSee('Verify your account');
 
     $this->post('/register/verify', ['code' => $code])->assertRedirect('/dashboard');
-    $this->get('/dashboard')->assertOk();
+    $this->get('/dashboard')->assertRedirect('/dashboard/profile');
+    $this->get('/dashboard/profile')->assertOk();
 
     $user = User::query()->where('email', 'nadia@example.com')->first();
 

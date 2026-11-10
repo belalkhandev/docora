@@ -1,4 +1,4 @@
-import { Head, Link } from "@inertiajs/react";
+import { Head, Link, usePage } from "@inertiajs/react";
 import { ExternalLink } from "lucide-react";
 import { updateMyProfile } from "@/actions/doctors";
 import { PageHeader } from "@/components/layout/page-header";
@@ -8,6 +8,7 @@ import { buttonStyles } from "@/components/ui/button";
 import { routes } from "@/config/site";
 import { getDoctorFullName, getProfileCompleteness, toDoctorFormValues } from "@/lib/doctors/helpers";
 import { mapDoctor, type SpecialtyRef } from "@/lib/map";
+import type { BillingAccess } from "@/types/billing";
 
 interface Props {
   profile: Parameters<typeof mapDoctor>[0];
@@ -17,6 +18,7 @@ interface Props {
 
 export default function ProfileEdit({ profile, chambers, specialties }: Props) {
   const doctor = mapDoctor(profile, specialties, chambers);
+  const access = usePage<{ panel: { doctor: { access?: BillingAccess } | null } | null }>().props.panel?.doctor?.access;
 
   return (
     <>
@@ -32,6 +34,18 @@ export default function ProfileEdit({ profile, chambers, specialties }: Props) {
           ) : null
         }
       />
+      {access && access.stage === "profile" ? (
+        <div className="mb-5 rounded-lg border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900">
+          <p className="font-semibold">Complete your profile to continue</p>
+          <p className="mt-1">
+            Add your specialty, degrees, BMDC number, phone, about text, photo and at least one chamber. Then pay the profile fee from{" "}
+            <Link href={routes.dashboardBilling} className="font-semibold underline">
+              Billing and plan
+            </Link>
+            . Appointments, prescriptions and the other tools open after our team approves your profile.
+          </p>
+        </div>
+      ) : null}
       <div className="grid gap-5 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start">
         <ProfileCard
           firstName={doctor.firstName}

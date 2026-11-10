@@ -16,9 +16,9 @@ Route::middleware(['auth', 'role:doctor,assistant', 'contacts.verified', 'inerti
     ->prefix('dashboard')
     ->name('dashboard.')
     ->group(function (): void {
-        Route::get('/', OverviewController::class)->name('index');
+        Route::middleware('doctor.access')->get('/', OverviewController::class)->name('index');
 
-        Route::prefix('appointments')->name('appointments.')->group(function (): void {
+        Route::prefix('appointments')->name('appointments.')->middleware('doctor.access:appointments')->group(function (): void {
             Route::get('/', [AppointmentController::class, 'index'])->name('index');
             Route::get('new', [AppointmentController::class, 'create'])->name('create');
             Route::post('/', [AppointmentController::class, 'store'])->name('store');
@@ -37,7 +37,9 @@ Route::middleware(['auth', 'role:doctor,assistant', 'contacts.verified', 'inerti
             Route::put('chambers/{id}', [ChamberController::class, 'update'])->whereNumber('id')->name('chambers.update');
             Route::patch('chambers/{id}/active', [ChamberController::class, 'active'])->whereNumber('id')->name('chambers.active');
             Route::delete('chambers/{id}', [ChamberController::class, 'destroy'])->whereNumber('id')->name('chambers.destroy');
+        });
 
+        Route::middleware(['role:doctor', 'doctor.access'])->group(function (): void {
             Route::get('settings', [SettingsController::class, 'edit'])->name('settings.edit');
             Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
 

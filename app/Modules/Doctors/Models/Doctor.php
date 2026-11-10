@@ -38,6 +38,9 @@ class Doctor extends Model
         'accepts_appointments' => 'boolean',
         'notification_settings' => 'array',
         'published_at' => 'datetime',
+        'profile_paid_at' => 'datetime',
+        'appointments_until' => 'datetime',
+        'prescriptions_until' => 'datetime',
     ];
 
     protected static function newFactory(): DoctorFactory

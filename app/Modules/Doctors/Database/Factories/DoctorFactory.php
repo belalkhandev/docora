@@ -44,8 +44,16 @@ final class DoctorFactory extends Factory
             'status' => DoctorStatus::Published,
             'accepts_appointments' => true,
             'published_at' => now(),
+            'profile_paid_at' => now(),
+            'appointments_until' => now()->addYear(),
+            'prescriptions_until' => now()->addYear(),
             'search_text' => '',
         ];
+    }
+
+    public function unpaid(): static
+    {
+        return $this->state(['profile_paid_at' => null, 'appointments_until' => null, 'prescriptions_until' => null, 'status' => DoctorStatus::Pending, 'accepts_appointments' => false]);
     }
 
     public function status(DoctorStatus $status): static

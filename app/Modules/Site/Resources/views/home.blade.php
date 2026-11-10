@@ -104,6 +104,7 @@
                 <div class="mt-8 flex flex-wrap gap-3">
                     <x-ui.button :href="locale_route('register')" class="h-11 px-5">{{ $doctorsCopy['cta'] }}</x-ui.button>
                     <x-ui.button variant="secondary" :href="locale_route('login')" class="h-11 px-5">{{ $doctorsCopy['login'] }}</x-ui.button>
+                    <x-ui.button variant="ghost" :href="locale_route('join')" class="h-11 px-5">{{ __('site::join.nav.pricing') }}</x-ui.button>
                 </div>
             </div>
 
