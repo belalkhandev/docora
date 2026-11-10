@@ -11,6 +11,7 @@ type Page = ComponentType & { layout?: (page: ReactNode) => ReactNode };
 const pages = import.meta.glob<{ default: Page }>("./pages/**/*.tsx");
 
 createInertiaApp({
+  progress: false,
   resolve: async (name) => {
     const loader = pages[`./pages/${name}.tsx`];
 
