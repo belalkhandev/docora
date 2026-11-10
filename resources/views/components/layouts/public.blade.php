@@ -49,7 +49,7 @@
             </div>
         </div>
 
-        <header x-data="{ stuck: false }" x-init="stuck = window.scrollY > 0" @scroll.window.passive="stuck = window.scrollY > 0" :class="stuck ? 'border-slate-200 bg-paper/95 backdrop-blur' : 'border-transparent bg-transparent'" class="sticky top-0 z-30 border-b transition-colors duration-200">
+        <header x-data="{ stuck: false }" x-init="stuck = window.scrollY > 0" @scroll.window.passive="stuck = window.scrollY > 0" :class="stuck ? '!border-slate-200 bg-paper/95 backdrop-blur' : 'border-transparent bg-transparent'" class="sticky top-0 z-30 border-b border-transparent transition-colors duration-200">
             <div class="mx-auto flex h-[5.25rem] max-w-site items-center justify-between gap-4 px-4 sm:px-6 md:grid md:grid-cols-[1fr_auto_1fr] lg:px-8">
                 <div class="flex items-center justify-start">
                     <x-brand />
