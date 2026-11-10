@@ -12,12 +12,13 @@ use App\Modules\Prescriptions\Mail\FollowUpReminderMail;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Sms\Enums\SmsKind;
 use App\Modules\Sms\Services\SmsService;
+use App\Modules\Sms\Services\SmsTemplateService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Mail;
 
 final readonly class FollowUpReminderService
 {
-    public function __construct(private SmsService $sms) {}
+    public function __construct(private SmsService $sms, private SmsTemplateService $templates) {}
 
     public function sendDue(?CarbonImmutable $today = null): int
     {
@@ -64,12 +65,16 @@ final readonly class FollowUpReminderService
         $delivered = false;
 
         if ($settings->followUpSms && $patient->phone) {
-            $this->sms->queue($patient->phone, SmsKind::FollowUp, __($bookUrl ? 'mail.follow_up.sms_link' : 'mail.follow_up.sms', [
+            $short = $date->locale(app()->getLocale())->isoFormat('ddd, D MMM');
+            $default = __($bookUrl ? 'mail.follow_up.sms_link' : 'mail.follow_up.sms', ['doctor' => $doctor->fullName(), 'date' => $short, 'url' => $bookUrl]);
+            $body = $this->templates->render($doctor->id, SmsKind::FollowUp, [
+                'patient' => $patient->name,
                 'doctor' => $doctor->fullName(),
-                'date' => $date->locale(app()->getLocale())->isoFormat('ddd, D MMM'),
-                'url' => $bookUrl,
-            ]), $prescription->appointment_id);
-            $delivered = true;
+                'date' => $short,
+                'link' => (string) $bookUrl,
+            ], $default);
+
+            $delivered = $this->sms->queue($patient->phone, SmsKind::FollowUp, $body, $prescription->appointment_id, $doctor->id)->status !== 'blocked';
         }
 
         if ($settings->followUpEmail && $email) {

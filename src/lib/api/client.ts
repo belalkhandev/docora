@@ -81,6 +81,26 @@ export async function api<T>(
   return (raw ? payload : camel(payload)) as T;
 }
 
+export async function submitForm(path: string, method: "POST" | "PUT" | "PATCH", body: FormData): Promise<void> {
+  const response = await fetch(path, {
+    method,
+    credentials: "same-origin",
+    redirect: "manual",
+    headers: {
+      Accept: "application/json",
+      "X-Requested-With": "XMLHttpRequest",
+      "X-XSRF-TOKEN": xsrf(),
+      "Accept-Language": appLocale(),
+    },
+    body,
+  });
+
+  if (response.type === "opaqueredirect" || response.ok) return;
+
+  const payload = await response.json().catch(() => null);
+  throw new ApiError(response.status, payload?.message ?? response.statusText, payload?.errors ?? {});
+}
+
 export async function submit(
   path: string,
   method: "POST" | "PUT" | "PATCH" | "DELETE",

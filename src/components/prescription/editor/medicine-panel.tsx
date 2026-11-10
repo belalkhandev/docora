@@ -85,16 +85,19 @@ export function MedicinePanel({ items, onChange, presets, onClose, offset }: Med
     if (element) element.scrollTop = element.scrollHeight;
   }, [items.length]);
 
-  function add(name: string, generic = "", custom = false) {
+  function add(name: string, generic = "", custom = false, form = "") {
     const value = name.trim();
     if (!value || names.includes(value)) return;
-    onChange([...items, { ...emptyMedicine(), name: value, generic, ...(custom ? { custom: true } : {}) }]);
+    onChange([
+      ...items,
+      { ...emptyMedicine(), name: value, generic, ...(form ? { form } : {}), ...(custom ? { custom: true } : {}) },
+    ]);
     setQuery("");
     setFocused(false);
   }
 
   function addDrug(drug: CatalogDrug) {
-    add(drugTitle(drug), drug.generic);
+    add(drugTitle(drug), drug.generic, false, drug.form);
   }
 
   function setStep(index: number, stepIndex: number, patch: Partial<RxMedicineStep>) {

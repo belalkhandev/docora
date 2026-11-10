@@ -8,7 +8,13 @@ return [
     'prescriptions_monthly' => 1000,
     'max_months' => 12,
     'methods' => ['bkash', 'nagad', 'bank'],
-    'payment_note' => env('BILLING_PAYMENT_NOTE', "Send the total to Docora by bKash, Nagad or bank transfer, then enter the transaction ID below.\nbKash/Nagad (personal): 01XXXXXXXXX"),
+    'renewal_window_days' => 7,
+    'grace_days' => 7,
+    'accounts' => [
+        'bkash' => env('BILLING_BKASH_NUMBER', '01XXXXXXXXX'),
+        'nagad' => env('BILLING_NAGAD_NUMBER', '01XXXXXXXXX'),
+        'bank' => env('BILLING_BANK_ACCOUNT', 'XXXX XXXX XXXX'),
+    ],
     'profile_requirements' => [
         'specialty_id' => 'Specialty',
         'degrees' => 'Degrees',

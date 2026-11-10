@@ -30,7 +30,8 @@ final class BillingController extends Controller
             'gaps' => array_values($this->access->gaps($doctor)),
             'prices' => $this->billing->prices(),
             'methods' => config('billing.methods'),
-            'paymentNote' => (string) config('billing.payment_note'),
+            'accounts' => config('billing.accounts'),
+            'window' => ['renewal' => (int) config('billing.renewal_window_days'), 'grace' => (int) config('billing.grace_days')],
             'pendingInvoice' => $pending?->id,
             'invoices' => $this->billing->history($doctor->id),
         ]);
@@ -46,9 +47,27 @@ final class BillingController extends Controller
             'months' => ['required', 'integer', 'between:1,'.config('billing.max_months')],
             'method' => ['required', Rule::in(config('billing.methods'))],
             'transaction_ref' => ['required', 'string', 'min:4', 'max:60'],
+            'sender_phone' => ['nullable', 'string', 'max:20'],
+            'bank_name' => ['exclude_unless:method,bank', 'required', 'string', 'max:100'],
+            'account_name' => ['exclude_unless:method,bank', 'required', 'string', 'max:100'],
+            'account_no' => ['exclude_unless:method,bank', 'required', 'string', 'max:60'],
+            'attachment' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:4096'],
         ]);
 
-        $this->billing->submit($doctor, array_values($data['features']), (int) $data['months'], $data['method'], trim($data['transaction_ref']));
+        $this->billing->submit(
+            $doctor,
+            array_values($data['features']),
+            (int) $data['months'],
+            $data['method'],
+            trim($data['transaction_ref']),
+            [
+                'sender_phone' => $data['method'] === 'bank' ? null : ($data['sender_phone'] ?? null),
+                'bank_name' => $data['bank_name'] ?? null,
+                'account_name' => $data['account_name'] ?? null,
+                'account_no' => $data['account_no'] ?? null,
+            ],
+            $request->file('attachment'),
+        );
 
         return back();
     }

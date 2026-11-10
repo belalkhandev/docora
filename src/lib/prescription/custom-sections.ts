@@ -9,15 +9,17 @@ import {
   type RxCustomKey,
   type RxCustomOptions,
   type RxLayout,
+  type RxMedicineOptions,
   type RxSectionKey,
   type RxSectionLayout,
   type RxSectionStyle,
 } from "@/types/prescription";
 import { DEFAULT_SECTION_STYLE } from "./defaults";
+import { medicineOptions } from "./medicine-options";
 
 export const CUSTOM_KEY_PATTERN = /^custom_[a-z0-9]{4,16}$/;
 export const DEFAULT_CUSTOM_TITLE = "Custom section";
-export const DEFAULT_CUSTOM_OPTIONS: RxCustomOptions = { search: true, duration: false, note: false };
+export const DEFAULT_CUSTOM_OPTIONS: RxCustomOptions = { search: true, duration: false, note: false, textarea: false };
 
 export function isCustomKey(key: string): key is RxCustomKey {
   return CUSTOM_KEY_PATTERN.test(key);
@@ -37,12 +39,17 @@ export function generateCustomKey(taken: Iterable<string> = [], random: () => nu
 }
 
 export function customOptions(options?: Partial<RxCustomOptions> | null): RxCustomOptions {
+  if (options?.textarea) return { search: false, duration: false, note: false, textarea: true };
+
   return {
     search: options?.search ?? DEFAULT_CUSTOM_OPTIONS.search,
     duration: options?.duration ?? DEFAULT_CUSTOM_OPTIONS.duration,
     note: options?.note ?? DEFAULT_CUSTOM_OPTIONS.note,
+    textarea: false,
   };
 }
+
+export const CUSTOM_TEXT_MAX = 2000;
 
 const normalizeTitle = (title: string) => title.trim().toLowerCase();
 
@@ -169,6 +176,8 @@ export function customItemParts(item: RxCustomItem, options: RxCustomOptions): {
 }
 
 export function customSampleLines(options: RxCustomOptions): string[] {
+  if (options.textarea) return ["Free text written for this section"];
+
   const durations = [" - 2 days", " - 1 week"];
   const notes = [" - sample note", ""];
 
@@ -187,6 +196,7 @@ export interface EditorItem {
   print: boolean;
   style: RxSectionStyle;
   custom?: RxCustomOptions;
+  medicine?: RxMedicineOptions;
 }
 
 export function layoutToItems(layout: RxLayout, showSignature: boolean): EditorItem[] {
@@ -201,6 +211,7 @@ export function layoutToItems(layout: RxLayout, showSignature: boolean): EditorI
     print: section.print !== false,
     style: { ...DEFAULT_SECTION_STYLE, ...section.style },
     ...(isCustomKey(section.key) ? { custom: customOptions(section.custom) } : {}),
+    ...(section.key === "medicines" ? { medicine: medicineOptions(section.medicine) } : {}),
   }));
   items.push({
     key: "signature",
@@ -229,6 +240,7 @@ export function itemsToSections(items: EditorItem[], fallbackTitle: (key: string
       print: item.print,
       style: item.style,
       ...(custom ? { custom: customOptions(item.custom) } : {}),
+      ...(key === "medicines" ? { medicine: medicineOptions(item.medicine) } : {}),
     };
   });
 }

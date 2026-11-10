@@ -20,6 +20,7 @@ export interface PanelNavItem {
   native?: boolean;
   section?: string;
   activePath?: string;
+  match?: (pathname: string) => boolean;
   children?: { href: string; label: string; exact?: boolean }[];
 }
 
@@ -128,7 +129,7 @@ function NavItems({ items, collapsed }: { items: PanelNavItem[]; collapsed: bool
           );
         }
 
-        const active = isActive(pathname, item.activePath ?? item.href, item.exact);
+        const active = item.match ? item.match(pathname) : isActive(pathname, item.activePath ?? item.href, item.exact);
         const Anchor = item.native ? "a" : Link;
 
         return (

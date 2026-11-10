@@ -12,12 +12,13 @@ use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Support\NotificationSettings;
 use App\Modules\Sms\Enums\SmsKind;
 use App\Modules\Sms\Services\SmsService;
+use App\Modules\Sms\Services\SmsTemplateService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Mail;
 
 final readonly class AppointmentNotifier
 {
-    public function __construct(private SmsService $sms, private BookingCalendar $calendar) {}
+    public function __construct(private SmsService $sms, private BookingCalendar $calendar, private SmsTemplateService $templates) {}
 
     public function notify(SmsKind $kind, Appointment $appointment): void
     {
@@ -26,7 +27,7 @@ final readonly class AppointmentNotifier
         $settings = NotificationSettings::from($doctor->notification_settings);
 
         if ($settings->appointmentSms) {
-            $this->sms->queue($appointment->patient_phone, $kind, $this->smsBody($kind, $appointment, $doctor, $chamber), $appointment->id);
+            $this->sms->queue($appointment->patient_phone, $kind, $this->smsBody($kind, $appointment, $doctor, $chamber), $appointment->id, $doctor->id);
         }
 
         if ($settings->appointmentEmail && $appointment->patient_email) {
@@ -40,14 +41,26 @@ final readonly class AppointmentNotifier
             ? __('appointments::sms.time', ['time' => substr($appointment->expected_time, 0, 5)])
             : '';
 
-        return __('appointments::sms.'.$kind->value, [
+        $date = CarbonImmutable::parse($appointment->date)->locale(app()->getLocale())->isoFormat('ddd, D MMM');
+
+        $default = __('appointments::sms.'.$kind->value, [
             'doctor' => $doctor->fullName(),
             'place' => $chamber->name,
-            'date' => CarbonImmutable::parse($appointment->date)->locale(app()->getLocale())->isoFormat('ddd, D MMM'),
+            'date' => $date,
             'serial' => $appointment->serial,
             'time' => $time,
             'ref' => $appointment->reference,
         ]);
+
+        return $this->templates->render($doctor->id, $kind, [
+            'patient' => $appointment->patient_name,
+            'doctor' => $doctor->fullName(),
+            'chamber' => $chamber->name,
+            'date' => $date,
+            'serial' => $appointment->serial ?? '',
+            'time' => $appointment->expected_time ? substr($appointment->expected_time, 0, 5) : '',
+            'ref' => $appointment->reference,
+        ], $default);
     }
 
     private function mailData(SmsKind $kind, Appointment $appointment, Doctor $doctor, Chamber $chamber): array

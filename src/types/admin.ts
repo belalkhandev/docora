@@ -29,6 +29,11 @@ export interface AdminInvoice {
   total: number;
   method: string;
   transactionRef: string;
+  senderPhone: string | null;
+  bankName: string | null;
+  accountName: string | null;
+  accountNo: string | null;
+  hasAttachment: boolean;
   status: ReviewStatus;
   note: string | null;
   reviewedAt: string | null;
@@ -122,11 +127,36 @@ export interface AiTool {
 export interface SmsLogRow {
   id: number;
   createdAt: string;
+  doctor: string;
   recipient: string;
   kind: string;
   body: string;
+  segments: number;
+  cost: number;
+  refunded: boolean;
   status: string;
   error: string | null;
+}
+
+export interface SmsPurchaseRow {
+  id: number;
+  createdAt: string;
+  doctorId: number;
+  doctorName: string | null;
+  phone: string | null;
+  amount: number;
+  method: string;
+  transactionRef: string;
+  status: ReviewStatus;
+  note: string | null;
+  reviewedAt: string | null;
+}
+
+export interface SmsRateValues {
+  rateNonMasking: number;
+  rateMasking: number;
+  minPurchase: number;
+  paymentNote: string;
 }
 
 export type AdminPage<T> = Paginated<T>;

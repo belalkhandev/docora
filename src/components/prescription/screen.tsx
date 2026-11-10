@@ -4,9 +4,11 @@ import type { CSSProperties, ReactNode } from "react";
 import { Plus, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DEFAULT_CUSTOM_TITLE, customOptions, isCustomKey } from "@/lib/prescription/custom-sections";
+import { medicineOptions } from "@/lib/prescription/medicine-options";
 import type {
   RxBuiltinSectionKey,
   RxCustomOptions,
+  RxMedicineOptions,
   RxLayout,
   RxPatient,
   RxPatientField,
@@ -45,6 +47,7 @@ export interface PlacedSection {
   column: "left" | "right";
   printed: boolean;
   custom?: RxCustomOptions;
+  medicine?: RxMedicineOptions;
 }
 
 export function placeSections(layout: RxLayout) {
@@ -69,6 +72,7 @@ export function placeSections(layout: RxLayout) {
         column: section.column,
         printed: section.visible && section.print !== false,
         ...(custom ? { custom: customOptions(section.custom) } : {}),
+        ...(section.key === "medicines" ? { medicine: medicineOptions(section.medicine) } : {}),
       };
     }),
   ];
@@ -161,7 +165,13 @@ export function ScreenFooter({
   context: PadContext;
   signatureLine?: boolean;
 }) {
-  if (!print.showFooter) return null;
+  if (!print.showFooter) {
+    return (
+      <section className="mt-4 flex min-h-[4rem] items-center justify-center rounded-md border border-dashed border-slate-200 text-xs text-slate-400">
+        Footer left blank for the pre-printed pad
+      </section>
+    );
+  }
 
   if (print.footerBanner) {
     return (

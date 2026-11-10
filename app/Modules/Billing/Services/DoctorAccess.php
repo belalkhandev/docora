@@ -52,7 +52,33 @@ final class DoctorAccess
     {
         $until = $doctor->getAttribute($feature->column());
 
-        return $this->stage($doctor) === Stage::Active && $until !== null && $until->isFuture();
+        return $this->stage($doctor) === Stage::Active
+            && $until !== null
+            && $until->copy()->addDays((int) config('billing.grace_days'))->isFuture();
+    }
+
+    /** @return array{state: string, until: ?string, active: bool, renewable: bool, daysLeft: ?int, opensOn: ?string, graceEndsOn: ?string} */
+    public function featureState(Doctor $doctor, Feature $feature): array
+    {
+        $until = $doctor->getAttribute($feature->column());
+        $now = now();
+
+        if ($until === null) {
+            return ['state' => 'none', 'until' => null, 'active' => false, 'renewable' => true, 'daysLeft' => null, 'opensOn' => null, 'graceEndsOn' => null];
+        }
+
+        $opensOn = $until->copy()->subDays((int) config('billing.renewal_window_days'));
+        $graceEndsOn = $until->copy()->addDays((int) config('billing.grace_days'));
+        $usable = $this->has($doctor, $feature);
+        $base = ['until' => $until->toIso8601String(), 'active' => $usable, 'opensOn' => $opensOn->toIso8601String(), 'graceEndsOn' => $graceEndsOn->toIso8601String()];
+
+        if ($until->isFuture()) {
+            $renewable = $now->greaterThanOrEqualTo($opensOn);
+
+            return [...$base, 'state' => $renewable ? 'ending' : 'active', 'renewable' => $renewable, 'daysLeft' => (int) ceil($now->diffInSeconds($until) / 86400)];
+        }
+
+        return [...$base, 'state' => $graceEndsOn->isFuture() ? 'grace' : 'locked', 'renewable' => true, 'daysLeft' => null];
     }
 
     public function pendingInvoice(Doctor $doctor): ?DoctorInvoice
@@ -72,10 +98,7 @@ final class DoctorAccess
             'stage' => $stage->value,
             'profilePaid' => $doctor->profile_paid_at !== null,
             'features' => collect(Feature::cases())->mapWithKeys(fn (Feature $feature): array => [
-                $feature->value => [
-                    'active' => $this->has($doctor, $feature),
-                    'until' => $doctor->getAttribute($feature->column())?->toIso8601String(),
-                ],
+                $feature->value => $this->featureState($doctor, $feature),
             ])->all(),
         ];
     }

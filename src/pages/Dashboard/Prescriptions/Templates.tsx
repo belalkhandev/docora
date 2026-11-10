@@ -1,5 +1,5 @@
 import { Head, Link } from "@inertiajs/react";
-import { LayoutTemplate, Pencil, Search, Trash2 } from "lucide-react";
+import { LayoutTemplate, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useMemo, useState, useTransition } from "react";
 import { deleteRxTemplate, updateRxTemplate } from "@/actions/prescriptions";
 import { PageHeader } from "@/components/layout/page-header";
@@ -73,9 +73,15 @@ export default function Templates({ templates: raw }: Props) {
       <PageHeader
         title="Templates"
         actions={
-          <Link href={routes.rxWriteNew} className={buttonStyles({ size: "sm" })}>
-            New prescription
-          </Link>
+          <>
+            <Link href={routes.rxList} className={buttonStyles({ variant: "secondary" })}>
+              All prescriptions
+            </Link>
+            <Link href={routes.rxTemplateNew} className={buttonStyles()}>
+              <Plus className="h-4 w-4" />
+              New template
+            </Link>
+          </>
         }
       />
 

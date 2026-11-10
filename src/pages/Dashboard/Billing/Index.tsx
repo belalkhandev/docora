@@ -1,231 +1,260 @@
 import { Head, Link } from "@inertiajs/react";
-import { useMemo, useState, useTransition, type FormEvent } from "react";
+import { Check, CircleCheck, ShieldCheck, UserRound } from "lucide-react";
+import { useMemo, useState, useTransition } from "react";
 import { submitPayment } from "@/actions/billing";
+import { InvoicesTable } from "@/components/billing/invoices-table";
+import { PaymentPanel, type PaymentLine } from "@/components/billing/payment-panel";
+import { PlanCards } from "@/components/billing/plan-cards";
+import { RenewModal } from "@/components/billing/renew-modal";
+import { StatusHero } from "@/components/billing/status-hero";
+import { TermPicker } from "@/components/billing/term-picker";
 import { PageHeader } from "@/components/layout/page-header";
-import { Badge } from "@/components/ui/badge";
-import { Button, buttonStyles } from "@/components/ui/button";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { Field, Input, Select } from "@/components/ui/field";
-import { Switch } from "@/components/ui/switch";
+import { buttonStyles } from "@/components/ui/button";
+import { Card, CardHeader } from "@/components/ui/card";
 import { routes } from "@/config/site";
-import { formatInvoiceTime, formatTaka } from "@/lib/billing";
+import { formatTaka, monthsLabel, newPayment, paymentReady } from "@/lib/billing";
 import { toastAction } from "@/lib/toast";
+import { cn } from "@/lib/utils";
 import type { ActionResult } from "@/types/api";
-import type { BillingAccess, BillingInvoice, BillingPrices, BillingStage } from "@/types/billing";
+import type { BillingAccess, BillingFeatureKey, BillingInvoice, BillingPrices, PaymentForm } from "@/types/billing";
 
 interface Props {
   access: BillingAccess;
   gaps: string[];
   prices: BillingPrices;
   methods: string[];
-  paymentNote: string;
+  accounts: Record<string, string>;
   pendingInvoice: number | null;
   invoices: BillingInvoice[];
 }
 
-const methodLabel: Record<string, string> = { bkash: "bKash", nagad: "Nagad", bank: "Bank transfer" };
+const offers: { key: BillingFeatureKey; name: string; pitch: string; bullets: string[] }[] = [
+  {
+    key: "appointments",
+    name: "Appointments",
+    pitch: "Take bookings and run every serial.",
+    bullets: ["Online booking from your profile", "Serials, session limits and off days", "Assistant accounts for your chambers"],
+  },
+  {
+    key: "prescriptions",
+    name: "Prescription writing",
+    pitch: "Write and print on web or desktop.",
+    bullets: ["Templates and your own print layout", "Desktop app that works offline", "Patient history and follow-ups"],
+  },
+];
 
-const statusTone = { pending: "warning", paid: "success", rejected: "danger" } as const;
-const statusLabel = { pending: "Waiting for review", paid: "Paid", rejected: "Rejected" } as const;
-
-const stageCopy: Record<BillingStage, { title: string; body: string }> = {
-  profile: {
-    title: "Complete your profile first",
-    body: "Fill in the missing details below. You can pay for your profile once everything is filled in.",
-  },
-  payment: {
-    title: "Pay the profile fee to continue",
-    body: "Choose the features you need and send your payment. Our team reviews your payment and your BMDC details before your profile goes live.",
-  },
-  verifying: {
-    title: "We are checking your payment",
-    body: "Your payment is waiting for review. You will get access as soon as it is confirmed.",
-  },
-  review: {
-    title: "Your profile is under review",
-    body: "Payment received. Our team is checking your BMDC registration and details. Your profile and features open once it is approved.",
-  },
-  suspended: {
-    title: "Your account is suspended",
-    body: "Please contact support to restore your profile.",
-  },
-  active: { title: "Your account is active", body: "Manage your subscriptions and view your invoices here." },
-};
-
-function formatDay(iso: string | null) {
-  return iso ? new Date(iso).toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric" }) : "";
+function Banner({ tone, children }: { tone: "brand" | "success"; children: React.ReactNode }) {
+  return (
+    <section
+      className={cn(
+        "flex items-center gap-4 rounded-xl border px-5 py-4",
+        tone === "brand" ? "border-brand-200 bg-brand-50 text-brand-900" : "border-emerald-200 bg-emerald-50 text-emerald-900",
+      )}
+    >
+      <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white", tone === "brand" ? "bg-brand-700" : "bg-emerald-700")}>
+        <Check className="h-[18px] w-[18px]" strokeWidth={3} />
+      </span>
+      <div className="min-w-0 flex-1 text-[15px]">{children}</div>
+    </section>
+  );
 }
 
-export default function BillingIndex({ access, gaps, prices, methods, paymentNote, pendingInvoice, invoices }: Props) {
-  const [features, setFeatures] = useState<string[]>(access.profilePaid ? [] : ["appointments"]);
-  const [months, setMonths] = useState(1);
-  const [method, setMethod] = useState(methods[0] ?? "bkash");
-  const [reference, setReference] = useState("");
+function Setup({ prices, methods, accounts }: Pick<Props, "prices" | "methods" | "accounts">) {
+  const [features, setFeatures] = useState<BillingFeatureKey[]>(["appointments"]);
+  const [months, setMonths] = useState(3);
+  const [form, setForm] = useState<PaymentForm>(() => newPayment(methods[0] ?? "bkash"));
   const [result, setResult] = useState<ActionResult | null>(null);
   const [isPending, startTransition] = useTransition();
   const errors = result && !result.ok ? result.fieldErrors : {};
-  const first = !access.profilePaid;
-  const canPay = pendingInvoice === null && (access.stage === "payment" || access.stage === "review" || access.stage === "active");
-  const copy = stageCopy[access.stage];
 
-  const lines = useMemo(() => {
-    const rows: { label: string; amount: number }[] = [];
-    if (first) rows.push({ label: "Doctor profile (one time)", amount: prices.profile });
-    if (features.includes("appointments")) rows.push({ label: `Appointments × ${months} mo`, amount: prices.appointments * months });
-    if (features.includes("prescriptions")) rows.push({ label: `Prescription writing × ${months} mo`, amount: prices.prescriptions * months });
-    return rows;
-  }, [features, first, months, prices]);
-
+  const monthly = features.reduce((sum, key) => sum + prices[key], 0);
+  const lines = useMemo<PaymentLine[]>(
+    () => [
+      { label: "Doctor profile", amount: prices.profile },
+      ...offers.filter((offer) => features.includes(offer.key)).map((offer) => ({ label: `${offer.name} × ${monthsLabel(months)}`, amount: prices[offer.key] * months })),
+    ],
+    [features, months, prices],
+  );
   const total = lines.reduce((sum, line) => sum + line.amount, 0);
 
-  function toggle(key: string, on: boolean) {
-    setFeatures((current) => (on ? [...current, key] : current.filter((item) => item !== key)));
+  function toggle(key: BillingFeatureKey) {
+    setFeatures((current) => (current.includes(key) ? current.filter((item) => item !== key) : [...current, key]));
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function send() {
     startTransition(async () => {
-      const response = await toastAction(submitPayment(features, months, method, reference.trim()), "Sending payment…");
-      setResult(response);
-      if (response.ok) setReference("");
+      setResult(await toastAction(submitPayment(features, months, form), "Sending payment…"));
     });
   }
 
-  const featureRows = [
-    { key: "appointments" as const, name: "Appointments", price: prices.appointments, text: "Online booking, serials and patient notices." },
-    { key: "prescriptions" as const, name: "Prescription writing", price: prices.prescriptions, text: "Web, desktop and offline prescriptions." },
-  ];
+  return (
+    <div className="space-y-6">
+      <Banner tone="brand">
+        <strong>Your profile is complete.</strong> Pay the profile fee and it goes to our team for review.
+      </Banner>
+
+      <Card>
+        <CardHeader title="Choose what you need" description="The profile fee is always included. Add monthly tools now or later from this page." />
+        <div className="space-y-5 px-5 py-6 sm:px-7">
+          <div className="flex items-center gap-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-4">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brand-100 text-brand-800">
+              <UserRound className="h-[22px] w-[22px]" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[15px] font-bold text-slate-900">
+                Doctor profile <span className="ml-1.5 rounded-md bg-brand-100 px-2 py-0.5 text-xs font-semibold text-brand-800">Required</span>
+              </p>
+              <p className="mt-0.5 text-sm text-slate-500">Public page, search listing, chambers and patient reviews. Yours for life.</p>
+            </div>
+            <div className="text-right">
+              <p className="text-lg font-extrabold text-slate-900">{formatTaka(prices.profile)}</p>
+              <p className="text-xs text-slate-500">one time</p>
+            </div>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            {offers.map((offer) => {
+              const on = features.includes(offer.key);
+
+              return (
+                <button
+                  key={offer.key}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => toggle(offer.key)}
+                  className={cn(
+                    "flex flex-col rounded-xl border-2 p-5 text-left transition-colors",
+                    on ? "border-brand-600 bg-brand-50" : "border-slate-200 bg-white hover:border-slate-300",
+                  )}
+                >
+                  <span className="flex items-start justify-between gap-3">
+                    <span>
+                      <span className="block text-base font-bold text-slate-900">{offer.name}</span>
+                      <span className="mt-0.5 block text-sm text-slate-500">{offer.pitch}</span>
+                    </span>
+                    <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2", on ? "border-brand-700 bg-brand-700 text-white" : "border-slate-300 bg-white text-white")}>
+                      <Check className="h-3.5 w-3.5" strokeWidth={3.2} />
+                    </span>
+                  </span>
+                  <span className="mt-4 flex items-baseline gap-1">
+                    <span className="text-[26px] font-extrabold text-slate-900">{formatTaka(prices[offer.key])}</span>
+                    <span className="text-sm text-slate-500">per month</span>
+                  </span>
+                  <span className="mt-3.5 space-y-2">
+                    {offer.bullets.map((bullet) => (
+                      <span key={bullet} className="flex items-start gap-2 text-sm text-slate-700">
+                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" strokeWidth={2.4} />
+                        {bullet}
+                      </span>
+                    ))}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {errors.features ? <p className="text-sm text-rose-600">{errors.features}</p> : null}
+
+          <div className="space-y-3.5 border-t border-slate-100 pt-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="text-[15px] font-bold text-slate-900">How long do you want to pay for?</h3>
+              <p className="text-sm text-slate-500">{monthly > 0 ? "Monthly tools are paid in advance." : "Pick a monthly plan above to see prices."}</p>
+            </div>
+            <TermPicker months={months} onChange={setMonths} monthly={monthly} max={prices.maxMonths} />
+          </div>
+        </div>
+      </Card>
+
+      <Card className="overflow-hidden">
+        <div className="px-5 pt-5 sm:px-7">
+          <h2 className="text-lg font-bold text-slate-900">Pay and confirm</h2>
+          <p className="mt-1 text-sm text-slate-500">Send the money, then enter the transaction ID so we can match your payment.</p>
+        </div>
+        <div className="mt-4">
+          <PaymentPanel
+            variant="split"
+            methods={methods}
+            accounts={accounts}
+            form={form}
+            onChange={(patch) => setForm((current) => ({ ...current, ...patch }))}
+            errors={errors}
+            total={total}
+            lines={lines}
+            submitLabel={`Send payment · ${formatTaka(total)}`}
+            pending={isPending}
+            disabled={!paymentReady(form)}
+            onSubmit={send}
+          />
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+export default function BillingIndex({ access, gaps, prices, methods, accounts, pendingInvoice, invoices }: Props) {
+  const [renew, setRenew] = useState<{ open: boolean; feature: BillingFeatureKey | null }>({ open: false, feature: null });
+  const latest = invoices.find((invoice) => invoice.id === pendingInvoice) ?? invoices.find((invoice) => invoice.status === "paid") ?? null;
 
   return (
     <>
       <Head title="Billing · Dashboard" />
       <PageHeader title="Billing and plan" />
 
-      <div className="mb-5 rounded-lg border border-brand-200 bg-brand-50 px-5 py-4">
-        <p className="font-semibold text-brand-900">{copy.title}</p>
-        <p className="mt-1 text-sm text-brand-800">{copy.body}</p>
-        {access.stage === "profile" ? (
-          <>
-            <ul className="mt-3 list-inside list-disc text-sm text-brand-900">
-              {gaps.map((gap) => (
-                <li key={gap}>{gap}</li>
-              ))}
-            </ul>
-            <Link href={routes.dashboardProfile} className={buttonStyles({ className: "mt-4" })}>
-              Complete profile
-            </Link>
-          </>
-        ) : null}
-      </div>
+      {access.stage === "profile" ? (
+        <section className="rounded-xl border border-brand-200 bg-brand-50 px-6 py-5">
+          <p className="text-base font-bold text-brand-900">Complete your profile first</p>
+          <p className="mt-1 text-sm text-brand-800">Fill in the missing details below. You can pay for your profile once everything is filled in.</p>
+          <ul className="mt-3 list-inside list-disc text-sm text-brand-900">
+            {gaps.map((gap) => (
+              <li key={gap}>{gap}</li>
+            ))}
+          </ul>
+          <Link href={routes.dashboardProfile} className={buttonStyles({ className: "mt-4" })}>
+            Complete profile
+          </Link>
+        </section>
+      ) : null}
 
-      <div className="grid gap-5 lg:grid-cols-[26rem_1fr] lg:items-start">
-        {canPay ? (
-          <Card>
-            <CardHeader
-              title={first ? "Choose features and pay" : "Renew or add a feature"}
-              description="Monthly features are paid in advance. Pick how many months to pay for."
-            />
-            <CardBody>
-              <form onSubmit={handleSubmit} className="space-y-4">
-                {featureRows.map((row) => (
-                  <div key={row.key} className="flex items-start justify-between gap-4 rounded-md border border-slate-200 px-4 py-3">
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900">
-                        {row.name} · {formatTaka(row.price)}/month
-                      </p>
-                      <p className="text-xs text-slate-500">{row.text}</p>
-                      {access.features[row.key].until ? (
-                        <p className="mt-1 text-xs text-slate-600">
-                          {access.features[row.key].active ? "Active until" : "Ended on"} {formatDay(access.features[row.key].until)}
-                        </p>
-                      ) : null}
-                    </div>
-                    <Switch label={row.name} checked={features.includes(row.key)} onChange={(on) => toggle(row.key, on)} />
-                  </div>
-                ))}
-                {errors.features ? <p className="text-sm text-rose-600">{errors.features}</p> : null}
+      {access.stage === "payment" ? <Setup prices={prices} methods={methods} accounts={accounts} /> : null}
 
-                <Field label="Months to pay for" htmlFor="bill-months" error={errors.months}>
-                  <Select id="bill-months" value={String(months)} onChange={(event) => setMonths(Number(event.target.value))}>
-                    {Array.from({ length: prices.maxMonths }, (_, index) => index + 1).map((count) => (
-                      <option key={count} value={count}>
-                        {count} {count === 1 ? "month" : "months"}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
+      {access.stage === "verifying" ? <StatusHero mode="verifying" invoice={latest} /> : null}
+      {access.stage === "review" ? <StatusHero mode="review" invoice={latest} /> : null}
 
-                <dl className="divide-y divide-slate-100 rounded-md bg-slate-50 px-4 text-sm">
-                  {lines.map((line) => (
-                    <div key={line.label} className="flex justify-between py-2">
-                      <dt className="text-slate-600">{line.label}</dt>
-                      <dd className="tabular-nums text-slate-900">{formatTaka(line.amount)}</dd>
-                    </div>
-                  ))}
-                  <div className="flex justify-between py-2 font-semibold">
-                    <dt>Total</dt>
-                    <dd className="tabular-nums">{formatTaka(total)}</dd>
-                  </div>
-                </dl>
+      {access.stage === "suspended" ? (
+        <section className="rounded-xl border border-rose-200 bg-rose-50 px-6 py-5">
+          <p className="text-base font-bold text-rose-900">Your account is suspended</p>
+          <p className="mt-1 text-sm text-rose-800">Please contact support to restore your profile.</p>
+        </section>
+      ) : null}
 
-                <div className="rounded-md bg-slate-50 px-4 py-3 text-sm text-slate-700">
-                  <p className="font-semibold text-slate-900">How to pay</p>
-                  <p className="mt-1 whitespace-pre-line">{paymentNote}</p>
-                </div>
+      {access.stage === "active" ? (
+        <div className="space-y-6">
+          <Banner tone="success">
+            <span className="flex items-center gap-1.5 font-bold">
+              <CircleCheck className="h-4 w-4" /> Your profile is live
+            </span>
+            <span className="text-sm">Manage your monthly plans and see every payment here.</span>
+          </Banner>
 
-                <Field label="Paid with" htmlFor="bill-method" error={errors.method}>
-                  <Select id="bill-method" value={method} onChange={(event) => setMethod(event.target.value)}>
-                    {methods.map((item) => (
-                      <option key={item} value={item}>
-                        {methodLabel[item] ?? item}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label="Transaction ID" htmlFor="bill-ref" error={errors.transactionRef} hint="The ID from your payment confirmation message.">
-                  <Input
-                    id="bill-ref"
-                    required
-                    minLength={4}
-                    maxLength={60}
-                    value={reference}
-                    onChange={(event) => setReference(event.target.value)}
-                    aria-invalid={Boolean(errors.transactionRef)}
-                  />
-                </Field>
-                <Button type="submit" disabled={isPending || lines.length === 0} className="w-full">
-                  Send payment
-                </Button>
-              </form>
-            </CardBody>
-          </Card>
-        ) : null}
+          {pendingInvoice ? (
+            <section className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900">
+              <ShieldCheck className="h-5 w-5 shrink-0" />
+              Your last payment is waiting for review. You can renew again once it is confirmed.
+            </section>
+          ) : null}
 
-        <Card className={canPay ? "" : "lg:col-span-2"}>
-          <CardHeader title="Invoices" description="Your payments and their review status." />
-          {invoices.length === 0 ? (
-            <p className="px-5 py-8 text-center text-sm text-slate-500 sm:px-6">No invoices yet.</p>
-          ) : (
-            <ul className="divide-y divide-slate-100">
-              {invoices.map((invoice) => (
-                <li key={invoice.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-3.5 sm:px-6">
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">
-                      {invoice.number} · <span className="tabular-nums">{formatTaka(invoice.total)}</span>
-                    </p>
-                    <p className="text-xs text-slate-500">{invoice.items.map((item) => item.label).join(", ")}</p>
-                    <p className="text-xs text-slate-500">
-                      {methodLabel[invoice.method] ?? invoice.method} · {invoice.reference} · {formatInvoiceTime(invoice.createdAt)}
-                    </p>
-                    {invoice.note ? <p className="mt-0.5 text-xs text-slate-600">{invoice.note}</p> : null}
-                  </div>
-                  <Badge tone={statusTone[invoice.status]}>{statusLabel[invoice.status]}</Badge>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </div>
+          <PlanCards access={access} prices={prices} disabled={Boolean(pendingInvoice)} onRenew={(feature) => setRenew({ open: true, feature })} />
+          <InvoicesTable invoices={invoices} />
+          <RenewModal
+            open={renew.open}
+            initial={renew.feature}
+            onClose={() => setRenew({ open: false, feature: null })}
+            access={access}
+            prices={prices}
+            methods={methods}
+            accounts={accounts}
+          />
+        </div>
+      ) : null}
     </>
   );
 }

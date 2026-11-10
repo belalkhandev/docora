@@ -41,13 +41,26 @@ const sectionBase = {
   style: sectionStyle.optional(),
 };
 
+const medicineOptions = z.object({
+  bullet: z.enum(["dot", "number", "none"]),
+  showGeneric: z.boolean(),
+  showForm: z.boolean(),
+  generic: z.object({
+    size: z.number().min(6).max(24).nullable(),
+    bold: z.boolean(),
+    italic: z.boolean(),
+    underline: z.boolean(),
+    color: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable(),
+  }),
+});
+
 const layoutSection = z.union([
-  z.object({ key: builtinKey, title: required(RX_CUSTOM_TITLE_MAX), ...sectionBase }),
+  z.object({ key: builtinKey, title: required(RX_CUSTOM_TITLE_MAX), ...sectionBase, medicine: medicineOptions.optional() }),
   z.object({
     key: customKey,
     title: required(RX_CUSTOM_TITLE_MAX),
     ...sectionBase,
-    custom: z.object({ search: z.boolean(), duration: z.boolean(), note: z.boolean() }),
+    custom: z.object({ search: z.boolean(), duration: z.boolean(), note: z.boolean(), textarea: z.boolean().optional() }),
   }),
 ]);
 
@@ -101,6 +114,7 @@ export const rxPrintSchema = z.object({
   fontSize: z.number().min(8).max(14),
   showHeader: z.boolean(),
   headerSpace: z.number().min(0).max(80),
+  footerSpace: z.number().min(0).max(80).optional(),
   headerCells: z.array(cell).max(4),
   headerBanner: banner,
   patientFields: z.array(z.enum(RX_PATIENT_FIELDS)).min(1, "Show at least one patient field"),
@@ -127,6 +141,7 @@ const medicine = z.object({
   generic: line,
   note: line,
   custom: z.boolean().optional(),
+  form: z.string().max(30).optional(),
   steps: z
     .array(z.object({ frequency: line, instruction: line, duration: line }))
     .max(10),

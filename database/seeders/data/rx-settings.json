@@ -66,6 +66,7 @@
     "fontSize": 10,
     "showHeader": true,
     "headerSpace": 40,
+    "footerSpace": 20,
     "headerCells": [],
     "headerBanner": null,
     "patientFields": [

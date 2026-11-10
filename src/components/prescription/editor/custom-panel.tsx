@@ -1,13 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Search } from "lucide-react";
 import { searchCustomSuggestions } from "@/actions/prescriptions";
-import { appendCustomItem, emptyCustomItem } from "@/lib/prescription/custom-sections";
+import { CUSTOM_TEXT_MAX, appendCustomItem, emptyCustomItem } from "@/lib/prescription/custom-sections";
 import { cn } from "@/lib/utils";
 import { RX_MAX_CUSTOM_ITEMS, type RxCustomItem, type RxCustomOptions, type RxCustomSuggestion } from "@/types/prescription";
 import { DurationPicker } from "../duration-picker";
-import { DeleteButton, RowMarker, RowsArea, fieldClass, useRows } from "./ui";
+import { DeleteButton, PresetPanels, RowMarker, RowsArea, SuggestInput, fieldClass } from "./ui";
 
 interface CustomPanelProps {
   sectionKey: string;
@@ -19,25 +18,37 @@ interface CustomPanelProps {
 const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export function CustomPanel({ sectionKey, options, items, onChange }: CustomPanelProps) {
-  const { update, remove } = useRows(items, onChange);
-  const [query, setQuery] = useState("");
-  const [found, setFound] = useState<RxCustomSuggestion[]>([]);
-  const [highlight, setHighlight] = useState(-1);
-  const term = query.trim();
+  const [term, setTerm] = useState("");
+  const [mostUsed, setMostUsed] = useState<RxCustomSuggestion[]>([]);
+  const [matches, setMatches] = useState<RxCustomSuggestion[]>([]);
   const full = items.length >= RX_MAX_CUSTOM_ITEMS;
+  const names = items.map((item) => item.text);
+  const rows = full ? items.map((item, index) => ({ item, index })) : [...items, emptyCustomItem()].map((item, index) => ({ item, index }));
+  const nameWidth = options.duration && options.note ? "w-[38%]" : options.duration || options.note ? "w-[55%]" : "flex-1";
 
   useEffect(() => {
     if (!options.search) return;
 
     let cancelled = false;
-    const timer = window.setTimeout(
-      () => {
-        searchCustomSuggestions(sectionKey, term).then((list) => {
-          if (!cancelled) setFound(list);
-        });
-      },
-      term ? 200 : 0,
-    );
+    searchCustomSuggestions(sectionKey, "").then((list) => {
+      if (!cancelled) setMostUsed(list);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [sectionKey, options.search]);
+
+  useEffect(() => {
+    const value = term.trim();
+    if (!options.search || value.length < 2) return;
+
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      searchCustomSuggestions(sectionKey, value).then((list) => {
+        if (!cancelled) setMatches(list);
+      });
+    }, 200);
 
     return () => {
       cancelled = true;
@@ -45,142 +56,125 @@ export function CustomPanel({ sectionKey, options, items, onChange }: CustomPane
     };
   }, [sectionKey, term, options.search]);
 
-  const suggestions = options.search ? found.filter((item) => !items.some((existing) => sameText(existing.text, item.text))) : [];
+  const known = options.search ? [...mostUsed, ...(term.trim().length < 2 ? [] : matches)] : [];
+  const knownTexts = known.map((item) => item.text).filter((text, index, list) => list.findIndex((other) => sameText(other, text)) === index);
+  const presetTexts = options.search ? mostUsed.map((item) => item.text) : [];
+  const taken = (text: string) => names.some((name) => sameText(name, text));
+  const suggestionFor = (text: string) => known.find((item) => sameText(item.text, text));
 
-  function add(item: RxCustomItem) {
-    if (full) return;
-    onChange(appendCustomItem(items, item));
-    setQuery("");
-    setHighlight(-1);
+  function write(index: number, patch: Partial<RxCustomItem>) {
+    if (index < items.length) {
+      onChange(items.map((item, i) => (i === index ? { ...item, ...patch } : item)));
+      return;
+    }
+
+    if (full || !(patch.text ?? "").trim()) return;
+    onChange([...items, { ...emptyCustomItem(), ...patch }]);
   }
 
-  function pick(suggestion: RxCustomSuggestion) {
-    add({
-      text: suggestion.text,
-      duration: options.duration ? suggestion.duration : "",
-      note: options.note ? suggestion.note : "",
+  function setText(index: number, text: string) {
+    setTerm(text);
+    write(index, { text });
+  }
+
+  function pick(index: number, text: string) {
+    const suggestion = suggestionFor(text);
+    const current = items[index] ?? emptyCustomItem();
+
+    write(index, {
+      text,
+      duration: options.duration ? current.duration || suggestion?.duration || "" : "",
+      note: options.note ? current.note || suggestion?.note || "" : "",
     });
+    setTerm("");
+  }
+
+  function add(text: string) {
+    const value = text.trim();
+    if (!value || full || taken(value)) return;
+    const suggestion = suggestionFor(value);
+
+    onChange(
+      appendCustomItem(items, {
+        text: value,
+        duration: options.duration ? (suggestion?.duration ?? "") : "",
+        note: options.note ? (suggestion?.note ?? "") : "",
+      }),
+    );
+    setTerm("");
+  }
+
+  if (options.textarea) {
+    const value = items[0]?.text ?? "";
+
+    return (
+      <textarea
+        autoFocus
+        rows={7}
+        maxLength={CUSTOM_TEXT_MAX}
+        value={value}
+        onChange={(event) => onChange(event.target.value ? [{ ...emptyCustomItem(), text: event.target.value }] : [])}
+        placeholder="Write here…"
+        aria-label="Text"
+        className="w-full resize-y rounded-md border-0 bg-white px-3 py-2.5 text-sm ring-1 ring-slate-200 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#136AFB]"
+      />
+    );
   }
 
   return (
     <>
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-slate-400" />
-        <input
-          autoFocus
-          value={query}
-          disabled={full}
-          role={options.search ? "combobox" : undefined}
-          aria-expanded={options.search ? suggestions.length > 0 : undefined}
-          aria-label="Add an item"
-          placeholder={
-            full
-              ? `Limit of ${RX_MAX_CUSTOM_ITEMS} items reached`
-              : options.search
-                ? "Search or type, then press Enter"
-                : "Type, then press Enter"
-          }
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setHighlight(-1);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "ArrowDown" && suggestions.length > 0) {
-              event.preventDefault();
-              setHighlight((current) => Math.min(current + 1, suggestions.length - 1));
-            } else if (event.key === "ArrowUp" && suggestions.length > 0) {
-              event.preventDefault();
-              setHighlight((current) => Math.max(current - 1, -1));
-            } else if (event.key === "Enter") {
-              event.preventDefault();
-              if (highlight >= 0 && suggestions[highlight]) pick(suggestions[highlight]);
-              else if (term) add(emptyCustomItem(term));
-            }
-          }}
-          className={cn(fieldClass, "pl-9")}
-        />
-      </div>
+      <RowsArea>
+        {rows.map(({ item, index }) => {
+          const real = index < items.length;
 
-      {suggestions.length > 0 ? (
-        <div className="mt-2 rounded-md border border-slate-200 bg-white">
-          <p className="px-3 pt-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
-            {term ? "Matches" : "Most used"}
-          </p>
-          <ul role="listbox" className="thin-scrollbar max-h-[132px] overflow-y-auto py-1">
-            {suggestions.map((suggestion, index) => {
-              const extra = [options.duration ? suggestion.duration : "", options.note ? suggestion.note : ""]
-                .filter(Boolean)
-                .join(" - ");
-
-              return (
-                <li key={suggestion.text} role="option" aria-selected={index === highlight}>
-                  <button
-                    type="button"
-                    disabled={full}
-                    onClick={() => pick(suggestion)}
-                    className={cn(
-                      "flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-slate-900 disabled:opacity-40",
-                      index === highlight ? "bg-slate-100" : "hover:bg-slate-50",
-                    )}
-                  >
-                    <span className="min-w-0 flex-1 truncate">
-                      {suggestion.text}
-                      {extra ? <span className="ml-2 text-xs text-slate-400">{extra}</span> : null}
-                    </span>
-                    {suggestion.uses > 0 ? <span className="shrink-0 text-[11px] text-slate-400">{suggestion.uses}x</span> : null}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ) : null}
-
-      <div className="mt-3">
-        <RowsArea height="h-[188px]">
-          {items.length === 0 ? <p className="py-8 text-center text-xs text-slate-400">Nothing added yet</p> : null}
-          {items.map((item, index) => (
+          return (
             <div key={index} className="flex items-start gap-2">
-              <RowMarker />
-              <div className="min-w-0 flex-1">
-                <input
+              <RowMarker draft={!real} />
+              <div className={nameWidth}>
+                <SuggestInput
+                  autoFocus={items.length === 0}
                   value={item.text}
-                  onChange={(event) => update(index, { text: event.target.value })}
-                  aria-label="Item"
-                  className={fieldClass}
+                  onChange={(text) => setText(index, text)}
+                  onCommit={(text) => pick(index, text)}
+                  options={knownTexts.filter((text) => sameText(text, item.text) || !taken(text))}
+                  placeholder={real ? undefined : "Write here…"}
+                  ariaLabel="Item"
                 />
               </div>
               {options.duration ? (
-                <div className="w-[30%]">
+                <div className={options.note ? "w-[30%]" : "flex-1"}>
                   <DurationPicker
                     variant="field"
                     repeats={[]}
                     placeholder="Duration"
                     ariaLabel="Duration"
                     value={item.duration}
-                    onChange={(duration) => update(index, { duration })}
+                    onChange={(duration) => (real ? write(index, { duration }) : undefined)}
                   />
                 </div>
               ) : null}
               {options.note ? (
-                <div className="w-[34%]">
+                <div className="flex-1">
                   <input
                     value={item.note}
-                    onChange={(event) => update(index, { note: event.target.value })}
+                    disabled={!real}
+                    onChange={(event) => write(index, { note: event.target.value })}
                     placeholder="Note"
                     aria-label="Note"
-                    className={fieldClass}
+                    className={cn(fieldClass, !real && "bg-slate-50 text-slate-400")}
                   />
                 </div>
               ) : null}
-              <DeleteButton onClick={() => remove(index)} />
+              <DeleteButton
+                onClick={() => onChange(items.filter((_, i) => i !== index))}
+                disabled={!real}
+              />
             </div>
-          ))}
-        </RowsArea>
-        <p className="mt-1.5 text-right text-[11px] text-slate-400">
-          {items.length} / {RX_MAX_CUSTOM_ITEMS}
-        </p>
-      </div>
+          );
+        })}
+        {full ? <p className="py-2 text-center text-xs text-slate-400">Limit of {RX_MAX_CUSTOM_ITEMS} items reached</p> : null}
+      </RowsArea>
+      {presetTexts.length > 0 ? <PresetPanels suggestions={presetTexts} selected={names} onPick={add} /> : null}
     </>
   );
 }

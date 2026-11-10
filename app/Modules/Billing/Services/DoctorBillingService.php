@@ -8,6 +8,8 @@ use App\Modules\Billing\Enums\Feature;
 use App\Modules\Billing\Enums\InvoiceStatus;
 use App\Modules\Billing\Models\DoctorInvoice;
 use App\Modules\Doctors\Models\Doctor;
+use Carbon\Carbon;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -51,7 +53,7 @@ final readonly class DoctorBillingService
     }
 
     /** @param list<string> $features */
-    public function submit(Doctor $doctor, array $features, int $months, string $method, string $reference): DoctorInvoice
+    public function submit(Doctor $doctor, array $features, int $months, string $method, string $reference, array $details = [], ?UploadedFile $attachment = null): DoctorInvoice
     {
         if ($this->access->pendingInvoice($doctor) !== null) {
             throw ValidationException::withMessages(['transaction_ref' => 'You already have a payment waiting for review.']);
@@ -69,7 +71,19 @@ final readonly class DoctorBillingService
             throw ValidationException::withMessages(['features' => 'Choose at least one feature.']);
         }
 
-        return DB::transaction(function () use ($doctor, $items, $first, $method, $reference): DoctorInvoice {
+        if (! $first) {
+            foreach (Feature::cases() as $feature) {
+                $state = $this->access->featureState($doctor, $feature);
+
+                if (in_array($feature->value, $features, true) && ! $state['renewable']) {
+                    throw ValidationException::withMessages(['features' => $feature->label().' can be renewed from '.Carbon::parse($state['opensOn'])->format('j M Y').'.']);
+                }
+            }
+        }
+
+        $path = $attachment?->store("billing/{$doctor->id}", 'local');
+
+        return DB::transaction(function () use ($doctor, $items, $first, $method, $reference, $details, $path): DoctorInvoice {
             $invoice = DoctorInvoice::query()->create([
                 'doctor_id' => $doctor->id,
                 'number' => 'TMP'.Str::random(18),
@@ -78,6 +92,11 @@ final readonly class DoctorBillingService
                 'total' => round(array_sum(array_column($items, 'amount')), 2),
                 'method' => $method,
                 'transaction_ref' => $reference,
+                'sender_phone' => $details['sender_phone'] ?? null,
+                'bank_name' => $details['bank_name'] ?? null,
+                'account_name' => $details['account_name'] ?? null,
+                'account_no' => $details['account_no'] ?? null,
+                'attachment_path' => $path === false ? null : $path,
             ]);
 
             $invoice->update(['number' => sprintf('INV-%s-%05d', now()->format('Ym'), $invoice->id)]);
@@ -102,6 +121,11 @@ final readonly class DoctorBillingService
                 'reference' => $invoice->transaction_ref,
                 'note' => $invoice->note,
                 'items' => $invoice->items,
+                'senderPhone' => $invoice->sender_phone,
+                'bankName' => $invoice->bank_name,
+                'accountName' => $invoice->account_name,
+                'accountNo' => $invoice->account_no,
+                'hasAttachment' => $invoice->attachment_path !== null,
                 'createdAt' => $invoice->created_at->toIso8601String(),
             ])
             ->all();
@@ -146,7 +170,7 @@ final readonly class DoctorBillingService
     {
         return Doctor::query()
             ->where('accepts_appointments', true)
-            ->where(fn ($query) => $query->whereNull('appointments_until')->orWhere('appointments_until', '<', now()))
+            ->where(fn ($query) => $query->whereNull('appointments_until')->orWhere('appointments_until', '<', now()->subDays((int) config('billing.grace_days'))))
             ->update(['accepts_appointments' => false]);
     }
 

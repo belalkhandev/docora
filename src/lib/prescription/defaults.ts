@@ -34,6 +34,7 @@ export function createDefaultRxSettings(): RxSettings {
       fontSize: 10,
       showHeader: true,
       headerSpace: 40,
+      footerSpace: 20,
       headerCells: [],
       headerBanner: null,
       patientFields: ["name", "gender", "age", "weight", "date"],

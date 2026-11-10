@@ -2,8 +2,8 @@ import { Head } from "@inertiajs/react";
 import { BellRing, CalendarCheck2, ExternalLink, Mail, MessageSquareText } from "lucide-react";
 import { useState, useTransition } from "react";
 import { saveDoctorSettings, type DoctorSettingsInput } from "@/actions/doctors";
-import { PageHeader } from "@/components/layout/page-header";
-import { SettingsTabs } from "@/components/settings/settings-tabs";
+import { SettingsHeader } from "@/components/settings/settings-header";
+import { settingsPage } from "@/components/settings/settings-layout";
 import { buttonStyles } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Select } from "@/components/ui/field";
@@ -69,8 +69,7 @@ export default function SettingsIndex({ settings }: Props) {
   return (
     <>
       <Head title="General · Settings · Dashboard" />
-      <PageHeader title="Settings" />
-      <SettingsTabs />
+      <SettingsHeader />
       <div className="max-w-3xl space-y-5">
         <Card>
           <CardHeader
@@ -180,3 +179,5 @@ export default function SettingsIndex({ settings }: Props) {
     </>
   );
 }
+
+SettingsIndex.layout = settingsPage;

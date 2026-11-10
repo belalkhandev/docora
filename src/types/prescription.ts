@@ -43,6 +43,22 @@ export interface RxCustomOptions {
   search: boolean;
   duration: boolean;
   note: boolean;
+  textarea: boolean;
+}
+
+export interface RxGenericStyle {
+  size: number | null;
+  bold: boolean;
+  italic: boolean;
+  underline: boolean;
+  color: string | null;
+}
+
+export interface RxMedicineOptions {
+  bullet: RxBullet;
+  showGeneric: boolean;
+  showForm: boolean;
+  generic: RxGenericStyle;
 }
 
 export interface RxSectionLayout {
@@ -53,6 +69,7 @@ export interface RxSectionLayout {
   print?: boolean;
   style?: RxSectionStyle;
   custom?: RxCustomOptions;
+  medicine?: RxMedicineOptions;
 }
 
 export interface RxLayout {
@@ -62,7 +79,7 @@ export interface RxLayout {
   signatureLine: boolean;
 }
 
-export const RX_PAPERS = ["A4", "A5", "Letter", "Legal"] as const;
+export const RX_PAPERS = ["A4", "A5", "Letter", "Half Letter", "Legal", "B5", "A6", "Executive"] as const;
 
 export type RxPaper = (typeof RX_PAPERS)[number];
 
@@ -96,6 +113,7 @@ export interface RxPrintLayout {
   fontSize: number;
   showHeader: boolean;
   headerSpace: number;
+  footerSpace?: number;
   headerCells: RxCell[];
   headerBanner: string | null;
   patientFields: RxPatientField[];
@@ -169,6 +187,7 @@ export interface RxMedicineStep {
 export interface RxMedicine {
   name: string;
   generic: string;
+  form?: string;
   steps: RxMedicineStep[];
   note: string;
   custom?: boolean;

@@ -10,9 +10,11 @@ use App\Support\Http\Paginate;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class InvoiceController extends Controller
 {
@@ -29,6 +31,15 @@ final class InvoiceController extends Controller
             'invoices' => Paginate::props($page),
             'filters' => ['status' => is_string($status) ? $status : null],
         ]);
+    }
+
+    public function attachment(int $id): StreamedResponse
+    {
+        $path = DoctorInvoice::query()->whereKey($id)->value('attachment_path');
+
+        abort_if($path === null || ! Storage::disk('local')->exists($path), 404);
+
+        return Storage::disk('local')->response($path);
     }
 
     public function review(int $id, Request $request): RedirectResponse
@@ -64,6 +75,11 @@ final class InvoiceController extends Controller
             'total' => (float) $invoice->total,
             'method' => $invoice->method,
             'transaction_ref' => $invoice->transaction_ref,
+            'sender_phone' => $invoice->sender_phone,
+            'bank_name' => $invoice->bank_name,
+            'account_name' => $invoice->account_name,
+            'account_no' => $invoice->account_no,
+            'has_attachment' => $invoice->attachment_path !== null,
             'status' => $invoice->status->value,
             'note' => $invoice->note,
             'reviewed_at' => $invoice->reviewed_at?->toIso8601String(),

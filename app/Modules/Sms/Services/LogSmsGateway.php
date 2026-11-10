@@ -9,8 +9,8 @@ use Illuminate\Support\Facades\Log;
 
 final class LogSmsGateway implements SmsGateway
 {
-    public function send(string $recipient, string $message): void
+    public function send(string $recipient, string $message, bool $masking = true): void
     {
-        Log::info('sms', ['to' => $recipient, 'message' => $message]);
+        Log::info('sms', ['to' => $recipient, 'message' => $message, 'masking' => $masking]);
     }
 }

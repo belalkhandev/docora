@@ -1,14 +1,23 @@
 export type BillingStage = "profile" | "payment" | "verifying" | "review" | "suspended" | "active";
 
+export type BillingFeatureKey = "appointments" | "prescriptions";
+
+export type BillingFeaturePhase = "none" | "active" | "ending" | "grace" | "locked";
+
 export interface BillingFeatureState {
+  state: BillingFeaturePhase;
   active: boolean;
+  renewable: boolean;
   until: string | null;
+  daysLeft: number | null;
+  opensOn: string | null;
+  graceEndsOn: string | null;
 }
 
 export interface BillingAccess {
   stage: BillingStage;
   profilePaid: boolean;
-  features: Record<"appointments" | "prescriptions", BillingFeatureState>;
+  features: Record<BillingFeatureKey, BillingFeatureState>;
 }
 
 export interface BillingPrices {
@@ -34,5 +43,20 @@ export interface BillingInvoice {
   reference: string;
   note: string | null;
   items: BillingInvoiceItem[];
+  senderPhone: string | null;
+  bankName: string | null;
+  accountName: string | null;
+  accountNo: string | null;
+  hasAttachment: boolean;
   createdAt: string;
+}
+
+export interface PaymentForm {
+  method: string;
+  reference: string;
+  senderPhone: string;
+  bankName: string;
+  accountName: string;
+  accountNo: string;
+  attachment: File | null;
 }

@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { followUpText, historyLines, stepText, vitalLines } from "@/lib/prescription/content";
+import { genericStyle, medicineMarker, medicineName, medicineOptions } from "@/lib/prescription/medicine-options";
 import { customItemParts, customItems, customOptions, isCustomKey } from "@/lib/prescription/custom-sections";
 import { DEFAULT_SECTION_STYLE } from "@/lib/prescription/defaults";
 import type {
@@ -15,6 +16,7 @@ import { PATIENT_FIELD_DEFS, patientFieldValue, type PadContext } from "./cells"
 import {
   INK,
   MUTED,
+  FooterSpace,
   SheetFooter,
   SheetHeader,
   SheetSignature,
@@ -61,6 +63,8 @@ function PadSection({ section, content }: { section: RxSectionLayout; content: R
   const style = sectionStyle(section);
 
   if (section.key === "medicines") {
+    const medicineSettings = medicineOptions(section.medicine);
+
     return (
       <div style={{ marginBottom: `${style.gap}px` }} className={section.print === false ? "rx-no-print" : undefined}>
         <p style={{ color: style.color, fontSize: "2em" }} className="font-serif font-bold leading-none">
@@ -69,14 +73,14 @@ function PadSection({ section, content }: { section: RxSectionLayout; content: R
         <ol className="mt-[0.7em]">
           {content.medicines.map((medicine, index) => (
             <li key={index} className="flex items-start gap-[0.5em] py-[0.5em] first:pt-0">
-              <span style={{ color: MUTED }}>{index + 1}.</span>
+              {medicineSettings.bullet === "none" ? null : (
+                <span style={{ color: MUTED }}>{medicineMarker(medicineSettings.bullet, index)}</span>
+              )}
               <div className="flex-1">
                 <p className="font-semibold">
-                  {medicine.name || "Medicine"}{" "}
-                  {medicine.generic ? (
-                    <span className="font-normal" style={{ color: MUTED }}>
-                      ({medicine.generic})
-                    </span>
+                  {medicineName(medicine, medicineSettings.showForm)}{" "}
+                  {medicineSettings.showGeneric && medicine.generic ? (
+                    <span style={genericStyle(medicineSettings, MUTED)}>({medicine.generic})</span>
                   ) : null}
                 </p>
                 {medicine.steps
@@ -160,7 +164,7 @@ function PadSection({ section, content }: { section: RxSectionLayout; content: R
       const { text, extras } = customItemParts(item, options);
 
       return (
-        <li key={index}>
+        <li key={index} style={options.textarea ? { whiteSpace: "pre-line" } : undefined}>
           {text}
           {extras.map((extra, extraIndex) => (
             <span key={extraIndex} style={{ color: MUTED }}>
@@ -286,7 +290,7 @@ export function PrescriptionPad({
 
       {single ? <SheetSignature doctor={doctor} print={print} line={layout.signatureLine} /> : null}
 
-      {hideChrome ? null : <SheetFooter print={print} context={context} signatureLine={layout.signatureLine} />}
+      {hideChrome ? <FooterSpace print={print} /> : <SheetFooter print={print} context={context} signatureLine={layout.signatureLine} />}
     </div>
   );
 }

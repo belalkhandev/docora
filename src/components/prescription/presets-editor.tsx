@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { saveRxPresets } from "@/actions/prescriptions";
-import { PageHeader } from "@/components/layout/page-header";
+import { SettingsHeader } from "@/components/settings/settings-header";
 import { cn } from "@/lib/utils";
 import { RX_PRESET_KEYS, type RxPresetKey, type RxPresets } from "@/types/prescription";
 
@@ -66,8 +66,7 @@ export function PresetsEditor({ initial }: { initial: RxPresets }) {
 
   return (
     <>
-      <PageHeader
-        title="Quick presets"
+      <SettingsHeader
         actions={
           <button
             type="button"

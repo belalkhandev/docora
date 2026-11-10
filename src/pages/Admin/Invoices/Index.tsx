@@ -85,6 +85,17 @@ export default function AdminInvoices({ invoices: raw, filters }: Props) {
               <td className={cell}>
                 {methodLabel[invoice.method] ?? invoice.method}
                 <p className="font-mono text-xs text-slate-500">{invoice.transactionRef}</p>
+                {invoice.senderPhone ? <p className="text-xs text-slate-500">From {invoice.senderPhone}</p> : null}
+                {invoice.bankName ? (
+                  <p className="text-xs text-slate-500">
+                    {invoice.bankName} · {invoice.accountName} · {invoice.accountNo}
+                  </p>
+                ) : null}
+                {invoice.hasAttachment ? (
+                  <a href={`/admin/invoices/${invoice.id}/attachment`} target="_blank" rel="noreferrer" className="text-xs font-medium text-brand-700 hover:underline">
+                    View receipt
+                  </a>
+                ) : null}
               </td>
               <td className={cell}>
                 <Badge tone={tone[invoice.status]}>{capitalize(invoice.status)}</Badge>

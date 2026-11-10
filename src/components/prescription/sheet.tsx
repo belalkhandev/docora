@@ -15,12 +15,15 @@ export const PAPER_SIZES: Record<RxPaper, { width: number; height: number }> = {
   A4: { width: 210, height: 297 },
   A5: { width: 148, height: 210 },
   Letter: { width: 216, height: 279 },
+  "Half Letter": { width: 140, height: 216 },
   Legal: { width: 216, height: 356 },
+  B5: { width: 176, height: 250 },
+  A6: { width: 105, height: 148 },
+  Executive: { width: 184, height: 267 },
 };
 
-export function paperDims(print: Pick<RxPrintLayout, "paper" | "orientation">) {
-  const { width, height } = PAPER_SIZES[print.paper];
-  return print.orientation === "landscape" ? { width: height, height: width } : { width, height };
+export function paperDims(print: Pick<RxPrintLayout, "paper">) {
+  return PAPER_SIZES[print.paper];
 }
 
 export const INK = "#0f172a";
@@ -76,6 +79,12 @@ export function SheetHeader({
   );
 }
 
+export function FooterSpace({ print }: { print: Pick<RxPrintLayout, "footerSpace"> }) {
+  const space = print.footerSpace ?? 0;
+
+  return space > 0 ? <div style={{ height: `${space}mm` }} /> : null;
+}
+
 export function SheetFooter({
   print,
   context,
@@ -85,7 +94,7 @@ export function SheetFooter({
   context: PadContext;
   signatureLine?: boolean;
 }) {
-  if (!print.showFooter) return null;
+  if (!print.showFooter) return <FooterSpace print={print} />;
   // eslint-disable-next-line @next/next/no-img-element
   if (print.footerBanner) return <img src={print.footerBanner} alt="" className="mt-[1.5em] block h-auto w-full" />;
   if (print.footerCells.length > 0) {

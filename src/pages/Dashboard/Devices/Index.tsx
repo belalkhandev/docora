@@ -2,8 +2,8 @@ import { Head } from "@inertiajs/react";
 import { CloudDownload, CloudUpload, MonitorSmartphone, Trash2 } from "lucide-react";
 import { useTransition } from "react";
 import { removeDevice } from "@/actions/devices";
-import { PageHeader } from "@/components/layout/page-header";
-import { SettingsTabs } from "@/components/settings/settings-tabs";
+import { SettingsHeader } from "@/components/settings/settings-header";
+import { settingsPage } from "@/components/settings/settings-layout";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { toastAction } from "@/lib/toast";
@@ -75,8 +75,7 @@ export default function DevicesIndex({ devices }: Props) {
   return (
     <>
       <Head title="Desktop devices · Settings · Dashboard" />
-      <PageHeader title="Settings" />
-      <SettingsTabs />
+      <SettingsHeader />
       <div className="space-y-5">
         {devices.length === 0 ? (
           <Card className="flex flex-col items-center px-6 py-14 text-center">
@@ -152,3 +151,5 @@ export default function DevicesIndex({ devices }: Props) {
     </>
   );
 }
+
+DevicesIndex.layout = settingsPage;

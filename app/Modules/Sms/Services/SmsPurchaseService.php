@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Sms\Services;
+
+use App\Modules\Sms\Models\SmsPurchase;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
+
+final readonly class SmsPurchaseService
+{
+    public const array METHODS = ['bkash', 'nagad', 'bank'];
+
+    public function __construct(private SmsWalletService $wallets) {}
+
+    public function request(int $doctorId, float $amount, string $method, string $reference): SmsPurchase
+    {
+        return SmsPurchase::query()->create([
+            'doctor_id' => $doctorId,
+            'amount' => round($amount, 2),
+            'method' => $method,
+            'transaction_ref' => $reference,
+        ]);
+    }
+
+    public function history(int $doctorId, int $limit = 30): array
+    {
+        return SmsPurchase::query()
+            ->where('doctor_id', $doctorId)
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get()
+            ->map(fn (SmsPurchase $purchase): array => [
+                'id' => $purchase->id,
+                'amount' => (float) $purchase->amount,
+                'method' => $purchase->method,
+                'reference' => $purchase->transaction_ref,
+                'status' => $purchase->status ?? 'pending',
+                'note' => $purchase->note,
+                'createdAt' => $purchase->created_at->toIso8601String(),
+            ])
+            ->all();
+    }
+
+    public function paginate(?string $status, int $page, int $perPage = 30): LengthAwarePaginator
+    {
+        return SmsPurchase::query()
+            ->with('doctor:id,title,first_name,last_name,phone')
+            ->when(in_array($status, ['pending', 'approved', 'rejected'], true), fn ($query) => $query->where('status', $status))
+            ->orderByDesc('id')
+            ->paginate($perPage, ['*'], 'page', $page);
+    }
+
+    public function review(int $id, int $adminId, bool $approve, ?string $note): bool
+    {
+        return DB::transaction(function () use ($id, $adminId, $approve, $note): bool {
+            $purchase = SmsPurchase::query()->whereKey($id)->lockForUpdate()->firstOrFail();
+
+            if ($purchase->status !== 'pending') {
+                return false;
+            }
+
+            $purchase->update([
+                'status' => $approve ? 'approved' : 'rejected',
+                'note' => $note,
+                'reviewed_by' => $adminId,
+                'reviewed_at' => now(),
+            ]);
+
+            if ($approve) {
+                $this->wallets->credit((int) $purchase->doctor_id, (float) $purchase->amount, 'purchase', ['sms_purchase_id' => $purchase->id]);
+            }
+
+            return true;
+        });
+    }
+
+    public function adjust(int $doctorId, float $amount, string $note): float
+    {
+        return $this->wallets->credit($doctorId, round($amount, 2), 'adjustment', ['note' => $note]);
+    }
+}

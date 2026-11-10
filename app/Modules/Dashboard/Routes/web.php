@@ -10,6 +10,8 @@ use App\Modules\Dashboard\Http\Controllers\OverviewController;
 use App\Modules\Dashboard\Http\Controllers\ProfileController;
 use App\Modules\Dashboard\Http\Controllers\ReviewController;
 use App\Modules\Dashboard\Http\Controllers\SettingsController;
+use App\Modules\Dashboard\Http\Controllers\SmsController;
+use App\Modules\Dashboard\Http\Controllers\SmsSettingsController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'role:doctor,assistant', 'contacts.verified', 'inertia'])
@@ -42,6 +44,24 @@ Route::middleware(['auth', 'role:doctor,assistant', 'contacts.verified', 'inerti
         Route::middleware(['role:doctor', 'doctor.access'])->group(function (): void {
             Route::get('settings', [SettingsController::class, 'edit'])->name('settings.edit');
             Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
+
+            Route::prefix('settings/sms')->name('settings.sms.')->group(function (): void {
+                Route::get('/', [SmsSettingsController::class, 'edit'])->name('edit');
+                Route::put('/', [SmsSettingsController::class, 'update'])->name('update');
+                Route::put('templates/{kind}', [SmsSettingsController::class, 'template'])->name('template');
+                Route::post('custom', [SmsSettingsController::class, 'storeCustom'])->name('custom.store');
+                Route::put('custom/{id}', [SmsSettingsController::class, 'updateCustom'])->whereNumber('id')->name('custom.update');
+                Route::delete('custom/{id}', [SmsSettingsController::class, 'destroyCustom'])->whereNumber('id')->name('custom.destroy');
+            });
+
+            Route::prefix('sms')->name('sms.')->group(function (): void {
+                Route::get('/', [SmsController::class, 'overview'])->name('index');
+                Route::get('logs', [SmsController::class, 'logs'])->name('logs');
+                Route::get('send', [SmsController::class, 'compose'])->name('compose');
+                Route::post('send', [SmsController::class, 'send'])->name('send');
+                Route::get('buy', [SmsController::class, 'buy'])->name('buy');
+                Route::post('buy', [SmsController::class, 'purchase'])->name('purchase');
+            });
 
             Route::get('reviews', ReviewController::class)->name('reviews.index');
 

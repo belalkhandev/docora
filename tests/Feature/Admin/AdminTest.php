@@ -26,7 +26,7 @@ it('limits the admin area to admins', function (): void {
     $this->get('/admin')->assertRedirect(route('login'));
     $this->actingAs(User::factory()->create())->get('/admin')->assertForbidden();
 
-    foreach (['/admin', '/admin/doctors', '/admin/reviews', '/admin/articles', '/admin/specialties', '/admin/hospitals', '/admin/hospitals/new', '/admin/users', '/admin/sms', '/admin/invoices', '/admin/ai'] as $path) {
+    foreach (['/admin', '/admin/doctors', '/admin/reviews', '/admin/articles', '/admin/specialties', '/admin/hospitals', '/admin/hospitals/new', '/admin/users', '/admin/sms', '/admin/sms/purchases', '/admin/sms/settings', '/admin/invoices', '/admin/ai'] as $path) {
         $this->actingAs($this->admin)->get($path)->assertOk();
     }
 });
@@ -36,7 +36,7 @@ it('serves every admin page through inertia', function (): void {
         '/admin' => 'Admin/Overview', '/admin/invoices' => 'Admin/Invoices/Index', '/admin/users' => 'Admin/Users/Index',
         '/admin/reviews' => 'Admin/Reviews/Index', '/admin/articles' => 'Admin/Articles/Index', '/admin/specialties' => 'Admin/Specialties/Index',
         '/admin/hospitals' => 'Admin/Hospitals/Index', '/admin/hospitals/new' => 'Admin/Hospitals/Form', '/admin/ai' => 'Admin/Ai/Index',
-        '/admin/sms' => 'Admin/Sms/Log',
+        '/admin/sms' => 'Admin/Sms/Log', '/admin/sms/purchases' => 'Admin/Sms/Purchases', '/admin/sms/settings' => 'Admin/Sms/Settings',
     ];
 
     foreach ($pages as $path => $component) {

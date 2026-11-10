@@ -1,4 +1,5 @@
 import { Head } from "@inertiajs/react";
+import { settingsPage } from "@/components/settings/settings-layout";
 import { LayoutEditor } from "@/components/prescription/layout-editor";
 import { mapChamber } from "@/lib/map";
 import type { RxSettings } from "@/types/prescription";
@@ -17,3 +18,5 @@ export default function Layout({ doctor, chambers, settings }: Props) {
     </>
   );
 }
+
+Layout.layout = settingsPage;

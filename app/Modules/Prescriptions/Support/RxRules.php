@@ -44,6 +44,7 @@ final class RxRules
             "{$prefix}.medicines.*.generic" => ['nullable', 'string', 'max:150'],
             "{$prefix}.medicines.*.note" => ['nullable', 'string', 'max:300'],
             "{$prefix}.medicines.*.custom" => ['nullable', 'boolean'],
+            "{$prefix}.medicines.*.form" => ['nullable', 'string', 'max:30'],
             "{$prefix}.medicines.*.steps" => ['present', 'array', 'max:10'],
             "{$prefix}.medicines.*.steps.*.frequency" => ['nullable', 'string', 'max:60'],
             "{$prefix}.medicines.*.steps.*.instruction" => ['nullable', 'string', 'max:100'],
@@ -59,7 +60,7 @@ final class RxRules
             "{$prefix}.custom" => ['nullable', 'array', self::customKeys(...)],
             "{$prefix}.custom.*" => ['array', 'max:50'],
             "{$prefix}.custom.*.*" => ['array'],
-            "{$prefix}.custom.*.*.text" => ['required', 'string', 'max:200'],
+            "{$prefix}.custom.*.*.text" => ['required', 'string', 'max:2000'],
             "{$prefix}.custom.*.*.duration" => ['nullable', 'string', 'max:60'],
             "{$prefix}.custom.*.*.note" => ['nullable', 'string', 'max:200'],
         ];
@@ -95,6 +96,17 @@ final class RxRules
             'sections.*.custom.search' => ['nullable', 'boolean'],
             'sections.*.custom.duration' => ['nullable', 'boolean'],
             'sections.*.custom.note' => ['nullable', 'boolean'],
+            'sections.*.custom.textarea' => ['nullable', 'boolean'],
+            'sections.*.medicine' => ['nullable', 'array'],
+            'sections.*.medicine.bullet' => ['nullable', 'in:dot,number,none'],
+            'sections.*.medicine.showGeneric' => ['nullable', 'boolean'],
+            'sections.*.medicine.showForm' => ['nullable', 'boolean'],
+            'sections.*.medicine.generic' => ['nullable', 'array'],
+            'sections.*.medicine.generic.size' => ['nullable', 'numeric', 'between:6,24'],
+            'sections.*.medicine.generic.bold' => ['nullable', 'boolean'],
+            'sections.*.medicine.generic.italic' => ['nullable', 'boolean'],
+            'sections.*.medicine.generic.underline' => ['nullable', 'boolean'],
+            'sections.*.medicine.generic.color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'sections.*.style' => ['nullable', 'array'],
             'sections.*.style.size' => ['nullable', 'integer', 'between:6,24'],
             'sections.*.style.bold' => ['nullable', 'boolean'],
@@ -112,13 +124,14 @@ final class RxRules
     public static function print(): array
     {
         return [
-            'paper' => ['required', 'in:A4,A5,Letter,Legal'],
+            'paper' => ['required', 'in:A4,A5,Letter,Half Letter,Legal,B5,A6,Executive'],
             'orientation' => ['required', 'in:portrait,landscape'],
             'margins' => ['required', 'array'],
-            'margins.*' => ['integer', 'between:0,60'],
+            'margins.*' => ['numeric', 'between:0,60'],
             'fontSize' => ['required', 'integer', 'between:6,18'],
             'showHeader' => ['required', 'boolean'],
-            'headerSpace' => ['required', 'integer', 'between:0,120'],
+            'headerSpace' => ['required', 'numeric', 'between:0,120'],
+            'footerSpace' => ['nullable', 'numeric', 'between:0,120'],
             'headerCells' => ['present', 'array', 'max:6'],
             'headerBanner' => ['nullable', 'string', 'max:500000'],
             'patientFields' => ['required', 'array', 'max:9'],
@@ -185,6 +198,10 @@ final class RxRules
 
                 if (($section['custom'] ?? null) !== null) {
                     $errors->add("sections.{$index}.custom", __('prescriptions::messages.custom_forbidden'));
+                }
+
+                if ($key !== 'medicines' && ($section['medicine'] ?? null) !== null) {
+                    $errors->add("sections.{$index}.medicine", __('prescriptions::messages.medicine_forbidden'));
                 }
             }
 

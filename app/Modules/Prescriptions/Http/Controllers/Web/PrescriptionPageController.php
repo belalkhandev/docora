@@ -81,6 +81,17 @@ final class PrescriptionPageController extends Controller
         ]);
     }
 
+    public function newTemplate(DoctorScope $scope): Response
+    {
+        return Inertia::render('Dashboard/Prescriptions/Write', [
+            ...$this->context($scope),
+            'templates' => $this->prescriptions->templates($scope),
+            'appointments' => [],
+            'document' => null,
+            'templateMode' => true,
+        ]);
+    }
+
     public function layout(DoctorScope $scope): Response
     {
         return Inertia::render('Dashboard/Prescriptions/Layout', $this->context($scope));

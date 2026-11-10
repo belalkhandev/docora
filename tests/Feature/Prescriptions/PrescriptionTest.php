@@ -276,6 +276,9 @@ it('renames, regroups and deletes only the doctor\'s own templates', function ()
     $this->get('/dashboard/prescriptions/templates')->assertInertia(fn (Assert $page) => $page
         ->component('Dashboard/Prescriptions/Templates')->has('templates', 1)->where('templates.0.name', 'Fever'));
 
+    $this->get('/dashboard/prescriptions/templates/new')->assertInertia(fn (Assert $page) => $page
+        ->component('Dashboard/Prescriptions/Write')->where('templateMode', true)->where('document', null)->has('templates', 1)->has('settings.layout'));
+
     $this->deleteJson("/dashboard/rx-api/templates/{$id}")->assertNoContent();
     expect(RxTemplate::query()->whereKey($id)->exists())->toBeFalse();
 });
@@ -346,6 +349,32 @@ it('saves layouts with custom sections and per section print flags', function ()
 
     $this->getJson('/dashboard/rx-api/settings')->assertJsonPath('data.layout.sections.9.key', 'custom_0002');
     $this->putJson('/dashboard/rx-api/settings/layout', rxLayout(array_map(fn (int $i): string => "Section {$i}", range(1, 30))))->assertOk();
+});
+
+it('saves medicine display options and rejects them on other sections', function (): void {
+    [$user] = rxDoctor();
+    $this->actingAs($user);
+
+    $options = [
+        'bullet' => 'none',
+        'showGeneric' => true,
+        'showForm' => false,
+        'generic' => ['size' => 8.5, 'bold' => true, 'italic' => false, 'underline' => false, 'color' => '#336699'],
+    ];
+
+    $layout = rxLayout();
+    $index = array_search('medicines', array_column($layout['sections'], 'key'), true);
+    $layout['sections'][$index]['medicine'] = $options;
+
+    $saved = $this->putJson('/dashboard/rx-api/settings/layout', $layout)->assertOk()->json('data.layout.sections');
+    expect($saved[$index]['medicine'])->toBe($options);
+
+    $layout['sections'][0]['medicine'] = $options;
+    $this->putJson('/dashboard/rx-api/settings/layout', $layout)->assertUnprocessable()->assertJsonValidationErrors('sections.0.medicine');
+
+    $layout['sections'][0]['medicine'] = null;
+    $layout['sections'][$index]['medicine']['bullet'] = 'star';
+    $this->putJson('/dashboard/rx-api/settings/layout', $layout)->assertUnprocessable()->assertJsonValidationErrors('sections.'.$index.'.medicine.bullet');
 });
 
 it('rejects duplicate custom section names ignoring case and spacing', function (): void {
@@ -451,7 +480,7 @@ it('accepts, normalizes and rejects custom section content', function (): void {
         ['content.custom', ['custom' => ['Custom_0001' => []]]],
         ['content.custom', ['custom' => ['custom_abc' => []]]],
         ['content.custom.custom_0001.0.text', ['custom' => ['custom_0001' => [['text' => '']]]]],
-        ['content.custom.custom_0001.0.text', ['custom' => ['custom_0001' => [['text' => str_repeat('x', 201)]]]]],
+        ['content.custom.custom_0001.0.text', ['custom' => ['custom_0001' => [['text' => str_repeat('x', 2001)]]]]],
         ['content.custom.custom_0001.0.duration', $item(['duration' => str_repeat('x', 61)])],
         ['content.custom.custom_0001.0.note', $item(['note' => str_repeat('x', 201)])],
         ['content.custom.custom_0001', ['custom' => ['custom_0001' => array_fill(0, 51, ['text' => 'a'])]]],

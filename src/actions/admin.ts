@@ -14,6 +14,24 @@ async function run(task: () => Promise<void>, message: string): Promise<ActionRe
 export const reviewInvoice = (id: number, action: "approve" | "reject", note: string) =>
   run(() => submit(`/admin/invoices/${id}`, "PATCH", { action, note }), action === "approve" ? "Payment approved." : "Payment rejected.");
 
+export const reviewSmsPurchase = (id: number, action: "approve" | "reject", note: string) =>
+  run(() => submit(`/admin/sms/purchases/${id}`, "PATCH", { action, note }), action === "approve" ? "Purchase approved." : "Purchase rejected.");
+
+export const adjustSmsBalance = (doctorId: number, amount: number, note: string) =>
+  run(() => submit("/admin/sms/credit", "POST", { doctor_id: doctorId, amount, note }), "Balance adjusted.");
+
+export const saveSmsPricing = (values: { rateNonMasking: string; rateMasking: string; minPurchase: string; paymentNote: string }) =>
+  run(
+    () =>
+      submit("/admin/sms/settings", "PUT", {
+        rate_non_masking: values.rateNonMasking,
+        rate_masking: values.rateMasking,
+        min_purchase: values.minPurchase,
+        payment_note: values.paymentNote,
+      }),
+    "SMS pricing saved.",
+  );
+
 export const approveDoctor = (id: number) =>
   run(() => submit(`/admin/doctors/${id}/status`, "PATCH", { status: "published" }), "Doctor approved and published.");
 

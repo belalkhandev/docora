@@ -3,7 +3,6 @@ import {
   Bot,
   Building2,
   CreditCard,
-  FilePlus2,
   FileText,
   Hospital,
   MessageSquareText,
@@ -14,7 +13,6 @@ import {
   FilePenLine,
   LayoutDashboard,
   Settings,
-  SlidersHorizontal,
   Star,
   UserRound,
   UsersRound,
@@ -24,6 +22,7 @@ import { AppToaster } from "@/components/layout/toaster";
 import { PanelShell, type PanelNavItem } from "@/components/layout/panel-shell";
 import { Avatar } from "@/components/ui/avatar";
 import { routes } from "@/config/site";
+import { isPrescriptionSettingsPath } from "@/config/settings-nav";
 import { submit } from "@/lib/api/client";
 import type { BillingAccess } from "@/types/billing";
 import { capitalize } from "@/lib/utils";
@@ -54,30 +53,34 @@ const icon = "h-5 w-5 shrink-0";
 const navItems: PanelNavItem[] = [
   { href: routes.dashboard, label: "Overview", icon: <LayoutDashboard className={icon} />, exact: true },
   { href: routes.dashboardAppointments, label: "Appointments", icon: <CalendarDays className={icon} /> },
-  { href: routes.rxList, label: "All prescriptions", icon: <FileText className={icon} />, exact: true, section: "Prescription" },
   {
-    href: routes.rxWriteNew,
-    activePath: routes.rxWrite,
-    label: "New prescription",
-    icon: <FilePlus2 className={icon} />,
-    section: "Prescription",
-  },
-  {
-    href: routes.rxTemplates,
-    label: "Settings",
-    icon: <SlidersHorizontal className={icon} />,
-    section: "Prescription",
-    children: [
-      { href: routes.rxTemplates, label: "Templates" },
-      { href: routes.rxLayout, label: "Writing layout" },
-      { href: routes.rxPrintLayout, label: "Print setup" },
-      { href: routes.rxPresets, label: "Quick presets" },
-    ],
+    href: routes.rxList,
+    label: "Prescriptions",
+    icon: <FileText className={icon} />,
+    match: (path) => path.startsWith(routes.rxList) && !isPrescriptionSettingsPath(path),
   },
   { href: routes.dashboardChambers, label: "Chambers", icon: <Building2 className={icon} />, section: "Practice" },
   { href: routes.dashboardAssistants, label: "Assistants", icon: <UsersRound className={icon} />, section: "Practice" },
+  {
+    href: routes.dashboardSms,
+    label: "SMS",
+    icon: <MessageSquareText className={icon} />,
+    section: "Practice",
+    children: [
+      { href: routes.dashboardSms, label: "Overview", exact: true },
+      { href: routes.dashboardSmsSend, label: "Send SMS" },
+      { href: routes.dashboardSmsLogs, label: "SMS log" },
+      { href: routes.dashboardSmsBuy, label: "Buy SMS" },
+    ],
+  },
   { href: routes.dashboardBilling, label: "Billing and plan", icon: <CreditCard className={icon} />, section: "Practice" },
-  { href: routes.dashboardSettings, label: "Settings", icon: <Settings className={icon} />, section: "Practice" },
+  {
+    href: routes.dashboardSettings,
+    label: "Settings",
+    icon: <Settings className={icon} />,
+    section: "Practice",
+    match: (path) => path.startsWith(routes.dashboardSettings) || isPrescriptionSettingsPath(path),
+  },
   { href: routes.dashboardProfile, label: "My profile", icon: <UserRound className={icon} />, section: "Online presence" },
   { href: routes.dashboardReviews, label: "Reviews", icon: <Star className={icon} />, section: "Online presence" },
   { href: routes.dashboardBlogs, label: "Articles", icon: <FilePenLine className={icon} />, section: "Online presence" },
@@ -91,7 +94,7 @@ function doctorNav(access?: BillingAccess): PanelNavItem[] {
 
   return navItems.filter((item) => {
     if (item.href === routes.dashboardAppointments) return access.features.appointments.active;
-    if (item.section === "Prescription") return access.features.prescriptions.active;
+    if (item.href === routes.rxList) return access.features.prescriptions.active;
     return true;
   });
 }

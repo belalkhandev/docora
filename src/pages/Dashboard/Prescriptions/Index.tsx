@@ -1,8 +1,9 @@
 import { Head, Link } from "@inertiajs/react";
-import { FileCheck2, FilePen, FileX2, LayoutTemplate, Stethoscope } from "lucide-react";
+import { FileCheck2, FilePen, FilePlus2, FileX2, LayoutTemplate, Stethoscope } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { PrescriptionFilters } from "@/components/prescription/list/filters";
 import { PrescriptionResults } from "@/components/prescription/list/results";
+import { buttonStyles } from "@/components/ui/button";
 import { routes } from "@/config/site";
 import { camel } from "@/lib/api/client";
 import { buildRxListQuery } from "@/lib/prescription/list-params";
@@ -41,9 +42,16 @@ export default function PrescriptionsIndex({ overview: rawOverview, prescription
       <PageHeader
         title="All prescriptions"
         actions={
-          <Link href={routes.rxWriteNew} className="inline-flex h-9 items-center rounded-md bg-[#136AFB] px-4 text-sm font-semibold text-white hover:bg-[#0f57d1]">
-            Write Prescription
-          </Link>
+          <>
+            <Link href={routes.rxTemplates} className={buttonStyles({ variant: "secondary" })}>
+              <LayoutTemplate className="h-4 w-4" />
+              Templates
+            </Link>
+            <Link href={routes.rxWriteNew} className={buttonStyles()}>
+              <FilePlus2 className="h-4 w-4" />
+              New prescription
+            </Link>
+          </>
         }
       />
 

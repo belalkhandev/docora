@@ -9,6 +9,7 @@ use App\Modules\Admin\Http\Controllers\DoctorController;
 use App\Modules\Admin\Http\Controllers\HospitalController;
 use App\Modules\Admin\Http\Controllers\InvoiceController;
 use App\Modules\Admin\Http\Controllers\ModerationController;
+use App\Modules\Admin\Http\Controllers\SmsBillingController;
 use App\Modules\Admin\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -27,6 +28,7 @@ Route::middleware(['auth', 'role:admin', 'inertia'])->prefix('admin')->name('adm
 
     Route::get('invoices', [InvoiceController::class, 'index'])->name('invoices.index');
     Route::patch('invoices/{id}', [InvoiceController::class, 'review'])->whereNumber('id')->name('invoices.review');
+    Route::get('invoices/{id}/attachment', [InvoiceController::class, 'attachment'])->whereNumber('id')->name('invoices.attachment');
 
     Route::get('reviews', [ModerationController::class, 'reviews'])->name('reviews.index');
     Route::patch('reviews/{id}', [ModerationController::class, 'review'])->whereNumber('id')->name('reviews.update');
@@ -48,6 +50,11 @@ Route::middleware(['auth', 'role:admin', 'inertia'])->prefix('admin')->name('adm
     Route::get('users', [UserController::class, 'index'])->name('users.index');
     Route::patch('users/{id}', [UserController::class, 'active'])->whereNumber('id')->name('users.update');
     Route::get('sms', [UserController::class, 'sms'])->name('sms.index');
+    Route::get('sms/settings', [SmsBillingController::class, 'settings'])->name('sms.settings');
+    Route::put('sms/settings', [SmsBillingController::class, 'updateSettings'])->name('sms.settings.update');
+    Route::get('sms/purchases', [SmsBillingController::class, 'purchases'])->name('sms.purchases');
+    Route::patch('sms/purchases/{id}', [SmsBillingController::class, 'review'])->whereNumber('id')->name('sms.purchases.review');
+    Route::post('sms/credit', [SmsBillingController::class, 'credit'])->name('sms.credit');
 
     Route::get('ai', [AiSettingsController::class, 'edit'])->name('ai.index');
     Route::put('ai', [AiSettingsController::class, 'update'])->name('ai.update');
