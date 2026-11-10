@@ -3,6 +3,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Plus, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { patientLabelOf, patientRowsOf, patientSpacingOf, patientValue, patientWidthOf, sidesCss } from "@/lib/prescription/patient";
 import { DEFAULT_CUSTOM_TITLE, customOptions, isCustomKey } from "@/lib/prescription/custom-sections";
 import { medicineOptions } from "@/lib/prescription/medicine-options";
 import type {
@@ -11,11 +12,10 @@ import type {
   RxMedicineOptions,
   RxLayout,
   RxPatient,
-  RxPatientField,
   RxPrintLayout,
   RxSectionKey,
 } from "@/types/prescription";
-import { PATIENT_FIELD_DEFS, PadCells, patientFieldValue, type PadContext } from "./cells";
+import { PadCells, type PadContext } from "./cells";
 import type { PanelOffset } from "./editor/ui";
 import type { SheetChamber, SheetDoctor } from "./sheet";
 
@@ -201,37 +201,51 @@ export function ScreenFooter({
 
 export function PatientBar({
   patient,
-  fields,
+  print,
   date,
   number,
   onRemove,
 }: {
   patient: RxPatient;
-  fields: RxPatientField[];
+  print: RxPrintLayout;
   date: string;
   number: string | null;
   onRemove?: () => void;
 }) {
   return (
-    <section className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-1 border-y border-slate-500 px-2 py-2 text-base text-slate-900">
-      {fields.map((field) => {
-        const definition = PATIENT_FIELD_DEFS.find((item) => item.key === field);
-        const value = patientFieldValue(field, patient, date, number);
-        if (!definition || (!value && field !== "name" && field !== "date")) return null;
+    <section className="relative mt-6 border-y border-slate-500 px-2 py-2 text-base text-slate-900">
+      {patientRowsOf(print).map((row, rowIndex) => (
+        <div key={rowIndex} className="flex flex-wrap">
+          {row.map((field) => {
+            const value = patientValue(field, patient, date, number, print);
+            if (!value && field !== "name" && field !== "date") return null;
+            const spacing = patientSpacingOf(print, field);
 
-        return (
-          <span key={field} className={cn("whitespace-nowrap", field === "gender" && "capitalize")}>
-            <span className="font-semibold">{definition.label}</span>: {value}
-          </span>
-        );
-      })}
-      <span className="ml-auto flex items-center gap-3 text-slate-600">
-        {onRemove ? (
-          <button type="button" onClick={onRemove} title="Change patient" aria-label="Change patient" className="hover:text-slate-900">
-            <X className="h-5 w-5" strokeWidth={1.5} />
-          </button>
-        ) : null}
-      </span>
+            return (
+              <div
+                key={field}
+                style={{ width: `${patientWidthOf(print, field)}%`, padding: sidesCss(spacing.margin) }}
+                className="min-w-0"
+              >
+                <div style={{ padding: sidesCss(spacing.padding) }} className="break-words">
+                  <span className="font-semibold">{patientLabelOf(print, field)}</span>: {value}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ))}
+      {onRemove ? (
+        <button
+          type="button"
+          onClick={onRemove}
+          title="Change patient"
+          aria-label="Change patient"
+          className="absolute right-2 top-2 text-slate-600 hover:text-slate-900"
+        >
+          <X className="h-5 w-5" strokeWidth={1.5} />
+        </button>
+      ) : null}
     </section>
   );
 }

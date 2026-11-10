@@ -78,6 +78,18 @@
     ],
     "patientLabels": {},
     "patientWidths": {},
+    "patientRows": [
+      [
+        "name",
+        "gender",
+        "age",
+        "weight",
+        "date"
+      ]
+    ],
+    "patientSpacing": {},
+    "patientSamples": {},
+    "genderFormat": "full",
     "showFooter": true,
     "footerCells": [],
     "footerBanner": null,

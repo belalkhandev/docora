@@ -97,6 +97,22 @@ export const RX_PATIENT_FIELDS = [
 
 export type RxPatientField = (typeof RX_PATIENT_FIELDS)[number];
 
+export interface RxPatientSides {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+export interface RxPatientSpacing {
+  margin: RxPatientSides;
+  padding: RxPatientSides;
+}
+
+export type RxGenderFormat = "full" | "short";
+
+export const RX_MAX_PATIENT_ROWS = 6;
+
 export type RxCellType = "text" | "image" | "barcode";
 
 export interface RxCell {
@@ -119,6 +135,10 @@ export interface RxPrintLayout {
   patientFields: RxPatientField[];
   patientLabels: Partial<Record<RxPatientField, string>>;
   patientWidths: Partial<Record<RxPatientField, number>>;
+  patientRows?: RxPatientField[][];
+  patientSpacing?: Partial<Record<RxPatientField, RxPatientSpacing>>;
+  patientSamples?: Partial<Record<RxPatientField, string>>;
+  genderFormat?: RxGenderFormat;
   showFooter: boolean;
   footerCells: RxCell[];
   footerBanner: string | null;

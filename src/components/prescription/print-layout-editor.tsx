@@ -31,12 +31,12 @@ import type { Chamber } from "@/types/doctor";
 import {
   RX_PAPERS,
   type RxCell,
-  type RxPatientField,
   type RxPrintLayout,
   type RxSettings,
 } from "@/types/prescription";
-import { FOOTER_TOKENS, HEADER_TOKENS, PATIENT_FIELD_DEFS, PadCells, type PadContext } from "./cells";
+import { FOOTER_TOKENS, HEADER_TOKENS, PadCells, type PadContext } from "./cells";
 import { MarginPreview } from "./margin-preview";
+import { PatientEditor, editorRowsOf } from "./patient-editor";
 import { PrescriptionPad } from "./pad";
 import { paperDims, type SheetDoctor } from "./sheet";
 import { Select } from "@/components/ui/select";
@@ -45,6 +45,15 @@ type Tab = "setup" | "header" | "patient" | "footer";
 
 const FONT_SIZES = [8, 8.5, 9, 9.5, 10, 10.5, 11, 12];
 const MAX_BYTES = 3 * 1024 * 1024;
+
+function cleanPatientRows(print: RxPrintLayout): Pick<RxPrintLayout, "patientRows" | "patientFields"> {
+  const seen = new Set<string>();
+  const patientRows = editorRowsOf(print)
+    .map((row) => row.filter((field) => !seen.has(field) && seen.add(field)))
+    .filter((row) => row.length > 0);
+
+  return { patientRows, patientFields: patientRows.flat() };
+}
 
 const toIn = (mm: number) => Math.round((mm / 25.4) * 100) / 100;
 const toMm = (inches: number) => Math.min(40, Math.max(0, Math.round(inches * 25.4)));
@@ -69,37 +78,9 @@ interface PrintLayoutEditorProps {
   settings: RxSettings;
 }
 
-interface PatientRow {
-  key: RxPatientField;
-  label: string;
-  checked: boolean;
-  width: number;
-  sample: string;
-}
-
-function rowsFrom(print: RxPrintLayout): PatientRow[] {
-  const order = [
-    ...print.patientFields,
-    ...PATIENT_FIELD_DEFS.map((item) => item.key).filter((key) => !print.patientFields.includes(key)),
-  ];
-
-  return order.map((key) => {
-    const definition = PATIENT_FIELD_DEFS.find((item) => item.key === key)!;
-
-    return {
-      key,
-      label: print.patientLabels[key] || definition.label,
-      checked: print.patientFields.includes(key),
-      width: print.patientWidths[key] || definition.width,
-      sample: definition.sample,
-    };
-  });
-}
-
 export function PrintLayoutEditor({ doctor, chamber, settings }: PrintLayoutEditorProps) {
   const [tab, setTab] = useState<Tab>("setup");
   const [print, setPrint] = useState(settings.print);
-  const [rows, setRows] = useState(() => rowsFrom(settings.print));
   const [customMargins, setCustomMargins] = useState(() => !presetFor(settings.print.margins));
   const [activeMargin, setActiveMargin] = useState<"top" | "right" | "bottom" | "left" | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -109,9 +90,7 @@ export function PrintLayoutEditor({ doctor, chamber, settings }: PrintLayoutEdit
   const payload = (): RxPrintLayout => ({
     ...print,
     orientation: "portrait",
-    patientFields: rows.filter((row) => row.checked).map((row) => row.key),
-    patientLabels: Object.fromEntries(rows.map((row) => [row.key, row.label.trim()]).filter(([, label]) => label)),
-    patientWidths: Object.fromEntries(rows.map((row) => [row.key, Math.min(60, Math.max(5, Math.round(row.width)))])),
+    ...cleanPatientRows(print),
   });
 
   function save() {
@@ -434,22 +413,7 @@ export function PrintLayoutEditor({ doctor, chamber, settings }: PrintLayoutEdit
           />
         ) : null}
 
-        {tab === "patient" ? (
-          <div>
-            <h2 className="pb-4 text-xl font-bold text-gray-900">Patient Section</h2>
-            <hr className="mb-6" />
-            <div className="mb-6 flex flex-wrap items-center gap-y-1 border-y border-slate-500 bg-white px-2 py-2.5 text-[15px]">
-              {rows
-                .filter((row) => row.checked)
-                .map((row) => (
-                  <span key={row.key} className="pr-4" style={{ width: `${row.width}%` }}>
-                    <b>{row.label}:</b> <span className="text-slate-500">{row.sample}</span>
-                  </span>
-                ))}
-            </div>
-            <PatientFields rows={rows} onChange={setRows} />
-          </div>
-        ) : null}
+                {tab === "patient" ? <PatientEditor print={print} onChange={set} /> : null}
       </div>
 
       <div className="hidden print:block">
@@ -572,63 +536,6 @@ function MarginInput({
         <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">in</span>
       </div>
     </label>
-  );
-}
-
-function PatientFields({ rows, onChange }: { rows: PatientRow[]; onChange: (rows: PatientRow[]) => void }) {
-  const [dragIndex, setDragIndex] = useState<number | null>(null);
-  const set = (index: number, patch: Partial<PatientRow>) =>
-    onChange(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
-
-  function drop(index: number) {
-    if (dragIndex === null || dragIndex === index) return;
-    const next = [...rows];
-    const [moved] = next.splice(dragIndex, 1);
-    next.splice(index, 0, moved);
-    onChange(next);
-    setDragIndex(null);
-  }
-
-  return (
-    <div className="max-w-3xl space-y-3">
-      {rows.map((row, index) => (
-        <div
-          key={row.key}
-          draggable
-          onDragStart={() => setDragIndex(index)}
-          onDragOver={(event) => event.preventDefault()}
-          onDrop={() => drop(index)}
-          className="flex items-center gap-4 rounded-md bg-slate-50 px-3 py-2"
-        >
-          <GripVertical className="h-4 w-4 shrink-0 cursor-move text-slate-400" />
-          <input
-            type="checkbox"
-            checked={row.checked}
-            onChange={(event) => set(index, { checked: event.target.checked })}
-            aria-label={`Show ${row.label}`}
-            className="h-5 w-5"
-          />
-          <input
-            value={row.label}
-            onChange={(event) => set(index, { label: event.target.value })}
-            maxLength={30}
-            aria-label="Label"
-            className={cn(inputClass, "h-9 w-48")}
-          />
-          <span className="text-xs text-slate-500">Width</span>
-          <input
-            type="range"
-            min={5}
-            max={60}
-            value={row.width}
-            onChange={(event) => set(index, { width: Number(event.target.value) })}
-            aria-label="Width"
-            className="flex-1 accent-[#136AFB]"
-          />
-          <span className="w-10 text-right text-sm text-slate-700">{row.width}%</span>
-        </div>
-      ))}
-    </div>
   );
 }
 

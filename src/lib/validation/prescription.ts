@@ -19,6 +19,7 @@ import { isoDate, phone, required } from "./shared";
 const text = z.string().trim().max(200);
 const items = z.array(required(200)).max(200);
 const margin = z.number().min(0).max(40);
+const patientSide = z.number().min(0).max(1.5);
 const line = z.string().trim().max(300);
 
 const sectionStyle = z.object({
@@ -119,7 +120,19 @@ export const rxPrintSchema = z.object({
   headerBanner: banner,
   patientFields: z.array(z.enum(RX_PATIENT_FIELDS)).min(1, "Show at least one patient field"),
   patientLabels: z.record(z.string(), z.string().max(30)),
-  patientWidths: z.record(z.string(), z.number().min(5).max(60)),
+  patientWidths: z.record(z.string(), z.number().min(5).max(100)),
+  patientRows: z.array(z.array(z.enum(RX_PATIENT_FIELDS)).min(1).max(9)).max(6).optional(),
+  patientSpacing: z
+    .record(
+      z.string(),
+      z.object({
+        margin: z.object({ top: patientSide, right: patientSide, bottom: patientSide, left: patientSide }),
+        padding: z.object({ top: patientSide, right: patientSide, bottom: patientSide, left: patientSide }),
+      }),
+    )
+    .optional(),
+  patientSamples: z.record(z.string(), z.string().max(60)).optional(),
+  genderFormat: z.enum(["full", "short"]).optional(),
   showFooter: z.boolean(),
   footerCells: z.array(cell).max(4),
   footerBanner: banner,

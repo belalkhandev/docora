@@ -960,7 +960,7 @@ export function PrescriptionWriter({
           {patient ? (
             <PatientBar
               patient={patient}
-              fields={print.patientFields}
+              print={print}
               date={date}
               number={doc?.number ?? null}
               onRemove={doc && editable && doc.revision === 1 ? () => router.push(routes.rxWriteNew) : undefined}
