@@ -103,10 +103,28 @@ export const chamberSchema = z.object({
           isOpen: z.boolean(),
           opensAt: time,
           closesAt: time,
-        })
-        .refine((item) => !item.isOpen || item.closesAt > item.opensAt, {
-          path: ["closesAt"],
-          message: "Must be after opening time",
+          sessions: z
+            .array(
+              z
+                .object({
+                  opensAt: time,
+                  closesAt: time,
+                  limit: z.number({ error: "Set a patient limit" }).int("Enter a whole number").min(1, "Set a patient limit").max(500, "Too high"),
+                })
+                .refine((session) => session.closesAt > session.opensAt, {
+                  path: ["closesAt"],
+                  message: "Must be after opening time",
+                }),
+            )
+            .min(1, "Add at least one session")
+            .max(3, "At most 3 sessions a day")
+            .refine(
+              (sessions) =>
+                [...sessions]
+                  .sort((a, b) => a.opensAt.localeCompare(b.opensAt))
+                  .every((session, index, sorted) => index === 0 || session.opensAt >= sorted[index - 1].closesAt),
+              "Sessions on the same day cannot overlap",
+            ),
         }),
     )
     .length(WEEKDAYS.length)

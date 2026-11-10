@@ -69,6 +69,15 @@
                             <p class="mt-2 text-xs text-slate-500">{{ $copy['dateHint'] }}</p>
                         </div>
                         <p x-show="errors.date" class="mt-2 text-xs text-rose-600" x-text="errors.date"></p>
+                        <div x-show="sessions.length > 1" x-cloak class="mt-4">
+                            <p class="text-sm font-medium text-slate-700">{{ $copy['session'] }}</p>
+                            <div class="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="{{ $copy['session'] }}">
+                                <template x-for="item in sessions" :key="item.index">
+                                    <button type="button" role="radio" :aria-checked="session === item.index" @click="session = item.index" class="rounded-md border px-3.5 py-2 text-sm font-medium transition-colors" :class="session === item.index ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'" x-text="`${time(item.opens_at)} – ${time(item.closes_at)}`"></button>
+                                </template>
+                            </div>
+                            <p x-show="errors.session" class="mt-2 text-xs text-rose-600" x-text="errors.session"></p>
+                        </div>
                         <p class="mt-3 flex items-start gap-2 rounded-md bg-brand-50 px-3 py-2.5 text-xs text-brand-800"><x-lucide-message-square-text class="mt-0.5 h-3.5 w-3.5 shrink-0" />{{ $copy['smsNote'] }}</p>
                     </section>
 
@@ -84,6 +93,12 @@
                                 <label for="patient-phone" class="block text-sm font-medium text-slate-700">{{ $copy['mobile'] }}</label>
                                 <input id="patient-phone" type="tel" placeholder="+880 1XXX XXXXXX" x-model="values.patient_phone" autocomplete="tel" :aria-invalid="!!errors.patient_phone" class="{{ $control }} h-10">
                                 <p x-show="errors.patient_phone" class="text-xs text-rose-600" x-text="errors.patient_phone"></p>
+                            </div>
+                            <div class="flex flex-col gap-1.5 sm:col-span-2">
+                                <label for="patient-email" class="block text-sm font-medium text-slate-700">{{ $copy['email'] }}</label>
+                                <input id="patient-email" type="email" x-model="values.patient_email" autocomplete="email" :aria-invalid="!!errors.patient_email" class="{{ $control }} h-10">
+                                <p x-show="errors.patient_email" class="text-xs text-rose-600" x-text="errors.patient_email"></p>
+                                <p x-show="!errors.patient_email" class="text-xs text-slate-500">{{ $copy['emailHint'] }}</p>
                             </div>
 
                             <div class="flex flex-col gap-1.5 sm:col-span-2">

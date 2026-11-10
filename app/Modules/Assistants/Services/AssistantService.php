@@ -13,8 +13,8 @@ use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Support\DoctorScope;
 use App\Modules\Sms\Enums\SmsKind;
 use App\Modules\Sms\Services\SmsService;
-use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final class AssistantService
@@ -53,7 +53,7 @@ final class AssistantService
             $this->sms->queue(
                 $data->phone,
                 SmsKind::Invitation,
-                "You were added as an assistant on Docora. Log in at ".url('/login')." with {$data->email} and password {$password}",
+                'You were added as an assistant on Docora. Log in at '.url('/login')." with {$data->email} and password {$password}",
             );
 
             return AssistantData::fromModel($assistant->load(['user', 'chambers:id']));

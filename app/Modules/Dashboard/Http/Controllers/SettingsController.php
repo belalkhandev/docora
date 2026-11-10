@@ -25,8 +25,15 @@ final class SettingsController extends Controller
 
     public function update(DoctorSettingsData $data, DoctorScope $scope): RedirectResponse
     {
+        $before = $this->settings->show($scope->doctorId)['accepts_appointments'];
         $settings = $this->settings->update($scope->doctorId, $data);
 
-        return back()->with('success', __($settings['accepts_appointments'] ? 'dashboard::messages.appointments_on' : 'dashboard::messages.appointments_off'));
+        $message = match (true) {
+            $before === $settings['accepts_appointments'] => 'dashboard::messages.settings_saved',
+            $settings['accepts_appointments'] => 'dashboard::messages.appointments_on',
+            default => 'dashboard::messages.appointments_off',
+        };
+
+        return back()->with('success', __($message));
     }
 }

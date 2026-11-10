@@ -8,7 +8,6 @@ use App\Modules\Blogs\Data\BlogInputData;
 use App\Modules\Blogs\Services\BlogService;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Support\DoctorScope;
-use App\Support\Http\Paginate;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;

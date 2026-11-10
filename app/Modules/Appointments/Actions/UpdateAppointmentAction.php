@@ -10,6 +10,7 @@ use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Appointments\Queries\ScopedAppointments;
 use App\Modules\Appointments\Services\AppointmentNotifier;
 use App\Modules\Appointments\Services\AppointmentWriter;
+use App\Modules\Appointments\Services\BookingCalendar;
 use App\Modules\Appointments\Services\SerialIssuer;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Support\DoctorScope;
@@ -22,6 +23,7 @@ final readonly class UpdateAppointmentAction
         private AppointmentWriter $writer,
         private SerialIssuer $serials,
         private AppointmentNotifier $notifier,
+        private BookingCalendar $calendar,
     ) {}
 
     public function handle(DoctorScope $scope, int $id, AppointmentInputData $data): Appointment
@@ -38,6 +40,12 @@ final readonly class UpdateAppointmentAction
                 $this->writer->assertNotPast($data->date);
                 $this->writer->assertNoDuplicate($chamber->id, $data->date, $data->normalizedPhone(), $appointment->id);
             }
+
+            $current = (int) ($appointment->session ?? 0);
+            $data->session = $data->session === null && ! $moved
+                ? $current
+                : $this->calendar->resolveSession($chamber, $data->date, $data->session);
+            $moved = $moved || $data->session !== $current;
 
             $before = $appointment->status;
             $status = $data->status ?? $before;

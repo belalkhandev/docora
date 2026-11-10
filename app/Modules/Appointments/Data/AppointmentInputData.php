@@ -26,6 +26,8 @@ final class AppointmentInputData extends Data
         public ?string $patient_blood_group = null,
         public ?string $reason = null,
         public ?AppointmentStatus $status = null,
+        public ?int $session = null,
+        public ?string $patient_email = null,
     ) {}
 
     public static function rules(): array
@@ -45,6 +47,8 @@ final class AppointmentInputData extends Data
             'patient_blood_group' => ['nullable', 'in:'.implode(',', self::BLOOD_GROUPS)],
             'reason' => ['nullable', 'string', 'max:500'],
             'status' => ['nullable', 'in:pending,confirmed,completed,cancelled'],
+            'session' => ['nullable', 'integer', 'between:0,2'],
+            'patient_email' => ['nullable', 'email', 'max:150'],
         ];
     }
 
@@ -65,6 +69,7 @@ final class AppointmentInputData extends Data
             'chamber_id' => $this->chamber_id,
             'patient_name' => $this->patient_name,
             'patient_phone' => $this->normalizedPhone(),
+            'patient_email' => $this->patient_email ?: null,
             'patient_gender' => $this->patient_gender,
             'patient_age' => $this->patient_age,
             'patient_age_months' => $this->patient_age_months,
@@ -75,6 +80,7 @@ final class AppointmentInputData extends Data
             'patient_blood_group' => $this->patient_blood_group,
             'reason' => $this->reason,
             'date' => $this->date,
+            'session' => $this->session,
         ];
     }
 }

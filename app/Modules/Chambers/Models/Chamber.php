@@ -56,4 +56,37 @@ class Chamber extends Model
 
         return null;
     }
+
+    public function sessionsFor(string $weekday): array
+    {
+        $day = $this->openDay($weekday);
+
+        return $day === null ? [] : self::daySessions($day, (int) $this->daily_limit);
+    }
+
+    public function scheduleWithSessions(): array
+    {
+        return array_map(
+            fn (array $day): array => [...$day, 'sessions' => self::daySessions($day, (int) $this->daily_limit)],
+            $this->schedule ?? [],
+        );
+    }
+
+    public static function daySessions(array $day, int $fallbackLimit = 0): array
+    {
+        $sessions = $day['sessions'] ?? [];
+
+        if ($sessions === []) {
+            return [['opens_at' => $day['opens_at'], 'closes_at' => $day['closes_at'], 'limit' => $fallbackLimit]];
+        }
+
+        return array_values(array_map(
+            fn (array $session): array => [
+                'opens_at' => $session['opens_at'],
+                'closes_at' => $session['closes_at'],
+                'limit' => (int) ($session['limit'] ?? 0),
+            ],
+            $sessions,
+        ));
+    }
 }

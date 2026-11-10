@@ -43,7 +43,7 @@ function chamberPayload(array $overrides = []): array
         'daily_limit' => 30,
         'advance_days' => 7,
         'auto_confirm' => true,
-        'schedule' => ChamberFactory::schedule(['friday'], '16:00', '20:00'),
+        'schedule' => ChamberFactory::schedule(['friday'], '16:00', '20:00', 20),
         ...$overrides,
     ];
 }

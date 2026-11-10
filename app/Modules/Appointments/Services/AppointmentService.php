@@ -61,7 +61,15 @@ final readonly class AppointmentService
         return array_map(function (string $date) use ($taken, $chamber): AvailabilityData {
             $count = (int) ($taken[$date] ?? 0);
 
-            return new AvailabilityData($date, $count, $chamber->daily_limit, $chamber->daily_limit > 0 && $count >= $chamber->daily_limit);
+            $sessions = [];
+
+            foreach ($this->calendar->sessions($chamber, $date) as $index => $session) {
+                if (! $this->calendar->sessionIsOver($session, $date)) {
+                    $sessions[] = ['index' => $index, 'opens_at' => $session['opens_at'], 'closes_at' => $session['closes_at']];
+                }
+            }
+
+            return new AvailabilityData($date, $count, $chamber->daily_limit, $chamber->daily_limit > 0 && $count >= $chamber->daily_limit, $sessions);
         }, $dates);
     }
 

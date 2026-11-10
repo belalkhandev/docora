@@ -14,20 +14,11 @@ final class VerificationCodeMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: config('app.name').' verification code');
+        return new Envelope(subject: __('mail.verification.subject', ['app' => config('app.name')]));
     }
 
     public function content(): Content
     {
-        $app = e(config('app.name'));
-        $name = e($this->name);
-        $code = e($this->code);
-
-        return new Content(htmlString: <<<HTML
-            <p>Hello {$name},</p>
-            <p>Your {$app} verification code is:</p>
-            <p style="font-size:28px;font-weight:700;letter-spacing:6px">{$code}</p>
-            <p>It expires in {$this->minutes} minutes. If you did not create an account, you can ignore this email.</p>
-            HTML);
+        return new Content(view: 'mail.verification');
     }
 }

@@ -46,7 +46,7 @@ final class ChamberData extends Data
             hospital_name: $chamber->relationLoaded('hospital') ? $chamber->hospital?->localizedName() : null,
             latitude: $chamber->latitude,
             longitude: $chamber->longitude,
-            schedule: $chamber->schedule,
+            schedule: $chamber->scheduleWithSessions(),
             is_active: (bool) ($chamber->is_active ?? true),
         );
     }

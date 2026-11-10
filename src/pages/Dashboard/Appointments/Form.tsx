@@ -54,6 +54,8 @@ export default function AppointmentFormPage({ appointment: raw, chambers: rawCha
             date: appointment.date,
             patient: patientValuesFrom(appointment),
             status: appointment.status,
+            patientEmail: appointment.patientEmail ?? "",
+            session: appointment.session,
           }}
         />
       </>
@@ -68,7 +70,7 @@ export default function AppointmentFormPage({ appointment: raw, chambers: rawCha
         id={null}
         chambers={chambers}
         currency="BDT"
-        initialValues={{ chamberId: chamber.id, date: toISODate(new Date()), patient: emptyPatientValues, status: "confirmed" }}
+        initialValues={{ chamberId: chamber.id, date: toISODate(new Date()), patient: emptyPatientValues, status: "confirmed", patientEmail: "", session: null }}
       />
     </>
   );

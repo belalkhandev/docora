@@ -9,6 +9,7 @@ use App\Modules\Appointments\Enums\AppointmentStatus;
 use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Appointments\Services\AppointmentNotifier;
 use App\Modules\Appointments\Services\AppointmentWriter;
+use App\Modules\Appointments\Services\BookingCalendar;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Support\DoctorScope;
 use App\Modules\Sms\Enums\SmsKind;
@@ -20,6 +21,7 @@ final readonly class CreateAppointmentAction
     public function __construct(
         private AppointmentWriter $writer,
         private AppointmentNotifier $notifier,
+        private BookingCalendar $calendar,
     ) {}
 
     public function handle(DoctorScope $scope, AppointmentInputData $data): Appointment
@@ -38,6 +40,8 @@ final readonly class CreateAppointmentAction
 
             $this->writer->assertNotPast($data->date);
             $this->writer->assertNoDuplicate($chamber->id, $data->date, $data->normalizedPhone());
+
+            $data->session = $this->calendar->resolveSession($chamber, $data->date, $data->session);
 
             $status = $data->status ?? AppointmentStatus::Pending;
             $appointment = $this->writer->persist($chamber, $data, $status, 'dashboard');

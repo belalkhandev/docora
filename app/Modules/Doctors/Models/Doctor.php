@@ -36,6 +36,7 @@ class Doctor extends Model
         'rating' => 'float',
         'status' => DoctorStatus::class,
         'accepts_appointments' => 'boolean',
+        'notification_settings' => 'array',
         'published_at' => 'datetime',
     ];
 

@@ -114,7 +114,7 @@ final readonly class ChamberService
             'advance_days' => $data->advance_days,
             'auto_confirm' => $data->auto_confirm,
             ...($data->is_active === null ? [] : ['is_active' => $data->is_active]),
-            'schedule' => array_values($data->schedule),
+            'schedule' => $data->normalizedSchedule(),
             'latitude' => $area->latitude,
             'longitude' => $area->longitude,
         ];

@@ -18,6 +18,8 @@ export interface Appointment {
   chamberName: string;
   patientName: string;
   patientPhone: string;
+  patientEmail: string | null;
+  session: number;
   patientAge: number;
   patientAgeMonths: number;
   patientAgeDays: number;
@@ -54,6 +56,8 @@ export type AppointmentInput = Pick<
 
 export type AppointmentFormInput = Omit<AppointmentInput, "doctorId"> & {
   status: AppointmentStatus;
+  patientEmail: string | null;
+  session: number | null;
 };
 
 export interface AppointmentFilters {

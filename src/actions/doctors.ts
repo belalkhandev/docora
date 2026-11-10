@@ -26,11 +26,17 @@ export const saveChamber = (id: number | null, input: ChamberInput, basePath: st
 export const setChamberActive = (id: number, active: boolean, basePath: string = routes.dashboardChambers) =>
   run(() => submit(`${basePath}/${id}/active`, "PATCH", { active }), active ? "Chamber switched on." : "Chamber switched off.");
 
-export const saveDoctorSettings = (acceptsAppointments: boolean) =>
-  run(
-    () => submit(routes.dashboardSettings, "PUT", { accepts_appointments: acceptsAppointments }),
-    acceptsAppointments ? "Online appointments are on." : "Online appointments are off.",
-  );
+export interface DoctorSettingsInput {
+  accepts_appointments: boolean;
+  appointment_sms: boolean;
+  appointment_email: boolean;
+  follow_up_sms: boolean;
+  follow_up_email: boolean;
+  follow_up_days_before: number;
+}
+
+export const saveDoctorSettings = (settings: DoctorSettingsInput, message = "Settings saved.") =>
+  run(() => submit(routes.dashboardSettings, "PUT", { ...settings }), message);
 
 export const deleteChamber = (id: number, basePath: string = routes.dashboardChambers) =>
   run(() => submit(`${basePath}/${id}`, "DELETE"), "Chamber removed.");

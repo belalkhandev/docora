@@ -13,5 +13,6 @@ final class AvailabilityData extends Data
         public int $taken,
         public int $limit,
         public bool $full,
+        public array $sessions = [],
     ) {}
 }

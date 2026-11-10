@@ -13,6 +13,7 @@ return [
     'chamber_off' => 'Chamber switched off.',
     'appointments_on' => 'Online appointments are on.',
     'appointments_off' => 'Online appointments are off.',
+    'settings_saved' => 'Settings saved.',
     'assistant_saved' => 'Assistant saved.',
     'assistant_deleted' => 'Assistant removed.',
     'blog_saved' => 'Article saved.',

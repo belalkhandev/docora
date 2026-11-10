@@ -39,6 +39,7 @@ const emptyChamber: ChamberInput = {
     isOpen: day !== "friday",
     opensAt: "17:00",
     closesAt: "21:00",
+    sessions: [{ opensAt: "17:00", closesAt: "21:00", limit: 20 }],
   })),
 };
 

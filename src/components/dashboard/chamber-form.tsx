@@ -171,7 +171,11 @@ export function ChamberForm({ id, initialValues, currency, hospitals, basePath =
       </div>
 
       <div>
-        <p className="text-sm font-medium text-slate-700">Visiting hours</p>
+        <p className="text-sm font-medium text-slate-700">Visiting hours and session limits</p>
+        <p className="mt-1 text-xs text-slate-500">
+          Add up to 3 sessions a day, for example morning and evening. Each session needs a patient limit. With
+          auto-confirm on, bookings are confirmed until the session limit is reached and later ones wait for approval.
+        </p>
         <div className="mt-3 rounded-md border border-slate-200 p-4">
           <ScheduleFields
             value={values.schedule}
@@ -187,7 +191,7 @@ export function ChamberForm({ id, initialValues, currency, hospitals, basePath =
         <div className="mt-3 space-y-4 rounded-md border border-slate-200 p-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
-              label="Bookings per day"
+              label="Maximum bookings per day"
               htmlFor="booking-limit"
               error={errors["booking.dailyLimit"]}
               hint="Online booking closes for a date once this many appointments are taken. 0 means no limit."
@@ -226,8 +230,8 @@ export function ChamberForm({ id, initialValues, currency, hospitals, basePath =
             <span>
               <span className="block text-sm font-medium text-slate-800">Auto-confirm bookings</span>
               <span className="block text-xs text-slate-500">
-                Patients get their serial number by SMS immediately, until the daily limit is reached. Turn this off
-                to approve each booking yourself or through an assistant.
+                Patients get their serial number immediately, until the session limit is reached. Bookings after
+                that wait for your approval. Turn this off to approve every booking yourself or through an assistant.
               </span>
             </span>
           </label>
