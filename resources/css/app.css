@@ -96,7 +96,7 @@ html:lang(bn) * {
 }
 
 .theme-dark .text-white {
-  color: #fff;
+  color: #f2f2f2;
 }
 
 /*
@@ -111,7 +111,7 @@ html:lang(bn) * {
 }
 
 .theme-auto.theme-dark :is(.bg-brand-800, .bg-brand-900, .bg-brand-950) {
-  --color-white: #fff;
+  --color-white: #f2f2f2;
   --color-slate-50: #f8fafc;
   --color-slate-100: #f1f5f9;
   --color-slate-200: #e2e8f0;
