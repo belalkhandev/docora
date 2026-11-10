@@ -181,6 +181,17 @@ html:lang(bn) * {
   --color-amber-600: oklch(66.6% 0.179 58.318);
   --color-amber-800: oklch(47.3% 0.137 46.201);
 }
+/* Dark mode: show the Rx pad dark on screen only. Printing stays white. */
+@media screen {
+  .theme-dark .rx-print {
+    filter: invert(0.93) hue-rotate(180deg);
+  }
+
+  .theme-dark .rx-print img {
+    filter: invert(0.93) hue-rotate(180deg);
+  }
+}
+
 .theme-dark :is(.text-\[\#136AFB\], .hover\:text-\[\#136AFB\]:hover):not(.rx-print *) {
   color: var(--color-brand-700);
 }

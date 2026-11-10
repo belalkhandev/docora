@@ -294,7 +294,7 @@ export function SectionBlock({ children, className }: { children: ReactNode; cla
 export function RxGlyph() {
   return (
     <span className="relative inline-flex h-9 w-[46px] items-end">
-      <svg viewBox="0 0 40 46" className="h-9 w-8" fill="none" stroke="#000" strokeWidth="4.4" strokeLinejoin="round">
+      <svg viewBox="0 0 40 46" className="h-9 w-8 text-slate-900" fill="none" stroke="currentColor" strokeWidth="4.4" strokeLinejoin="round">
         <path d="M5 44V4h12a9.5 9.5 0 0 1 0 19H5" />
         <path d="M15 23l21 21M36.5 26L21 44" />
       </svg>
