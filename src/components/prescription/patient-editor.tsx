@@ -1,41 +1,36 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { GripVertical, Plus, Settings, Trash2, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { GripVertical, Minus, Plus, Settings, X } from "lucide-react";
 import { Select } from "@/components/ui/select";
 import {
-  flattenRows,
+  DEFAULT_PATIENT_GAP,
+  DEFAULT_PATIENT_SPACE_BOTTOM,
+  DEFAULT_PATIENT_SPACE_TOP,
+  MAX_PATIENT_SIZE,
   MAX_PATIENT_SPACE,
-  moveField,
+  MIN_PATIENT_SIZE,
+  patientCellStyle,
   patientDefinition,
+  patientFieldsOf,
+  patientGapOf,
   patientLabelOf,
+  patientSizeOf,
   patientSpacingOf,
-  patientWidthOf,
-  sidesCss,
+  reorderFields,
   testValue,
   unusedFields,
-  ZERO_SIDES,
 } from "@/lib/prescription/patient";
+import { LENGTH_UNITS, stepOf, toUnit, type LengthUnit } from "@/lib/prescription/units";
 import { cn } from "@/lib/utils";
-import {
-  RX_MAX_PATIENT_ROWS,
-  type RxPatientField,
-  type RxPatientSides,
-  type RxPrintLayout,
-} from "@/types/prescription";
+import type { RxPatientField, RxPatientSides, RxPrintLayout } from "@/types/prescription";
+import { LengthField } from "./length-field";
 import { paperDims } from "./sheet";
 
-type Drag = { row: number; index: number };
-
-const field =
+const inputClass =
   "h-10 w-full rounded-md border-0 px-3 text-sm ring-1 ring-slate-200 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#136AFB]";
 
 const SIDES = ["top", "right", "bottom", "left"] as const;
-
-const inches = (mm: number) => mm / 25.4;
-
-export const editorRowsOf = (print: Pick<RxPrintLayout, "patientFields" | "patientRows">): RxPatientField[][] =>
-  print.patientRows?.length ? print.patientRows : [print.patientFields];
 
 interface PatientEditorProps {
   print: RxPrintLayout;
@@ -43,29 +38,36 @@ interface PatientEditorProps {
 }
 
 export function PatientEditor({ print, onChange }: PatientEditorProps) {
-  const rows = editorRowsOf(print);
-  const total = flattenRows(rows).length;
+  const fields = patientFieldsOf(print);
+  const [unit, setUnit] = useState<LengthUnit>("in");
   const [selected, setSelected] = useState<RxPatientField | null>(null);
   const [open, setOpen] = useState<RxPatientField | null>(null);
-  const [menu, setMenu] = useState<number | null>(null);
-  const [drag, setDrag] = useState<Drag | null>(null);
-  const [over, setOver] = useState<Drag | null>(null);
+  const [menu, setMenu] = useState(false);
+  const [drag, setDrag] = useState<number | null>(null);
+  const [over, setOver] = useState<number | null>(null);
 
-  const commit = (next: RxPatientField[][]) => onChange({ patientRows: next, patientFields: flattenRows(next) });
+  const commit = (next: RxPatientField[]) => onChange({ patientFields: next });
 
-  const setLabel = (key: RxPatientField, value: string) => {
+  const setLabel = (key: RxPatientField, value: string) =>
+    onChange({ patientLabels: { ...print.patientLabels, [key]: value } });
+
+  const finishLabel = (key: RxPatientField) => {
+    if (print.patientLabels[key]?.trim()) return;
     const labels = { ...print.patientLabels };
-    if (value) labels[key] = value;
-    else delete labels[key];
+    delete labels[key];
     onChange({ patientLabels: labels });
   };
 
-  const setWidth = (key: RxPatientField, value: number) =>
-    onChange({ patientWidths: { ...print.patientWidths, [key]: Math.min(100, Math.max(5, Math.round(value) || 5)) } });
+  const setSize = (key: RxPatientField, inches: number | null) => {
+    const sizes = { ...print.patientSizes };
+    if (inches === null) delete sizes[key];
+    else sizes[key] = Math.round(inches * 1000) / 1000;
+    onChange({ patientSizes: sizes });
+  };
 
-  const drop = (row: number, index: number) => {
-    if (!drag) return;
-    commit(moveField(rows, drag, { row, index }));
+  const drop = (index: number) => {
+    if (drag === null) return;
+    commit(reorderFields(fields, drag, index));
     setDrag(null);
     setOver(null);
   };
@@ -73,174 +75,171 @@ export function PatientEditor({ print, onChange }: PatientEditorProps) {
   return (
     <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="xl:sticky xl:top-20 xl:h-[calc(100vh-7rem)] xl:self-start">
-        <PatientPreview print={print} selected={selected} onSelect={setSelected} />
+        <PatientPagePreview
+          print={print}
+          unit={unit}
+          selected={selected}
+          onSelect={setSelected}
+          onSize={setSize}
+        />
       </div>
 
-      <div className="space-y-4">
-        {rows.map((row, rowIndex) => (
-          <section
-            key={rowIndex}
-            onDragOver={(event) => {
-              if (!drag) return;
-              event.preventDefault();
-              setOver({ row: rowIndex, index: row.length });
-            }}
-            onDrop={(event) => {
-              event.preventDefault();
-              drop(rowIndex, row.length);
-            }}
-            className={cn(
-              "rounded-xl border p-4 transition",
-              over?.row === rowIndex ? "border-[#136AFB] bg-blue-50/40" : "border-slate-200",
-            )}
-          >
-            <div className="mb-3 flex items-center justify-between">
-              <p className="text-sm font-medium text-slate-700">Row {rowIndex + 1}</p>
-              {rows.length > 1 ? (
-                <button
-                  type="button"
-                  onClick={() => commit(rows.filter((_, index) => index !== rowIndex))}
-                  aria-label={`Remove row ${rowIndex + 1}`}
-                  className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-red-600"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              ) : null}
-            </div>
-
-            <div className="space-y-2">
-              {row.map((key, index) => (
-                <div
-                  key={key}
-                  onDragOver={(event) => {
-                    if (!drag) return;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    setOver({ row: rowIndex, index });
-                  }}
-                  onDrop={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    drop(rowIndex, index);
-                  }}
-                  className={cn(
-                    "relative flex items-center gap-2 rounded-lg bg-white px-2 py-1.5 ring-1 transition",
-                    selected === key ? "ring-2 ring-[#136AFB]" : "ring-slate-200",
-                    over?.row === rowIndex && over.index === index && drag && "border-t-2 border-[#136AFB]",
-                    drag?.row === rowIndex && drag.index === index && "opacity-40",
-                  )}
-                >
-                  <span
-                    draggable
-                    onDragStart={(event) => {
-                      const item = (event.currentTarget as HTMLElement).parentElement;
-                      if (item) event.dataTransfer.setDragImage(item, 16, 16);
-                      event.dataTransfer.effectAllowed = "move";
-                      setDrag({ row: rowIndex, index });
-                    }}
-                    onDragEnd={() => {
-                      setDrag(null);
-                      setOver(null);
-                    }}
-                    title="Drag to move"
-                    aria-label="Drag to move"
-                    className="cursor-grab touch-none rounded p-1 text-slate-400 hover:bg-slate-100 active:cursor-grabbing"
-                  >
-                    <GripVertical className="h-4 w-4" />
-                  </span>
-
-                  <input
-                    value={print.patientLabels[key] ?? ""}
-                    onChange={(event) => setLabel(key, event.target.value)}
-                    onFocus={() => setSelected(key)}
-                    maxLength={30}
-                    placeholder={patientDefinition(key).label}
-                    aria-label={`Label for ${patientDefinition(key).label}`}
-                    className={cn(field, "min-w-0 flex-1")}
-                  />
-
-                  <div className="relative w-24 shrink-0">
-                    <input
-                      type="number"
-                      min={5}
-                      max={100}
-                      value={patientWidthOf(print, key)}
-                      onChange={(event) => setWidth(key, Number(event.target.value))}
-                      onFocus={() => setSelected(key)}
-                      aria-label={`Width of ${patientLabelOf(print, key)}`}
-                      className={cn(field, "pr-7")}
-                    />
-                    <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400">
-                      %
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelected(key);
-                      setOpen(open === key ? null : key);
-                    }}
-                    aria-label={`Settings for ${patientLabelOf(print, key)}`}
-                    aria-expanded={open === key}
-                    className={cn(
-                      "rounded-md p-2 hover:bg-slate-100",
-                      open === key ? "bg-slate-100 text-[#136AFB]" : "text-slate-500",
-                    )}
-                  >
-                    <Settings className="h-[18px] w-[18px]" strokeWidth={1.7} />
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={total <= 1}
-                    onClick={() => {
-                      commit(rows.map((current) => current.filter((item) => item !== key)).filter((current) => current.length > 0));
-                      if (selected === key) setSelected(null);
-                      if (open === key) setOpen(null);
-                    }}
-                    aria-label={`Remove ${patientLabelOf(print, key)}`}
-                    className="rounded-md p-2 text-slate-400 hover:bg-slate-100 hover:text-red-600 disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-slate-400"
-                  >
-                    <X className="h-[18px] w-[18px]" />
-                  </button>
-
-                  {open === key ? (
-                    <FieldSettings print={print} field={key} onChange={onChange} onClose={() => setOpen(null)} />
-                  ) : null}
-                </div>
+      <div className="space-y-5">
+        <div className="flex items-center justify-between gap-4">
+          <p className="text-sm text-slate-600">All lengths below use</p>
+          <div className="w-28">
+            <Select bare value={unit} onChange={(event) => setUnit(event.target.value as LengthUnit)} className={inputClass} aria-label="Unit">
+              {LENGTH_UNITS.map((item) => (
+                <option key={item.key} value={item.key}>
+                  {item.label}
+                </option>
               ))}
+            </Select>
+          </div>
+        </div>
 
-              {row.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-slate-300 px-3 py-4 text-center text-sm text-slate-400">
-                  Drop a field here or add one
-                </p>
+        <div className="space-y-2">
+          {fields.map((key, index) => (
+            <div
+              key={key}
+              onDragOver={(event) => {
+                if (drag === null) return;
+                event.preventDefault();
+                setOver(index);
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                drop(index);
+              }}
+              className={cn(
+                "relative flex items-center gap-2 rounded-lg bg-white px-2 py-1.5 ring-1 transition",
+                selected === key ? "ring-2 ring-[#136AFB]" : "ring-slate-200",
+                over === index && drag !== null && drag !== index && "border-t-2 border-[#136AFB]",
+                drag === index && "opacity-40",
+              )}
+            >
+              <span
+                draggable
+                onDragStart={(event) => {
+                  const item = (event.currentTarget as HTMLElement).parentElement;
+                  if (item) event.dataTransfer.setDragImage(item, 16, 16);
+                  event.dataTransfer.effectAllowed = "move";
+                  setDrag(index);
+                }}
+                onDragEnd={() => {
+                  setDrag(null);
+                  setOver(null);
+                }}
+                title="Drag to move"
+                aria-label="Drag to move"
+                className="cursor-grab touch-none rounded p-1 text-slate-400 hover:bg-slate-100 active:cursor-grabbing"
+              >
+                <GripVertical className="h-4 w-4" />
+              </span>
+
+              <input
+                value={print.patientLabels[key] ?? patientDefinition(key).label}
+                onChange={(event) => setLabel(key, event.target.value)}
+                onFocus={() => setSelected(key)}
+                onBlur={() => finishLabel(key)}
+                maxLength={30}
+                aria-label={`Label for ${patientDefinition(key).label}`}
+                className={cn(inputClass, "min-w-0 flex-1")}
+              />
+
+              <LengthField
+                value={patientSizeOf(print, key)}
+                onChange={(inches) => setSize(key, inches)}
+                unit={unit}
+                min={MIN_PATIENT_SIZE}
+                max={MAX_PATIENT_SIZE}
+                allowEmpty
+                placeholder="Auto"
+                ariaLabel={`Width of ${patientLabelOf(print, key)}`}
+                className="w-32 shrink-0"
+              />
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSelected(key);
+                  setOpen(open === key ? null : key);
+                }}
+                aria-label={`Settings for ${patientLabelOf(print, key)}`}
+                aria-expanded={open === key}
+                className={cn("rounded-md p-2 hover:bg-slate-100", open === key ? "bg-slate-100 text-[#136AFB]" : "text-slate-500")}
+              >
+                <Settings className="h-[18px] w-[18px]" strokeWidth={1.7} />
+              </button>
+
+              <button
+                type="button"
+                disabled={fields.length <= 1}
+                onClick={() => {
+                  commit(fields.filter((item) => item !== key));
+                  if (selected === key) setSelected(null);
+                  if (open === key) setOpen(null);
+                }}
+                aria-label={`Remove ${patientLabelOf(print, key)}`}
+                className="rounded-md p-2 text-slate-400 hover:bg-slate-100 hover:text-red-600 disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-slate-400"
+              >
+                <X className="h-[18px] w-[18px]" />
+              </button>
+
+              {open === key ? (
+                <FieldSettings print={print} field={key} unit={unit} onChange={onChange} onClose={() => setOpen(null)} />
               ) : null}
             </div>
+          ))}
+        </div>
 
-            <AddField
-              open={menu === rowIndex}
-              unused={unusedFields(rows)}
-              onToggle={() => setMenu(menu === rowIndex ? null : rowIndex)}
-              onClose={() => setMenu(null)}
-              onPick={(key) => {
-                commit(rows.map((current, index) => (index === rowIndex ? [...current, key] : current)));
-                setSelected(key);
-                setMenu(null);
-              }}
+        <AddField
+          open={menu}
+          unused={unusedFields(fields)}
+          onToggle={() => setMenu(!menu)}
+          onClose={() => setMenu(false)}
+          onPick={(key) => {
+            commit([...fields, key]);
+            setSelected(key);
+            setMenu(false);
+          }}
+        />
+
+        <div className="grid gap-4 rounded-xl border border-slate-200 p-4 sm:grid-cols-3">
+          <label className="block text-sm font-medium text-slate-700">
+            Gap between fields
+            <LengthField
+              value={patientGapOf(print)}
+              onChange={(inches) => onChange({ patientGap: inches ?? DEFAULT_PATIENT_GAP })}
+              unit={unit}
+              max={2}
+              ariaLabel="Gap between fields"
+              className="mt-1.5"
             />
-          </section>
-        ))}
-
-        {rows.length < RX_MAX_PATIENT_ROWS ? (
-          <button
-            type="button"
-            onClick={() => commit([...rows, []])}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 py-3 text-sm font-medium text-slate-600 hover:border-[#136AFB] hover:text-[#136AFB]"
-          >
-            <Plus className="h-4 w-4" /> Add row
-          </button>
-        ) : null}
+          </label>
+          <label className="block text-sm font-medium text-slate-700">
+            Space above
+            <LengthField
+              value={print.patientSpaceTop ?? DEFAULT_PATIENT_SPACE_TOP}
+              onChange={(inches) => onChange({ patientSpaceTop: inches ?? DEFAULT_PATIENT_SPACE_TOP })}
+              unit={unit}
+              max={2}
+              ariaLabel="Space above the patient section"
+              className="mt-1.5"
+            />
+          </label>
+          <label className="block text-sm font-medium text-slate-700">
+            Space below
+            <LengthField
+              value={print.patientSpaceBottom ?? DEFAULT_PATIENT_SPACE_BOTTOM}
+              onChange={(inches) => onChange({ patientSpaceBottom: inches ?? DEFAULT_PATIENT_SPACE_BOTTOM })}
+              unit={unit}
+              max={2}
+              ariaLabel="Space below the patient section"
+              className="mt-1.5"
+            />
+          </label>
+        </div>
       </div>
     </div>
   );
@@ -272,7 +271,7 @@ function AddField({
   }, [open, onClose]);
 
   return (
-    <div ref={root} className="relative mt-3">
+    <div ref={root} className="relative">
       <button
         type="button"
         disabled={unused.length === 0}
@@ -303,11 +302,13 @@ function AddField({
 function FieldSettings({
   print,
   field: key,
+  unit,
   onChange,
   onClose,
 }: {
   print: RxPrintLayout;
   field: RxPatientField;
+  unit: LengthUnit;
   onChange: (patch: Partial<RxPrintLayout>) => void;
   onClose: () => void;
 }) {
@@ -318,7 +319,6 @@ function FieldSettings({
   useEffect(() => {
     const close = (event: MouseEvent) => {
       const target = event.target as Node;
-      if (root.current?.contains(target)) return;
       if (root.current?.parentElement?.contains(target)) return;
       onClose();
     };
@@ -334,14 +334,11 @@ function FieldSettings({
     };
   }, [onClose]);
 
-  const setSpacing = (group: "margin" | "padding", side: (typeof SIDES)[number], value: number) =>
+  const setSpacing = (group: "margin" | "padding", side: (typeof SIDES)[number], inches: number | null) =>
     onChange({
       patientSpacing: {
         ...print.patientSpacing,
-        [key]: {
-          ...spacing,
-          [group]: { ...spacing[group], [side]: Math.min(MAX_PATIENT_SPACE, Math.max(0, Number.isFinite(value) ? value : 0)) },
-        },
+        [key]: { ...spacing, [group]: { ...spacing[group], [side]: inches ?? 0 } },
       },
     });
 
@@ -350,19 +347,17 @@ function FieldSettings({
   const sidesInputs = (group: "margin" | "padding", label: string) => (
     <div>
       <p className="mb-1.5 text-sm font-medium text-slate-700">{label}</p>
-      <div className="grid grid-cols-4 gap-2">
+      <div className="grid grid-cols-2 gap-2">
         {SIDES.map((side) => (
-          <label key={side} className="block text-center text-xs capitalize text-slate-500">
+          <label key={side} className="block text-xs capitalize text-slate-500">
             {side}
-            <input
-              type="number"
-              min={0}
-              max={MAX_PATIENT_SPACE}
-              step={0.05}
+            <LengthField
               value={spacing[group][side]}
-              onChange={(event) => setSpacing(group, side, Number(event.target.value))}
-              aria-label={`${label} ${side} in inches`}
-              className={cn(field, "mt-1 px-1.5 text-center")}
+              onChange={(inches) => setSpacing(group, side, inches)}
+              unit={unit}
+              max={MAX_PATIENT_SPACE}
+              ariaLabel={`${label} ${side}`}
+              className="mt-1"
             />
           </label>
         ))}
@@ -412,7 +407,7 @@ function FieldSettings({
                 bare
                 value={print.patientSamples?.gender?.trim() || definition.sample}
                 onChange={(event) => setSample(event.target.value)}
-                className={field}
+                className={inputClass}
               >
                 <option value="Male">Male</option>
                 <option value="Female">Female</option>
@@ -429,14 +424,14 @@ function FieldSettings({
             onChange={(event) => setSample(event.target.value)}
             maxLength={60}
             placeholder={definition.sample}
-            className={cn(field, "mt-1.5")}
+            className={cn(inputClass, "mt-1.5")}
           />
           {key === "age" ? <span className="mt-1 block text-xs font-normal text-slate-500">Always shown in years</span> : null}
         </label>
       )}
 
-      {sidesInputs("margin", "Margin (in)")}
-      {sidesInputs("padding", "Padding (in)")}
+      {sidesInputs("margin", "Margin")}
+      {sidesInputs("padding", "Padding")}
 
       <button
         type="button"
@@ -453,25 +448,32 @@ function FieldSettings({
   );
 }
 
-function PatientPreview({
+const hasSides = (sides: RxPatientSides) => SIDES.some((side) => (sides[side] ?? 0) > 0);
+
+function PatientPagePreview({
   print,
+  unit,
   selected,
   onSelect,
+  onSize,
 }: {
   print: RxPrintLayout;
+  unit: LengthUnit;
   selected: RxPatientField | null;
   onSelect: (field: RxPatientField | null) => void;
+  onSize: (field: RxPatientField, inches: number | null) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const [room, setRoom] = useState(0);
+  const cells = useRef(new Map<RxPatientField, HTMLDivElement>());
+  const [room, setRoom] = useState({ width: 0, height: 0 });
   const paper = paperDims(print);
-  const contentIn = Math.max(1, inches(paper.width) - inches(print.margins.left) - inches(print.margins.right));
-  const rows = editorRowsOf(print).filter((row) => row.length > 0);
+  const fields = patientFieldsOf(print);
+  const gap = patientGapOf(print);
 
   useLayoutEffect(() => {
     const element = box.current;
     if (!element) return;
-    const measure = () => setRoom(element.clientWidth);
+    const measure = () => setRoom({ width: element.clientWidth, height: element.clientHeight });
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
@@ -479,40 +481,92 @@ function PatientPreview({
     return () => observer.disconnect();
   }, []);
 
-  const zoom = room > 0 ? Math.max(0.3, (room - 8) / (contentIn * 96)) : 1;
-  const badge = (value: number, tone: "margin" | "padding", style: React.CSSProperties) =>
+  const MM = 96 / 25.4;
+  const zoom = Math.max(0.2, Math.min((room.width - 24) / (paper.width * MM), (room.height - 16) / (paper.height * MM)));
+
+  const measured = (key: RxPatientField) => {
+    const element = cells.current.get(key);
+
+    return element ? element.getBoundingClientRect().width / zoom / 96 : 1;
+  };
+
+  const nudge = (key: RxPatientField, direction: 1 | -1) => {
+    const base = patientSizeOf(print, key) ?? measured(key);
+    onSize(key, Math.min(MAX_PATIENT_SIZE, Math.max(MIN_PATIENT_SIZE, base + direction * stepOf(unit))));
+  };
+
+  const startResize = (key: RxPatientField, event: React.PointerEvent<HTMLSpanElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const target = event.currentTarget;
+    target.setPointerCapture(event.pointerId);
+    const startX = event.clientX;
+    const startSize = patientSizeOf(print, key) ?? measured(key);
+
+    const move = (pointer: PointerEvent) => {
+      const inches = startSize + (pointer.clientX - startX) / zoom / 96;
+      onSize(key, Math.min(MAX_PATIENT_SIZE, Math.max(MIN_PATIENT_SIZE, inches)));
+    };
+    const end = () => {
+      target.removeEventListener("pointermove", move);
+      target.removeEventListener("pointerup", end);
+      target.removeEventListener("pointercancel", end);
+    };
+    target.addEventListener("pointermove", move);
+    target.addEventListener("pointerup", end);
+    target.addEventListener("pointercancel", end);
+  };
+
+  const badge = (value: number, tone: "margin" | "padding", style: CSSProperties) =>
     value > 0 ? (
       <span
         className={cn(
-          "pointer-events-none absolute z-10 rounded px-1 font-semibold tabular-nums leading-none",
-          tone === "margin" ? "bg-amber-500 text-white" : "bg-emerald-600 text-white",
+          "pointer-events-none absolute z-10 rounded font-semibold tabular-nums leading-none text-white",
+          tone === "margin" ? "bg-amber-500" : "bg-emerald-600",
         )}
         style={{ fontSize: `${10 / zoom}px`, padding: `${2 / zoom}px ${4 / zoom}px`, ...style }}
       >
-        {value}
+        {toUnit(value, unit)}
       </span>
     ) : null;
 
   return (
     <div className="flex h-full min-h-[560px] flex-col rounded-lg bg-slate-100 p-4">
-      <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-slate-600">
+      <div className="mb-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-slate-600">
         <span className="inline-flex items-center gap-2">
           <span className="h-3 w-3 rounded-sm bg-amber-300" /> Margin
         </span>
         <span className="inline-flex items-center gap-2">
           <span className="h-3 w-3 rounded-sm bg-emerald-300" /> Padding
         </span>
-        <span className="ml-auto text-xs text-slate-500">
-          Page width between margins: {Math.round(contentIn * 100) / 100} in
-        </span>
+        <span className="ml-auto text-xs text-slate-500">Click a field to resize it</span>
       </div>
 
-      <div ref={box} className="flex-1 overflow-y-auto">
+      <div ref={box} className="relative flex flex-1 items-start justify-center overflow-hidden">
         <div
-          className="mx-auto bg-white shadow"
-          style={{ width: `${contentIn}in`, zoom, fontSize: `${print.fontSize}pt`, lineHeight: 1.45 }}
+          className="relative shrink-0 bg-white shadow"
+          style={{
+            width: `${paper.width}mm`,
+            height: `${paper.height}mm`,
+            zoom,
+            padding: `${print.margins.top}mm ${print.margins.right}mm ${print.margins.bottom}mm ${print.margins.left}mm`,
+            fontSize: `${print.fontSize}pt`,
+            lineHeight: 1.45,
+            color: "#0f172a",
+          }}
+          onClick={() => onSelect(null)}
         >
-          <div className="flex justify-between gap-6 px-[0.5em] pb-[1.2em] pt-[1.2em] opacity-60">
+          <div
+            className="pointer-events-none absolute border border-dashed border-sky-300"
+            style={{
+              left: `${print.margins.left}mm`,
+              right: `${print.margins.right}mm`,
+              top: `${print.margins.top}mm`,
+              bottom: `${print.margins.bottom}mm`,
+            }}
+          />
+
+          <div className="flex justify-between gap-6 opacity-60" style={{ height: `${Math.max(14, print.showHeader ? 22 : print.headerSpace)}mm` }}>
             <div className="w-1/3 space-y-2">
               <div className="h-3 bg-slate-300" />
               <div className="h-2 w-2/3 bg-slate-200" />
@@ -524,68 +578,123 @@ function PatientPreview({
           </div>
 
           <div
-            style={{ borderTop: "1px solid #475569", borderBottom: "1px solid #475569" }}
-            className="px-[0.5em] py-[0.5em]"
-            onClick={() => onSelect(null)}
+            style={{
+              borderTop: "1px solid #475569",
+              borderBottom: "1px solid #475569",
+              marginTop: `${print.patientSpaceTop ?? DEFAULT_PATIENT_SPACE_TOP}in`,
+            }}
+            className="relative px-[0.5em] py-[0.5em]"
           >
-            {rows.map((row, rowIndex) => (
-              <div key={rowIndex} className="flex flex-wrap">
-                {row.map((key) => {
-                  const spacing = patientSpacingOf(print, key);
-                  const active = selected === key;
+            <div className="flex flex-wrap" style={{ columnGap: `${gap}in`, rowGap: `${gap / 2}in` }}>
+              {fields.map((key) => {
+                const cell = patientCellStyle(print, key);
+                const spacing = patientSpacingOf(print, key);
+                const active = selected === key;
+                const size = patientSizeOf(print, key);
 
-                  return (
+                return (
+                  <div
+                    key={key}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onSelect(key);
+                    }}
+                    style={{
+                      ...cell.slot,
+                      outline: active ? `${2 / zoom}px solid #136AFB` : `${1 / zoom}px dashed #cbd5e1`,
+                      background: hasSides(spacing.margin) ? "#fcd34d66" : undefined,
+                    }}
+                    className="relative min-w-0 cursor-pointer"
+                  >
                     <div
-                      key={key}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onSelect(key);
+                      ref={(element) => {
+                        if (element) cells.current.set(key, element);
+                        else cells.current.delete(key);
                       }}
-                      style={{
-                        width: `${patientWidthOf(print, key)}%`,
-                        padding: sidesCss(spacing.margin),
-                        outline: active ? `${2 / zoom}px solid #136AFB` : `${1 / zoom}px dashed #cbd5e1`,
-                        outlineOffset: 0,
-                        background: hasSides(spacing.margin) ? "#fcd34d66" : undefined,
-                      }}
-                      className="relative min-w-0 cursor-pointer"
+                      style={{ ...cell.box, background: hasSides(spacing.padding) ? "#6ee7b755" : "#fff" }}
+                      className={cell.fixed ? "break-words" : "whitespace-nowrap"}
                     >
-                      <div
-                        style={{
-                          padding: sidesCss(spacing.padding),
-                          background: hasSides(spacing.padding) ? "#6ee7b755" : "#fff",
-                        }}
-                        className="break-words"
-                      >
-                        <b>{patientLabelOf(print, key)}:</b> {testValue(print, key) || "—"}
-                      </div>
-                      {badge(spacing.margin.top, "margin", { top: 0, left: "50%", transform: "translateX(-50%)" })}
-                      {badge(spacing.margin.bottom, "margin", { bottom: 0, left: "50%", transform: "translateX(-50%)" })}
-                      {badge(spacing.margin.left, "margin", { left: 0, top: "50%", transform: "translateY(-50%)" })}
-                      {badge(spacing.margin.right, "margin", { right: 0, top: "50%", transform: "translateY(-50%)" })}
-                      <span className="pointer-events-none absolute inset-0">
-                        <span className="absolute" style={{ left: `${spacing.margin.left}in`, right: `${spacing.margin.right}in`, top: `${spacing.margin.top}in`, bottom: `${spacing.margin.bottom}in` }}>
-                          {badge(spacing.padding.top, "padding", { top: 0, left: "50%", transform: "translateX(-50%)" })}
-                          {badge(spacing.padding.bottom, "padding", { bottom: 0, left: "50%", transform: "translateX(-50%)" })}
-                          {badge(spacing.padding.left, "padding", { left: 0, top: "50%", transform: "translateY(-50%)" })}
-                          {badge(spacing.padding.right, "padding", { right: 0, top: "50%", transform: "translateY(-50%)" })}
-                        </span>
-                      </span>
+                      <b>{patientLabelOf(print, key)}:</b> {testValue(print, key) || "—"}
                     </div>
-                  );
-                })}
-              </div>
-            ))}
+
+                    {badge(spacing.margin.top, "margin", { top: 0, left: "50%", transform: "translateX(-50%)" })}
+                    {badge(spacing.margin.bottom, "margin", { bottom: 0, left: "50%", transform: "translateX(-50%)" })}
+                    {badge(spacing.margin.left, "margin", { left: 0, top: "50%", transform: "translateY(-50%)" })}
+                    {badge(spacing.margin.right, "margin", { right: 0, top: "50%", transform: "translateY(-50%)" })}
+                    <span
+                      className="pointer-events-none absolute"
+                      style={{
+                        left: `${spacing.margin.left}in`,
+                        right: `${spacing.margin.right}in`,
+                        top: `${spacing.margin.top}in`,
+                        bottom: `${spacing.margin.bottom}in`,
+                      }}
+                    >
+                      {badge(spacing.padding.top, "padding", { top: 0, left: "50%", transform: "translateX(-50%)" })}
+                      {badge(spacing.padding.bottom, "padding", { bottom: 0, left: "50%", transform: "translateX(-50%)" })}
+                      {badge(spacing.padding.left, "padding", { left: 0, top: "50%", transform: "translateY(-50%)" })}
+                      {badge(spacing.padding.right, "padding", { right: 0, top: "50%", transform: "translateY(-50%)" })}
+                    </span>
+
+                    {active ? (
+                      <>
+                        <span
+                          role="separator"
+                          aria-label="Drag to resize"
+                          onPointerDown={(event) => startResize(key, event)}
+                          className="absolute z-20 cursor-ew-resize rounded-sm bg-[#136AFB]"
+                          style={{ right: -4 / zoom, top: 0, bottom: 0, width: 8 / zoom }}
+                        />
+                        <div
+                          onClick={(event) => event.stopPropagation()}
+                          className="absolute left-0 z-30 flex items-center gap-1 whitespace-nowrap rounded-lg bg-slate-900 p-1 text-white shadow-lg"
+                          style={{ bottom: "100%", marginBottom: 6 / zoom, zoom: 1 / zoom, fontSize: 13 }}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => nudge(key, -1)}
+                            aria-label="Smaller"
+                            className="rounded p-1 hover:bg-white/20"
+                          >
+                            <Minus className="h-4 w-4" />
+                          </button>
+                          <span className="min-w-[4.5rem] text-center text-xs tabular-nums">
+                            {size !== null ? `${toUnit(size, unit)} ${unit}` : "Auto"}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => nudge(key, 1)}
+                            aria-label="Larger"
+                            className="rounded p-1 hover:bg-white/20"
+                          >
+                            <Plus className="h-4 w-4" />
+                          </button>
+                          {size !== null ? (
+                            <button
+                              type="button"
+                              onClick={() => onSize(key, null)}
+                              className="ml-1 rounded px-2 py-1 text-xs hover:bg-white/20"
+                            >
+                              Auto
+                            </button>
+                          ) : null}
+                        </div>
+                      </>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="flex gap-4 px-[0.5em] pt-[1em] opacity-60">
-            <div className="w-1/3 space-y-2 border-r border-slate-200 pr-3">
-              {[1, 2, 3, 4, 5, 6, 7, 8].map((line) => (
+          <div className="flex gap-4 opacity-60" style={{ paddingTop: `${print.patientSpaceBottom ?? DEFAULT_PATIENT_SPACE_BOTTOM}in` }}>
+            <div className="w-[30%] space-y-2 border-r border-slate-200 pr-3">
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((line) => (
                 <div key={line} className="h-2 bg-slate-200" />
               ))}
             </div>
-            <div className="flex-1 space-y-2 pb-6">
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((line) => (
+            <div className="flex-1 space-y-2">
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map((line) => (
                 <div key={line} className="h-2 bg-slate-200" />
               ))}
             </div>
@@ -595,5 +704,3 @@ function PatientPreview({
     </div>
   );
 }
-
-const hasSides = (sides: RxPatientSides) => SIDES.some((side) => (sides[side] ?? ZERO_SIDES[side]) > 0);

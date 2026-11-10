@@ -3,7 +3,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Plus, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { patientLabelOf, patientRowsOf, patientSpacingOf, patientValue, patientWidthOf, sidesCss } from "@/lib/prescription/patient";
+import { patientCellStyle, patientFieldsOf, patientGapOf, patientLabelOf, patientValue } from "@/lib/prescription/patient";
 import { DEFAULT_CUSTOM_TITLE, customOptions, isCustomKey } from "@/lib/prescription/custom-sections";
 import { medicineOptions } from "@/lib/prescription/medicine-options";
 import type {
@@ -213,28 +213,25 @@ export function PatientBar({
   onRemove?: () => void;
 }) {
   return (
-    <section className="relative mt-6 border-y border-slate-500 px-2 py-2 text-base text-slate-900">
-      {patientRowsOf(print).map((row, rowIndex) => (
-        <div key={rowIndex} className="flex flex-wrap">
-          {row.map((field) => {
-            const value = patientValue(field, patient, date, number, print);
-            if (!value && field !== "name" && field !== "date") return null;
-            const spacing = patientSpacingOf(print, field);
+    <section
+      className="relative mt-6 border-y border-slate-500 px-2 py-2 text-base text-slate-900"
+      style={print.patientSpaceTop !== undefined ? { marginTop: `${print.patientSpaceTop}in` } : undefined}
+    >
+      <div className="flex flex-wrap pr-8" style={{ columnGap: `${patientGapOf(print)}in`, rowGap: `${patientGapOf(print) / 2}in` }}>
+        {patientFieldsOf(print).map((field) => {
+          const value = patientValue(field, patient, date, number, print);
+          if (!value && field !== "name" && field !== "date") return null;
+          const cell = patientCellStyle(print, field);
 
-            return (
-              <div
-                key={field}
-                style={{ width: `${patientWidthOf(print, field)}%`, padding: sidesCss(spacing.margin) }}
-                className="min-w-0"
-              >
-                <div style={{ padding: sidesCss(spacing.padding) }} className="break-words">
-                  <span className="font-semibold">{patientLabelOf(print, field)}</span>: {value}
-                </div>
+          return (
+            <div key={field} style={cell.slot} className="min-w-0">
+              <div style={cell.box} className={cell.fixed ? "break-words" : "whitespace-nowrap"}>
+                <span className="font-semibold">{patientLabelOf(print, field)}</span>: {value}
               </div>
-            );
-          })}
-        </div>
-      ))}
+            </div>
+          );
+        })}
+      </div>
       {onRemove ? (
         <button
           type="button"

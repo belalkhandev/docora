@@ -121,7 +121,10 @@ export const rxPrintSchema = z.object({
   patientFields: z.array(z.enum(RX_PATIENT_FIELDS)).min(1, "Show at least one patient field"),
   patientLabels: z.record(z.string(), z.string().max(30)),
   patientWidths: z.record(z.string(), z.number().min(5).max(100)),
-  patientRows: z.array(z.array(z.enum(RX_PATIENT_FIELDS)).min(1).max(9)).max(6).optional(),
+  patientSizes: z.record(z.string(), z.number().min(0.3).max(8)).optional(),
+  patientGap: z.number().min(0).max(2).optional(),
+  patientSpaceTop: z.number().min(0).max(2).optional(),
+  patientSpaceBottom: z.number().min(0).max(2).optional(),
   patientSpacing: z
     .record(
       z.string(),

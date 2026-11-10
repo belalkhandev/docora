@@ -111,8 +111,6 @@ export interface RxPatientSpacing {
 
 export type RxGenderFormat = "full" | "short";
 
-export const RX_MAX_PATIENT_ROWS = 6;
-
 export type RxCellType = "text" | "image" | "barcode";
 
 export interface RxCell {
@@ -135,7 +133,10 @@ export interface RxPrintLayout {
   patientFields: RxPatientField[];
   patientLabels: Partial<Record<RxPatientField, string>>;
   patientWidths: Partial<Record<RxPatientField, number>>;
-  patientRows?: RxPatientField[][];
+  patientSizes?: Partial<Record<RxPatientField, number>>;
+  patientGap?: number;
+  patientSpaceTop?: number;
+  patientSpaceBottom?: number;
   patientSpacing?: Partial<Record<RxPatientField, RxPatientSpacing>>;
   patientSamples?: Partial<Record<RxPatientField, string>>;
   genderFormat?: RxGenderFormat;

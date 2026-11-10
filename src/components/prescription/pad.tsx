@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { followUpText, historyLines, stepText, vitalLines } from "@/lib/prescription/content";
-import { patientLabelOf, patientRowsOf, patientSpacingOf, patientValue, patientWidthOf, sidesCss } from "@/lib/prescription/patient";
+import { patientCellStyle, patientFieldsOf, patientGapOf, patientLabelOf, patientValue } from "@/lib/prescription/patient";
 import { genericStyle, medicineMarker, medicineName, medicineOptions } from "@/lib/prescription/medicine-options";
 import { customItemParts, customItems, customOptions, isCustomKey } from "@/lib/prescription/custom-sections";
 import { DEFAULT_SECTION_STYLE } from "@/lib/prescription/defaults";
@@ -245,33 +245,34 @@ export function PrescriptionPad({
       )}
 
       <div
-        style={{ borderTop: `1px solid ${MUTED}`, borderBottom: `1px solid ${MUTED}` }}
+        style={{
+          borderTop: `1px solid ${MUTED}`,
+          borderBottom: `1px solid ${MUTED}`,
+          ...(print.patientSpaceTop !== undefined ? { marginTop: `${print.patientSpaceTop}in` } : {}),
+        }}
         className="mt-[0.8em] px-[0.5em] py-[0.5em]"
       >
-        {patient
-          ? patientRowsOf(print).map((row, rowIndex) => (
-              <div key={rowIndex} className="flex flex-wrap">
-                {row.map((field) => {
-                  const spacing = patientSpacingOf(print, field);
+        {patient ? (
+          <div className="flex flex-wrap" style={{ columnGap: `${patientGapOf(print)}in`, rowGap: `${patientGapOf(print) / 2}in` }}>
+            {patientFieldsOf(print).map((field) => {
+              const cell = patientCellStyle(print, field);
 
-                  return (
-                    <div
-                      key={field}
-                      style={{ width: `${patientWidthOf(print, field)}%`, padding: sidesCss(spacing.margin) }}
-                      className="min-w-0"
-                    >
-                      <div style={{ padding: sidesCss(spacing.padding) }} className="break-words">
-                        <b>{patientLabelOf(print, field)}:</b> {patientValue(field, patient, date, number, print) || "—"}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ))
-          : null}
+              return (
+                <div key={field} style={cell.slot} className="min-w-0">
+                  <div style={cell.box} className={cell.fixed ? "break-words" : "whitespace-nowrap"}>
+                    <b>{patientLabelOf(print, field)}:</b> {patientValue(field, patient, date, number, print) || "—"}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
       </div>
 
-      <div className="flex flex-1 pt-[1em]">
+      <div
+        className="flex flex-1 pt-[1em]"
+        style={print.patientSpaceBottom !== undefined ? { paddingTop: `${print.patientSpaceBottom}in` } : undefined}
+      >
         <div
           style={{
             width: single ? "100%" : `${layout.leftWidth}%`,

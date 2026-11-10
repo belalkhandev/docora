@@ -26,6 +26,7 @@ import { toast } from "sonner";
 import { saveRxPrintLayout } from "@/actions/prescriptions";
 import { SettingsHeader } from "@/components/settings/settings-header";
 import { sampleContent, samplePatient } from "@/lib/prescription/content";
+import { patientFieldsOf } from "@/lib/prescription/patient";
 import { cn } from "@/lib/utils";
 import type { Chamber } from "@/types/doctor";
 import {
@@ -36,7 +37,7 @@ import {
 } from "@/types/prescription";
 import { FOOTER_TOKENS, HEADER_TOKENS, PadCells, type PadContext } from "./cells";
 import { MarginPreview } from "./margin-preview";
-import { PatientEditor, editorRowsOf } from "./patient-editor";
+import { PatientEditor } from "./patient-editor";
 import { PrescriptionPad } from "./pad";
 import { paperDims, type SheetDoctor } from "./sheet";
 import { Select } from "@/components/ui/select";
@@ -45,15 +46,6 @@ type Tab = "setup" | "header" | "patient" | "footer";
 
 const FONT_SIZES = [8, 8.5, 9, 9.5, 10, 10.5, 11, 12];
 const MAX_BYTES = 3 * 1024 * 1024;
-
-function cleanPatientRows(print: RxPrintLayout): Pick<RxPrintLayout, "patientRows" | "patientFields"> {
-  const seen = new Set<string>();
-  const patientRows = editorRowsOf(print)
-    .map((row) => row.filter((field) => !seen.has(field) && seen.add(field)))
-    .filter((row) => row.length > 0);
-
-  return { patientRows, patientFields: patientRows.flat() };
-}
 
 const toIn = (mm: number) => Math.round((mm / 25.4) * 100) / 100;
 const toMm = (inches: number) => Math.min(40, Math.max(0, Math.round(inches * 25.4)));
@@ -90,7 +82,7 @@ export function PrintLayoutEditor({ doctor, chamber, settings }: PrintLayoutEdit
   const payload = (): RxPrintLayout => ({
     ...print,
     orientation: "portrait",
-    ...cleanPatientRows(print),
+    patientFields: patientFieldsOf(print),
   });
 
   function save() {

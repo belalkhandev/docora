@@ -1,5 +1,5 @@
+import type { CSSProperties } from "react";
 import {
-  RX_MAX_PATIENT_ROWS,
   RX_PATIENT_FIELDS,
   type RxGenderFormat,
   type RxPatient,
@@ -17,20 +17,27 @@ const isField = (value: unknown): value is RxPatientField => RX_PATIENT_FIELDS.i
 
 export const patientDefinition = (field: RxPatientField) => PATIENT_FIELD_DEFS.find((item) => item.key === field)!;
 
-export function patientRowsOf(print: Pick<RxPrintLayout, "patientFields" | "patientRows">): RxPatientField[][] {
+export function patientFieldsOf(print: Pick<RxPrintLayout, "patientFields">): RxPatientField[] {
   const seen = new Set<RxPatientField>();
-  const rows = (print.patientRows?.length ? print.patientRows : [print.patientFields])
-    .map((row) => row.filter((field) => isField(field) && !seen.has(field) && seen.add(field)))
-    .filter((row) => row.length > 0);
+  const fields = print.patientFields.filter((field) => isField(field) && !seen.has(field) && seen.add(field));
 
-  return rows.length > 0 ? rows.slice(0, RX_MAX_PATIENT_ROWS) : [["name"]];
+  return fields.length > 0 ? fields : ["name"];
 }
 
 export const patientLabelOf = (print: Pick<RxPrintLayout, "patientLabels">, field: RxPatientField) =>
   print.patientLabels[field]?.trim() || patientDefinition(field).label;
 
-export const patientWidthOf = (print: Pick<RxPrintLayout, "patientWidths">, field: RxPatientField) =>
-  print.patientWidths[field] || patientDefinition(field).width;
+export const DEFAULT_PATIENT_GAP = 0.2;
+export const MIN_PATIENT_SIZE = 0.3;
+export const MAX_PATIENT_SIZE = 8;
+
+export const DEFAULT_PATIENT_SPACE_TOP = 0.11;
+export const DEFAULT_PATIENT_SPACE_BOTTOM = 0.14;
+
+export const patientGapOf = (print: Pick<RxPrintLayout, "patientGap">) => print.patientGap ?? DEFAULT_PATIENT_GAP;
+
+export const patientSizeOf = (print: Pick<RxPrintLayout, "patientSizes">, field: RxPatientField): number | null =>
+  print.patientSizes?.[field] ?? null;
 
 export function patientSpacingOf(print: Pick<RxPrintLayout, "patientSpacing">, field: RxPatientField): RxPatientSpacing {
   const stored = print.patientSpacing?.[field];
@@ -79,22 +86,31 @@ export function testValue(print: Pick<RxPrintLayout, "patientSamples" | "genderF
   return text;
 }
 
-export const flattenRows = (rows: RxPatientField[][]) => rows.flat();
+export function reorderFields(fields: RxPatientField[], from: number, to: number): RxPatientField[] {
+  const next = [...fields];
+  const [moved] = next.splice(from, 1);
+  if (!moved) return fields;
+  next.splice(Math.max(0, Math.min(from < to ? to - 1 : to, next.length)), 0, moved);
 
-export function moveField(
-  rows: RxPatientField[][],
-  from: { row: number; index: number },
-  to: { row: number; index: number },
-): RxPatientField[][] {
-  const next = rows.map((row) => [...row]);
-  const [moved] = next[from.row].splice(from.index, 1);
-  if (!moved) return rows;
-
-  const target = from.row === to.row && from.index < to.index ? to.index - 1 : to.index;
-  next[to.row].splice(Math.max(0, Math.min(target, next[to.row].length)), 0, moved);
-
-  return next.filter((row) => row.length > 0);
+  return next;
 }
 
-export const unusedFields = (rows: RxPatientField[][]) =>
-  RX_PATIENT_FIELDS.filter((field) => !rows.some((row) => row.includes(field)));
+export const unusedFields = (fields: RxPatientField[]) => RX_PATIENT_FIELDS.filter((field) => !fields.includes(field));
+
+export function patientCellStyle(
+  print: Pick<RxPrintLayout, "patientSizes" | "patientSpacing">,
+  field: RxPatientField,
+): { slot: CSSProperties; box: CSSProperties; fixed: boolean } {
+  const spacing = patientSpacingOf(print, field);
+  const size = patientSizeOf(print, field);
+
+  return {
+    slot: {
+      padding: sidesCss(spacing.margin),
+      boxSizing: "content-box",
+      ...(size ? { width: `${size}in`, flex: "0 1 auto" } : { flex: "0 1 auto" }),
+    },
+    box: { padding: sidesCss(spacing.padding), boxSizing: "border-box" },
+    fixed: size !== null,
+  };
+}

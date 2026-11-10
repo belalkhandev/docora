@@ -377,29 +377,34 @@ it('saves medicine display options and rejects them on other sections', function
     $this->putJson('/dashboard/rx-api/settings/layout', $layout)->assertUnprocessable()->assertJsonValidationErrors('sections.'.$index.'.medicine.bullet');
 });
 
-it('saves patient rows, labels, spacing and gender format', function (): void {
+it('saves patient field sizes, gap, labels, spacing and gender format', function (): void {
     [$user] = rxDoctor();
     $this->actingAs($user);
 
     $print = $this->getJson('/dashboard/rx-api/settings')->assertOk()->json('data.print');
-    $print['patientRows'] = [['name', 'age'], ['gender', 'date']];
     $print['patientFields'] = ['name', 'age', 'gender', 'date'];
     $print['patientLabels'] = ['gender' => 'Sex'];
-    $print['patientWidths'] = ['name' => 60, 'age' => 40];
+    $print['patientSizes'] = ['name' => 2.5, 'age' => 1.2];
+    $print['patientGap'] = 0.3;
+    $print['patientSpaceTop'] = 0.25;
+    $print['patientSpaceBottom'] = 0.5;
     $print['patientSpacing'] = ['name' => ['margin' => ['top' => 0.1, 'right' => 0, 'bottom' => 0, 'left' => 0.05], 'padding' => ['top' => 0, 'right' => 0.1, 'bottom' => 0, 'left' => 0]]];
     $print['patientSamples'] = ['name' => 'Test Patient'];
     $print['genderFormat'] = 'short';
 
     $saved = $this->putJson('/dashboard/rx-api/settings/print', $print)->assertOk()->json('data.print');
-    expect($saved['patientRows'])->toBe([['name', 'age'], ['gender', 'date']])
+    expect($saved['patientFields'])->toBe(['name', 'age', 'gender', 'date'])
+        ->and($saved['patientSizes']['name'])->toEqual(2.5)
+        ->and($saved['patientGap'])->toEqual(0.3)
+        ->and($saved['patientSpaceBottom'])->toEqual(0.5)
         ->and($saved['patientLabels'])->toBe(['gender' => 'Sex'])
         ->and($saved['genderFormat'])->toBe('short')
         ->and($saved['patientSpacing']['name']['margin']['left'])->toEqual(0.05);
 
-    $print['patientRows'] = [['name'], ['stranger']];
-    $this->putJson('/dashboard/rx-api/settings/print', $print)->assertUnprocessable()->assertJsonValidationErrors('patientRows.1.0');
+    $print['patientSizes'] = ['name' => 20];
+    $this->putJson('/dashboard/rx-api/settings/print', $print)->assertUnprocessable()->assertJsonValidationErrors('patientSizes.name');
 
-    $print['patientRows'] = [['name']];
+    $print['patientSizes'] = [];
     $print['genderFormat'] = 'tiny';
     $this->putJson('/dashboard/rx-api/settings/print', $print)->assertUnprocessable()->assertJsonValidationErrors('genderFormat');
 });
