@@ -64,16 +64,20 @@
                     <section class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
                         <h2 class="{{ $stepTitle }}"><span class="{{ $stepNumber }}">2</span>{{ $copy['step2'] }}</h2>
                         <p x-show="allFull" class="mt-4 rounded-md bg-slate-50 p-4 text-sm text-slate-600">{{ $copy['fullAll'] }}</p>
-                        <div x-show="!allFull" class="mt-4 flex flex-wrap gap-2">
-                            <template x-for="entry in chamber.dates" :key="entry.date">
-                                <button type="button" :disabled="entry.full" @click="date = entry.date" :aria-pressed="entry.date === date" class="w-16 shrink-0 rounded-lg border px-2 py-2.5 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600" :class="[entry.date === date ? 'border-brand-600 bg-brand-50 ring-1 ring-brand-600' : 'border-slate-200 bg-white hover:border-brand-300', entry.full ? 'cursor-not-allowed bg-slate-50 opacity-60 hover:border-slate-200' : '']">
-                                    <span class="block text-xs text-slate-500" x-text="fmt(entry.date, { weekday: 'short' })"></span>
-                                    <span class="block text-lg font-semibold text-slate-900" x-text="fmt(entry.date, { day: 'numeric' })"></span>
-                                    <span class="block text-xs text-slate-500" x-text="entry.full ? copy.full : fmt(entry.date, { month: 'short' })"></span>
-                                </button>
-                            </template>
+                        <div x-show="!allFull" class="mt-4 max-w-sm">
+                            <x-form.date-picker model="date" disabled-when="(ymd) => ! isOpenDate(ymd)" min="firstDate" max="lastDate" invalid="!! errors.date" :placeholder="$copy['pickDate']" :previous="$copy['previousMonth']" :next="$copy['nextMonth']" />
+                            <p class="mt-2 text-xs text-slate-500">{{ $copy['dateHint'] }}</p>
                         </div>
                         <p x-show="errors.date" class="mt-2 text-xs text-rose-600" x-text="errors.date"></p>
+                        <div x-show="sessions.length > 1" x-cloak class="mt-4">
+                            <p class="text-sm font-medium text-slate-700">{{ $copy['session'] }}</p>
+                            <div class="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="{{ $copy['session'] }}">
+                                <template x-for="item in sessions" :key="item.index">
+                                    <button type="button" role="radio" :aria-checked="session === item.index" @click="session = item.index" class="rounded-md border px-3.5 py-2 text-sm font-medium transition-colors" :class="session === item.index ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'" x-text="`${time(item.opens_at)} – ${time(item.closes_at)}`"></button>
+                                </template>
+                            </div>
+                            <p x-show="errors.session" class="mt-2 text-xs text-rose-600" x-text="errors.session"></p>
+                        </div>
                         <p class="mt-3 flex items-start gap-2 rounded-md bg-brand-50 px-3 py-2.5 text-xs text-brand-800"><x-lucide-message-square-text class="mt-0.5 h-3.5 w-3.5 shrink-0" />{{ $copy['smsNote'] }}</p>
                     </section>
 
@@ -90,6 +94,12 @@
                                 <input id="patient-phone" type="tel" placeholder="+880 1XXX XXXXXX" x-model="values.patient_phone" autocomplete="tel" :aria-invalid="!!errors.patient_phone" class="{{ $control }} h-10">
                                 <p x-show="errors.patient_phone" class="text-xs text-rose-600" x-text="errors.patient_phone"></p>
                             </div>
+                            <div class="flex flex-col gap-1.5 sm:col-span-2">
+                                <label for="patient-email" class="block text-sm font-medium text-slate-700">{{ $copy['email'] }}</label>
+                                <input id="patient-email" type="email" x-model="values.patient_email" autocomplete="email" :aria-invalid="!!errors.patient_email" class="{{ $control }} h-10">
+                                <p x-show="errors.patient_email" class="text-xs text-rose-600" x-text="errors.patient_email"></p>
+                                <p x-show="!errors.patient_email" class="text-xs text-slate-500">{{ $copy['emailHint'] }}</p>
+                            </div>
 
                             <div class="flex flex-col gap-1.5 sm:col-span-2">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -102,21 +112,20 @@
 
                                 <div x-show="ageMode === 'age'" class="flex flex-col gap-2">
                                     <div class="grid grid-cols-3 gap-3">
-                                        @foreach ([['years', $copy['years'], 120], ['months', $copy['months'], 11], ['days', $copy['days'], 30]] as [$key, $label, $max])
+                                        @foreach ([['years', $copy['years'], 120], ['months', $copy['months'], 11], ['days', $copy['days'], 29]] as [$key, $label, $max])
                                             <div class="relative">
-                                                <input type="number" min="0" max="{{ $max }}" inputmode="numeric" aria-label="{{ $label }}" x-model="values.{{ $key }}" class="{{ $control }} h-10 pr-16">
+                                                <input type="number" min="0" max="{{ $max }}" inputmode="numeric" aria-label="{{ $label }}" x-model="values.{{ $key }}" @input="clampPart('{{ $key }}', {{ $max }})" class="{{ $control }} h-10 pr-16 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none">
                                                 <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">{{ $label }}</span>
                                             </div>
                                         @endforeach
                                     </div>
-                                    <p x-show="approxDob" class="text-xs text-slate-500">{{ $copy['bornAround'] }} <span x-text="approxDob"></span></p>
                                 </div>
 
                                 <div x-show="ageMode === 'dob'" class="flex flex-col gap-2">
-                                    <div class="grid grid-cols-[0.8fr_1.4fr_1fr] gap-3">
-                                        <select aria-label="{{ $copy['day'] }}" x-model.number="dobParts.day" @change="updateDob()" :aria-invalid="dobInFuture" class="{{ $control }} h-10 pr-8"><option value="0">{{ $copy['day'] }}</option><template x-for="n in maxDay" :key="n"><option :value="n" x-text="n"></option></template></select>
-                                        <select aria-label="{{ $copy['month'] }}" x-model.number="dobParts.month" @change="updateDob()" :aria-invalid="dobInFuture" class="{{ $control }} h-10 pr-8"><option value="0">{{ $copy['month'] }}</option><template x-for="(name, index) in months()" :key="index"><option :value="index + 1" x-text="name"></option></template></select>
-                                        <select aria-label="{{ $copy['year'] }}" x-model.number="dobParts.year" @change="updateDob()" :aria-invalid="dobInFuture" class="{{ $control }} h-10 pr-8"><option value="0">{{ $copy['year'] }}</option><template x-for="n in 121" :key="n"><option :value="thisYear - n + 1" x-text="thisYear - n + 1"></option></template></select>
+                                    <div class="grid grid-cols-3 gap-3">
+                                        <select aria-label="{{ $copy['year'] }}" x-model.number="dobParts.year" @change="updateDob()" :aria-invalid="dobInFuture" class="{{ $control }} h-10 min-w-0 pr-8"><option value="0">{{ $copy['year'] }}</option><template x-for="n in 121" :key="n"><option :value="thisYear - n + 1" x-text="thisYear - n + 1"></option></template></select>
+                                        <select aria-label="{{ $copy['month'] }}" x-model.number="dobParts.month" @change="updateDob()" :aria-invalid="dobInFuture" class="{{ $control }} h-10 min-w-0 pr-8"><option value="0">{{ $copy['month'] }}</option><template x-for="(name, index) in months()" :key="index"><option :value="index + 1" x-text="name"></option></template></select>
+                                        <select aria-label="{{ $copy['day'] }}" x-model.number="dobParts.day" @change="updateDob()" :aria-invalid="dobInFuture" class="{{ $control }} h-10 min-w-0 pr-8"><option value="0">{{ $copy['day'] }}</option><template x-for="n in maxDay" :key="n"><option :value="n" x-text="n"></option></template></select>
                                     </div>
                                     <p x-show="derivedAge" class="inline-flex rounded-md bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-700" x-text="derivedAge ? describeAge(derivedAge) : ''"></p>
                                 </div>

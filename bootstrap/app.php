@@ -2,6 +2,7 @@
 
 use App\Modules\Auth\Http\Middleware\EnsureContactsVerified;
 use App\Modules\Auth\Http\Middleware\EnsureRole;
+use App\Modules\Billing\Http\Middleware\EnsureDoctorAccess;
 use App\Modules\Locale\Http\Middleware\SetLocale;
 use App\Support\Http\Middleware\HandleInertiaRequests;
 use App\Support\Http\Middleware\SecurityHeaders;
@@ -20,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => EnsureRole::class,
             'contacts.verified' => EnsureContactsVerified::class,
             'inertia' => HandleInertiaRequests::class,
+            'doctor.access' => EnsureDoctorAccess::class,
         ]);
 
         $middleware->statefulApi();

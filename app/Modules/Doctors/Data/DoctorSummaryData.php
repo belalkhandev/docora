@@ -33,11 +33,13 @@ final class DoctorSummaryData extends Data
         public array $social,
         public ?float $distance_km,
         public string $url,
+        public bool $accepts_appointments = true,
     ) {}
 
     public static function fromModel(Doctor $doctor): self
     {
-        $first = $doctor->chambers->first();
+        $chambers = $doctor->activeChambers;
+        $first = $chambers->first();
 
         return new self(
             id: $doctor->id,
@@ -53,7 +55,7 @@ final class DoctorSummaryData extends Data
             years_of_experience: $doctor->years_of_experience,
             currency: $doctor->currency,
             min_fee: $doctor->min_fee,
-            areas: $doctor->chambers->pluck('area')->filter()->unique('id')->map(AreaData::fromModel(...))->values()->all(),
+            areas: $chambers->pluck('area')->filter()->unique('id')->map(AreaData::fromModel(...))->values()->all(),
             city: $first?->area?->city?->localizedName(),
             visits: collect($first === null ? [] : $first->schedule)
                 ->where('is_open', true)
@@ -62,6 +64,7 @@ final class DoctorSummaryData extends Data
             social: $doctor->social,
             distance_km: isset($doctor->distance_km) ? round((float) $doctor->distance_km, 1) : null,
             url: locale_route('doctors.show', ['doctor' => $doctor->slug]),
+            accepts_appointments: (bool) ($doctor->accepts_appointments ?? true),
         );
     }
 }

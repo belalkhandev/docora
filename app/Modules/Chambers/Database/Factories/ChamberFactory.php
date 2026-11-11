@@ -27,12 +27,13 @@ final class ChamberFactory extends Factory
             'daily_limit' => 40,
             'advance_days' => 10,
             'auto_confirm' => false,
+            'is_active' => true,
             'schedule' => self::schedule(),
             'position' => 0,
         ];
     }
 
-    public static function schedule(array $closed = ['friday'], string $opens = '17:00', string $closes = '21:00'): array
+    public static function schedule(array $closed = ['friday'], string $opens = '17:00', string $closes = '21:00', ?int $limit = null): array
     {
         return array_map(
             fn (Weekday $day): array => [
@@ -40,6 +41,7 @@ final class ChamberFactory extends Factory
                 'is_open' => ! in_array($day->value, $closed, true),
                 'opens_at' => $opens,
                 'closes_at' => $closes,
+                ...($limit === null ? [] : ['sessions' => [['opens_at' => $opens, 'closes_at' => $closes, 'limit' => $limit]]]),
             ],
             Weekday::cases(),
         );

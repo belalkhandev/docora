@@ -47,7 +47,7 @@ final readonly class ChamberService
     {
         return DB::transaction(function () use ($doctorId, $data): ChamberData {
             $position = (int) Chamber::query()->where('doctor_id', $doctorId)->max('position') + 1;
-            $chamber = Chamber::query()->create([...$this->attributes($data), 'doctor_id' => $doctorId, 'position' => $position]);
+            $chamber = Chamber::query()->create(['is_active' => true, ...$this->attributes($data), 'doctor_id' => $doctorId, 'position' => $position]);
 
             $this->refresh($doctorId);
 
@@ -60,6 +60,18 @@ final readonly class ChamberService
         return DB::transaction(function () use ($doctorId, $id, $data): ChamberData {
             $chamber = Chamber::query()->where('doctor_id', $doctorId)->findOrFail($id);
             $chamber->update($this->attributes($data));
+
+            $this->refresh($doctorId);
+
+            return ChamberData::fromModel($chamber->load(['area.city', 'hospital:id,slug,name,name_bn']));
+        });
+    }
+
+    public function setActive(int $doctorId, int $id, bool $active): ChamberData
+    {
+        return DB::transaction(function () use ($doctorId, $id, $active): ChamberData {
+            $chamber = Chamber::query()->where('doctor_id', $doctorId)->findOrFail($id);
+            $chamber->update(['is_active' => $active]);
 
             $this->refresh($doctorId);
 
@@ -101,7 +113,8 @@ final readonly class ChamberService
             'daily_limit' => $data->daily_limit,
             'advance_days' => $data->advance_days,
             'auto_confirm' => $data->auto_confirm,
-            'schedule' => array_values($data->schedule),
+            ...($data->is_active === null ? [] : ['is_active' => $data->is_active]),
+            'schedule' => $data->normalizedSchedule(),
             'latitude' => $area->latitude,
             'longitude' => $area->longitude,
         ];

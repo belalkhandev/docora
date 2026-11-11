@@ -59,50 +59,145 @@ html:lang(bn) * {
 .theme-dark {
   color-scheme: dark;
 
-  --color-white: #131c2e;
-  --color-paper: #0b1220;
-  --color-slate-50: #0d1526;
-  --color-slate-100: #1b2538;
-  --color-slate-200: #283349;
-  --color-slate-300: #3a475f;
-  --color-slate-400: #6b7a92;
-  --color-slate-500: #94a3b8;
-  --color-slate-600: #b6c2d2;
-  --color-slate-700: #cfd8e3;
-  --color-slate-800: #e2e8f0;
-  --color-slate-900: #f4f7fb;
+  --color-white: #25272d;
+  --color-paper: #1c1e23;
+  --color-slate-50: #1c1e23;
+  --color-slate-100: #2e3138;
+  --color-slate-200: #393c44;
+  --color-slate-300: #4a4e58;
+  --color-slate-400: #6f7480;
+  --color-slate-500: #8d919b;
+  --color-slate-600: #a7abb5;
+  --color-slate-700: #c3c6ce;
+  --color-slate-800: #dcdee3;
+  --color-slate-900: #f1f2f4;
 
-  --color-brand-50: #0d2a4a;
-  --color-brand-100: #123a66;
-  --color-brand-200: #1b4f88;
-  --color-brand-700: #6db6ff;
-  --color-brand-800: #93cbff;
+  --color-brand-50: #18283d;
+  --color-brand-100: #1b3556;
+  --color-brand-200: #25497a;
+  --color-brand-700: #7cc0ff;
+  --color-brand-800: #a6d5ff;
 
-  --color-emerald-50: #0d2f26;
-  --color-emerald-200: #1d5a48;
+  --color-emerald-50: #1c2c29;
+  --color-emerald-200: #2b5448;
   --color-emerald-700: #6ee7b7;
-  --color-amber-50: #33270c;
-  --color-amber-200: #6b5216;
+  --color-amber-50: #2d2819;
+  --color-amber-200: #5c4a1c;
   --color-amber-700: #fcd34d;
-  --color-rose-50: #3a1420;
-  --color-rose-200: #7a2a3f;
+  --color-rose-50: #33202a;
+  --color-rose-200: #6a3445;
   --color-rose-400: #fb7185;
   --color-rose-600: #fb7185;
   --color-rose-700: #fda4af;
-  --color-accent-100: #33270c;
+  --color-accent-100: #2d2819;
   --color-accent-700: #f0b65c;
+  --color-blue-50: #18283d;
+  --color-blue-100: #1b3556;
+  --color-blue-200: #25497a;
+  --color-blue-600: #7cc0ff;
+  --color-blue-700: #a6d5ff;
+  --color-red-50: #33202a;
+  --color-red-100: #3f2630;
+  --color-red-500: #fb7185;
+  --color-red-600: #fb7185;
+  --color-red-700: #fda4af;
+  --color-red-800: #fecdd3;
+  --color-violet-50: #28243f;
+  --color-violet-700: #c4b5fd;
+  --color-sky-50: #1b2e3b;
+  --color-sky-700: #7dd3fc;
+  --color-gray-50: #1c1e23;
+  --color-gray-100: #2e3138;
+  --color-gray-200: #393c44;
+  --color-gray-300: #4a4e58;
+  --color-gray-400: #6f7480;
+  --color-gray-500: #8d919b;
+  --color-gray-600: #a7abb5;
+  --color-gray-700: #c3c6ce;
+  --color-gray-800: #dcdee3;
+  --color-gray-900: #f1f2f4;
+  --color-emerald-600: #34d399;
+  --color-amber-600: #fbbf24;
+  --color-amber-800: #fde68a;
 }
 
-.theme-dark .brand-logo-dark {
-  display: none;
+.theme-dark .rx-print {
+  color-scheme: light;
+  --color-white: #fff;
+  --color-slate-50: oklch(98.4% 0.003 247.858);
+  --color-slate-100: oklch(96.8% 0.007 247.896);
+  --color-slate-200: oklch(92.9% 0.013 255.508);
+  --color-slate-300: oklch(86.9% 0.022 252.894);
+  --color-slate-400: oklch(70.4% 0.04 256.788);
+  --color-slate-500: oklch(55.4% 0.046 257.417);
+  --color-slate-600: oklch(44.6% 0.043 257.281);
+  --color-slate-700: oklch(37.2% 0.044 257.287);
+  --color-slate-800: oklch(27.9% 0.041 260.031);
+  --color-slate-900: oklch(20.8% 0.042 265.755);
+  --color-brand-50: #eff7ff;
+  --color-brand-100: #dbeeff;
+  --color-brand-200: #bfe0ff;
+  --color-brand-700: #0066d1;
+  --color-brand-800: #0052a8;
+  --color-emerald-50: oklch(97.9% 0.021 166.113);
+  --color-emerald-200: oklch(90.5% 0.093 164.15);
+  --color-emerald-700: oklch(50.8% 0.118 165.612);
+  --color-amber-50: oklch(98.7% 0.022 95.277);
+  --color-amber-200: oklch(92.4% 0.12 95.746);
+  --color-amber-700: oklch(55.5% 0.163 48.998);
+  --color-rose-50: oklch(96.9% 0.015 12.422);
+  --color-rose-200: oklch(89.2% 0.058 10.001);
+  --color-rose-400: oklch(71.2% 0.194 13.428);
+  --color-rose-600: oklch(58.6% 0.253 17.585);
+  --color-rose-700: oklch(51.4% 0.222 16.935);
+  --color-accent-100: #f6ead6;
+  --color-accent-700: #8f5d17;
+  --color-blue-50: oklch(97% 0.014 254.604);
+  --color-blue-100: oklch(93.2% 0.032 255.585);
+  --color-blue-200: oklch(88.2% 0.059 254.128);
+  --color-blue-600: oklch(54.6% 0.245 262.881);
+  --color-blue-700: oklch(48.8% 0.243 264.376);
+  --color-red-50: oklch(97.1% 0.013 17.38);
+  --color-red-100: oklch(93.6% 0.032 17.717);
+  --color-red-500: oklch(63.7% 0.237 25.331);
+  --color-red-600: oklch(57.7% 0.245 27.325);
+  --color-red-700: oklch(50.5% 0.213 27.518);
+  --color-red-800: oklch(44.4% 0.177 26.899);
+  --color-violet-50: oklch(96.9% 0.016 293.756);
+  --color-violet-700: oklch(49.1% 0.27 292.581);
+  --color-sky-50: oklch(97.7% 0.013 236.62);
+  --color-sky-700: oklch(50% 0.134 242.749);
+  --color-gray-50: oklch(98.5% 0.002 247.839);
+  --color-gray-100: oklch(96.7% 0.003 264.542);
+  --color-gray-200: oklch(92.8% 0.006 264.531);
+  --color-gray-300: oklch(87.2% 0.01 258.338);
+  --color-gray-400: oklch(70.7% 0.022 261.325);
+  --color-gray-500: oklch(55.1% 0.027 264.364);
+  --color-gray-600: oklch(44.6% 0.03 256.802);
+  --color-gray-700: oklch(37.3% 0.034 259.733);
+  --color-gray-800: oklch(27.8% 0.033 256.848);
+  --color-gray-900: oklch(21% 0.034 264.665);
+  --color-emerald-600: oklch(59.6% 0.145 163.225);
+  --color-amber-600: oklch(66.6% 0.179 58.318);
+  --color-amber-800: oklch(47.3% 0.137 46.201);
+}
+/* Dark mode: show the Rx pad dark on screen only. Printing stays white. */
+@media screen {
+  .theme-dark .rx-print {
+    filter: invert(0.93) hue-rotate(180deg);
+  }
+
+  .theme-dark .rx-print img {
+    filter: invert(0.93) hue-rotate(180deg);
+  }
 }
 
-.theme-dark .brand-logo-light {
-  display: block;
+.theme-dark :is(.text-\[\#136AFB\], .hover\:text-\[\#136AFB\]:hover):not(.rx-print *) {
+  color: var(--color-brand-700);
 }
 
 .theme-dark .text-white {
-  color: #fff;
+  color: #f2f2f2;
 }
 
 .article-body {
@@ -210,6 +305,10 @@ html:lang(bn) * {
     visibility: visible;
   }
 
+  .rx-no-print {
+    display: none !important;
+  }
+
   .rx-print {
     position: absolute;
     left: 0;
@@ -251,7 +350,7 @@ html.lenis body {
 
 .thin-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
+  scrollbar-color: var(--color-slate-300) transparent;
 }
 
 .thin-scrollbar::-webkit-scrollbar {
@@ -264,12 +363,12 @@ html.lenis body {
 }
 
 .thin-scrollbar::-webkit-scrollbar-thumb {
-  background-color: #cbd5e1;
+  background-color: var(--color-slate-300);
   border-radius: 9999px;
 }
 
 .thin-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: #94a3b8;
+  background-color: var(--color-slate-400);
 }
 
 @layer base {
@@ -305,4 +404,15 @@ html.lenis body {
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }

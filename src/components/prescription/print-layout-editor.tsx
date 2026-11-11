@@ -1,51 +1,70 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
-import Link from "next/link";
+import { router, usePage } from "@inertiajs/react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { printTabFromUrl, printTabHref, type PrintTab } from "@/config/settings-nav";
 import {
   AlignCenter,
   AlignLeft,
   AlignRight,
   Bold,
-  ChevronRight,
+  FileText,
   GripVertical,
   ImagePlus,
   Italic,
-  LayoutTemplate,
   LoaderCircle,
+  PanelBottom,
+  PanelTop,
   PencilLine,
   Plus,
   Printer,
   RefreshCw,
   Trash2,
   Underline,
+  UserRound,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { saveRxPrintLayout } from "@/actions/prescriptions";
-import { routes } from "@/config/site";
+import { SettingsHeader } from "@/components/settings/settings-header";
 import { sampleContent, samplePatient } from "@/lib/prescription/content";
+import { patientFieldsOf } from "@/lib/prescription/patient";
 import { cn } from "@/lib/utils";
 import type { Chamber } from "@/types/doctor";
 import {
   RX_PAPERS,
   type RxCell,
-  type RxPatientField,
   type RxPrintLayout,
   type RxSettings,
 } from "@/types/prescription";
-import { FOOTER_TOKENS, HEADER_TOKENS, PATIENT_FIELD_DEFS, PadCells, type PadContext } from "./cells";
+import { FOOTER_TOKENS, HEADER_TOKENS, PadCells, type PadContext } from "./cells";
+import { LENGTH_UNITS, toUnit, type LengthUnit } from "@/lib/prescription/units";
+import { LengthField } from "./length-field";
+import { MarginBox } from "./margin-box";
+import { MarginPreview } from "./margin-preview";
+import { PatientEditor } from "./patient-editor";
 import { PrescriptionPad } from "./pad";
 import { paperDims, type SheetDoctor } from "./sheet";
 import { Select } from "@/components/ui/select";
 
-type Tab = "setup" | "header" | "patient" | "body" | "footer";
+type Tab = PrintTab;
 
 const FONT_SIZES = [8, 8.5, 9, 9.5, 10, 10.5, 11, 12];
 const MAX_BYTES = 3 * 1024 * 1024;
 
 const toIn = (mm: number) => Math.round((mm / 25.4) * 100) / 100;
 const toMm = (inches: number) => Math.min(40, Math.max(0, Math.round(inches * 25.4 * 10) / 10));
+
+const MARGIN_PRESETS = [
+  { key: "none", label: "None", mm: 0 },
+  { key: "narrow", label: "Narrow", mm: 6 },
+  { key: "normal", label: "Normal", mm: 12 },
+  { key: "moderate", label: "Moderate", mm: 18 },
+  { key: "wide", label: "Wide", mm: 25 },
+] as const;
+
+const presetFor = (margins: RxPrintLayout["margins"]) =>
+  MARGIN_PRESETS.find((preset) => Object.values(margins).every((value) => value === preset.mm));
 
 const inputClass =
   "h-11 w-full rounded-md border-0 px-3 text-sm ring-1 ring-slate-200 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#136AFB]";
@@ -56,37 +75,13 @@ interface PrintLayoutEditorProps {
   settings: RxSettings;
 }
 
-interface PatientRow {
-  key: RxPatientField;
-  label: string;
-  checked: boolean;
-  width: number;
-  sample: string;
-}
-
-function rowsFrom(print: RxPrintLayout): PatientRow[] {
-  const order = [
-    ...print.patientFields,
-    ...PATIENT_FIELD_DEFS.map((item) => item.key).filter((key) => !print.patientFields.includes(key)),
-  ];
-
-  return order.map((key) => {
-    const definition = PATIENT_FIELD_DEFS.find((item) => item.key === key)!;
-
-    return {
-      key,
-      label: print.patientLabels[key] || definition.label,
-      checked: print.patientFields.includes(key),
-      width: print.patientWidths[key] || definition.width,
-      sample: definition.sample,
-    };
-  });
-}
-
 export function PrintLayoutEditor({ doctor, chamber, settings }: PrintLayoutEditorProps) {
-  const [tab, setTab] = useState<Tab>("setup");
+  const page = usePage();
+  const tab = printTabFromUrl(page.url);
+  const setTab = (next: Tab) => router.replace({ url: printTabHref(next), preserveScroll: true, preserveState: true });
   const [print, setPrint] = useState(settings.print);
-  const [rows, setRows] = useState(() => rowsFrom(settings.print));
+  const [marginUnit, setMarginUnit] = useState<LengthUnit>("in");
+  const [customMargins, setCustomMargins] = useState(() => !presetFor(settings.print.margins));
   const [activeMargin, setActiveMargin] = useState<"top" | "right" | "bottom" | "left" | null>(null);
   const [isPending, startTransition] = useTransition();
   const { layout } = settings;
@@ -94,32 +89,30 @@ export function PrintLayoutEditor({ doctor, chamber, settings }: PrintLayoutEdit
   const set = (patch: Partial<RxPrintLayout>) => setPrint((current) => ({ ...current, ...patch }));
   const payload = (): RxPrintLayout => ({
     ...print,
-    patientFields: rows.filter((row) => row.checked).map((row) => row.key),
-    patientLabels: Object.fromEntries(rows.map((row) => [row.key, row.label.trim()]).filter(([, label]) => label)),
-    patientWidths: Object.fromEntries(rows.map((row) => [row.key, Math.min(60, Math.max(5, Math.round(row.width)))])),
+    orientation: "portrait",
+    patientFields: patientFieldsOf(print),
   });
 
   function save() {
     startTransition(async () => {
       const result = await saveRxPrintLayout(payload());
-      if (result.ok) toast.success("Print layout saved");
+      if (result.ok) toast.success("Print setup saved");
       else toast.error(Object.values(result.fieldErrors)[0] ?? result.message);
     });
   }
 
   const paper = paperDims(print);
-  const portrait = print.orientation === "portrait";
   const width = toIn(paper.width);
   const height = toIn(paper.height);
   const margins = print.margins;
+  const padMode = !print.showHeader && !print.showFooter;
   const context: PadContext = { doctor, chamber, number: "RX-000123", dated: "17-09-2026" };
 
-  const tabs: { key: Tab; label: string }[] = [
-    { key: "setup", label: "Page Setup" },
-    { key: "header", label: "Header Section" },
-    { key: "patient", label: "Patient Section" },
-    { key: "body", label: "Body Section" },
-    { key: "footer", label: "Footer Section" },
+  const tabs: { key: Tab; label: string; hint: string; icon: typeof FileText }[] = [
+    { key: "setup", label: "Page Setup", hint: "Paper, pad and margins", icon: FileText },
+    { key: "header", label: "Header Section", hint: "Doctor and chamber details", icon: PanelTop },
+    { key: "footer", label: "Footer Section", hint: "Closing text and signature", icon: PanelBottom },
+    { key: "patient", label: "Patient Section", hint: "Patient fields on the page", icon: UserRound },
   ];
 
   const defaultHeaderCells: RxCell[] = [
@@ -135,191 +128,227 @@ export function PrintLayoutEditor({ doctor, chamber, settings }: PrintLayoutEdit
     <div>
       <style>{`@page { size: ${paper.width}mm ${paper.height}mm; margin: 0; }`}</style>
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <nav className="flex items-center gap-1 text-sm">
-          <span className="text-slate-500">Prescription</span>
-          <ChevronRight className="h-4 w-4 text-slate-400" />
-          <span className="font-medium text-slate-700">Print Layout</span>
-        </nav>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-2 rounded-md border border-[#136AFB] bg-white px-4 py-2 text-sm font-semibold text-[#136AFB] hover:bg-[#136AFB] hover:text-white"
-          >
-            <Printer className="h-4 w-4" /> Print test page
-          </button>
-          <button
-            type="button"
-            disabled={isPending}
-            onClick={save}
-            className="inline-flex items-center gap-2 rounded-md bg-[#136AFB] px-6 py-2 text-sm font-semibold text-white hover:bg-[#0f57d1] disabled:opacity-50"
-          >
-            {isPending ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null} Save
-          </button>
-        </div>
-      </div>
+      <SettingsHeader
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex h-9 items-center gap-2 rounded-md border border-[#136AFB] bg-white px-4 text-sm font-medium text-[#136AFB] hover:bg-blue-50"
+            >
+              <Printer className="h-4 w-4" /> Print test page
+            </button>
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={save}
+              className="inline-flex h-9 items-center gap-2 rounded-md bg-[#136AFB] px-5 text-sm font-medium text-white hover:bg-[#0f57d1] disabled:opacity-40"
+            >
+              {isPending ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null} Save
+            </button>
+          </div>
+        }
+      />
 
       <div className="mb-8 rounded-lg bg-white p-4 shadow sm:p-6 lg:p-8 print:hidden">
-        <div className="mb-6 flex max-w-3xl overflow-x-auto rounded-lg bg-slate-100 p-1">
-          {tabs.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => setTab(item.key)}
-              className={cn(
-                "flex-1 shrink-0 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition",
-                tab === item.key ? "bg-white text-[#136AFB] shadow" : "text-slate-600 hover:text-slate-900",
-              )}
-            >
-              {item.label}
-            </button>
-          ))}
+        <div role="tablist" className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {tabs.map((item) => {
+            const Icon = item.icon;
+            const current = tab === item.key;
+
+            return (
+              <button
+                key={item.key}
+                type="button"
+                role="tab"
+                aria-selected={current}
+                onClick={() => setTab(item.key)}
+                className={cn(
+                  "flex items-center gap-3 rounded-xl p-3 text-left ring-1 transition",
+                  current ? "bg-white ring-2 ring-[#136AFB]" : "bg-white ring-slate-200 hover:ring-slate-400",
+                )}
+              >
+                <Icon className={cn("h-6 w-6 shrink-0", current ? "text-[#136AFB]" : "text-slate-400")} strokeWidth={1.6} />
+                <span className="min-w-0">
+                  <span className={cn("block text-sm font-semibold", current ? "text-[#136AFB]" : "text-slate-800")}>
+                    {item.label}
+                  </span>
+                  <span className="block truncate text-xs text-slate-500">{item.hint}</span>
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {tab === "setup" ? (
-          <div className="flex flex-col gap-10 xl:flex-row xl:gap-16">
-            <div className="flex h-[420px] items-center justify-center bg-slate-100 sm:h-[720px] xl:w-1/2">
-              <div className="relative flex h-[90%] w-[85%] flex-col items-center justify-center">
-                <div className="absolute left-0 right-0 top-0 mx-auto flex w-[80%] items-center gap-3 text-xs text-slate-700">
-                  <div className="h-px flex-1 bg-slate-800" /> Total Width: {width} in{" "}
-                  <div className="h-px flex-1 bg-slate-800" />
-                </div>
-                <div className={cn("relative mt-6 bg-white shadow", portrait ? "h-[92%] w-[68%]" : "h-[62%] w-[92%]")}>
-                  {(["top", "right", "bottom", "left"] as const).map((side) => {
-                    const active = activeMargin === side;
-                    const tone = active ? "border-[#136AFB]" : "border-slate-300";
-                    const badge = active ? "bg-[#136AFB]" : "bg-slate-300";
-                    const size = `${Math.max(12, toIn(margins[side]) * 40)}px`;
-                    const value = toIn(margins[side]);
-                    if (side === "top") {
-                      return (
-                        <div key={side} className={cn("absolute inset-x-0 top-0 flex flex-col items-center border-b border-dotted", tone)} style={{ height: size }}>
-                          <span className={cn("absolute -bottom-4 rounded px-2 py-1 text-xs text-white", badge)}>{value}</span>
-                        </div>
-                      );
-                    }
-                    if (side === "bottom") {
-                      return (
-                        <div key={side} className={cn("absolute inset-x-0 bottom-0 flex flex-col items-center border-t border-dotted", tone)} style={{ height: size }}>
-                          <span className={cn("absolute -top-4 rounded px-2 py-1 text-xs text-white", badge)}>{value}</span>
-                        </div>
-                      );
-                    }
-                    if (side === "left") {
-                      return (
-                        <div key={side} className={cn("absolute inset-y-0 left-0 flex items-center border-r border-dotted", tone)} style={{ width: size }}>
-                          <span className={cn("absolute -right-6 rounded px-2 py-1 text-xs text-white", badge)}>{value}</span>
-                        </div>
-                      );
-                    }
-                    return (
-                      <div key={side} className={cn("absolute inset-y-0 right-0 flex items-center border-l border-dotted", tone)} style={{ width: size }}>
-                        <span className={cn("absolute -left-6 rounded px-2 py-1 text-xs text-white", badge)}>{value}</span>
-                      </div>
-                    );
-                  })}
-                  <div className="absolute inset-16 space-y-2 opacity-60">
-                    <div className="flex justify-between">
-                      <div className="h-3 w-24 bg-slate-300" />
-                      <div className="h-3 w-20 bg-slate-300" />
-                    </div>
-                    <div className="h-2 w-16 bg-slate-200" />
-                    <div className="h-2 w-28 bg-slate-200" />
-                    <div className="my-3 h-px bg-slate-300" />
-                    <div className="flex gap-3">
-                      <div className="w-1/3 space-y-2 border-r border-slate-200 pr-2">
-                        {[1, 2, 3, 4, 5].map((i) => (
-                          <div key={i} className="h-2 bg-slate-200" />
-                        ))}
-                      </div>
-                      <div className="flex-1 space-y-2">
-                        {[1, 2, 3, 4, 5, 6].map((i) => (
-                          <div key={i} className="h-2 bg-slate-200" />
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <p className="mt-3 text-xs text-slate-700">Total Height: {height} in</p>
-              </div>
+          <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="xl:sticky xl:top-20 xl:h-[calc(100vh-7rem)] xl:self-start">
+              <MarginPreview
+                width={paper.width}
+                height={paper.height}
+                margins={margins}
+                active={activeMargin}
+                reservedTop={padMode ? print.headerSpace : undefined}
+                reservedBottom={padMode ? (print.footerSpace ?? 0) : undefined}
+              />
             </div>
-            <div className="space-y-6 xl:w-1/2">
-              <div className="grid grid-cols-2 gap-4">
-                <Field label="Paper size">
-                  <Select bare
-                    value={print.paper}
-                    onChange={(event) => set({ paper: event.target.value as RxPrintLayout["paper"] })}
-                    className={inputClass}
-                  >
-                    {RX_PAPERS.map((paperName) => (
-                      <option key={paperName} value={paperName}>
-                        {paperName}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label="Orientation">
-                  <div className="flex h-11 overflow-hidden rounded-md ring-1 ring-slate-200">
-                    {(["portrait", "landscape"] as const).map((option) => (
-                      <button
-                        key={option}
-                        type="button"
-                        onClick={() => set({ orientation: option })}
-                        className={cn(
-                          "flex-1 text-sm font-medium capitalize",
-                          print.orientation === option ? "bg-[#136AFB] text-white" : "text-slate-600 hover:bg-slate-50",
-                        )}
-                      >
-                        {option}
-                      </button>
-                    ))}
-                  </div>
-                </Field>
-                <Field label="Width (in)">
-                  <input type="number" readOnly value={width} className={cn(inputClass, "bg-slate-50")} />
-                </Field>
-                <Field label="Height (in)">
-                  <input type="number" readOnly value={height} className={cn(inputClass, "bg-slate-50")} />
-                </Field>
-              </div>
-              <div>
-                <p className="mb-2 text-sm font-semibold text-slate-800">Margins (in)</p>
-                <div className="grid grid-cols-4 gap-3">
-                  {(["top", "right", "bottom", "left"] as const).map((side) => (
-                    <Field key={side} label={side[0].toUpperCase() + side.slice(1)}>
-                      <input
-                        type="number"
-                        step={0.1}
-                        min={0}
-                        max={1.5}
-                        value={toIn(margins[side])}
-                        onFocus={() => setActiveMargin(side)}
-                        onBlur={() => setActiveMargin(null)}
-                        onChange={(event) => set({ margins: { ...margins, [side]: toMm(Number(event.target.value)) } })}
-                        className={inputClass}
-                      />
-                    </Field>
-                  ))}
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <Field label="Base font size">
-                  <Select bare
-                    value={print.fontSize}
-                    onChange={(event) => set({ fontSize: Number(event.target.value) })}
-                    className={inputClass}
-                  >
-                    {[...new Set([...FONT_SIZES, print.fontSize])]
-                      .sort((a, b) => a - b)
-                      .map((size) => (
-                        <option key={size} value={size}>
-                          {size} pt
+
+            <div className="space-y-6">
+              <section className="rounded-xl border border-slate-200 p-5">
+                <h3 className="text-base font-semibold text-slate-900">Paper</h3>
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                  <Field label="Page size">
+                    <Select bare
+                      value={print.paper}
+                      onChange={(event) => set({ paper: event.target.value as RxPrintLayout["paper"] })}
+                      className={inputClass}
+                    >
+                      {RX_PAPERS.map((paperName) => (
+                        <option key={paperName} value={paperName}>
+                          {paperName}
                         </option>
                       ))}
-                  </Select>
-                </Field>
-              </div>
+                    </Select>
+                  </Field>
+                  <Field label="Size in inches">
+                    <div className={cn(inputClass, "flex items-center bg-slate-50 tabular-nums text-slate-700")}>
+                      {width} × {height} in
+                    </div>
+                  </Field>
+                </div>
+              </section>
+
+              <section className="rounded-xl border border-slate-200 p-5">
+                <h3 className="text-base font-semibold text-slate-900">Printing on</h3>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {[
+                    {
+                      pad: false,
+                      title: "Blank paper",
+                      text: "Docora prints them for you",
+                    },
+                    {
+                      pad: true,
+                      title: "Own prescription pad",
+                      text: "Header and footer pre-printed",
+                    },
+                  ].map((option) => (
+                    <button
+                      key={option.title}
+                      type="button"
+                      aria-pressed={padMode === option.pad}
+                      onClick={() => set({ showHeader: !option.pad, showFooter: !option.pad })}
+                      className={cn(
+                        "rounded-lg p-4 text-left ring-1 transition",
+                        padMode === option.pad ? "ring-2 ring-[#136AFB]" : "ring-slate-200 hover:ring-slate-400",
+                      )}
+                    >
+                      <span className={cn("block text-sm font-semibold", padMode === option.pad ? "text-[#136AFB]" : "text-slate-800")}>
+                        {option.title}
+                      </span>
+                      <span className="mt-1 block truncate text-sm text-slate-500">{option.text}</span>
+                    </button>
+                  ))}
+                </div>
+                {padMode ? (
+                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                    <SpaceInput
+                      label="Space left for your pad's header"
+                      mm={print.headerSpace}
+                      onChange={(headerSpace) => set({ headerSpace })}
+                    />
+                    <SpaceInput
+                      label="Space left for your pad's footer"
+                      mm={print.footerSpace ?? 0}
+                      onChange={(footerSpace) => set({ footerSpace })}
+                    />
+                  </div>
+                ) : null}
+              </section>
+
+              <section className="rounded-xl border border-slate-200 p-5">
+                <div className="flex items-center justify-between gap-4">
+                  <h3 className="text-base font-semibold text-slate-900">Margins</h3>
+                  <div className="w-28">
+                    <Select bare value={marginUnit} onChange={(event) => setMarginUnit(event.target.value as LengthUnit)} className={inputClass} aria-label="Margin unit">
+                      {LENGTH_UNITS.map((item) => (
+                        <option key={item.key} value={item.key}>
+                          {item.label}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                </div>
+                <div className="mt-4 grid gap-6 lg:grid-cols-[35fr_65fr]">
+                  <div role="radiogroup" aria-label="Margin size" className="space-y-2">
+                    {[{ key: "custom", label: "Custom", mm: null }, ...MARGIN_PRESETS].map((option) => {
+                      const custom = option.key === "custom";
+                      const selected = custom ? customMargins || !presetFor(margins) : !customMargins && presetFor(margins)?.key === option.key;
+
+                      return (
+                        <button
+                          key={option.key}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          onClick={() => {
+                            if (custom || option.mm === null) {
+                              setCustomMargins(true);
+                              return;
+                            }
+                            setCustomMargins(false);
+                            set({ margins: { top: option.mm, right: option.mm, bottom: option.mm, left: option.mm } });
+                          }}
+                          className={cn(
+                            "flex w-full items-center justify-between gap-3 rounded-lg px-4 py-3 text-left text-sm ring-1 transition",
+                            selected ? "ring-2 ring-[#136AFB]" : "ring-slate-200 hover:ring-slate-400",
+                          )}
+                        >
+                          <span className={cn("font-medium", selected ? "text-[#136AFB]" : "text-slate-800")}>{option.label}</span>
+                          <span className="text-xs tabular-nums text-slate-500">
+                            {option.mm === null ? "Each side" : `${toUnit(option.mm / 25.4, marginUnit)} ${marginUnit}`}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <MarginBox
+                    paperWidth={paper.width}
+                    paperHeight={paper.height}
+                    margins={margins}
+                    unit={marginUnit}
+                    active={activeMargin}
+                    onFocus={setActiveMargin}
+                    onBlur={() => setActiveMargin(null)}
+                    onChange={(side, inches) => {
+                      setCustomMargins(true);
+                      set({ margins: { ...margins, [side]: toMm(inches ?? 0) } });
+                    }}
+                  />
+                </div>
+              </section>
+
+              <section className="rounded-xl border border-slate-200 p-5">
+                <h3 className="text-base font-semibold text-slate-900">Text</h3>
+                <div className="mt-4 max-w-xs">
+                  <Field label="Base font size">
+                    <Select bare
+                      value={print.fontSize}
+                      onChange={(event) => set({ fontSize: Number(event.target.value) })}
+                      className={inputClass}
+                    >
+                      {[...new Set([...FONT_SIZES, print.fontSize])]
+                        .sort((a, b) => a - b)
+                        .map((size) => (
+                          <option key={size} value={size}>
+                            {size} pt
+                          </option>
+                        ))}
+                    </Select>
+                  </Field>
+                </div>
+              </section>
             </div>
           </div>
         ) : null}
@@ -339,17 +368,9 @@ export function PrintLayoutEditor({ doctor, chamber, settings }: PrintLayoutEdit
             tokens={HEADER_TOKENS}
             standardNote="Using the standard header: your name, degrees and registration on one side, the chamber details on the other."
             hiddenExtra={
-              <label className="mt-4 flex max-w-xs items-center gap-3 text-sm text-slate-600">
-                Blank space (mm)
-                <input
-                  type="number"
-                  min={0}
-                  max={80}
-                  value={print.headerSpace}
-                  onChange={(event) => set({ headerSpace: Math.min(80, Math.max(0, Number(event.target.value) || 0)) })}
-                  className={cn(inputClass, "h-9 w-24")}
-                />
-              </label>
+              <div className="mt-4 max-w-sm">
+                <SpaceInput label="Blank space" mm={print.headerSpace} onChange={(headerSpace) => set({ headerSpace })} />
+              </div>
             }
           />
         ) : null}
@@ -383,56 +404,7 @@ export function PrintLayoutEditor({ doctor, chamber, settings }: PrintLayoutEdit
           />
         ) : null}
 
-        {tab === "patient" ? (
-          <div>
-            <h2 className="pb-4 text-xl font-bold text-gray-900">Patient Section</h2>
-            <hr className="mb-6" />
-            <div className="mb-6 flex flex-wrap items-center gap-y-1 border-y border-slate-500 bg-white px-2 py-2.5 text-[15px]">
-              {rows
-                .filter((row) => row.checked)
-                .map((row) => (
-                  <span key={row.key} className="pr-4" style={{ width: `${row.width}%` }}>
-                    <b>{row.label}:</b> <span className="text-slate-500">{row.sample}</span>
-                  </span>
-                ))}
-            </div>
-            <PatientFields rows={rows} onChange={setRows} />
-          </div>
-        ) : null}
-
-        {tab === "body" ? (
-          <div className="flex flex-col items-center gap-6 py-10 text-center">
-            <div className="flex h-44 w-32 flex-col gap-2 rounded-md bg-white p-3 shadow ring-1 ring-slate-200">
-              <div className="h-2 w-16 bg-slate-300" />
-              <div className="h-px bg-slate-300" />
-              <div className="flex flex-1 gap-2">
-                <div className="w-1/3 space-y-1.5 border-r border-slate-200 pr-1">
-                  {[1, 2, 3, 4].map((i) => (
-                    <div key={i} className="h-1.5 bg-slate-200" />
-                  ))}
-                </div>
-                <div className="flex-1 space-y-1.5">
-                  <span className="font-serif text-sm font-bold">℞</span>
-                  {[1, 2, 3].map((i) => (
-                    <div key={i} className="h-1.5 bg-slate-200" />
-                  ))}
-                </div>
-              </div>
-            </div>
-            <div>
-              <h2 className="text-xl font-bold text-slate-900">Body Section</h2>
-              <p className="mx-auto max-w-md pt-1 text-sm text-slate-500">
-                Choose which sections appear, their order, column, titles and fonts on the prescription layout editor.
-              </p>
-            </div>
-            <Link
-              href={routes.rxLayout}
-              className="inline-flex items-center gap-2 rounded-md bg-[#136AFB] px-6 py-3 text-sm font-semibold text-white hover:bg-[#0f57d1]"
-            >
-              <LayoutTemplate className="h-[18px] w-[18px]" /> Edit prescription layout
-            </Link>
-          </div>
-        ) : null}
+                {tab === "patient" ? <PatientEditor print={print} onChange={set} /> : null}
       </div>
 
       <div className="hidden print:block">
@@ -453,66 +425,71 @@ export function PrintLayoutEditor({ doctor, chamber, settings }: PrintLayoutEdit
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="block text-xs font-semibold text-slate-600">
+    <label className="block text-sm font-medium text-slate-700">
       {label}
-      <div className="mt-1">{children}</div>
+      <div className="mt-1.5">{children}</div>
     </label>
   );
 }
 
-function PatientFields({ rows, onChange }: { rows: PatientRow[]; onChange: (rows: PatientRow[]) => void }) {
-  const [dragIndex, setDragIndex] = useState<number | null>(null);
-  const set = (index: number, patch: Partial<PatientRow>) =>
-    onChange(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+const SPACE_UNITS = [
+  { key: "in", label: "Inch", perMm: 1 / 25.4, digits: 2 },
+  { key: "cm", label: "cm", perMm: 1 / 10, digits: 1 },
+  { key: "mm", label: "mm", perMm: 1, digits: 0 },
+  { key: "px", label: "px", perMm: 96 / 25.4, digits: 0 },
+] as const;
 
-  function drop(index: number) {
-    if (dragIndex === null || dragIndex === index) return;
-    const next = [...rows];
-    const [moved] = next.splice(dragIndex, 1);
-    next.splice(index, 0, moved);
-    onChange(next);
-    setDragIndex(null);
-  }
+type SpaceUnit = (typeof SPACE_UNITS)[number]["key"];
+
+const MAX_SPACE_MM = 80;
+
+function SpaceInput({ label, mm, onChange }: { label: string; mm: number; onChange: (mm: number) => void }) {
+  const [unit, setUnit] = useState<SpaceUnit>("in");
+  const definition = SPACE_UNITS.find((item) => item.key === unit) ?? SPACE_UNITS[0];
+  const shown = (value: number) => String(Number((value * definition.perMm).toFixed(definition.digits)));
+  const [text, setText] = useState(() => shown(mm));
+  const typing = useRef(false);
+
+  useEffect(() => {
+    if (!typing.current) setText(shown(mm));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mm, unit]);
 
   return (
-    <div className="max-w-3xl space-y-3">
-      {rows.map((row, index) => (
-        <div
-          key={row.key}
-          draggable
-          onDragStart={() => setDragIndex(index)}
-          onDragOver={(event) => event.preventDefault()}
-          onDrop={() => drop(index)}
-          className="flex items-center gap-4 rounded-md bg-slate-50 px-3 py-2"
-        >
-          <GripVertical className="h-4 w-4 shrink-0 cursor-move text-slate-400" />
-          <input
-            type="checkbox"
-            checked={row.checked}
-            onChange={(event) => set(index, { checked: event.target.checked })}
-            aria-label={`Show ${row.label}`}
-            className="h-5 w-5"
-          />
-          <input
-            value={row.label}
-            onChange={(event) => set(index, { label: event.target.value })}
-            maxLength={30}
-            aria-label="Label"
-            className={cn(inputClass, "h-9 w-48")}
-          />
-          <span className="text-xs text-slate-500">Width</span>
-          <input
-            type="range"
-            min={5}
-            max={60}
-            value={row.width}
-            onChange={(event) => set(index, { width: Number(event.target.value) })}
-            aria-label="Width"
-            className="flex-1 accent-[#136AFB]"
-          />
-          <span className="w-10 text-right text-sm text-slate-700">{row.width}%</span>
+    <div>
+      <label htmlFor={`space-${label}`} className="block text-sm font-medium text-slate-700">
+        {label}
+      </label>
+      <div className="mt-1.5 flex gap-2">
+        <input
+          id={`space-${label}`}
+          type="number"
+          min={0}
+          step={definition.digits === 0 ? 1 : 0.1}
+          value={text}
+          onFocus={() => (typing.current = true)}
+          onBlur={() => {
+            typing.current = false;
+            setText(shown(mm));
+          }}
+          onChange={(event) => {
+            setText(event.target.value);
+            const value = Number(event.target.value);
+            if (Number.isFinite(value)) onChange(Math.round(Math.min(MAX_SPACE_MM, Math.max(0, value / definition.perMm)) * 10) / 10);
+          }}
+          className={cn(inputClass, "min-w-0 flex-1")}
+        />
+        <div className="w-24 shrink-0">
+          <Select bare value={unit} onChange={(event) => setUnit(event.target.value as SpaceUnit)} className={inputClass} aria-label="Unit">
+            {SPACE_UNITS.map((item) => (
+              <option key={item.key} value={item.key}>
+                {item.label}
+              </option>
+            ))}
+          </Select>
         </div>
-      ))}
+      </div>
+      <p className="mt-1 text-xs text-slate-500">Up to {shown(MAX_SPACE_MM)} {unit}</p>
     </div>
   );
 }
@@ -743,7 +720,7 @@ function ColumnsEditor({
                         </button>
                       )}
                       {filled(cell) ? (
-                        <span className="invisible absolute inset-0 flex items-center justify-center bg-gray-900/20 transition group-hover:visible">
+                        <span className="invisible absolute inset-0 flex items-center justify-center bg-black/20 transition group-hover:visible">
                           <button
                             type="button"
                             onClick={() =>

@@ -7,6 +7,7 @@ import { CircleAlert, LoaderCircle } from "lucide-react";
 import { saveAppointment } from "@/actions/appointments";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Field, Input, Select } from "@/components/ui/field";
 import {
   PatientFields,
@@ -14,8 +15,9 @@ import {
   type PatientValues,
 } from "@/components/patient/patient-fields";
 import { routes } from "@/config/site";
+import { sessionsOn } from "@/lib/appointments/booking";
 import { toastAction } from "@/lib/toast";
-import { capitalize, formatCurrency, toISODate } from "@/lib/utils";
+import { capitalize, formatCurrency, formatTime } from "@/lib/utils";
 import type { ActionFailure } from "@/types/api";
 import { APPOINTMENT_STATUSES } from "@/types/appointment";
 import type { AppointmentStatus } from "@/types/appointment";
@@ -26,11 +28,13 @@ export interface AppointmentFormValues {
   date: string;
   patient: PatientValues;
   status: AppointmentStatus;
+  patientEmail: string;
+  session: number | null;
 }
 
 interface AppointmentFormProps {
   id: number | null;
-  chambers: Pick<Chamber, "id" | "name" | "area" | "fee">[];
+  chambers: Pick<Chamber, "id" | "name" | "area" | "fee" | "schedule">[];
   currency: string;
   initialValues: AppointmentFormValues;
   serial?: number | null;
@@ -50,6 +54,9 @@ export function AppointmentForm({
   const errors = failure?.fieldErrors ?? {};
   const chamber =
     chambers.find((item) => item.id === values.chamberId) ?? chambers[0];
+  const sessions = chamber ? sessionsOn(chamber, values.date) : [];
+  const session = values.session !== null && values.session < sessions.length ? values.session : null;
+
   function set<K extends keyof AppointmentFormValues>(
     key: K,
     value: AppointmentFormValues[K],
@@ -73,6 +80,8 @@ export function AppointmentForm({
           date: values.date,
           ...toPatientPayload(values.patient),
           status: values.status,
+          patientEmail: values.patientEmail.trim() || null,
+          session,
         }),
         id === null ? "Adding appointment…" : "Saving appointment…",
       );
@@ -120,20 +129,53 @@ export function AppointmentForm({
               </Select>
             </Field>
             <Field label="Date" htmlFor="apt-date" error={errors.date}>
-              <Input
+              <DatePicker
                 id="apt-date"
-                type="date"
-                min={id === null ? toISODate(new Date()) : undefined}
                 value={values.date}
-                onChange={(event) => set("date", event.target.value)}
+                onChange={(next) => set("date", next ?? "")}
+                disablePast={id === null}
+                invalid={Boolean(errors.date)}
+              />
+            </Field>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            {sessions.length > 1 ? (
+              <Field label="Session" htmlFor="apt-session" error={errors.session}>
+                <Select
+                  id="apt-session"
+                  value={session ?? ""}
+                  onChange={(event) => set("session", event.target.value === "" ? null : Number(event.target.value))}
+                >
+                  <option value="">Next available</option>
+                  {sessions.map((item, index) => (
+                    <option key={index} value={index}>
+                      {formatTime(item.opensAt)} – {formatTime(item.closesAt)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            ) : null}
+            <Field
+              label="Patient email (optional)"
+              htmlFor="apt-email"
+              error={errors.patientEmail}
+              hint="Used for appointment emails and follow-up reminders."
+            >
+              <Input
+                id="apt-email"
+                type="email"
+                value={values.patientEmail}
+                onChange={(event) => set("patientEmail", event.target.value)}
+                autoComplete="off"
               />
             </Field>
           </div>
 
           <p className="rounded-md bg-slate-50 px-4 py-3 text-xs text-slate-600">
             {serial
-              ? `Serial No. ${serial} is already issued for this appointment. Moving it to another date issues a new serial and the patient is notified by SMS.`
-              : "The serial number is issued when the appointment is confirmed, and the patient is notified by SMS."}
+              ? `Serial No. ${serial} is already issued for this appointment. Moving it to another date or session issues a new serial and the patient is notified.`
+              : "The serial number is issued when the appointment is confirmed, and the patient is notified."}
           </p>
 
           <div className="grid gap-4 sm:grid-cols-2">

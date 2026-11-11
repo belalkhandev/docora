@@ -6,26 +6,29 @@ namespace App\Modules\Admin\Http\Controllers;
 
 use App\Modules\Ai\Assistant\AiSettings;
 use App\Modules\Ai\Assistant\Tools\ToolRegistry;
-use App\Modules\Seo\Services\SeoBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Validation\Rule;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 final class AiSettingsController extends Controller
 {
     public function __construct(private readonly AiSettings $settings) {}
 
-    public function edit(SeoBuilder $seo, ToolRegistry $tools): View
+    public function edit(ToolRegistry $tools): Response
     {
-        $seo->title('AI assistant')->noindex();
-
-        return view('admin::ai', [
+        return Inertia::render('Admin/Ai/Index', [
             'values' => $this->settings->all(),
             'voices' => AiSettings::VOICES,
             'configured' => $this->settings->configured(),
             'tools' => $tools->descriptors(),
+            'endpoints' => [
+                ['label' => 'MCP server (JSON-RPC)', 'url' => url('/api/v1/assistant/mcp')],
+                ['label' => 'Chat', 'url' => url('/api/v1/assistant/chat')],
+                ['label' => 'Tool list', 'url' => url('/api/v1/assistant/tools')],
+            ],
         ]);
     }
 

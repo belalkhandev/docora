@@ -26,6 +26,7 @@ final class ChamberData extends Data
         public ?float $latitude,
         public ?float $longitude,
         public array $schedule,
+        public bool $is_active = true,
     ) {}
 
     public static function fromModel(Chamber $chamber): self
@@ -45,7 +46,8 @@ final class ChamberData extends Data
             hospital_name: $chamber->relationLoaded('hospital') ? $chamber->hospital?->localizedName() : null,
             latitude: $chamber->latitude,
             longitude: $chamber->longitude,
-            schedule: $chamber->schedule,
+            schedule: $chamber->scheduleWithSessions(),
+            is_active: (bool) ($chamber->is_active ?? true),
         );
     }
 }

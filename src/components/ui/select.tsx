@@ -152,13 +152,17 @@ export function Select({
       if (event instanceof MouseEvent && root.current?.contains(event.target as Node)) return;
       setOpen(false);
     };
+    const follow = (event: Event) => {
+      if (event.target instanceof Node && list.current?.contains(event.target)) return;
+      place();
+    };
     window.addEventListener("mousedown", close);
-    window.addEventListener("resize", close);
-    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", follow);
+    window.addEventListener("scroll", follow, true);
     return () => {
       window.removeEventListener("mousedown", close);
-      window.removeEventListener("resize", close);
-      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", follow);
+      window.removeEventListener("scroll", follow, true);
     };
   }, [open, withSearch]);
 

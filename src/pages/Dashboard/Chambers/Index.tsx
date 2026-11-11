@@ -1,6 +1,5 @@
 import { Head } from "@inertiajs/react";
 import { ChambersManager } from "@/components/dashboard/chambers-manager";
-import { PageHeader } from "@/components/layout/page-header";
 import { mapChamber } from "@/lib/map";
 import type { HospitalOption } from "@/types/hospital";
 
@@ -13,8 +12,7 @@ export default function ChambersIndex({ chambers, hospitals }: Props) {
   return (
     <>
       <Head title="Chambers · Dashboard" />
-      <PageHeader title="Chambers" />
-      <ChambersManager chambers={chambers.map(mapChamber)} currency="BDT" hospitals={hospitals} />
+      <ChambersManager chambers={chambers.map(mapChamber)} currency="BDT" hospitals={hospitals} headerTitle="Chambers" />
     </>
   );
 }

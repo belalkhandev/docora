@@ -104,6 +104,14 @@ final class DoctorController extends Controller
         return back()->with('status', 'Chamber saved.');
     }
 
+    public function activeChamber(int $id, int $chamber, Request $request, ChamberService $chambers): RedirectResponse
+    {
+        $active = (bool) $request->validate(['active' => ['required', 'boolean']])['active'];
+        $chambers->setActive(Doctor::query()->findOrFail($id)->id, $chamber, $active);
+
+        return back()->with('status', $active ? 'Chamber switched on.' : 'Chamber switched off.');
+    }
+
     public function destroyChamber(int $id, int $chamber, ChamberService $chambers): RedirectResponse
     {
         $chambers->delete(Doctor::query()->findOrFail($id)->id, $chamber);

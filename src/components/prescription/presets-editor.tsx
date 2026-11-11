@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { saveRxPresets } from "@/actions/prescriptions";
-import { PageHeader } from "@/components/layout/page-header";
+import { SettingsHeader } from "@/components/settings/settings-header";
 import { cn } from "@/lib/utils";
 import { RX_PRESET_KEYS, type RxPresetKey, type RxPresets } from "@/types/prescription";
 
@@ -59,15 +59,14 @@ export function PresetsEditor({ initial }: { initial: RxPresets }) {
   function save() {
     startTransition(async () => {
       const result = await saveRxPresets(presets);
-      if (result.ok) toast.success("Preset data saved");
+      if (result.ok) toast.success("Quick presets saved");
       else toast.error(Object.values(result.fieldErrors)[0] ?? result.message);
     });
   }
 
   return (
     <>
-      <PageHeader
-        title="Preset data"
+      <SettingsHeader
         actions={
           <button
             type="button"

@@ -11,6 +11,7 @@ use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Support\DoctorScope;
 use App\Modules\Hospitals\Services\HospitalService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -41,6 +42,15 @@ final class ChamberController extends Controller
         $this->chambers->update($scope->doctorId, $id, $data);
 
         return back()->with('success', __('dashboard::messages.chamber_saved'));
+    }
+
+    public function active(int $id, Request $request, DoctorScope $scope): RedirectResponse
+    {
+        $active = $request->validate(['active' => ['required', 'boolean']])['active'];
+
+        $this->chambers->setActive($scope->doctorId, $id, (bool) $active);
+
+        return back()->with('success', __($active ? 'dashboard::messages.chamber_on' : 'dashboard::messages.chamber_off'));
     }
 
     public function destroy(int $id, DoctorScope $scope): RedirectResponse

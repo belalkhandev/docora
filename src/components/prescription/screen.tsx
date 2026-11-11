@@ -3,8 +3,19 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Plus, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { RxLayout, RxPatient, RxPatientField, RxPrintLayout, RxSectionKey } from "@/types/prescription";
-import { PATIENT_FIELD_DEFS, PadCells, patientFieldValue, type PadContext } from "./cells";
+import { patientCellStyle, patientFieldsOf, patientGapOf, patientLabelOf, patientValue } from "@/lib/prescription/patient";
+import { DEFAULT_CUSTOM_TITLE, customOptions, isCustomKey } from "@/lib/prescription/custom-sections";
+import { medicineOptions } from "@/lib/prescription/medicine-options";
+import type {
+  RxBuiltinSectionKey,
+  RxCustomOptions,
+  RxMedicineOptions,
+  RxLayout,
+  RxPatient,
+  RxPrintLayout,
+  RxSectionKey,
+} from "@/types/prescription";
+import { PadCells, type PadContext } from "./cells";
 import type { PanelOffset } from "./editor/ui";
 import type { SheetChamber, SheetDoctor } from "./sheet";
 
@@ -17,9 +28,9 @@ export const SECTION_ORDER = [
   "medicines",
   "advices",
   "followUp",
-] as const satisfies readonly RxSectionKey[];
+] as const satisfies readonly RxBuiltinSectionKey[];
 
-const DEFAULT_TITLES: Record<RxSectionKey, string> = {
+const DEFAULT_TITLES: Record<RxBuiltinSectionKey, string> = {
   complaints: "Chief Complaints",
   history: "Past History",
   examinations: "On Examination",
@@ -35,24 +46,36 @@ export interface PlacedSection {
   title: string;
   column: "left" | "right";
   printed: boolean;
+  custom?: RxCustomOptions;
+  medicine?: RxMedicineOptions;
 }
 
 export function placeSections(layout: RxLayout) {
-  const placed: PlacedSection[] = SECTION_ORDER.map((key) => {
-    const found = layout.sections.find((section) => section.key === key);
-
-    return {
-      key,
-      title: found?.title || DEFAULT_TITLES[key],
-      column: found?.column ?? "left",
-      printed: found ? found.visible : true,
-    };
+  const seen = new Set<string>();
+  const known = layout.sections.filter((section) => {
+    const valid = isCustomKey(section.key) || (SECTION_ORDER as readonly string[]).includes(section.key);
+    if (!valid || seen.has(section.key)) return false;
+    seen.add(section.key);
+    return true;
   });
-  const ordered = [...placed].sort(
-    (a, b) =>
-      layout.sections.findIndex((section) => section.key === a.key) -
-      layout.sections.findIndex((section) => section.key === b.key),
-  );
+  const missing = SECTION_ORDER.filter((key) => !seen.has(key));
+  const ordered: PlacedSection[] = [
+    ...missing.map((key): PlacedSection => ({ key, title: DEFAULT_TITLES[key], column: "left", printed: true })),
+    ...known.map((section): PlacedSection => {
+      const custom = isCustomKey(section.key);
+
+      return {
+        key: section.key,
+        title:
+          section.title ||
+          (custom ? DEFAULT_CUSTOM_TITLE : DEFAULT_TITLES[section.key as RxBuiltinSectionKey]),
+        column: section.column,
+        printed: section.visible && section.print !== false,
+        ...(custom ? { custom: customOptions(section.custom) } : {}),
+        ...(section.key === "medicines" ? { medicine: medicineOptions(section.medicine) } : {}),
+      };
+    }),
+  ];
   const left = ordered.filter((section) => section.column === "left");
   const right = ordered.filter((section) => section.column === "right");
   const single = left.length === 0 || right.length === 0;
@@ -142,7 +165,13 @@ export function ScreenFooter({
   context: PadContext;
   signatureLine?: boolean;
 }) {
-  if (!print.showFooter) return null;
+  if (!print.showFooter) {
+    return (
+      <section className="mt-4 flex min-h-[4rem] items-center justify-center rounded-md border border-dashed border-slate-200 text-xs text-slate-400">
+        Footer left blank for the pre-printed pad
+      </section>
+    );
+  }
 
   if (print.footerBanner) {
     return (
@@ -172,37 +201,48 @@ export function ScreenFooter({
 
 export function PatientBar({
   patient,
-  fields,
+  print,
   date,
   number,
   onRemove,
 }: {
   patient: RxPatient;
-  fields: RxPatientField[];
+  print: RxPrintLayout;
   date: string;
   number: string | null;
   onRemove?: () => void;
 }) {
   return (
-    <section className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-1 border-y border-slate-500 px-2 py-2 text-base text-slate-900">
-      {fields.map((field) => {
-        const definition = PATIENT_FIELD_DEFS.find((item) => item.key === field);
-        const value = patientFieldValue(field, patient, date, number);
-        if (!definition || (!value && field !== "name" && field !== "date")) return null;
+    <section
+      className="relative mt-6 border-y border-slate-500 px-2 py-2 text-base text-slate-900"
+      style={print.patientSpaceTop !== undefined ? { marginTop: `${print.patientSpaceTop}in` } : undefined}
+    >
+      <div className="flex flex-wrap pr-8" style={{ columnGap: `${patientGapOf(print)}in`, rowGap: `${patientGapOf(print) / 2}in` }}>
+        {patientFieldsOf(print).map((field) => {
+          const value = patientValue(field, patient, date, number, print);
+          if (!value && field !== "name" && field !== "date") return null;
+          const cell = patientCellStyle(print, field);
 
-        return (
-          <span key={field} className={cn("whitespace-nowrap", field === "gender" && "capitalize")}>
-            <span className="font-semibold">{definition.label}</span>: {value}
-          </span>
-        );
-      })}
-      <span className="ml-auto flex items-center gap-3 text-slate-600">
-        {onRemove ? (
-          <button type="button" onClick={onRemove} title="Change patient" aria-label="Change patient" className="hover:text-slate-900">
-            <X className="h-5 w-5" strokeWidth={1.5} />
-          </button>
-        ) : null}
-      </span>
+          return (
+            <div key={field} style={cell.slot} className="min-w-0">
+              <div style={cell.box} className={cell.fixed ? "break-words" : "whitespace-nowrap"}>
+                <span className="font-semibold">{patientLabelOf(print, field)}</span>: {value}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {onRemove ? (
+        <button
+          type="button"
+          onClick={onRemove}
+          title="Change patient"
+          aria-label="Change patient"
+          className="absolute right-2 top-2 text-slate-600 hover:text-slate-900"
+        >
+          <X className="h-5 w-5" strokeWidth={1.5} />
+        </button>
+      ) : null}
     </section>
   );
 }
@@ -254,7 +294,7 @@ export function SectionBlock({ children, className }: { children: ReactNode; cla
 export function RxGlyph() {
   return (
     <span className="relative inline-flex h-9 w-[46px] items-end">
-      <svg viewBox="0 0 40 46" className="h-9 w-8" fill="none" stroke="#000" strokeWidth="4.4" strokeLinejoin="round">
+      <svg viewBox="0 0 40 46" className="h-9 w-8 text-slate-900" fill="none" stroke="currentColor" strokeWidth="4.4" strokeLinejoin="round">
         <path d="M5 44V4h12a9.5 9.5 0 0 1 0 19H5" />
         <path d="M15 23l21 21M36.5 26L21 44" />
       </svg>

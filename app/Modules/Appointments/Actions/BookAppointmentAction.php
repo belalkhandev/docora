@@ -10,6 +10,7 @@ use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Appointments\Services\AppointmentNotifier;
 use App\Modules\Appointments\Services\AppointmentWriter;
 use App\Modules\Appointments\Services\BookingCalendar;
+use App\Modules\Appointments\Services\SerialIssuer;
 use App\Modules\Auth\Models\User;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Enums\DoctorStatus;
@@ -23,17 +24,22 @@ final readonly class BookAppointmentAction
         private BookingCalendar $calendar,
         private AppointmentWriter $writer,
         private AppointmentNotifier $notifier,
+        private SerialIssuer $serials,
     ) {}
 
     public function handle(AppointmentInputData $data, ?User $user, string $source): Appointment
     {
         return DB::transaction(function () use ($data, $user, $source): Appointment {
             $chamber = Chamber::query()
-                ->with('doctor:id,title,first_name,last_name,status')
+                ->with('doctor:id,title,first_name,last_name,status,accepts_appointments')
                 ->lockForUpdate()
                 ->find($data->chamber_id);
 
             abort_if($chamber === null || $chamber->doctor->status !== DoctorStatus::Published, 404);
+
+            if (! $chamber->doctor->accepts_appointments || ! $chamber->is_active) {
+                throw ValidationException::withMessages(['chamber_id' => __('appointments::messages.not_accepting')]);
+            }
 
             if (! in_array($data->date, $this->calendar->bookableDates($chamber), true)) {
                 throw ValidationException::withMessages(['date' => __('appointments::messages.date_unavailable')]);
@@ -42,7 +48,16 @@ final readonly class BookAppointmentAction
             $this->writer->assertNoDuplicate($chamber->id, $data->date, $data->normalizedPhone());
             $this->assertCapacity($chamber, $data->date);
 
-            $status = $chamber->auto_confirm ? AppointmentStatus::Confirmed : AppointmentStatus::Pending;
+            $data->session = $this->calendar->resolveSession($chamber, $data->date, $data->session);
+            $sessions = $this->calendar->sessions($chamber, $data->date);
+
+            if ($this->calendar->sessionIsOver($sessions[$data->session], $data->date)) {
+                throw ValidationException::withMessages(['session' => __('appointments::messages.session_unavailable')]);
+            }
+
+            $status = $this->autoConfirms($chamber, $data->date, $data->session, (int) $sessions[$data->session]['limit'])
+                ? AppointmentStatus::Confirmed
+                : AppointmentStatus::Pending;
             $appointment = $this->writer->persist($chamber, $data, $status, $source, $user?->id);
             $appointment->setRelation('chamber', $chamber)->setRelation('doctor', $chamber->doctor);
 
@@ -50,6 +65,15 @@ final readonly class BookAppointmentAction
 
             return $appointment;
         });
+    }
+
+    private function autoConfirms(Chamber $chamber, string $date, int $session, int $limit): bool
+    {
+        if (! $chamber->auto_confirm) {
+            return false;
+        }
+
+        return $limit <= 0 || $this->serials->seated($chamber->id, $date, $session) < $limit;
     }
 
     private function assertCapacity(Chamber $chamber, string $date): void

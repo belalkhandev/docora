@@ -14,6 +14,7 @@ final readonly class SerialIssuer
     public function issue(Appointment $appointment, Chamber $chamber): void
     {
         $date = $appointment->date->toDateString();
+        $session = (int) ($appointment->session ?? 0);
 
         $serial = (int) Appointment::query()
             ->where('chamber_id', $chamber->id)
@@ -21,12 +22,23 @@ final readonly class SerialIssuer
             ->max('serial') + 1;
 
         $appointment->serial = $serial;
-        $appointment->expected_time = $this->calendar->expectedTime($chamber, $date, $serial);
+        $appointment->expected_time = $this->calendar->expectedTime($chamber, $date, $this->seated($chamber->id, $date, $session, $appointment->id) + 1, $session);
     }
 
     public function clear(Appointment $appointment): void
     {
         $appointment->serial = null;
         $appointment->expected_time = null;
+    }
+
+    public function seated(int $chamberId, string $date, int $session, ?int $ignoreId = null): int
+    {
+        return Appointment::query()
+            ->where('chamber_id', $chamberId)
+            ->where('date', $date)
+            ->whereNotNull('serial')
+            ->whereRaw('COALESCE(`session`, 0) = ?', [$session])
+            ->when($ignoreId, fn ($query) => $query->whereKeyNot($ignoreId))
+            ->count();
     }
 }

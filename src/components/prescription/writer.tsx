@@ -16,6 +16,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { buttonStyles } from "@/components/ui/button";
 import {
   amendRx,
   checkRxSafety,
@@ -28,7 +29,26 @@ import {
 import { CHAMBER_STORAGE_KEY } from "@/components/layout/account-menu";
 import { PageHeader } from "@/components/layout/page-header";
 import { routes } from "@/config/site";
-import { emptyContent, historyLines, mergeTemplate, stepText, followUpText, vitalLines } from "@/lib/prescription/content";
+import {
+  contentItemCount,
+  emptyContent,
+  followUpText,
+  historyLines,
+  mergeTemplate,
+  replaceWithTemplate,
+  stepText,
+  vitalLines,
+} from "@/lib/prescription/content";
+import {
+  contentForSave,
+  customItemParts,
+  customItems,
+  customKeysOf,
+  customOptions,
+  normalizeContent,
+} from "@/lib/prescription/custom-sections";
+import { groupTemplates, matchesTemplate, templateGroupNames, templateSummary } from "@/lib/prescription/templates";
+import { TEMPLATE_PATIENT } from "@/lib/prescription/template-patient";
 import { formatAge } from "@/lib/patient";
 import { toastAction } from "@/lib/toast";
 import { useStoredState } from "@/lib/use-stored-state";
@@ -41,6 +61,7 @@ import type {
   RxDocument,
   RxListKey,
   RxMedicine,
+  RxMedicineOptions,
   RxSectionKey,
   RxSettings,
   RxTemplate,
@@ -55,8 +76,12 @@ import {
   HistoryPanel,
   InvestigationPanel,
 } from "./editor/list-panels";
+import { genericStyle, medicineMarker, medicineName, medicineOptions } from "@/lib/prescription/medicine-options";
+import { PrescriptionSettingsMenu } from "./settings-menu";
+import { CustomPanel } from "./editor/custom-panel";
 import { MedicinePanel } from "./editor/medicine-panel";
 import { FloatingPanel, useOutside } from "./editor/ui";
+import { TemplateDialog } from "./template-dialog";
 import { InputDialog } from "./input-dialog";
 import { PrescriptionPad } from "./pad";
 import { PATIENT_SEARCH_ID, PatientPicker } from "./patient-picker";
@@ -84,6 +109,7 @@ interface WriterProps {
   templates: RxTemplate[];
   appointments: Appointment[];
   document: RxDocument | null;
+  templateMode?: boolean;
 }
 
 type SaveState = "idle" | "saving" | "saved" | "error" | "conflict";
@@ -111,25 +137,6 @@ function BottomBar({ children }: { children: ReactNode }) {
   );
 }
 
-function templateMeta(template: RxTemplate) {
-  const { content } = template;
-  const counts: [string, number][] = [
-    ["complaints", content.complaints.length],
-    ["findings", content.examinations.length],
-    ["diagnoses", content.diagnoses.length],
-    ["investigations", content.investigations.length],
-    ["medicines", content.medicines.length],
-    ["advices", content.advices.length],
-  ];
-
-  return (
-    counts
-      .filter(([, count]) => count > 0)
-      .map(([name, count]) => `${count} ${name}`)
-      .join(" · ") || "Empty"
-  );
-}
-
 function TemplateSearch({
   templates,
   canApply,
@@ -150,7 +157,9 @@ function TemplateSearch({
   useOutside(box, close, open);
 
   const term = query.trim().toLowerCase();
-  const list = templates.filter((template) => !term || template.name.toLowerCase().includes(term));
+  const groups = groupTemplates(templates.filter((template) => matchesTemplate(template, term)));
+  const count = groups.reduce((total, entry) => total + entry.items.length, 0);
+  const showHeadings = groups.some((entry) => entry.group !== null);
 
   return (
     <div ref={box} className="relative w-64 min-w-0 lg:w-[22rem]">
@@ -168,7 +177,14 @@ function TemplateSearch({
       />
       {open ? (
         <div className="absolute z-50 mt-1 max-h-80 w-full overflow-y-auto rounded-lg bg-white shadow-lg ring-1 ring-slate-200">
-          {list.map((template) => (
+          {groups.map((entry) => (
+            <div key={entry.group ?? "ungrouped"}>
+              {showHeadings ? (
+                <p className="sticky top-0 z-10 border-b border-slate-100 bg-slate-50 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  {entry.group ?? "Ungrouped"}
+                </p>
+              ) : null}
+            {entry.items.map((template) => (
             <div
               key={template.id}
               className={cn(
@@ -179,7 +195,7 @@ function TemplateSearch({
               <LayoutTemplate className="h-[18px] w-[18px] shrink-0 text-[#136AFB]" />
               <button type="button" onClick={() => setPicked(template)} className="min-w-0 flex-1 text-left">
                 <span className="block truncate text-sm font-medium text-slate-900">{template.name}</span>
-                <span className="block truncate text-xs text-slate-500">{templateMeta(template)}</span>
+                <span className="block truncate text-xs text-slate-500">{templateSummary(template)}</span>
               </button>
               {picked?.id === template.id ? (
                 <span className="flex gap-1.5">
@@ -209,10 +225,12 @@ function TemplateSearch({
               ) : null}
             </div>
           ))}
-          {list.length === 0 ? (
+            </div>
+          ))}
+          {count === 0 ? (
             <p className="px-4 py-6 text-center text-sm text-slate-500">No template found</p>
           ) : null}
-          {!canApply && list.length > 0 ? (
+          {!canApply && count > 0 ? (
             <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-400">
               Pick a patient first to use a template
             </p>
@@ -237,7 +255,7 @@ function HeaderActions({
       <SerialPicker serials={serials} onPick={onStartSerial} />
       {showNew ? (
         <Link
-          href={routes.rxWrite}
+          href={routes.rxWriteNew}
           className="inline-flex h-9 shrink-0 items-center gap-2 rounded-md bg-[#136AFB] px-4 text-sm font-semibold text-white hover:bg-[#0f57d1]"
         >
           New Prescription
@@ -251,14 +269,7 @@ function HeaderActions({
           New Prescription
         </button>
       )}
-      <Link
-        href={routes.rxLayout}
-        title="Edit layout"
-        aria-label="Edit prescription layout"
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#136AFB] bg-white text-[#136AFB] hover:bg-blue-50"
-      >
-        <LayoutTemplate className="h-[18px] w-[18px]" strokeWidth={1.8} />
-      </Link>
+      <PrescriptionSettingsMenu />
     </div>
   );
 }
@@ -281,7 +292,7 @@ function EmptySection({ section, onClick }: { section: PlacedSection; onClick: (
 
   return (
     <SectionBlock>
-      <SectionTitle title={section.title} hint={section.printed ? undefined : "not printed"} onClick={onClick} />
+      <SectionTitle title={section.title} hint={section.printed ? undefined : "Not printed"} onClick={onClick} />
     </SectionBlock>
   );
 }
@@ -289,11 +300,13 @@ function EmptySection({ section, onClick }: { section: PlacedSection; onClick: (
 function MedicineReadRow({
   medicine,
   index,
+  options,
   onClick,
   onDelete,
 }: {
   medicine: RxMedicine;
   index: number;
+  options: RxMedicineOptions;
   onClick?: () => void;
   onDelete?: () => void;
 }) {
@@ -302,10 +315,15 @@ function MedicineReadRow({
   return (
     <div className="flex w-full items-start justify-between py-2.5 pl-2 pr-3">
       <div className={cn("w-[80%] flex-grow", onClick && "cursor-pointer")} onClick={onClick}>
-        <h6 className="inline text-base font-bold text-[#1E293B]">
-          {index + 1}. {medicine.name || "Medicine"}
+        <h6 className="inline text-base font-bold text-slate-800">
+          {options.bullet === "none" ? "" : `${medicineMarker(options.bullet, index)} `}
+          {medicineName(medicine, options.showForm)}
         </h6>
-        {medicine.generic ? <span className="ml-1.5 text-xs text-slate-500">{medicine.generic}</span> : null}
+        {options.showGeneric && medicine.generic ? (
+          <span className="ml-1.5 text-xs text-slate-500" style={genericStyle(options, "#64748b", "pt", 1.2)}>
+            {medicine.generic}
+          </span>
+        ) : null}
         {lines.map((line, lineIndex) => (
           <p key={lineIndex} className="text-sm font-light text-slate-800">
             {line}
@@ -406,11 +424,12 @@ export function PrescriptionWriter({
   templates,
   appointments,
   document: initial,
+  templateMode = false,
 }: WriterProps) {
   const router = useRouter();
   const [storedChamber] = useStoredState<string>(CHAMBER_STORAGE_KEY, "");
   const [doc, setDoc] = useState(initial);
-  const [content, setContent] = useState<RxContent>(initial?.content ?? emptyContent());
+  const [content, setContent] = useState<RxContent>(() => (initial ? normalizeContent(initial.content) : emptyContent()));
   const [open, setOpen] = useState<RxSectionKey | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [alerts, setAlerts] = useState<RxAlert[]>([]);
@@ -426,7 +445,8 @@ export function PrescriptionWriter({
   const lock = useRef(initial?.lockVersion ?? 0);
   const { layout, print, presets } = settings;
   const paper = paperDims(print);
-  const editable = doc?.status === "draft";
+  const editable = templateMode || doc?.status === "draft";
+  const patient = doc?.patient ?? (templateMode ? TEMPLATE_PATIENT : null);
   const date = doc?.date ?? new Date().toISOString().slice(0, 10);
   const defaultChamber =
     chambers.find((item) => String(item.id) === storedChamber)?.id ?? chambers[0]?.id ?? null;
@@ -471,7 +491,7 @@ export function PrescriptionWriter({
     const sent = revision.current;
     setSaveState("saving");
     const result = await saveRxDraft(doc.id, {
-      content,
+      content: contentForSave(content, layout),
       chamberId,
       date: doc.date,
       lockVersion: lock.current,
@@ -486,23 +506,23 @@ export function PrescriptionWriter({
 
     setSaveState(/changed elsewhere/.test(result.message) ? "conflict" : "error");
     return false;
-  }, [doc, content, chamberId]);
+  }, [doc, content, chamberId, layout]);
 
   useEffect(() => {
-    if (!editable || !dirty.current) return;
+    if (!editable || !doc || !dirty.current) return;
     const timer = window.setTimeout(() => void flush(), 900);
     return () => window.clearTimeout(timer);
-  }, [editable, flush]);
+  }, [editable, doc, flush]);
 
   useEffect(() => {
-    if (!editable) return;
+    if (!editable || templateMode) return;
     const timer = window.setTimeout(async () => {
       setAlerts(await checkRxSafety({ medicines, allergies }));
       setAcknowledged(false);
     }, 400);
 
     return () => window.clearTimeout(timer);
-  }, [editable, medicines, allergies]);
+  }, [editable, templateMode, medicines, allergies]);
 
   function nudge() {
     setNotice("Please select patient first");
@@ -511,9 +531,16 @@ export function PrescriptionWriter({
   }
 
   function toggle(key: RxSectionKey) {
-    if (!doc) return nudge();
+    if (!patient) return nudge();
     if (!editable) return;
     setOpen((current) => (current === key ? null : key));
+  }
+
+  function removeCustomItem(key: string, index: number) {
+    change((current) => ({
+      ...current,
+      custom: { ...current.custom, [key]: customItems(current, key).filter((_, i) => i !== index) },
+    }));
   }
 
   function removeItem(key: RxListKey | "medicines" | "followUp", index: number) {
@@ -529,7 +556,7 @@ export function PrescriptionWriter({
       const result = await toastAction(
         finalizeRx(
           doc.id,
-          { content, chamberId, date: doc.date, lockVersion: lock.current },
+          { content: contentForSave(content, layout), chamberId, date: doc.date, lockVersion: lock.current },
           acknowledged,
         ),
         "Saving prescription…",
@@ -553,12 +580,12 @@ export function PrescriptionWriter({
     });
   }
 
-  function saveTemplate(name: string) {
+  function saveTemplate(name: string, group: string) {
     startTransition(async () => {
-      const { history, ...template } = content;
+      const { history, ...template } = contentForSave(content, layout);
       void history;
       const result = await toastAction(
-        saveRxTemplate(name, {
+        saveRxTemplate(name, group, {
           ...template,
           medicines: template.medicines.filter((medicine) => medicine.name.trim()),
         }),
@@ -567,7 +594,8 @@ export function PrescriptionWriter({
       if (result.ok) {
         setDialog(null);
         setDialogError(undefined);
-        router.refresh();
+        if (templateMode) router.push(routes.rxTemplates);
+        else router.refresh();
       } else {
         setDialogError(Object.values(result.fieldErrors)[0] ?? result.message);
       }
@@ -598,16 +626,18 @@ export function PrescriptionWriter({
   }
 
   function applyTemplate(template: RxTemplate, mode: "merge" | "replace") {
+    const customKeys = customKeysOf(layout);
+
     if (mode === "merge") {
-      change((current) => mergeTemplate(current, template.content));
-    } else {
-      change((current) => ({
-        ...emptyContent(),
-        ...structuredClone(template.content),
-        history: current.history,
-      }));
+      const added = contentItemCount(mergeTemplate(content, template.content, customKeys)) - contentItemCount(content);
+      change((current) => mergeTemplate(current, template.content, customKeys));
+      if (added > 0) toast.success(`Merged ${added} new ${added === 1 ? "item" : "items"} from “${template.name}”`);
+      else toast.info(`“${template.name}” has nothing new to add`);
+      return;
     }
-    toast.success(`Template “${template.name}” applied`);
+
+    change((current) => replaceWithTemplate(current, template.content, customKeys));
+    toast.success(`Template “${template.name}” loaded`);
   }
 
   function startFromSerial(id: number) {
@@ -692,6 +722,15 @@ export function PrescriptionWriter({
             onClose={close}
           />,
         );
+      default:
+        return panel(
+          <CustomPanel
+            sectionKey={section.key}
+            options={section.custom ?? customOptions()}
+            items={customItems(content, section.key)}
+            onChange={(next) => change((c) => ({ ...c, custom: { ...c.custom, [section.key]: next } }))}
+          />,
+        );
     }
   }
 
@@ -703,7 +742,7 @@ export function PrescriptionWriter({
     const title = (hasContent: boolean) => (
       <SectionTitle
         title={section.title}
-        hint={section.printed ? undefined : "not printed"}
+        hint={section.printed ? undefined : "Not printed"}
         active={isOpen}
         empty={readOnly && !hasContent}
         showIcon={!readOnly}
@@ -806,12 +845,13 @@ export function PrescriptionWriter({
                 <RxGlyph />
               </button>
             )}
-            <div className="w-full divide-y divide-dashed divide-[#CBD5E1]">
+            <div className="w-full divide-y divide-dashed divide-slate-300">
               {content.medicines.map((medicine, index) => (
                 <MedicineReadRow
                   key={index}
                   index={index}
                   medicine={medicine}
+                  options={section.medicine ?? medicineOptions()}
                   onClick={readOnly ? undefined : click}
                   onDelete={remove("medicines", index)}
                 />
@@ -848,6 +888,33 @@ export function PrescriptionWriter({
           </SectionBlock>
         );
       }
+      default: {
+        const options = section.custom ?? customOptions();
+        const items = customItems(content, section.key);
+
+        return (
+          <SectionBlock>
+            {title(items.length > 0)}
+            {items.map((item, index) => {
+              const { text, extras } = customItemParts(item, options);
+
+              return (
+                <BulletRow
+                  key={index}
+                  onClick={click}
+                  onDelete={readOnly ? undefined : () => removeCustomItem(section.key, index)}
+                >
+                  {options.textarea ? <span className="whitespace-pre-line">{text}</span> : text}
+                  {extras.map((extra, extraIndex) => (
+                    <span key={extraIndex}> {muted(`- ${extra}`)}</span>
+                  ))}
+                </BulletRow>
+              );
+            })}
+            {isOpen ? renderPanel(section, single) : null}
+          </SectionBlock>
+        );
+      }
     }
   }
 
@@ -867,23 +934,29 @@ export function PrescriptionWriter({
       <style>{`@page { size: ${paper.width}mm ${paper.height}mm; margin: 0; }`}</style>
 
       <PageHeader
-        title={doc?.number ? `Prescription ${doc.number}` : "Prescription"}
+        title={templateMode ? "New template" : doc?.number ? `Prescription ${doc.number}` : "Prescription"}
         lead={<TemplateSearch templates={templates} canApply={editable} onApply={applyTemplate} />}
         actions={
-          <HeaderActions showNew={!!doc} serials={serials} onStartSerial={startFromSerial} />
+          templateMode ? (
+            <Link href={routes.rxTemplates} className={buttonStyles({ variant: "secondary" })}>
+              Cancel
+            </Link>
+          ) : (
+            <HeaderActions showNew={!!doc} serials={serials} onStartSerial={startFromSerial} />
+          )
         }
       />
 
       <div className="print:hidden">
         <div className={cn("rounded-lg border border-slate-200 bg-white p-4 sm:p-8")}>
           {hideChrome ? null : <ScreenHeader doctor={doctor} chamber={chamber} print={print} context={padContext} />}
-          {doc ? (
+          {patient ? (
             <PatientBar
-              patient={doc.patient}
-              fields={print.patientFields}
+              patient={patient}
+              print={print}
               date={date}
-              number={doc.number}
-              onRemove={editable && doc.revision === 1 ? () => router.push(routes.rxWrite) : undefined}
+              number={doc?.number ?? null}
+              onRemove={doc && editable && doc.revision === 1 ? () => router.push(routes.rxWriteNew) : undefined}
             />
           ) : (
             <PatientPicker chamberId={defaultChamber} />
@@ -891,7 +964,7 @@ export function PrescriptionWriter({
           <ScreenColumns
             layout={layout}
             render={(section, single) =>
-              doc ? (
+              patient ? (
                 renderSection(section, single)
               ) : (
                 <EmptySection section={section} onClick={nudge} />
@@ -908,7 +981,7 @@ export function PrescriptionWriter({
           chamber={chamber}
           layout={layout}
           print={print}
-          patient={doc?.patient ?? null}
+          patient={patient}
           date={date}
           number={doc?.number ?? null}
           content={content}
@@ -917,24 +990,26 @@ export function PrescriptionWriter({
       </div>
 
       {notice ? (
-        <div className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-md bg-red-500 px-4 py-2.5 text-sm font-medium text-white shadow-lg print:hidden">
+        <div className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-md bg-[#ef4444] px-4 py-2.5 text-sm font-medium text-white shadow-lg print:hidden">
           {notice}
         </div>
       ) : null}
 
       <BottomBar>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-          <button
-            type="button"
-            disabled={!editable}
-            onClick={() => {
-              setDialogError(undefined);
-              setDialog("template");
-            }}
-            className={barLink}
-          >
-            Save as Template
-          </button>
+          {templateMode ? null : (
+            <button
+              type="button"
+              disabled={!editable}
+              onClick={() => {
+                setDialogError(undefined);
+                setDialog("template");
+              }}
+              className={barLink}
+            >
+              Save as Template
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setHideChrome((current) => !current)}
@@ -980,7 +1055,25 @@ export function PrescriptionWriter({
         </div>
 
         <div className="flex items-center justify-end gap-3">
-          {!doc || editable ? (
+          {templateMode ? (
+            <>
+              <button type="button" onClick={() => window.print()} className={barLink}>
+                Preview
+              </button>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => {
+                  setDialogError(undefined);
+                  setDialog("template");
+                }}
+                className={primaryButton}
+              >
+                {isPending ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null}
+                Save template
+              </button>
+            </>
+          ) : !doc || editable ? (
             <>
               <button type="button" disabled={!doc} onClick={() => window.print()} className={barLink}>
                 Preview
@@ -1051,14 +1144,10 @@ export function PrescriptionWriter({
         </div>
       </RxDialog>
 
-      <InputDialog
+      <TemplateDialog
         open={dialog === "template"}
         busy={isPending}
-        title="Save as template"
-        description="Give this template a name you will recognise later."
-        label="Template name"
-        placeholder="e.g. Fever - adult"
-        confirmLabel="Save template"
+        groups={templateGroupNames(templates)}
         error={dialogError}
         onClose={() => setDialog(null)}
         onSubmit={saveTemplate}

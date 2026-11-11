@@ -11,7 +11,17 @@ export const RX_SECTION_KEYS = [
   "followUp",
 ] as const;
 
-export type RxSectionKey = (typeof RX_SECTION_KEYS)[number];
+export type RxBuiltinSectionKey = (typeof RX_SECTION_KEYS)[number];
+
+export type RxCustomKey = `custom_${string}`;
+
+export type RxSectionKey = RxBuiltinSectionKey | RxCustomKey;
+
+export const RX_MAX_CUSTOM_SECTIONS = 30;
+
+export const RX_MAX_CUSTOM_ITEMS = 50;
+
+export const RX_CUSTOM_TITLE_MAX = 60;
 
 export type RxListKey = "complaints" | "examinations" | "diagnoses" | "investigations" | "advices";
 
@@ -29,12 +39,37 @@ export interface RxSectionStyle {
   bullet: RxBullet;
 }
 
+export interface RxCustomOptions {
+  search: boolean;
+  duration: boolean;
+  note: boolean;
+  textarea: boolean;
+}
+
+export interface RxGenericStyle {
+  size: number | null;
+  bold: boolean;
+  italic: boolean;
+  underline: boolean;
+  color: string | null;
+}
+
+export interface RxMedicineOptions {
+  bullet: RxBullet;
+  showGeneric: boolean;
+  showForm: boolean;
+  generic: RxGenericStyle;
+}
+
 export interface RxSectionLayout {
   key: RxSectionKey;
   title: string;
   visible: boolean;
   column: RxColumn;
+  print?: boolean;
   style?: RxSectionStyle;
+  custom?: RxCustomOptions;
+  medicine?: RxMedicineOptions;
 }
 
 export interface RxLayout {
@@ -44,7 +79,7 @@ export interface RxLayout {
   signatureLine: boolean;
 }
 
-export const RX_PAPERS = ["A4", "A5", "Letter", "Legal"] as const;
+export const RX_PAPERS = ["A4", "A5", "Letter", "Half Letter", "Legal", "B5", "A6", "Executive"] as const;
 
 export type RxPaper = (typeof RX_PAPERS)[number];
 
@@ -62,6 +97,20 @@ export const RX_PATIENT_FIELDS = [
 
 export type RxPatientField = (typeof RX_PATIENT_FIELDS)[number];
 
+export interface RxPatientSides {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+export interface RxPatientSpacing {
+  margin: RxPatientSides;
+  padding: RxPatientSides;
+}
+
+export type RxGenderFormat = "full" | "short";
+
 export type RxCellType = "text" | "image" | "barcode";
 
 export interface RxCell {
@@ -78,11 +127,19 @@ export interface RxPrintLayout {
   fontSize: number;
   showHeader: boolean;
   headerSpace: number;
+  footerSpace?: number;
   headerCells: RxCell[];
   headerBanner: string | null;
   patientFields: RxPatientField[];
   patientLabels: Partial<Record<RxPatientField, string>>;
   patientWidths: Partial<Record<RxPatientField, number>>;
+  patientSizes?: Partial<Record<RxPatientField, number>>;
+  patientGap?: number;
+  patientSpaceTop?: number;
+  patientSpaceBottom?: number;
+  patientSpacing?: Partial<Record<RxPatientField, RxPatientSpacing>>;
+  patientSamples?: Partial<Record<RxPatientField, string>>;
+  genderFormat?: RxGenderFormat;
   showFooter: boolean;
   footerCells: RxCell[];
   footerBanner: string | null;
@@ -151,6 +208,7 @@ export interface RxMedicineStep {
 export interface RxMedicine {
   name: string;
   generic: string;
+  form?: string;
   steps: RxMedicineStep[];
   note: string;
   custom?: boolean;
@@ -185,6 +243,21 @@ export type RxHistoryKey = (typeof RX_HISTORY_KEYS)[number];
 
 export type RxHistory = Record<RxHistoryKey, RxHistoryItem[]>;
 
+export interface RxCustomItem {
+  text: string;
+  duration: string;
+  note: string;
+}
+
+export type RxCustomContent = Record<string, RxCustomItem[]>;
+
+export interface RxCustomSuggestion {
+  text: string;
+  duration: string;
+  note: string;
+  uses: number;
+}
+
 export interface RxContent {
   complaints: RxComplaint[];
   history: RxHistory;
@@ -195,6 +268,7 @@ export interface RxContent {
   medicines: RxMedicine[];
   advices: string[];
   followUp: RxFollowUp;
+  custom?: RxCustomContent;
 }
 
 export type RxStatus = "draft" | "finalized" | "voided";
@@ -255,6 +329,7 @@ export type RxTemplateContent = Omit<RxContent, "history">;
 export interface RxTemplate {
   id: number;
   name: string;
+  group: string | null;
   content: RxTemplateContent;
 }
 

@@ -13,7 +13,7 @@ final class DoctorCard
 {
     public static function from(DoctorSummaryData $doctor): array
     {
-        $accepting = $doctor->visits !== [];
+        $accepting = $doctor->accepts_appointments && $doctor->visits !== [];
 
         return [
             'slug' => $doctor->slug,

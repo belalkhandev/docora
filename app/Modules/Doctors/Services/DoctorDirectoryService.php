@@ -43,8 +43,8 @@ final readonly class DoctorDirectoryService
             ->where('slug', $slug)
             ->with([
                 'specialty:id,slug,name,name_bn',
-                'chambers.area.city',
-                'chambers.hospital:id,slug,name,name_bn',
+                'activeChambers.area.city',
+                'activeChambers.hospital:id,slug,name,name_bn',
                 ...($locale !== config('docora.base_locale')
                     ? ['translations' => fn ($query) => $query->where('locale', $locale)]
                     : []),

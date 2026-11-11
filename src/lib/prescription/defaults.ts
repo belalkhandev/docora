@@ -1,4 +1,14 @@
-import type { RxSettings } from "@/types/prescription";
+import type { RxSectionStyle, RxSettings } from "@/types/prescription";
+
+export const DEFAULT_SECTION_STYLE: RxSectionStyle = {
+  size: 10,
+  bold: true,
+  italic: false,
+  underline: false,
+  color: "#1E293B",
+  gap: 11,
+  bullet: "dot",
+};
 
 export function createDefaultRxSettings(): RxSettings {
   return {
@@ -24,11 +34,17 @@ export function createDefaultRxSettings(): RxSettings {
       fontSize: 10,
       showHeader: true,
       headerSpace: 40,
+      footerSpace: 20,
       headerCells: [],
       headerBanner: null,
       patientFields: ["name", "gender", "age", "weight", "date"],
       patientLabels: {},
       patientWidths: {},
+      patientSizes: {},
+      patientGap: 0.2,
+      patientSpacing: {},
+      patientSamples: {},
+      genderFormat: "full",
       showFooter: true,
       footerCells: [],
       footerBanner: null,

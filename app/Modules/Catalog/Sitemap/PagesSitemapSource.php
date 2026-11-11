@@ -23,6 +23,7 @@ final class PagesSitemapSource implements SitemapSource
         yield new SitemapEntry('hospitals.index', priority: 0.7);
         yield new SitemapEntry('blog.index', priority: 0.6);
         yield new SitemapEntry('ai.assistant', priority: 0.5);
+        yield new SitemapEntry('join', priority: 0.7);
 
         foreach (array_keys(config('docora.services')) as $service) {
             yield new SitemapEntry('services.show', ['service' => $service], priority: 0.6);

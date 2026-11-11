@@ -4,8 +4,16 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Support;
 
+use Closure;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Validator as ValidatorInstance;
+
 final class RxRules
 {
+    public const string CUSTOM_KEY_PATTERN = '/^custom_[a-z0-9]{4,16}$/';
+
+    public const int MAX_CUSTOM_SECTIONS = 30;
+
     public const array SECTION_KEYS = ['complaints', 'history', 'examinations', 'diagnoses', 'investigations', 'medicines', 'advices', 'followUp'];
 
     public const array PATIENT_FIELDS = ['name', 'age', 'gender', 'weight', 'code', 'phone', 'bloodGroup', 'date', 'number'];
@@ -36,6 +44,7 @@ final class RxRules
             "{$prefix}.medicines.*.generic" => ['nullable', 'string', 'max:150'],
             "{$prefix}.medicines.*.note" => ['nullable', 'string', 'max:300'],
             "{$prefix}.medicines.*.custom" => ['nullable', 'boolean'],
+            "{$prefix}.medicines.*.form" => ['nullable', 'string', 'max:30'],
             "{$prefix}.medicines.*.steps" => ['present', 'array', 'max:10'],
             "{$prefix}.medicines.*.steps.*.frequency" => ['nullable', 'string', 'max:60'],
             "{$prefix}.medicines.*.steps.*.instruction" => ['nullable', 'string', 'max:100'],
@@ -48,6 +57,12 @@ final class RxRules
             "{$prefix}.followUp.value" => ['nullable', 'string', 'max:10'],
             "{$prefix}.followUp.date" => ['nullable', 'date_format:Y-m-d'],
             "{$prefix}.followUp.note" => ['nullable', 'string', 'max:200'],
+            "{$prefix}.custom" => ['nullable', 'array', self::customKeys(...)],
+            "{$prefix}.custom.*" => ['array', 'max:50'],
+            "{$prefix}.custom.*.*" => ['array'],
+            "{$prefix}.custom.*.*.text" => ['required', 'string', 'max:2000'],
+            "{$prefix}.custom.*.*.duration" => ['nullable', 'string', 'max:60'],
+            "{$prefix}.custom.*.*.note" => ['nullable', 'string', 'max:200'],
         ];
 
         foreach (['allergies', 'conditions', 'medications', 'surgeries', 'family'] as $key) {
@@ -63,14 +78,35 @@ final class RxRules
         return $rules;
     }
 
+    public static function validateLayout(array $input): array
+    {
+        return Validator::make($input, self::layout())->after(self::checkLayout(...))->validate();
+    }
+
     public static function layout(): array
     {
         return [
-            'sections' => ['required', 'array', 'size:8'],
-            'sections.*.key' => ['required', 'in:'.implode(',', self::SECTION_KEYS), 'distinct'],
+            'sections' => ['required', 'array', 'min:'.count(self::SECTION_KEYS), 'max:'.(count(self::SECTION_KEYS) + self::MAX_CUSTOM_SECTIONS)],
+            'sections.*.key' => ['required', 'string', 'regex:/^('.implode('|', self::SECTION_KEYS).'|custom_[a-z0-9]{4,16})$/', 'distinct'],
             'sections.*.title' => ['required', 'string', 'max:60'],
             'sections.*.visible' => ['required', 'boolean'],
             'sections.*.column' => ['required', 'in:left,right'],
+            'sections.*.print' => ['nullable', 'boolean'],
+            'sections.*.custom' => ['nullable', 'array'],
+            'sections.*.custom.search' => ['nullable', 'boolean'],
+            'sections.*.custom.duration' => ['nullable', 'boolean'],
+            'sections.*.custom.note' => ['nullable', 'boolean'],
+            'sections.*.custom.textarea' => ['nullable', 'boolean'],
+            'sections.*.medicine' => ['nullable', 'array'],
+            'sections.*.medicine.bullet' => ['nullable', 'in:dot,number,none'],
+            'sections.*.medicine.showGeneric' => ['nullable', 'boolean'],
+            'sections.*.medicine.showForm' => ['nullable', 'boolean'],
+            'sections.*.medicine.generic' => ['nullable', 'array'],
+            'sections.*.medicine.generic.size' => ['nullable', 'numeric', 'between:6,24'],
+            'sections.*.medicine.generic.bold' => ['nullable', 'boolean'],
+            'sections.*.medicine.generic.italic' => ['nullable', 'boolean'],
+            'sections.*.medicine.generic.underline' => ['nullable', 'boolean'],
+            'sections.*.medicine.generic.color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'sections.*.style' => ['nullable', 'array'],
             'sections.*.style.size' => ['nullable', 'integer', 'between:6,24'],
             'sections.*.style.bold' => ['nullable', 'boolean'],
@@ -88,19 +124,34 @@ final class RxRules
     public static function print(): array
     {
         return [
-            'paper' => ['required', 'in:A4,A5,Letter,Legal'],
+            'paper' => ['required', 'in:A4,A5,Letter,Half Letter,Legal,B5,A6,Executive'],
             'orientation' => ['required', 'in:portrait,landscape'],
             'margins' => ['required', 'array'],
-            'margins.*' => ['integer', 'between:0,60'],
+            'margins.*' => ['numeric', 'between:0,60'],
             'fontSize' => ['required', 'integer', 'between:6,18'],
             'showHeader' => ['required', 'boolean'],
-            'headerSpace' => ['required', 'integer', 'between:0,120'],
+            'headerSpace' => ['required', 'numeric', 'between:0,120'],
+            'footerSpace' => ['nullable', 'numeric', 'between:0,120'],
             'headerCells' => ['present', 'array', 'max:6'],
             'headerBanner' => ['nullable', 'string', 'max:500000'],
             'patientFields' => ['required', 'array', 'max:9'],
             'patientFields.*' => ['in:'.implode(',', self::PATIENT_FIELDS)],
             'patientLabels' => ['present', 'array'],
             'patientWidths' => ['present', 'array'],
+            'patientWidths.*' => ['numeric', 'between:5,100'],
+            'patientSizes' => ['nullable', 'array'],
+            'patientSizes.*' => ['numeric', 'between:0.3,8'],
+            'patientGap' => ['nullable', 'numeric', 'between:0,2'],
+            'patientSpaceTop' => ['nullable', 'numeric', 'between:0,2'],
+            'patientSpaceBottom' => ['nullable', 'numeric', 'between:0,2'],
+            'patientSpacing' => ['nullable', 'array'],
+            'patientSpacing.*.margin' => ['array'],
+            'patientSpacing.*.margin.*' => ['numeric', 'between:0,1.5'],
+            'patientSpacing.*.padding' => ['array'],
+            'patientSpacing.*.padding.*' => ['numeric', 'between:0,1.5'],
+            'patientSamples' => ['nullable', 'array'],
+            'patientSamples.*' => ['nullable', 'string', 'max:60'],
+            'genderFormat' => ['nullable', 'in:full,short'],
             'showFooter' => ['required', 'boolean'],
             'footerCells' => ['present', 'array', 'max:6'],
             'footerBanner' => ['nullable', 'string', 'max:500000'],
@@ -119,5 +170,89 @@ final class RxRules
         }
 
         return $rules;
+    }
+
+    public static function customKeys(string $attribute, mixed $value, Closure $fail): void
+    {
+        if (! is_array($value)) {
+            return;
+        }
+
+        foreach (array_keys($value) as $key) {
+            if (! is_string($key) || preg_match(self::CUSTOM_KEY_PATTERN, $key) !== 1) {
+                $fail(__('prescriptions::messages.custom_key'));
+
+                return;
+            }
+        }
+    }
+
+    private static function checkLayout(ValidatorInstance $validator): void
+    {
+        $sections = $validator->getData()['sections'] ?? null;
+
+        if (! is_array($sections)) {
+            return;
+        }
+
+        $errors = $validator->errors();
+        $builtIns = array_fill_keys(self::SECTION_KEYS, 0);
+        $titles = [];
+
+        foreach ($sections as $index => $section) {
+            if (! is_array($section)) {
+                continue;
+            }
+
+            $key = $section['key'] ?? null;
+            $custom = is_string($key) && preg_match(self::CUSTOM_KEY_PATTERN, $key) === 1;
+
+            if (is_string($key) && isset($builtIns[$key])) {
+                $builtIns[$key]++;
+
+                if (($section['custom'] ?? null) !== null) {
+                    $errors->add("sections.{$index}.custom", __('prescriptions::messages.custom_forbidden'));
+                }
+
+                if ($key !== 'medicines' && ($section['medicine'] ?? null) !== null) {
+                    $errors->add("sections.{$index}.medicine", __('prescriptions::messages.medicine_forbidden'));
+                }
+            }
+
+            if ($custom) {
+                $config = $section['custom'] ?? null;
+
+                if (! is_array($config)) {
+                    $errors->add("sections.{$index}.custom", __('prescriptions::messages.custom_required'));
+                } else {
+                    foreach (['search', 'duration', 'note'] as $flag) {
+                        if (($config[$flag] ?? null) === null) {
+                            $errors->add("sections.{$index}.custom.{$flag}", __('prescriptions::messages.custom_required'));
+                        }
+                    }
+                }
+            }
+
+            $title = $section['title'] ?? null;
+
+            if (is_string($title)) {
+                $titles[$index] = ['custom' => $custom, 'title' => trim($title), 'name' => mb_strtolower(trim($title))];
+            }
+        }
+
+        if (in_array(0, $builtIns, true) || max($builtIns) > 1) {
+            $errors->add('sections', __('prescriptions::messages.layout_incomplete'));
+        }
+
+        $builtInNames = array_column(array_filter($titles, fn (array $entry): bool => ! $entry['custom']), 'name');
+        $seen = [];
+
+        foreach ($titles as $index => $entry) {
+            if ($entry['custom'] && (isset($seen[$entry['name']]) || in_array($entry['name'], $builtInNames, true))) {
+                $errors->add("sections.{$index}.title", "A section named “{$entry['title']}” already exists.");
+            }
+
+            $seen[$entry['name']] = true;
+        }
     }
 }

@@ -16,6 +16,7 @@ use App\Modules\Doctors\Enums\DoctorStatus;
 use App\Modules\Doctors\Models\Doctor;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Inertia\Testing\AssertableInertia as Assert;
 
 function assistantDoctor(string $specialty = 'cardiology', string $area = 'dhanmondi', array $attributes = []): Doctor
 {
@@ -199,7 +200,8 @@ it('lets admins manage the assistant and keeps others out', function (): void {
 
     $this->actingAs(User::factory()->role(UserRole::Doctor)->create())->get('/admin/ai')->assertForbidden();
 
-    $this->actingAs($admin)->get('/admin/ai')->assertOk()->assertSee('Gemini voice')->assertSee('search_doctors');
+    $this->actingAs($admin)->get('/admin/ai')->assertInertia(fn (Assert $page) => $page
+        ->component('Admin/Ai/Index')->has('voices.Kore')->where('tools.0.name', fn (string $name): bool => $name !== '')->has('endpoints', 3));
 
     $this->actingAs($admin)->put('/admin/ai', [
         'voice' => 'Charon', 'assistant_name' => 'Shefa', 'text_model' => 'gemini-2.5-flash', 'live_model' => 'live-x',

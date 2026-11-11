@@ -7,10 +7,13 @@ namespace App\Modules\Dashboard\Services;
 use App\Modules\Assistants\Models\Assistant;
 use App\Modules\Auth\Enums\UserRole;
 use App\Modules\Auth\Models\User;
+use App\Modules\Billing\Services\DoctorAccess;
 use App\Modules\Doctors\Models\Doctor;
 
 final class PanelService
 {
+    public function __construct(private readonly DoctorAccess $access) {}
+
     public function for(?User $user): ?array
     {
         if ($user === null) {
@@ -66,6 +69,7 @@ final class PanelService
             'phone' => (string) $doctor->phone,
             'registrationNumber' => (string) $doctor->registration_number,
             'status' => $doctor->status->value,
+            'access' => $this->access->summary($doctor),
             'profilePhotoUrl' => $doctor->profile_photo_url,
             'chambers' => ($chambers ?? $doctor->chambers)->map(fn ($chamber) => [
                 'id' => $chamber->id,

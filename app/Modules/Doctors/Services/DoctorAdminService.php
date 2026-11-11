@@ -13,6 +13,7 @@ use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Seo\Services\SitemapCache;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Validation\ValidationException;
 
 final readonly class DoctorAdminService
 {
@@ -70,6 +71,10 @@ final readonly class DoctorAdminService
 
     public function setStatus(Doctor $doctor, DoctorStatus $status): Doctor
     {
+        if ($status === DoctorStatus::Published && $doctor->profile_paid_at === null) {
+            throw ValidationException::withMessages(['status' => 'The profile fee has not been paid yet, so this doctor cannot be published.']);
+        }
+
         $doctor->update([
             'status' => $status,
             'published_at' => $status === DoctorStatus::Published ? ($doctor->published_at ?? now()) : $doctor->published_at,

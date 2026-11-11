@@ -170,14 +170,16 @@ final readonly class PrescriptionService
                 Prescription::query()
                     ->where('doctor_id', $scope->doctorId)
                     ->whereKey($prescription->amends_id)
-                    ->update(['status' => RxStatus::Voided->value, 'void_reason' => 'Amended by '.$prescription->number]);
+                    ->get()
+                    ->each->update(['status' => RxStatus::Voided->value, 'void_reason' => 'Amended by '.$prescription->number]);
             }
 
             if ($prescription->appointment_id) {
                 ScopedAppointments::for($scope)
                     ->whereKey($prescription->appointment_id)
                     ->where('status', AppointmentStatus::Confirmed->value)
-                    ->update(['status' => AppointmentStatus::Completed->value]);
+                    ->get()
+                    ->each->update(['status' => AppointmentStatus::Completed->value]);
             }
 
             return PrescriptionData::fromModel($prescription);
@@ -235,20 +237,45 @@ final readonly class PrescriptionService
 
     public function templates(DoctorScope $scope): array
     {
-        return RxTemplate::query()->where('doctor_id', $scope->doctorId)->orderBy('name')->get(['id', 'name', 'content'])->toArray();
+        return RxTemplate::query()
+            ->where('doctor_id', $scope->doctorId)
+            ->orderBy('name')
+            ->get(['id', 'name', 'group_name', 'content'])
+            ->map(fn (RxTemplate $template): array => $this->templatePayload($template))
+            ->all();
     }
 
-    public function createTemplate(DoctorScope $scope, string $name, array $content): array
+    public function createTemplate(DoctorScope $scope, string $name, ?string $group, array $content): array
     {
         unset($content['history']);
+        $content['custom'] = RxDefaults::custom($content['custom'] ?? null);
 
         $template = RxTemplate::query()->create([
             'doctor_id' => $scope->doctorId,
-            'name' => $name,
+            'name' => trim($name),
+            'group_name' => filled($group) ? trim($group) : null,
             'content' => $content,
         ]);
 
-        return $template->only(['id', 'name', 'content']);
+        return $this->templatePayload($template);
+    }
+
+    public function updateTemplate(DoctorScope $scope, int $id, string $name, ?string $group): array
+    {
+        $template = RxTemplate::query()->where('doctor_id', $scope->doctorId)->findOrFail($id);
+        $template->update(['name' => trim($name), 'group_name' => filled($group) ? trim($group) : null]);
+
+        return $this->templatePayload($template);
+    }
+
+    public function deleteTemplate(DoctorScope $scope, int $id): void
+    {
+        RxTemplate::query()->where('doctor_id', $scope->doctorId)->findOrFail($id)->delete();
+    }
+
+    private function templatePayload(RxTemplate $template): array
+    {
+        return ['id' => $template->id, 'name' => $template->name, 'group' => $template->group_name, 'content' => RxDefaults::expose($template->content)];
     }
 
     public function patientFor(Prescription $prescription): PatientData

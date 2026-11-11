@@ -11,6 +11,7 @@ use App\Modules\Chambers\Database\Factories\ChamberFactory;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Sms\Models\SmsLog;
+use App\Modules\Sms\Models\SmsWallet;
 use Carbon\CarbonImmutable;
 
 function openChamber(array $attributes = [], array $doctor = []): Chamber
@@ -55,6 +56,7 @@ it('lists bookable dates with capacity', function (): void {
 
 it('books a pending appointment, normalizes the phone and queues an sms', function (): void {
     $chamber = openChamber();
+    SmsWallet::query()->create(['doctor_id' => $chamber->doctor_id, 'balance' => 50]);
 
     $this->postJson('/api/v1/appointments', bookingPayload($chamber))
         ->assertCreated()

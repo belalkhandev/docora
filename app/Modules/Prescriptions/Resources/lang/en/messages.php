@@ -9,4 +9,9 @@ return [
     'only_saved_amend' => 'Only a saved prescription can be amended.',
     'only_saved_void' => 'Only a saved prescription can be voided.',
     'allergy_alert' => 'Patient is allergic to :allergy. :drug may cause a reaction.',
+    'layout_incomplete' => 'The layout must contain every standard section exactly once.',
+    'custom_key' => 'Custom section keys must look like custom_ followed by 4 to 16 lowercase letters or digits.',
+    'medicine_forbidden' => 'Only the medicine section has medicine options.',
+    'custom_required' => 'Custom sections need their search, duration and note options.',
+    'custom_forbidden' => 'Standard sections cannot have custom options.',
 ];

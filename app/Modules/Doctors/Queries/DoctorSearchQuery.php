@@ -46,9 +46,9 @@ final class DoctorSearchQuery
     {
         $relations = [
             'specialty:id,slug,name,name_bn',
-            'chambers:id,doctor_id,area_id,position,schedule',
-            'chambers.area:id,city_id,slug,name,name_bn',
-            'chambers.area.city:id,slug,name,name_bn',
+            'activeChambers:id,doctor_id,area_id,position,schedule,is_active',
+            'activeChambers.area:id,city_id,slug,name,name_bn',
+            'activeChambers.area.city:id,slug,name,name_bn',
         ];
 
         if (app()->getLocale() !== config('docora.base_locale')) {
@@ -84,7 +84,7 @@ final class DoctorSearchQuery
 
     private function chamberFilter(QueryBuilder $sub, DoctorSearchData $filters): void
     {
-        $sub->selectRaw('1')->from('chambers')->whereColumn('chambers.doctor_id', 'doctors.id');
+        $sub->selectRaw('1')->from('chambers')->whereColumn('chambers.doctor_id', 'doctors.id')->where('chambers.is_active', true);
 
         if ($filters->area !== null || $filters->city !== null) {
             $sub->whereIn('chambers.area_id', function (QueryBuilder $areas) use ($filters): void {
@@ -114,6 +114,7 @@ final class DoctorSearchQuery
 
         $sub->selectRaw('1')->from('chambers')
             ->whereColumn('chambers.doctor_id', 'doctors.id')
+            ->where('chambers.is_active', true)
             ->whereBetween('chambers.latitude', [$coordinates['lat'] - $latDelta, $coordinates['lat'] + $latDelta])
             ->whereBetween('chambers.longitude', [$coordinates['lng'] - $lngDelta, $coordinates['lng'] + $lngDelta]);
     }
@@ -153,6 +154,7 @@ final class DoctorSearchQuery
                 [$coordinates['lat'], $coordinates['lng'], $coordinates['lat']],
             )
             ->whereColumn('chambers.doctor_id', 'doctors.id')
+            ->where('is_active', true)
             ->whereNotNull('latitude');
     }
 

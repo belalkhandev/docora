@@ -1,5 +1,9 @@
 import type { CSSProperties, ReactNode } from "react";
 import { followUpText, historyLines, stepText, vitalLines } from "@/lib/prescription/content";
+import { patientCellStyle, patientFieldsOf, patientGapOf, patientLabelOf, patientValue } from "@/lib/prescription/patient";
+import { genericStyle, medicineMarker, medicineName, medicineOptions } from "@/lib/prescription/medicine-options";
+import { customItemParts, customItems, customOptions, isCustomKey } from "@/lib/prescription/custom-sections";
+import { DEFAULT_SECTION_STYLE } from "@/lib/prescription/defaults";
 import type {
   RxBullet,
   RxContent,
@@ -9,10 +13,11 @@ import type {
   RxSectionLayout,
   RxSectionStyle,
 } from "@/types/prescription";
-import { PATIENT_FIELD_DEFS, patientFieldValue, type PadContext } from "./cells";
+import type { PadContext } from "./cells";
 import {
   INK,
   MUTED,
+  FooterSpace,
   SheetFooter,
   SheetHeader,
   SheetSignature,
@@ -21,15 +26,7 @@ import {
   type SheetDoctor,
 } from "./sheet";
 
-export const DEFAULT_SECTION_STYLE: RxSectionStyle = {
-  size: 10,
-  bold: true,
-  italic: false,
-  underline: false,
-  color: "#1E293B",
-  gap: 11,
-  bullet: "dot",
-};
+export { DEFAULT_SECTION_STYLE };
 
 export function sectionStyle(section: RxSectionLayout): RxSectionStyle {
   return { ...DEFAULT_SECTION_STYLE, ...section.style };
@@ -67,22 +64,24 @@ function PadSection({ section, content }: { section: RxSectionLayout; content: R
   const style = sectionStyle(section);
 
   if (section.key === "medicines") {
+    const medicineSettings = medicineOptions(section.medicine);
+
     return (
-      <div style={{ marginBottom: `${style.gap}px` }}>
+      <div style={{ marginBottom: `${style.gap}px` }} className={section.print === false ? "rx-no-print" : undefined}>
         <p style={{ color: style.color, fontSize: "2em" }} className="font-serif font-bold leading-none">
           ℞
         </p>
         <ol className="mt-[0.7em]">
           {content.medicines.map((medicine, index) => (
             <li key={index} className="flex items-start gap-[0.5em] py-[0.5em] first:pt-0">
-              <span style={{ color: MUTED }}>{index + 1}.</span>
+              {medicineSettings.bullet === "none" ? null : (
+                <span style={{ color: MUTED }}>{medicineMarker(medicineSettings.bullet, index)}</span>
+              )}
               <div className="flex-1">
                 <p className="font-semibold">
-                  {medicine.name || "Medicine"}{" "}
-                  {medicine.generic ? (
-                    <span className="font-normal" style={{ color: MUTED }}>
-                      ({medicine.generic})
-                    </span>
+                  {medicineName(medicine, medicineSettings.showForm)}{" "}
+                  {medicineSettings.showGeneric && medicine.generic ? (
+                    <span style={genericStyle(medicineSettings, MUTED)}>({medicine.generic})</span>
                   ) : null}
                 </p>
                 {medicine.steps
@@ -158,6 +157,24 @@ function PadSection({ section, content }: { section: RxSectionLayout; content: R
   } else if (section.key === "advices") {
     empty = content.advices.length === 0;
     body = content.advices.map((item, index) => <li key={index}>{item}</li>);
+  } else if (isCustomKey(section.key)) {
+    const options = customOptions(section.custom);
+    const items = customItems(content, section.key).filter((item) => item.text.trim());
+    empty = items.length === 0;
+    body = items.map((item, index) => {
+      const { text, extras } = customItemParts(item, options);
+
+      return (
+        <li key={index} style={options.textarea ? { whiteSpace: "pre-line" } : undefined}>
+          {text}
+          {extras.map((extra, extraIndex) => (
+            <span key={extraIndex} style={{ color: MUTED }}>
+              {` - ${extra}`}
+            </span>
+          ))}
+        </li>
+      );
+    });
   } else if (section.key === "followUp") {
     const text = followUpText(content.followUp);
     empty = !text && !content.followUp.note;
@@ -169,7 +186,7 @@ function PadSection({ section, content }: { section: RxSectionLayout; content: R
   }
 
   return (
-    <div style={{ marginBottom: `${style.gap}px` }}>
+    <div style={{ marginBottom: `${style.gap}px` }} className={section.print === false ? "rx-no-print" : undefined}>
       <p
         style={{
           color: style.color,
@@ -228,25 +245,34 @@ export function PrescriptionPad({
       )}
 
       <div
-        style={{ borderTop: `1px solid ${MUTED}`, borderBottom: `1px solid ${MUTED}` }}
-        className="mt-[0.8em] flex flex-wrap items-center gap-x-[1.5em] gap-y-[0.2em] px-[0.5em] py-[0.5em]"
+        style={{
+          borderTop: `1px solid ${MUTED}`,
+          borderBottom: `1px solid ${MUTED}`,
+          ...(print.patientSpaceTop !== undefined ? { marginTop: `${print.patientSpaceTop}in` } : {}),
+        }}
+        className="mt-[0.8em] px-[0.5em] py-[0.5em]"
       >
-        {patient
-          ? print.patientFields.map((field) => {
-              const definition = PATIENT_FIELD_DEFS.find((item) => item.key === field);
-              if (!definition) return null;
+        {patient ? (
+          <div className="flex flex-wrap" style={{ columnGap: `${patientGapOf(print)}in`, rowGap: `${patientGapOf(print) / 2}in` }}>
+            {patientFieldsOf(print).map((field) => {
+              const cell = patientCellStyle(print, field);
 
               return (
-                <span key={field} className="whitespace-nowrap">
-                  <b>{print.patientLabels[field] || definition.label}:</b>{" "}
-                  {patientFieldValue(field, patient, date, number) || "—"}
-                </span>
+                <div key={field} style={cell.slot} className="min-w-0">
+                  <div style={cell.box} className={cell.fixed ? "break-words" : "whitespace-nowrap"}>
+                    <b>{patientLabelOf(print, field)}:</b> {patientValue(field, patient, date, number, print) || "—"}
+                  </div>
+                </div>
               );
-            })
-          : null}
+            })}
+          </div>
+        ) : null}
       </div>
 
-      <div className="flex flex-1 pt-[1em]">
+      <div
+        className="flex flex-1 pt-[1em]"
+        style={print.patientSpaceBottom !== undefined ? { paddingTop: `${print.patientSpaceBottom}in` } : undefined}
+      >
         <div
           style={{
             width: single ? "100%" : `${layout.leftWidth}%`,
@@ -274,7 +300,7 @@ export function PrescriptionPad({
 
       {single ? <SheetSignature doctor={doctor} print={print} line={layout.signatureLine} /> : null}
 
-      {hideChrome ? null : <SheetFooter print={print} context={context} signatureLine={layout.signatureLine} />}
+      {hideChrome ? <FooterSpace print={print} /> : <SheetFooter print={print} context={context} signatureLine={layout.signatureLine} />}
     </div>
   );
 }

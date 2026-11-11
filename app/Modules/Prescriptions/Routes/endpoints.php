@@ -9,11 +9,14 @@ return function (): void {
     Route::get('drugs', [Rx::class, 'drugs'])->name('drugs');
     Route::get('terms', [Rx::class, 'terms'])->name('terms');
     Route::get('generic', [Rx::class, 'generic'])->name('generic');
+    Route::get('custom-suggestions', [Rx::class, 'customSuggestions'])->name('custom-suggestions');
     Route::post('safety-check', [Rx::class, 'safety'])->name('safety');
     Route::get('patients', [Rx::class, 'patients'])->name('patients.index');
     Route::post('patients', [Rx::class, 'storePatient'])->name('patients.store');
     Route::get('templates', [Rx::class, 'templates'])->name('templates.index');
     Route::post('templates', [Rx::class, 'storeTemplate'])->name('templates.store');
+    Route::put('templates/{id}', [Rx::class, 'updateTemplate'])->whereNumber('id')->name('templates.update');
+    Route::delete('templates/{id}', [Rx::class, 'destroyTemplate'])->whereNumber('id')->name('templates.destroy');
     Route::get('settings', [Rx::class, 'settings'])->name('settings.show');
     Route::put('settings/{part}', [Rx::class, 'saveSettings'])->whereIn('part', ['layout', 'print', 'presets'])->name('settings.save');
 

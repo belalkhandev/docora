@@ -37,10 +37,13 @@ final class DoctorDetailData extends Data
         #[DataCollectionOf(ChamberData::class)]
         public array $chambers,
         public string $url,
+        public bool $accepts_appointments = true,
     ) {}
 
     public static function fromModel(Doctor $doctor): self
     {
+        $chambers = $doctor->activeChambers;
+
         return new self(
             id: $doctor->id,
             slug: $doctor->slug,
@@ -55,7 +58,7 @@ final class DoctorDetailData extends Data
             reviews_count: $doctor->reviews_count,
             years_of_experience: $doctor->years_of_experience,
             currency: $doctor->currency,
-            min_fee: $doctor->chambers->min('fee'),
+            min_fee: $chambers->min('fee'),
             registration_number: $doctor->registration_number,
             languages: $doctor->languages,
             services: $doctor->localizedServices(),
@@ -63,8 +66,9 @@ final class DoctorDetailData extends Data
             experience: $doctor->experience,
             faqs: $doctor->localizedFaqs(),
             social: array_filter($doctor->social),
-            chambers: $doctor->chambers->map(ChamberData::fromModel(...))->all(),
+            chambers: $chambers->map(ChamberData::fromModel(...))->all(),
             url: locale_route('doctors.show', ['doctor' => $doctor->slug]),
+            accepts_appointments: (bool) ($doctor->accepts_appointments ?? true),
         );
     }
 }

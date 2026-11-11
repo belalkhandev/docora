@@ -20,10 +20,17 @@ export class ApiError extends Error {
 const camelKey = (key: string) => key.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
 const snakeKey = (key: string) => key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
 
-function convert(value: unknown, fn: (key: string) => string): unknown {
-  if (Array.isArray(value)) return value.map((item) => convert(item, fn));
+const CUSTOM_SECTION_KEY = /^custom_[a-z0-9]{4,16}$/;
+
+function convert(value: unknown, fn: (key: string) => string, parent = ""): unknown {
+  if (Array.isArray(value)) return value.map((item) => convert(item, fn, parent));
   if (value && typeof value === "object") {
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [fn(key), convert(item, fn)]));
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        parent === "custom" && CUSTOM_SECTION_KEY.test(key) ? key : fn(key),
+        convert(item, fn, key),
+      ]),
+    );
   }
   return value;
 }
@@ -72,6 +79,26 @@ export async function api<T>(
 
   const payload = await response.json();
   return (raw ? payload : camel(payload)) as T;
+}
+
+export async function submitForm(path: string, method: "POST" | "PUT" | "PATCH", body: FormData): Promise<void> {
+  const response = await fetch(path, {
+    method,
+    credentials: "same-origin",
+    redirect: "manual",
+    headers: {
+      Accept: "application/json",
+      "X-Requested-With": "XMLHttpRequest",
+      "X-XSRF-TOKEN": xsrf(),
+      "Accept-Language": appLocale(),
+    },
+    body,
+  });
+
+  if (response.type === "opaqueredirect" || response.ok) return;
+
+  const payload = await response.json().catch(() => null);
+  throw new ApiError(response.status, payload?.message ?? response.statusText, payload?.errors ?? {});
 }
 
 export async function submit(

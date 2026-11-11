@@ -35,6 +35,7 @@ return [
         'url' => env('SMS_URL'),
         'key' => env('SMS_KEY'),
         'sender' => env('SMS_SENDER', 'Docora'),
+        'non_masking_sender' => env('SMS_NON_MASKING_SENDER'),
     ],
 
     'ai' => [

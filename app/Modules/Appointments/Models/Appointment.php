@@ -7,6 +7,7 @@ namespace App\Modules\Appointments\Models;
 use App\Modules\Appointments\Database\Factories\AppointmentFactory;
 use App\Modules\Appointments\Enums\AppointmentStatus;
 use App\Modules\Chambers\Models\Chamber;
+use App\Modules\Desktop\Concerns\Syncable;
 use App\Modules\Doctors\Models\Doctor;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Appointment extends Model
 {
     use HasFactory;
+    use Syncable;
 
     protected $guarded = [];
 

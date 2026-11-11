@@ -32,11 +32,20 @@ export interface Experience {
   endYear: number | null;
 }
 
+export interface ScheduleSession {
+  opensAt: string;
+  closesAt: string;
+  limit: number;
+}
+
+export const MAX_SESSIONS = 3;
+
 export interface ScheduleDay {
   day: Weekday;
   isOpen: boolean;
   opensAt: string;
   closesAt: string;
+  sessions: ScheduleSession[];
 }
 
 export interface BookingSettings {
@@ -63,6 +72,7 @@ export interface Chamber {
   fee: number;
   slotMinutes: number;
   schedule: ScheduleDay[];
+  isActive: boolean;
 }
 
 export type ChamberInput = Omit<Chamber, "id">;

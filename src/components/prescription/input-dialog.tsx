@@ -85,7 +85,7 @@ function InputForm({
         <button
           type="submit"
           disabled={busy || !value.trim()}
-          className={cn(dialogConfirm, danger && "bg-red-600 hover:bg-red-700")}
+          className={cn(dialogConfirm, danger && "bg-[#dc2626] hover:bg-[#b91c1c]")}
         >
           {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null}
           {confirmLabel}

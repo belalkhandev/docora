@@ -50,7 +50,8 @@ export default function booking({ doctor, chambers, initialChamberId, apiUrl, co
         chamberId: initialChamberId,
         date: '',
         ageMode: 'age',
-        values: { patient_name: '', patient_phone: '', years: '', months: '', days: '', dob: '', patient_gender: 'female', weight: '', height: '', blood_group: '', reason: '' },
+        session: null,
+        values: { patient_name: '', patient_phone: '', patient_email: '', years: '', months: '', days: '', dob: '', patient_gender: 'female', weight: '', height: '', blood_group: '', reason: '' },
         dobParts: { day: 0, month: 0, year: 0 },
         errors: {},
         message: '',
@@ -59,6 +60,14 @@ export default function booking({ doctor, chambers, initialChamberId, apiUrl, co
 
         init() {
             this.date = this.firstOpen(this.chamber);
+            this.session = this.sessions[0]?.index ?? null;
+            this.$watch('date', () => {
+                this.session = this.sessions[0]?.index ?? null;
+            });
+        },
+
+        get sessions() {
+            return this.chamber.dates.find((entry) => entry.date === this.date)?.sessions ?? [];
         },
 
         get chamber() {
@@ -73,6 +82,18 @@ export default function booking({ doctor, chambers, initialChamberId, apiUrl, co
             this.chamberId = chamber.id;
             this.date = this.firstOpen(chamber);
             this.message = '';
+        },
+
+        isOpenDate(ymd) {
+            return this.chamber.dates.some((entry) => entry.date === ymd && !entry.full);
+        },
+
+        get firstDate() {
+            return this.chamber.dates[0]?.date ?? null;
+        },
+
+        get lastDate() {
+            return this.chamber.dates.at(-1)?.date ?? null;
         },
 
         get allFull() {
@@ -109,6 +130,12 @@ export default function booking({ doctor, chambers, initialChamberId, apiUrl, co
             return daysIn(this.dobParts.year || null, this.dobParts.month || null);
         },
 
+        clampPart(key, max) {
+            const digits = String(this.values[key]).replace(/\D/g, '');
+
+            this.values[key] = digits === '' ? '' : String(Math.min(Number(digits), max));
+        },
+
         updateDob() {
             const { day, month, year } = this.dobParts;
 
@@ -135,7 +162,7 @@ export default function booking({ doctor, chambers, initialChamberId, apiUrl, co
                 if (parts) {
                     this.values.years = String(parts.years);
                     this.values.months = String(parts.months);
-                    this.values.days = String(parts.days);
+                    this.values.days = String(Math.min(parts.days, 29));
                 }
             }
 
@@ -154,16 +181,6 @@ export default function booking({ doctor, chambers, initialChamberId, apiUrl, co
             return Boolean(this.values.years || this.values.months || this.values.days);
         },
 
-        get approxDob() {
-            if (this.ageMode !== 'age' || !this.hasAge) {
-                return null;
-            }
-
-            const iso = dobFromAge({ years: Number(this.values.years) || 0, months: Number(this.values.months) || 0, days: Number(this.values.days) || 0 });
-
-            return new Intl.DateTimeFormat(intlLocale(), { month: 'long', year: 'numeric' }).format(new Date(iso));
-        },
-
         describeAge(parts) {
             const items = [[parts.years, this.copy.years], [parts.months, this.copy.months], [parts.days, this.copy.days]];
             const shown = items.filter(([count]) => count > 0).map(([count, name]) => `${count} ${name.toLowerCase()}`);
@@ -175,6 +192,8 @@ export default function booking({ doctor, chambers, initialChamberId, apiUrl, co
             const base = {
                 chamber_id: this.chamberId,
                 date: this.date,
+                session: this.sessions.some((item) => item.index === this.session) ? this.session : null,
+                patient_email: this.values.patient_email.trim() || null,
                 patient_name: this.values.patient_name,
                 patient_phone: this.values.patient_phone,
                 patient_gender: this.values.patient_gender,

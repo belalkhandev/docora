@@ -1,5 +1,6 @@
 @php
     $hero = ui('home.hero');
+    $nowrap = app()->getLocale() === 'en' ? 'sm:whitespace-nowrap' : '';
     $iconFor = [
         'cardiology' => 'heart-pulse', 'dermatology' => 'sparkles', 'pediatrics' => 'baby', 'orthopedics' => 'bone',
         'neurology' => 'brain', 'gynecology' => 'flower-2', 'ent' => 'ear', 'endocrinology' => 'droplet',
@@ -19,10 +20,10 @@
 
         <div class="mx-auto max-w-6xl px-4 pt-[8.5rem] text-center sm:px-6 sm:pt-[10rem] lg:px-8">
             <div data-reveal data-immediate data-delay="0.08">
-                <h1 class="font-display text-4xl font-bold leading-[1.15] tracking-[-0.03em] text-slate-900 sm:text-[clamp(1.75rem,4.4vw,3.5rem)]"><span class="block text-balance sm:whitespace-nowrap">{{ $hero['title'] }}</span><span class="block text-balance bg-gradient-to-r from-brand-600 to-brand-400 bg-clip-text text-transparent sm:whitespace-nowrap">{{ $hero['titleAccent'] }}</span></h1>
+                <h1 class="font-display text-[2.5rem] font-bold leading-[1.15] tracking-[-0.03em] text-slate-900 sm:text-[clamp(2rem,5vw,4rem)]"><span class="block text-balance {{ $nowrap }}">{{ $hero['title'] }}</span><span class="block text-balance bg-gradient-to-r from-brand-600 to-brand-400 bg-clip-text text-transparent {{ $nowrap }}">{{ $hero['titleAccent'] }}</span></h1>
             </div>
             <div data-reveal data-immediate data-delay="0.18" data-y="20">
-                <p class="mx-auto mt-6 max-w-2xl text-lg leading-8 text-slate-600">{{ $hero['description'] }}</p>
+                <p class="mx-auto mt-6 max-w-2xl text-lg leading-8 text-slate-600 sm:text-xl sm:leading-9">{{ $hero['description'] }}</p>
             </div>
             <div data-reveal data-immediate data-delay="0.3" data-y="24" class="relative z-30">
                 <x-doctor.search-form :areas="$areas" :specialties="$specialties" class="mx-auto mt-10 max-w-5xl text-left" />
@@ -103,6 +104,7 @@
                 <div class="mt-8 flex flex-wrap gap-3">
                     <x-ui.button :href="locale_route('register')" class="h-11 px-5">{{ $doctorsCopy['cta'] }}</x-ui.button>
                     <x-ui.button variant="secondary" :href="locale_route('login')" class="h-11 px-5">{{ $doctorsCopy['login'] }}</x-ui.button>
+                    <x-ui.button variant="ghost" :href="locale_route('join')" class="h-11 px-5">{{ __('site::join.nav.pricing') }}</x-ui.button>
                 </div>
             </div>
 

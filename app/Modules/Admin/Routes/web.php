@@ -7,23 +7,28 @@ use App\Modules\Admin\Http\Controllers\CatalogController;
 use App\Modules\Admin\Http\Controllers\DashboardController;
 use App\Modules\Admin\Http\Controllers\DoctorController;
 use App\Modules\Admin\Http\Controllers\HospitalController;
+use App\Modules\Admin\Http\Controllers\InvoiceController;
 use App\Modules\Admin\Http\Controllers\ModerationController;
+use App\Modules\Admin\Http\Controllers\SmsBillingController;
 use App\Modules\Admin\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function (): void {
+Route::middleware(['auth', 'role:admin', 'inertia'])->prefix('admin')->name('admin.')->group(function (): void {
     Route::get('/', DashboardController::class)->name('index');
 
-    Route::middleware('inertia')->group(function (): void {
-        Route::get('doctors', [DoctorController::class, 'index'])->name('doctors.index');
-        Route::get('doctors/{id}/edit', [DoctorController::class, 'edit'])->whereNumber('id')->name('doctors.edit');
-    });
+    Route::get('doctors', [DoctorController::class, 'index'])->name('doctors.index');
+    Route::get('doctors/{id}/edit', [DoctorController::class, 'edit'])->whereNumber('id')->name('doctors.edit');
     Route::put('doctors/{id}', [DoctorController::class, 'update'])->whereNumber('id')->name('doctors.update');
     Route::post('doctors/{id}/photo', [DoctorController::class, 'photo'])->whereNumber('id')->name('doctors.photo');
     Route::post('doctors/{id}/chambers', [DoctorController::class, 'storeChamber'])->whereNumber('id')->name('doctors.chambers.store');
     Route::put('doctors/{id}/chambers/{chamber}', [DoctorController::class, 'updateChamber'])->whereNumber(['id', 'chamber'])->name('doctors.chambers.update');
+    Route::patch('doctors/{id}/chambers/{chamber}/active', [DoctorController::class, 'activeChamber'])->whereNumber(['id', 'chamber'])->name('doctors.chambers.active');
     Route::delete('doctors/{id}/chambers/{chamber}', [DoctorController::class, 'destroyChamber'])->whereNumber(['id', 'chamber'])->name('doctors.chambers.destroy');
     Route::patch('doctors/{id}/status', [DoctorController::class, 'status'])->whereNumber('id')->name('doctors.status');
+
+    Route::get('invoices', [InvoiceController::class, 'index'])->name('invoices.index');
+    Route::patch('invoices/{id}', [InvoiceController::class, 'review'])->whereNumber('id')->name('invoices.review');
+    Route::get('invoices/{id}/attachment', [InvoiceController::class, 'attachment'])->whereNumber('id')->name('invoices.attachment');
 
     Route::get('reviews', [ModerationController::class, 'reviews'])->name('reviews.index');
     Route::patch('reviews/{id}', [ModerationController::class, 'review'])->whereNumber('id')->name('reviews.update');
@@ -45,6 +50,11 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('users', [UserController::class, 'index'])->name('users.index');
     Route::patch('users/{id}', [UserController::class, 'active'])->whereNumber('id')->name('users.update');
     Route::get('sms', [UserController::class, 'sms'])->name('sms.index');
+    Route::get('sms/settings', [SmsBillingController::class, 'settings'])->name('sms.settings');
+    Route::put('sms/settings', [SmsBillingController::class, 'updateSettings'])->name('sms.settings.update');
+    Route::get('sms/purchases', [SmsBillingController::class, 'purchases'])->name('sms.purchases');
+    Route::patch('sms/purchases/{id}', [SmsBillingController::class, 'review'])->whereNumber('id')->name('sms.purchases.review');
+    Route::post('sms/credit', [SmsBillingController::class, 'credit'])->name('sms.credit');
 
     Route::get('ai', [AiSettingsController::class, 'edit'])->name('ai.index');
     Route::put('ai', [AiSettingsController::class, 'update'])->name('ai.update');

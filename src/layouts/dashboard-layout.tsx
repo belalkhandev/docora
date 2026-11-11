@@ -1,6 +1,8 @@
 import { usePage } from "@inertiajs/react";
 import {
+  Bot,
   Building2,
+  CreditCard,
   FileText,
   Hospital,
   MessageSquareText,
@@ -10,7 +12,7 @@ import {
   ExternalLink,
   FilePenLine,
   LayoutDashboard,
-  Pill,
+  Settings,
   Star,
   UserRound,
   UsersRound,
@@ -20,7 +22,9 @@ import { AppToaster } from "@/components/layout/toaster";
 import { PanelShell, type PanelNavItem } from "@/components/layout/panel-shell";
 import { Avatar } from "@/components/ui/avatar";
 import { routes } from "@/config/site";
+import { isPrescriptionSettingsPath } from "@/config/settings-nav";
 import { submit } from "@/lib/api/client";
+import type { BillingAccess } from "@/types/billing";
 import { capitalize } from "@/lib/utils";
 
 interface PanelDoctor {
@@ -33,6 +37,7 @@ interface PanelDoctor {
   phone: string;
   registrationNumber: string;
   status: "draft" | "pending" | "published";
+  access?: BillingAccess;
   profilePhotoUrl: string | null;
   chambers: { id: number; name: string; area: string }[];
 }
@@ -46,40 +51,69 @@ interface Panel {
 const icon = "h-5 w-5 shrink-0";
 
 const navItems: PanelNavItem[] = [
-  { href: routes.dashboard, label: "Overview", icon: <LayoutDashboard className={icon} />, exact: true },
-  { href: routes.dashboardAppointments, label: "Appointments", icon: <CalendarDays className={icon} /> },
+  { href: routes.dashboard, label: "Dashboard", icon: <LayoutDashboard className={icon} />, exact: true },
   {
     href: routes.rxList,
-    label: "Prescription",
-    icon: <Pill className={icon} />,
+    label: "Prescriptions",
+    icon: <FileText className={icon} />,
+    match: (path) => path.startsWith(routes.rxList) && !isPrescriptionSettingsPath(path),
+  },
+  { href: routes.dashboardAppointments, label: "Appointments", icon: <CalendarDays className={icon} /> },
+  { href: routes.dashboardChambers, label: "Chambers", icon: <Building2 className={icon} />, section: "Manage" },
+  { href: routes.dashboardAssistants, label: "Assistants", icon: <UsersRound className={icon} />, section: "Manage" },
+  {
+    href: routes.dashboardSms,
+    label: "SMS",
+    icon: <MessageSquareText className={icon} />,
+    section: "Manage",
     children: [
-      { href: routes.rxList, label: "Prescriptions", exact: true },
-      { href: routes.rxWrite, label: "Write prescription" },
-      { href: routes.rxLayout, label: "Prescription layout" },
-      { href: routes.rxPrintLayout, label: "Print layout" },
-      { href: routes.rxPresets, label: "Preset data" },
+      { href: routes.dashboardSms, label: "Overview", exact: true },
+      { href: routes.dashboardSmsSend, label: "Send SMS" },
+      { href: routes.dashboardSmsLogs, label: "SMS log" },
+      { href: routes.dashboardSmsBuy, label: "Buy SMS" },
     ],
   },
-  { href: routes.dashboardReviews, label: "Reviews", icon: <Star className={icon} /> },
-  { href: routes.dashboardBlogs, label: "Articles", icon: <FilePenLine className={icon} /> },
-  { href: routes.dashboardProfile, label: "My profile", icon: <UserRound className={icon} /> },
-  { href: routes.dashboardChambers, label: "Chambers", icon: <Building2 className={icon} /> },
-  { href: routes.dashboardAssistants, label: "Assistants", icon: <UsersRound className={icon} /> },
+  { href: routes.dashboardProfile, label: "My profile", icon: <UserRound className={icon} />, section: "Online" },
+  { href: routes.dashboardReviews, label: "Reviews", icon: <Star className={icon} />, section: "Online" },
+  { href: routes.dashboardBlogs, label: "Articles", icon: <FilePenLine className={icon} />, section: "Online" },
+  { href: routes.dashboardBilling, label: "Billing and plan", icon: <CreditCard className={icon} />, section: "Account" },
+  {
+    href: routes.dashboardSettings,
+    label: "Settings",
+    icon: <Settings className={icon} />,
+    section: "Account",
+    match: (path) => path.startsWith(routes.dashboardSettings) || isPrescriptionSettingsPath(path),
+  },
 ];
+
+const alwaysOpen = new Set([routes.dashboardChambers, routes.dashboardProfile, routes.dashboardBilling]);
+
+function doctorNav(access?: BillingAccess): PanelNavItem[] {
+  if (!access) return navItems;
+  if (access.stage !== "active") return navItems.filter((item) => alwaysOpen.has(item.href));
+
+  return navItems.filter((item) => {
+    if (item.href === routes.dashboardAppointments) return access.features.appointments.active;
+    if (item.href === routes.rxList) return access.features.prescriptions.active;
+    return true;
+  });
+}
 
 const assistantNav: PanelNavItem[] = [
   { href: routes.dashboardAppointments, label: "Appointments", icon: <CalendarDays className={icon} /> },
 ];
 
 const adminNav: PanelNavItem[] = [
-  { href: "/admin", label: "Overview", icon: <LayoutDashboard className={icon} />, exact: true, native: true },
+  { href: routes.admin, label: "Overview", icon: <LayoutDashboard className={icon} />, exact: true },
   { href: routes.adminDoctors, label: "Doctors", icon: <Users className={icon} /> },
-  { href: "/admin/hospitals", label: "Hospitals", icon: <Hospital className={icon} />, native: true },
-  { href: "/admin/specialties", label: "Specialties", icon: <Tags className={icon} />, native: true },
-  { href: "/admin/reviews", label: "Reviews", icon: <Star className={icon} />, native: true },
-  { href: "/admin/articles", label: "Articles", icon: <FileText className={icon} />, native: true },
-  { href: "/admin/users", label: "Users", icon: <UsersRound className={icon} />, native: true },
-  { href: "/admin/sms", label: "SMS log", icon: <MessageSquareText className={icon} />, native: true },
+  { href: routes.adminInvoices, label: "Invoices", icon: <CreditCard className={icon} /> },
+  { href: routes.adminHospitals, label: "Hospitals", icon: <Hospital className={icon} /> },
+  { href: routes.adminSpecialties, label: "Specialties", icon: <Tags className={icon} /> },
+  { href: routes.adminReviews, label: "Reviews", icon: <Star className={icon} /> },
+  { href: routes.adminArticles, label: "Articles", icon: <FileText className={icon} /> },
+  { href: routes.adminUsers, label: "Users", icon: <UsersRound className={icon} /> },
+  { href: routes.adminAi, label: "AI assistant", icon: <Bot className={icon} /> },
+  { href: routes.adminSms, label: "SMS", icon: <MessageSquareText className={icon} /> },
 ];
 
 async function logout() {
@@ -102,8 +136,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   if (panel.kind === "admin" || !doctor) {
     return (
       <PanelShell
-        label="Administration"
-        homeHref={routes.adminDoctors}
+        homeHref={routes.admin}
         navItems={adminNav}
         account={{
           name: "Super Admin",
@@ -128,7 +161,6 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
     return (
       <PanelShell
-        label="Assistant panel"
         homeHref={routes.dashboardAppointments}
         navItems={assistantNav}
         account={{
@@ -150,9 +182,8 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
   return (
     <PanelShell
-      label="Doctor panel"
       homeHref={routes.dashboard}
-      navItems={navItems}
+      navItems={doctorNav(doctor.access)}
       account={{
         name: doctor.fullName,
         caption: doctor.specialty,

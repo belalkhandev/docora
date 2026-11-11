@@ -27,6 +27,7 @@
 
             <div class="article-body mt-8">{!! $post->content_html !!}</div>
 
+            @if ($doctor->accepts_appointments)
             <aside class="mt-14 flex flex-col gap-5 rounded-lg bg-brand-50 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
                 <div>
                     <p class="font-display text-xl font-bold text-slate-900">{{ $copy['askTitle'] }}</p>
@@ -37,6 +38,7 @@
                     {{ ui('common.makeAppointment') }}
                 </x-ui.button>
             </aside>
+            @endif
         </div>
     </article>
 

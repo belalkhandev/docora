@@ -8,6 +8,7 @@
     'clearable' => false,
     'invalid' => false,
     'variant' => 'field',
+    'size' => 'md',
     'searchPlaceholder' => 'Search…',
     'emptyText' => 'Nothing found.',
 ])
@@ -46,7 +47,9 @@
         @class([
             'flex w-full items-center justify-between gap-2 text-left text-sm transition-colors focus:outline-none',
             'h-16 bg-transparent pb-2 pl-11 pr-4 pt-7 font-medium focus:bg-brand-50/60' => $bar,
-            'h-10 rounded-md border bg-white px-3 focus:ring-2 focus:ring-brand-500/20' => ! $bar,
+            'rounded-md border bg-white px-3 focus:ring-2 focus:ring-brand-500/20' => ! $bar,
+            'h-11' => ! $bar && $size === 'lg',
+            'h-10' => ! $bar && $size !== 'lg',
             'border-rose-400' => $invalid && ! $bar,
         ])
         @unless ($bar) :class="open ? 'border-brand-500' : '{{ $invalid ? '' : 'border-slate-200 hover:border-slate-300' }}'" @endunless

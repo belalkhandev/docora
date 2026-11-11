@@ -17,7 +17,7 @@ function adminChamberPayload(array $overrides = []): array
     return [
         'name' => 'Uttara Clinic', 'area' => 'gulshan', 'address' => 'Road 12, House 4', 'phone' => '01712345678', 'fee' => 900,
         'slot_minutes' => 20, 'daily_limit' => 30, 'advance_days' => 7, 'auto_confirm' => true,
-        'schedule' => ChamberFactory::schedule(['friday'], '16:00', '20:00'),
+        'schedule' => ChamberFactory::schedule(['friday'], '16:00', '20:00', 20),
         ...$overrides,
     ];
 }

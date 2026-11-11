@@ -7,15 +7,20 @@ namespace App\Modules\Appointments\Http\Controllers\Web;
 use App\Modules\Appointments\Services\AppointmentService;
 use App\Modules\Doctors\Services\DoctorDirectoryService;
 use App\Modules\Seo\Services\SeoBuilder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\View\View;
 
 final class BookingController extends Controller
 {
-    public function show(string $doctor, Request $request, DoctorDirectoryService $directory, AppointmentService $appointments, SeoBuilder $seo): View
+    public function show(string $doctor, Request $request, DoctorDirectoryService $directory, AppointmentService $appointments, SeoBuilder $seo): View|RedirectResponse
     {
         $profile = $directory->profile($doctor);
+
+        if (! $profile->accepts_appointments) {
+            return redirect($profile->url);
+        }
 
         $seo->title('Book '.$profile->name)->noindex();
 

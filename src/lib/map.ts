@@ -16,9 +16,16 @@ interface ApiChamber {
   daily_limit: number;
   advance_days: number;
   auto_confirm: boolean;
+  is_active?: boolean;
   area: { name: string; city: string } | null;
   hospital_slug: string | null;
-  schedule: { day: Weekday; is_open: boolean; opens_at: string; closes_at: string }[];
+  schedule: {
+    day: Weekday;
+    is_open: boolean;
+    opens_at: string;
+    closes_at: string;
+    sessions?: { opens_at: string; closes_at: string; limit: number }[];
+  }[];
 }
 
 export function mapChamber(raw: ApiChamber): Chamber {
@@ -33,7 +40,16 @@ export function mapChamber(raw: ApiChamber): Chamber {
     phone: raw.phone ?? "",
     fee: raw.fee,
     slotMinutes: raw.slot_minutes,
-    schedule: raw.schedule.map((day) => ({ day: day.day, isOpen: day.is_open, opensAt: day.opens_at, closesAt: day.closes_at })),
+    schedule: raw.schedule.map((day) => ({
+      day: day.day,
+      isOpen: day.is_open,
+      opensAt: day.opens_at,
+      closesAt: day.closes_at,
+      sessions: (day.sessions?.length ? day.sessions : [{ opens_at: day.opens_at, closes_at: day.closes_at, limit: raw.daily_limit }]).map(
+        (session) => ({ opensAt: session.opens_at, closesAt: session.closes_at, limit: session.limit }),
+      ),
+    })),
+    isActive: raw.is_active ?? true,
   };
 }
 
@@ -48,9 +64,16 @@ export function chamberPayload(input: ChamberInput) {
     daily_limit: input.booking.dailyLimit,
     advance_days: input.booking.advanceDays,
     auto_confirm: input.booking.autoConfirm,
+    is_active: input.isActive,
     hospital: input.hospitalSlug,
     phone: input.phone,
-    schedule: input.schedule.map((day) => ({ day: day.day, is_open: day.isOpen, opens_at: day.opensAt, closes_at: day.closesAt })),
+    schedule: input.schedule.map((day) => ({
+      day: day.day,
+      is_open: day.isOpen,
+      opens_at: day.opensAt,
+      closes_at: day.closesAt,
+      sessions: day.sessions.map((session) => ({ opens_at: session.opensAt, closes_at: session.closesAt, limit: session.limit })),
+    })),
   };
 }
 

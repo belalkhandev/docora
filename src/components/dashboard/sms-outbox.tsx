@@ -8,6 +8,7 @@ const kindLabel: Record<SmsMessage["kind"], string> = {
   confirmed: "Confirmed",
   rescheduled: "Rescheduled",
   cancelled: "Cancelled",
+  follow_up: "Follow-up reminder",
 };
 
 export function SmsOutbox({ messages }: { messages: SmsMessage[] }) {

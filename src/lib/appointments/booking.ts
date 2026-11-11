@@ -28,6 +28,12 @@ export function isOpenOn(chamber: Chamber, date: string) {
   return scheduleFor(chamber, date)?.isOpen === true;
 }
 
+export function sessionsOn(chamber: Pick<Chamber, "schedule">, date: string) {
+  if (!date) return [];
+  const day = chamber.schedule.find((item) => item.day === DAY_INDEX[parseISODate(date).getDay()]);
+  return day?.isOpen ? day.sessions : [];
+}
+
 export const MAX_ADVANCE_DAYS = 10;
 
 export function bookableDates(chamber: Chamber, now = new Date()) {

@@ -4,24 +4,33 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Http\Controllers;
 
+use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Services\UserAdminService;
-use App\Modules\Seo\Services\SeoBuilder;
+use App\Modules\Sms\Models\SmsLog;
 use App\Modules\Sms\Services\SmsService;
+use App\Support\Http\Paginate;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 final class UserController extends Controller
 {
     public function __construct(private readonly UserAdminService $users) {}
 
-    public function index(Request $request, SeoBuilder $seo): View
+    public function index(Request $request): Response
     {
-        $seo->title('Users')->noindex();
+        $search = $request->query('search');
+        $role = $request->query('role');
 
-        return view('admin::users', [
-            'users' => $this->users->paginate($request->query('search'), $request->query('role'), max(1, (int) $request->query('page', 1)))->withQueryString(),
+        $page = $this->users->paginate($search, $role, max(1, (int) $request->query('page', 1)));
+        $page->through($this->row(...));
+
+        return Inertia::render('Admin/Users/Index', [
+            'users' => Paginate::props($page),
+            'selfId' => $request->user()->id,
+            'filters' => ['search' => is_string($search) ? $search : null, 'role' => is_string($role) ? $role : null],
         ]);
     }
 
@@ -32,10 +41,42 @@ final class UserController extends Controller
         return back()->with('status', 'User updated.');
     }
 
-    public function sms(Request $request, SmsService $sms, SeoBuilder $seo): View
+    public function sms(Request $request, SmsService $sms): Response
     {
-        $seo->title('SMS log')->noindex();
+        $page = $sms->recent(max(1, (int) $request->query('page', 1)));
+        $page->through($this->logRow(...));
 
-        return view('admin::sms', ['logs' => $sms->recent(max(1, (int) $request->query('page', 1)))]);
+        return Inertia::render('Admin/Sms/Log', ['logs' => Paginate::props($page)]);
+    }
+
+    /** @return array<string, mixed> */
+    private function row(User $user): array
+    {
+        return [
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'phone' => $user->phone,
+            'role' => $user->role->value,
+            'is_active' => (bool) $user->is_active,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function logRow(SmsLog $log): array
+    {
+        return [
+            'id' => $log->id,
+            'created_at' => $log->created_at->toIso8601String(),
+            'doctor' => $log->doctor?->fullName() ?? 'Platform',
+            'recipient' => $log->recipient,
+            'kind' => (string) $log->kind,
+            'body' => $log->body,
+            'segments' => (int) $log->segments,
+            'cost' => (float) $log->cost,
+            'refunded' => $log->refunded_at !== null,
+            'status' => $log->status,
+            'error' => $log->error,
+        ];
     }
 }

@@ -18,7 +18,7 @@ final readonly class RefreshCatalogCountsAction
         );
 
         DB::update(
-            "UPDATE areas SET doctors_count = (SELECT COUNT(DISTINCT chambers.doctor_id) FROM chambers INNER JOIN doctors ON doctors.id = chambers.doctor_id WHERE chambers.area_id = areas.id AND doctors.status = 'published')"
+            "UPDATE areas SET doctors_count = (SELECT COUNT(DISTINCT chambers.doctor_id) FROM chambers INNER JOIN doctors ON doctors.id = chambers.doctor_id WHERE chambers.area_id = areas.id AND chambers.is_active = 1 AND doctors.status = 'published')"
         );
 
         $this->catalog->flush();

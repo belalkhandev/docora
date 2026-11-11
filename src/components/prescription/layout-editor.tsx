@@ -1,11 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowDown,
-  ArrowLeft,
   ArrowLeftRight,
   ArrowUp,
   Bold,
@@ -14,42 +12,53 @@ import {
   Minus,
   Plus,
   RotateCcw,
+  Trash2,
   Underline,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { saveRxLayout, saveRxPrintLayout } from "@/actions/prescriptions";
-import { PageHeader } from "@/components/layout/page-header";
-import { routes } from "@/config/site";
-import { createDefaultRxSettings } from "@/lib/prescription/defaults";
+import { SettingsHeader } from "@/components/settings/settings-header";
+import {
+  canAddCustomSection,
+  countCustomItems,
+  createCustomItem,
+  customSampleLines,
+  insertBeforeSignature,
+  isCustomKey,
+  itemsToSections,
+  layoutToItems,
+  validateSectionTitles,
+  DEFAULT_CUSTOM_TITLE,
+  type EditorItem,
+  type EditorItemKey,
+} from "@/lib/prescription/custom-sections";
+import { DEFAULT_SECTION_STYLE, createDefaultRxSettings } from "@/lib/prescription/defaults";
+import { DEFAULT_MEDICINE_OPTIONS, genericStyle, medicineMarker, medicineOptions } from "@/lib/prescription/medicine-options";
 import { cn } from "@/lib/utils";
 import type { Chamber } from "@/types/doctor";
-import type {
-  RxBullet,
-  RxLayout,
-  RxSectionKey,
-  RxSectionStyle,
-  RxSettings,
+import {
+  RX_CUSTOM_TITLE_MAX,
+  RX_MAX_CUSTOM_SECTIONS,
+  type RxBullet,
+  type RxBuiltinSectionKey,
+  type RxCustomOptions,
+  type RxMedicineOptions,
+  type RxSectionStyle,
+  type RxSettings,
 } from "@/types/prescription";
 import { useAnchoredPanel, useOutside, type PanelOffset } from "./editor/ui";
-import { DEFAULT_SECTION_STYLE } from "./pad";
 import { formatPadDate, type PadContext } from "./cells";
 import { ScreenHeader } from "./screen";
-import { paperDims, type SheetDoctor } from "./sheet";
+import { MUTED, paperDims, type SheetDoctor } from "./sheet";
 import { Select } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 
 type Column = 0 | 1;
-type ItemKey = RxSectionKey | "signature";
+type ItemKey = EditorItemKey;
+type Item = EditorItem;
 
-interface Item {
-  key: ItemKey;
-  column: Column;
-  visible: boolean;
-  title: string;
-  style: RxSectionStyle;
-}
-
-const NAMES: Record<ItemKey, string> = {
+const NAMES: Record<RxBuiltinSectionKey | "signature", string> = {
   complaints: "Chief Complaints",
   history: "History",
   examinations: "On Examination",
@@ -60,6 +69,10 @@ const NAMES: Record<ItemKey, string> = {
   followUp: "Follow Up",
   signature: "Signature",
 };
+
+const builtinName = (key: string) => NAMES[key as keyof typeof NAMES] ?? key;
+
+const itemName = (item: Item) => (isCustomKey(item.key) ? item.title.trim() || DEFAULT_CUSTOM_TITLE : builtinName(item.key));
 
 const sample: Partial<Record<ItemKey, ReactNode>> = {
   complaints: (
@@ -113,22 +126,6 @@ const UNITS: Record<string, { factor: number; step: number; decimals: number }> 
 const MIN_WIDTH = 20;
 const MAX_WIDTH = 60;
 
-function itemsFrom(layout: RxLayout, showSignature: boolean): Item[] {
-  const sections = [...layout.sections].sort((a, b) =>
-    a.column === b.column ? 0 : a.column === "left" ? -1 : 1,
-  );
-  const items: Item[] = sections.map((section) => ({
-    key: section.key,
-    column: section.column === "left" ? 0 : 1,
-    visible: section.visible,
-    title: section.title,
-    style: { ...DEFAULT_SECTION_STYLE, ...section.style },
-  }));
-  items.push({ key: "signature", column: 1, visible: showSignature, title: "Signature", style: DEFAULT_SECTION_STYLE });
-
-  return items;
-}
-
 interface LayoutEditorProps {
   doctor: SheetDoctor;
   chamber: Chamber | null;
@@ -138,34 +135,55 @@ interface LayoutEditorProps {
 export function LayoutEditor({ doctor, chamber, settings }: LayoutEditorProps) {
   const router = useRouter();
   const { layout, print } = settings;
-  const [items, setItems] = useState(() => itemsFrom(layout, print.showSignature));
+  const [items, setItems] = useState(() => layoutToItems(layout, print.showSignature));
   const [leftWidth, setLeftWidth] = useState(layout.leftWidth);
   const [signatureLine, setSignatureLine] = useState(layout.signatureLine);
   const [separator, setSeparator] = useState(layout.divider);
   const [selected, setSelected] = useState<ItemKey | null>(null);
+  const [fresh, setFresh] = useState<ItemKey | null>(null);
   const [unit, setUnit] = useState("%");
   const [saving, setSaving] = useState(false);
   const paper = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
-  const initial = useRef(itemsFrom(layout, print.showSignature));
+  const initial = useRef(layoutToItems(layout, print.showSignature));
 
   const body = items.filter((item) => item.key !== "signature");
   const signature = items.find((item) => item.key === "signature");
   const twoColumns = body.some((item) => item.column === 0) && body.some((item) => item.column === 1);
+  const titleErrors = validateSectionTitles(body, builtinName);
+  const canAdd = canAddCustomSection(items);
 
-  async function save(next: boolean) {
+  function addCustomSection() {
+    if (!canAdd) return;
+    const visibleIn = (index: Column) => body.filter((item) => item.column === index && item.visible).length;
+    const column: Column = twoColumns && visibleIn(1) < visibleIn(0) ? 1 : 0;
+    const created = createCustomItem(items, column, builtinName);
+    setItems((list) => insertBeforeSignature(list, created));
+    setSelected(created.key);
+    setFresh(created.key);
+  }
+
+  const select = (key: ItemKey | null) => {
+    setSelected(key);
+    setFresh(null);
+  };
+
+  function removeSection(key: ItemKey) {
+    setItems((list) => list.filter((item) => item.key !== key));
+    select(null);
+  }
+
+  async function save() {
     if (saving) return;
+    const invalid = body.find((item) => titleErrors[item.key]);
+    if (invalid) {
+      select(invalid.key);
+      toast.error(titleErrors[invalid.key]);
+      return;
+    }
+
     setSaving(true);
-    const sections = [
-      ...body.filter((item) => item.column === 0),
-      ...body.filter((item) => item.column === 1),
-    ].map((item) => ({
-      key: item.key as RxSectionKey,
-      title: item.title.trim() || NAMES[item.key],
-      visible: item.visible,
-      column: item.column === 0 ? ("left" as const) : ("right" as const),
-      style: item.style,
-    }));
+    const sections = itemsToSections(items, builtinName);
     const [layoutResult, printResult] = await Promise.all([
       saveRxLayout({ sections, leftWidth, divider: separator, signatureLine }),
       saveRxPrintLayout({ ...print, showSignature: signature?.visible ?? true }),
@@ -174,8 +192,7 @@ export function LayoutEditor({ doctor, chamber, settings }: LayoutEditorProps) {
 
     if (layoutResult.ok && printResult.ok) {
       toast.success("Layout saved");
-      if (next) router.push(routes.rxWrite);
-      else router.refresh();
+      router.refresh();
     } else {
       toast.error(
         (!layoutResult.ok && (Object.values(layoutResult.fieldErrors)[0] ?? layoutResult.message)) ||
@@ -187,11 +204,12 @@ export function LayoutEditor({ doctor, chamber, settings }: LayoutEditorProps) {
 
   function reset() {
     const defaults = createDefaultRxSettings();
-    setItems(itemsFrom(defaults.layout, defaults.print.showSignature));
+    setItems(layoutToItems(defaults.layout, defaults.print.showSignature));
     setLeftWidth(defaults.layout.leftWidth);
     setSeparator(defaults.layout.divider);
     setSignatureLine(defaults.layout.signatureLine);
     setSelected(null);
+    setFresh(null);
   }
 
   const handlers = useRef({ save, reset });
@@ -252,8 +270,7 @@ export function LayoutEditor({ doctor, chamber, settings }: LayoutEditorProps) {
 
   return (
     <div>
-      <PageHeader
-        title="Prescription layout"
+      <SettingsHeader
         actions={
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <button
@@ -266,31 +283,14 @@ export function LayoutEditor({ doctor, chamber, settings }: LayoutEditorProps) {
             <button
               type="button"
               disabled={saving}
-              onClick={() => void handlers.current.save(false)}
-              className="inline-flex h-9 items-center rounded-md border border-[#136AFB] bg-white px-5 text-sm font-medium text-[#136AFB] hover:bg-blue-50 disabled:opacity-40"
-            >
-              Save
-            </button>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => void handlers.current.save(true)}
+              onClick={() => void handlers.current.save()}
               className="inline-flex h-9 items-center rounded-md bg-[#136AFB] px-5 text-sm font-medium text-white hover:bg-[#0f57d1] disabled:opacity-40"
             >
-              Save &amp; continue
+              Save
             </button>
           </div>
         }
       />
-
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <Link href={routes.rxWrite} className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-800">
-          <ArrowLeft className="h-[15px] w-[15px]" /> Back to prescription
-        </Link>
-        <span className="text-xs text-slate-400">
-          Click a section to style it{twoColumns ? " · drag the middle line to resize the columns" : ""}
-        </span>
-      </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="overflow-x-auto rounded-2xl bg-white p-3 ring-1 ring-gray-100 sm:p-6 lg:p-8">
@@ -339,7 +339,7 @@ export function LayoutEditor({ doctor, chamber, settings }: LayoutEditorProps) {
                       section={section}
                       signatureLine={signatureLine}
                       active={selected === section.key}
-                      onSelect={() => setSelected(section.key)}
+                      onSelect={() => select(section.key)}
                       onUp={() => move(section.key, -1)}
                       onDown={() => move(section.key, 1)}
                       onSwap={
@@ -352,14 +352,21 @@ export function LayoutEditor({ doctor, chamber, settings }: LayoutEditorProps) {
                         <Inspector
                           section={section}
                           offset={index === 0 ? { y: 34 } : { align: "right", y: 34 }}
+                          error={titleErrors[section.key]}
+                          focusName={fresh === section.key}
                           onTitle={(patch) => update(section.key, patch)}
+                          onRemove={isCustomKey(section.key) ? () => removeSection(section.key) : undefined}
                           onStyle={(patch) => updateStyle(section.key, patch)}
                           onResetStyle={() =>
                             update(section.key, {
-                              style: initial.current.find((item) => item.key === section.key)?.style ?? section.style,
+                              ...(section.key === "medicines"
+                                ? { medicine: initial.current.find((item) => item.key === section.key)?.medicine ?? medicineOptions() }
+                                : {}),
+                              style:
+                                initial.current.find((item) => item.key === section.key)?.style ?? DEFAULT_SECTION_STYLE,
                             })
                           }
-                          onClose={() => setSelected(null)}
+                          onClose={() => select(null)}
                         />
                       ) : null}
                     </SectionBlock>
@@ -387,7 +394,12 @@ export function LayoutEditor({ doctor, chamber, settings }: LayoutEditorProps) {
 
         <div className="flex flex-col gap-4">
           <div className="rounded-2xl bg-white p-4 ring-1 ring-gray-100">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">Sections</p>
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">Sections</p>
+              <span className="text-[11px] text-slate-400">
+                {countCustomItems(items)}/{RX_MAX_CUSTOM_SECTIONS} custom
+              </span>
+            </div>
             <div className="-mx-1 flex flex-col">
               {items.map((section) => (
                 <div
@@ -404,11 +416,19 @@ export function LayoutEditor({ doctor, chamber, settings }: LayoutEditorProps) {
                   />
                   <button
                     type="button"
-                    onClick={() => setSelected(section.key)}
+                    onClick={() => select(section.key)}
                     className={cn("flex-1 truncate text-left text-sm", section.visible ? "text-slate-800" : "text-slate-400")}
                   >
-                    {NAMES[section.key]}
+                    {itemName(section)}
                   </button>
+                  {titleErrors[section.key] ? (
+                    <span className="shrink-0 text-[10px] font-semibold text-red-600" title={titleErrors[section.key]}>
+                      !
+                    </span>
+                  ) : null}
+                  {!section.print && section.key !== "signature" ? (
+                    <span className="shrink-0 text-[10px] text-slate-400">No print</span>
+                  ) : null}
                   {twoColumns ? (
                     <span className="shrink-0 rounded bg-slate-100 px-1.5 text-[10px] font-semibold text-slate-500">
                       {section.column === 0 ? "L" : "R"}
@@ -417,6 +437,14 @@ export function LayoutEditor({ doctor, chamber, settings }: LayoutEditorProps) {
                 </div>
               ))}
             </div>
+            <button
+              type="button"
+              onClick={addCustomSection}
+              disabled={!canAdd}
+              className="mt-3 inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-[#136AFB] text-xs font-medium text-[#136AFB] hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Plus className="h-[13px] w-[13px]" /> Add custom section
+            </button>
           </div>
 
           <div className="rounded-2xl bg-white p-4 ring-1 ring-gray-100">
@@ -575,6 +603,7 @@ function SectionBlock({
 }) {
   const { style } = section;
   const fontSize = style.size * 1.6;
+  const medicineSample = medicineOptions(section.medicine);
   const isSignature = section.key === "signature";
   const control = "rounded bg-white p-1 text-slate-500 ring-1 ring-slate-200 hover:text-[#136AFB]";
 
@@ -597,7 +626,12 @@ function SectionBlock({
               className={cn(style.bold ? "font-bold" : "font-normal", style.italic && "italic", style.underline && "underline")}
               style={{ fontSize, color: style.color }}
             >
-              {section.title || NAMES[section.key]}
+              {itemName(section)}
+            </span>
+          ) : null}
+          {!section.print && !isSignature ? (
+            <span className="mt-0.5 shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
+              Not printed
             </span>
           ) : null}
           <span
@@ -625,13 +659,23 @@ function SectionBlock({
         {section.key === "medicines" ? (
           <div className="mt-2 space-y-3">
             {[
-              ["Tab. Napa Extra 500 mg", "0+0+1", "After meal", "7 days"],
-              ["Cap. Seclo 20 mg", "1+0+1", "Before meal", "14 days"],
-            ].map(([name, frequency, instruction, duration], index) => (
-              <div key={name} className="flex gap-3">
-                <span className="text-sm font-bold">{index + 1}.</span>
+              ["Tab.", "Napa Extra 500 mg", "Paracetamol", "0+0+1", "After meal", "7 days"],
+              ["Cap.", "Seclo 20 mg", "Omeprazole", "1+0+1", "Before meal", "14 days"],
+            ].map(([form, brand, generic, frequency, instruction, duration], index) => (
+              <div key={brand} className="flex gap-3">
+                {medicineSample.bullet === "none" ? null : (
+                  <span className="text-sm font-bold">{medicineMarker(medicineSample.bullet, index)}</span>
+                )}
                 <div className="flex-1">
-                  <p className="font-semibold">{name}</p>
+                  <p className="font-semibold">
+                    {medicineSample.showForm ? `${form} ` : ""}
+                    {brand}
+                    {medicineSample.showGeneric ? (
+                      <span className="ml-1.5" style={genericStyle(medicineSample, MUTED, "pt", 1.2)}>
+                        ({generic})
+                      </span>
+                    ) : null}
+                  </p>
                   <div className="flex justify-between text-sm text-slate-600">
                     <span>{frequency}</span>
                     <span>{instruction}</span>
@@ -652,7 +696,9 @@ function SectionBlock({
           </div>
         ) : (
           <ul className={cn("mt-1 space-y-0.5 pl-5 text-[15px] marker:text-slate-300", bulletClass[style.bullet])}>
-            {sample[section.key] ?? <li className="text-slate-400">Your text will appear here</li>}
+            {section.custom
+              ? customSampleLines(section.custom).map((line) => <li key={line}>{line}</li>)
+              : (sample[section.key] ?? <li className="text-slate-400">Your text will appear here</li>)}
           </ul>
         )}
       </div>
@@ -664,21 +710,51 @@ function SectionBlock({
 function Inspector({
   section,
   offset,
+  error,
+  focusName,
   onTitle,
+  onRemove,
   onStyle,
   onResetStyle,
   onClose,
 }: {
   section: Item;
   offset: PanelOffset;
+  error?: string;
+  focusName: boolean;
   onTitle: (patch: Partial<Item>) => void;
+  onRemove?: () => void;
   onStyle: (patch: Partial<RxSectionStyle>) => void;
   onResetStyle: () => void;
   onClose: () => void;
 }) {
   const { ref, style: position } = useAnchoredPanel(offset);
   useOutside(ref, onClose);
+  const nameInput = useRef<HTMLInputElement>(null);
   const { style } = section;
+  const custom = isCustomKey(section.key);
+
+  useEffect(() => {
+    if (!focusName) return;
+    nameInput.current?.focus();
+    nameInput.current?.select();
+  }, [focusName]);
+
+  const medicine = section.key === "medicines" ? (section.medicine ?? medicineOptions()) : null;
+  const setMedicine = (patch: Partial<RxMedicineOptions>) =>
+    medicine && onTitle({ medicine: { ...medicine, ...patch } });
+  const setGeneric = (patch: Partial<RxMedicineOptions["generic"]>) =>
+    medicine && setMedicine({ generic: { ...medicine.generic, ...patch } });
+
+  const setOption = (key: keyof RxCustomOptions, value: boolean) => {
+    if (!section.custom) return;
+    if (key === "textarea") {
+      onTitle({ custom: { search: !value, duration: false, note: false, textarea: value } });
+      return;
+    }
+
+    onTitle({ custom: { ...section.custom, [key]: value } });
+  };
 
   const toggle = (key: "bold" | "italic" | "underline", Icon: typeof Bold) => (
     <button
@@ -707,7 +783,7 @@ function Inspector({
       className="z-40 w-[320px] max-w-[calc(100vw-1.5rem)] rounded-2xl bg-white shadow-[0_12px_32px_rgba(15,23,42,0.14)] ring-1 ring-slate-200"
     >
       <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
-        <span className="truncate text-sm font-semibold text-slate-800">{NAMES[section.key]}</span>
+        <span className="truncate text-sm font-semibold text-slate-800">{itemName(section)}</span>
         <button
           type="button"
           onClick={onClose}
@@ -720,11 +796,174 @@ function Inspector({
       </div>
 
       <div className="space-y-4 p-4">
-        {section.key !== "medicines" ? (
+        {custom ? (
+          <div>
+            <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+              Name
+              <input
+                ref={nameInput}
+                value={section.title}
+                maxLength={RX_CUSTOM_TITLE_MAX}
+                aria-invalid={!!error}
+                onChange={(event) => onTitle({ title: event.target.value })}
+                className={cn(field, error && "border-red-400 focus:border-red-500 focus:ring-red-500")}
+              />
+            </label>
+            {error ? (
+              <p role="alert" className="mt-1 text-xs text-red-600">
+                {error}
+              </p>
+            ) : null}
+          </div>
+        ) : section.key !== "medicines" ? (
           <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
             Title
             <input value={section.title} onChange={(event) => onTitle({ title: event.target.value })} className={field} />
           </label>
+        ) : null}
+
+        {custom && section.custom ? (
+          <div className="space-y-2">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">Writer inputs</p>
+            {(
+              [
+                ["textarea", "Text area"],
+                ["search", "Input with search"],
+                ["duration", "Duration"],
+                ["note", "Note"],
+              ] as const
+            ).map(([key, label]) => {
+              const locked = key !== "textarea" && !!section.custom?.textarea;
+
+              return (
+                <div
+                  key={key}
+                  className={cn("flex items-center gap-2.5 text-sm text-slate-700", locked && "pointer-events-none opacity-40")}
+                  title={locked ? "Not available with a text area" : undefined}
+                >
+                  <Checkbox checked={section.custom?.[key] ?? false} onChange={(value) => setOption(key, value)} />
+                  <button
+                    type="button"
+                    tabIndex={locked ? -1 : undefined}
+                    onClick={() => setOption(key, !section.custom?.[key])}
+                    className="text-left"
+                  >
+                    {label}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+
+        <div className="flex items-center justify-between gap-3">
+          <label htmlFor={`print-${section.key}`} className="text-sm text-slate-700">
+            Print this section
+          </label>
+          <Switch
+            id={`print-${section.key}`}
+            checked={section.print}
+            onChange={(value) => onTitle({ print: value })}
+            label="Print this section"
+          />
+        </div>
+
+        {medicine ? (
+          <div className="space-y-3 rounded-md bg-slate-50 p-3">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">Medicine details</p>
+            <div className="flex items-center justify-between gap-3">
+              <label htmlFor="rx-show-form" className="text-sm text-slate-700">
+                Show dosage form
+              </label>
+              <Switch
+                id="rx-show-form"
+                checked={medicine.showForm}
+                onChange={(value) => setMedicine({ showForm: value })}
+                label="Show dosage form"
+              />
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <label htmlFor="rx-show-generic" className="text-sm text-slate-700">
+                Show generic name
+              </label>
+              <Switch
+                id="rx-show-generic"
+                checked={medicine.showGeneric}
+                onChange={(value) => setMedicine({ showGeneric: value })}
+                label="Show generic name"
+              />
+            </div>
+            {medicine.showGeneric ? (
+              <div className="space-y-2 border-t border-slate-200 pt-3">
+                <p className="text-xs text-slate-500">Generic name style</p>
+                <div className="flex items-center gap-2">
+                  <div className="flex h-8 items-center rounded border border-slate-200 bg-white">
+                    <button
+                      type="button"
+                      aria-label="Smaller generic name"
+                      onClick={() => setGeneric({ size: Math.max(6, (medicine.generic.size ?? style.size) - 0.5) })}
+                      className="px-2 text-slate-600 hover:text-slate-900"
+                    >
+                      <Minus className="h-[13px] w-[13px]" />
+                    </button>
+                    <span className="w-12 text-center text-xs tabular-nums text-slate-700">
+                      {medicine.generic.size ? `${medicine.generic.size}pt` : "Auto"}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Larger generic name"
+                      onClick={() => setGeneric({ size: Math.min(24, (medicine.generic.size ?? style.size) + 0.5) })}
+                      className="px-2 text-slate-600 hover:text-slate-900"
+                    >
+                      <Plus className="h-[13px] w-[13px]" />
+                    </button>
+                  </div>
+                  {(
+                    [
+                      ["bold", Bold],
+                      ["italic", Italic],
+                      ["underline", Underline],
+                    ] as const
+                  ).map(([key, Icon]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-label={`Generic ${key}`}
+                      aria-pressed={medicine.generic[key]}
+                      onClick={() => setGeneric({ [key]: !medicine.generic[key] })}
+                      className={cn(
+                        "flex h-8 w-8 items-center justify-center rounded border transition",
+                        medicine.generic[key]
+                          ? "border-[#136AFB] bg-blue-50 text-[#136AFB]"
+                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+                      )}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                    </button>
+                  ))}
+                  <label
+                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded border border-slate-200 bg-white hover:bg-slate-50"
+                    title="Generic name colour"
+                  >
+                    <span className="h-4 w-4 rounded-sm ring-1 ring-slate-200" style={{ background: medicine.generic.color ?? MUTED }} />
+                    <input
+                      type="color"
+                      value={medicine.generic.color ?? MUTED}
+                      onChange={(event) => setGeneric({ color: event.target.value })}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMedicine({ generic: DEFAULT_MEDICINE_OPTIONS.generic })}
+                  className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-900"
+                >
+                  <RotateCcw className="h-[13px] w-[13px]" /> Use default style
+                </button>
+              </div>
+            ) : null}
+          </div>
         ) : null}
 
         <div className="flex items-center gap-2">
@@ -768,8 +1007,12 @@ function Inspector({
           <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
             Bullet
             <Select bare
-              value={style.bullet}
-              onChange={(event) => onStyle({ bullet: event.target.value as RxBullet })}
+              value={medicine ? medicine.bullet : style.bullet}
+              onChange={(event) =>
+                medicine
+                  ? setMedicine({ bullet: event.target.value as RxBullet })
+                  : onStyle({ bullet: event.target.value as RxBullet })
+              }
               className="mt-1 h-8 w-full rounded-sm border border-gray-200 px-2 text-xs text-slate-700 focus:border-blue-500 focus:outline-none"
             >
               <option value="dot">Dot</option>
@@ -797,6 +1040,16 @@ function Inspector({
         >
           <RotateCcw className="h-[13px] w-[13px]" /> Reset this section
         </button>
+
+        {onRemove ? (
+          <button
+            type="button"
+            onClick={onRemove}
+            className="flex w-full items-center justify-center gap-1.5 rounded-md border border-red-200 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
+          >
+            <Trash2 className="h-[13px] w-[13px]" /> Remove section
+          </button>
+        ) : null}
       </div>
     </div>
   );

@@ -2,6 +2,7 @@
     $copy = ui('doctorSite');
     $name = $doctor->name;
     $chambers = collect($doctor->chambers);
+    $accepting = $doctor->accepts_appointments;
     $book = fn (?int $chamber = null) => locale_route('doctors.book', ['doctor' => $doctor->slug]).($chamber ? "?chamber={$chamber}" : '');
     $areas = $chambers->map(fn ($chamber) => $chamber->area?->name)->filter()->unique()->values();
     $textLink = 'inline-flex items-center gap-2 text-sm font-semibold text-brand-700 underline decoration-brand-300 underline-offset-4 hover:decoration-brand-700';
@@ -67,7 +68,7 @@
             return ['label' => implode(', ', $parts), 'hours' => $hours, 'days' => array_map(fn (int $p): string => $week[$p]['day'], $positions)];
         }, $by, array_keys($by)));
     };
-    $chamberData = $chambers->map(function ($chamber) use ($doctor, $book, $weekly, $groupHours) {
+    $chamberData = $chambers->map(function ($chamber) use ($doctor, $book, $weekly, $groupHours, $accepting) {
         $query = rawurlencode("{$chamber->name}, {$chamber->area?->name}, {$chamber->area?->city}, Bangladesh");
 
         return [
@@ -80,7 +81,7 @@
             'fee' => ui_currency($chamber->fee, $doctor->currency),
             'phone' => $chamber->phone,
             'tel' => preg_replace('/\s+/', '', (string) $chamber->phone),
-            'book' => $book($chamber->id),
+            'book' => $accepting ? $book($chamber->id) : null,
             'directions' => "https://www.google.com/maps/search/?api=1&query={$query}",
             'map' => "https://maps.google.com/maps?q={$query}&z=15&output=embed",
             'weekly' => $weekly($chamber),
@@ -115,10 +116,12 @@
                 </p>
 
                 <div class="mt-9 flex flex-wrap gap-3">
-                    <x-ui.button :href="$book()" class="h-12 px-7 text-base">
-                        <x-lucide-calendar-days class="h-5 w-5" />
-                        {{ ui('common.makeAppointment') }}
-                    </x-ui.button>
+                    @if ($accepting)
+                        <x-ui.button :href="$book()" class="h-12 px-7 text-base">
+                            <x-lucide-calendar-days class="h-5 w-5" />
+                            {{ ui('common.makeAppointment') }}
+                        </x-ui.button>
+                    @endif
                     <x-ui.button variant="secondary" href="#chambers" class="h-12 px-7 text-base">{{ $copy['chambersHours'] }}</x-ui.button>
                 </div>
 
@@ -206,11 +209,11 @@
             <ol class="grid gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 sm:grid-cols-2 lg:grid-cols-3">
                 @foreach ($doctor->services as $index => $service)
                     <li class="bg-white">
-                        <a href="{{ $book() }}" class="group flex h-full items-center gap-4 px-5 py-5 transition-colors hover:bg-brand-50">
+                        <{{ $accepting ? 'a' : 'div' }} @if ($accepting) href="{{ $book() }}" @endif class="group flex h-full items-center gap-4 px-5 py-5 transition-colors {{ $accepting ? 'hover:bg-brand-50' : '' }}">
                             <span class="font-display text-2xl font-bold tabular-nums text-brand-200 transition-colors group-hover:text-brand-600">{{ str_pad(ui_number($index + 1), 2, ui_number(0), STR_PAD_LEFT) }}</span>
                             <span class="flex-1 text-lg font-semibold leading-snug text-slate-900">{{ $service }}</span>
-                            <x-lucide-arrow-right class="h-4 w-4 shrink-0 -translate-x-1 text-brand-600 opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100" />
-                        </a>
+                            @if ($accepting)<x-lucide-arrow-right class="h-4 w-4 shrink-0 -translate-x-1 text-brand-600 opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100" />@endif
+                        </{{ $accepting ? 'a' : 'div' }}>
                     </li>
                 @endforeach
                 @for ($i = 0; $i < $servicePadSm; $i++)
@@ -405,6 +408,7 @@
         </x-doctor.site-section>
     @endif
 
+    @if ($accepting)
     <section class="bg-brand-600">
         <div class="mx-auto flex max-w-site flex-col gap-6 px-4 py-14 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
             <div>
@@ -417,4 +421,5 @@
             </a>
         </div>
     </section>
+    @endif
 </x-layouts.doctor>

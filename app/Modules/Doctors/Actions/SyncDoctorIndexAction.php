@@ -10,7 +10,8 @@ final class SyncDoctorIndexAction
 {
     public function handle(Doctor $doctor): void
     {
-        $doctor->load(['specialty', 'chambers.area.city', 'translations']);
+        $doctor->load(['specialty', 'activeChambers.area.city', 'translations']);
+        $chambers = $doctor->activeChambers;
 
         $parts = [
             $doctor->first_name,
@@ -25,7 +26,7 @@ final class SyncDoctorIndexAction
                 $translation->headline,
                 ...($translation->services ?? []),
             ])->all(),
-            ...$doctor->chambers->flatMap(fn ($chamber): array => [
+            ...$chambers->flatMap(fn ($chamber): array => [
                 $chamber->name,
                 $chamber->area->name,
                 $chamber->area->name_bn,
@@ -36,7 +37,7 @@ final class SyncDoctorIndexAction
 
         $doctor->forceFill([
             'search_text' => implode(' ', array_unique(array_filter($parts))),
-            'min_fee' => $doctor->chambers->min('fee'),
+            'min_fee' => $chambers->min('fee'),
         ])->saveQuietly();
     }
 }

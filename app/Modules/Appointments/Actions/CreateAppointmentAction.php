@@ -9,16 +9,19 @@ use App\Modules\Appointments\Enums\AppointmentStatus;
 use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Appointments\Services\AppointmentNotifier;
 use App\Modules\Appointments\Services\AppointmentWriter;
+use App\Modules\Appointments\Services\BookingCalendar;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Support\DoctorScope;
 use App\Modules\Sms\Enums\SmsKind;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 final readonly class CreateAppointmentAction
 {
     public function __construct(
         private AppointmentWriter $writer,
         private AppointmentNotifier $notifier,
+        private BookingCalendar $calendar,
     ) {}
 
     public function handle(DoctorScope $scope, AppointmentInputData $data): Appointment
@@ -31,8 +34,14 @@ final readonly class CreateAppointmentAction
                 ->lockForUpdate()
                 ->findOrFail($data->chamber_id);
 
+            if (! $chamber->is_active) {
+                throw ValidationException::withMessages(['chamber_id' => __('appointments::messages.chamber_inactive')]);
+            }
+
             $this->writer->assertNotPast($data->date);
             $this->writer->assertNoDuplicate($chamber->id, $data->date, $data->normalizedPhone());
+
+            $data->session = $this->calendar->resolveSession($chamber, $data->date, $data->session);
 
             $status = $data->status ?? AppointmentStatus::Pending;
             $appointment = $this->writer->persist($chamber, $data, $status, 'dashboard');

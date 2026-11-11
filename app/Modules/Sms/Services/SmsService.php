@@ -10,27 +10,43 @@ use App\Modules\Sms\Enums\SmsKind;
 use App\Modules\Sms\Jobs\SendSmsJob;
 use App\Modules\Sms\Models\SmsLog;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
-final class SmsService
+final readonly class SmsService
 {
-    public function queue(string $recipient, SmsKind $kind, string $body, ?int $appointmentId = null): SmsLog
+    public function __construct(private SmsWalletService $wallets) {}
+
+    public function queue(string $recipient, SmsKind $kind, string $body, ?int $appointmentId = null, ?int $doctorId = null): SmsLog
     {
-        $log = SmsLog::query()->create([
+        $attributes = [
             'appointment_id' => $appointmentId,
             'recipient' => $recipient,
             'kind' => $kind->value,
             'body' => $body,
-        ]);
+        ];
 
-        SendSmsJob::dispatch($log->id)->afterCommit();
+        if ($doctorId === null) {
+            $log = SmsLog::query()->create($attributes);
+            SendSmsJob::dispatch($log->id)->afterCommit();
+
+            return $log;
+        }
+
+        $quote = $this->wallets->quote($doctorId, $body);
+        $attributes = [...$attributes, 'doctor_id' => $doctorId, 'type' => $quote['type']->value, 'segments' => $quote['segments']];
+
+        $log = $this->wallets->charge($doctorId, $quote['cost'], fn (bool $paid): SmsLog => SmsLog::query()->create($paid
+            ? [...$attributes, 'cost' => $quote['cost']]
+            : [...$attributes, 'cost' => 0, 'status' => 'blocked', 'error' => 'insufficient_balance']));
+
+        if ($log->status !== 'blocked') {
+            SendSmsJob::dispatch($log->id)->afterCommit();
+        }
 
         return $log;
     }
 
-    /**
-     * Deliver immediately instead of through the queue, for time-critical messages such as verification codes.
-     */
     public function sendNow(string $recipient, SmsKind $kind, string $body): SmsLog
     {
         $log = SmsLog::query()->create(['recipient' => $recipient, 'kind' => $kind->value, 'body' => $body]);
@@ -46,9 +62,31 @@ final class SmsService
         return $log;
     }
 
+    public function broadcast(int $doctorId, array $recipients, string $body, string $doctorName): array
+    {
+        $messages = array_map(fn (array $recipient): array => [
+            'phone' => $recipient['phone'],
+            'body' => SmsTemplateService::fill($body, ['patient' => $recipient['name'], 'doctor' => $doctorName]),
+        ], $recipients);
+
+        $total = round(array_sum(array_map(fn (array $message): float => $this->wallets->quote($doctorId, $message['body'])['cost'], $messages)), 2);
+
+        if ($total > $this->wallets->balance($doctorId)) {
+            throw ValidationException::withMessages(['body' => __('sms::messages.insufficient_balance', ['cost' => number_format($total, 2)])]);
+        }
+
+        $sent = 0;
+
+        foreach ($messages as $message) {
+            $sent += $this->queue($message['phone'], SmsKind::Custom, $message['body'], null, $doctorId)->status === 'blocked' ? 0 : 1;
+        }
+
+        return ['sent' => $sent, 'cost' => $total];
+    }
+
     public function recent(int $page, int $perPage = 30): LengthAwarePaginator
     {
-        return SmsLog::query()->orderByDesc('id')->paginate($perPage, ['*'], 'page', $page);
+        return SmsLog::query()->with('doctor:id,title,first_name,last_name')->orderByDesc('id')->paginate($perPage, ['*'], 'page', $page);
     }
 
     public function recentFor(DoctorScope $scope, int $limit = 6): array
