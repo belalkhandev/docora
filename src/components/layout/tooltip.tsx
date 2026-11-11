@@ -32,7 +32,7 @@ export function Tooltip({ label, enabled = true, children }: TooltipProps) {
         <span
           role="tooltip"
           style={{ top: position.top, left: position.left }}
-          className="pointer-events-none fixed z-[60] -translate-y-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-white shadow-lg"
+          className="pointer-events-none fixed z-[60] -translate-y-1/2 whitespace-nowrap rounded-md bg-[#0b0d12] px-2.5 py-1.5 text-xs font-medium text-white shadow-lg ring-1 ring-white/15"
         >
           {label}
         </span>

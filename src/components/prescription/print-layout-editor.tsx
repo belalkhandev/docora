@@ -1,6 +1,8 @@
 "use client";
 
+import { router, usePage } from "@inertiajs/react";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { printTabFromUrl, printTabHref, type PrintTab } from "@/config/settings-nav";
 import {
   AlignCenter,
   AlignLeft,
@@ -36,19 +38,22 @@ import {
   type RxSettings,
 } from "@/types/prescription";
 import { FOOTER_TOKENS, HEADER_TOKENS, PadCells, type PadContext } from "./cells";
+import { LENGTH_UNITS, toUnit, type LengthUnit } from "@/lib/prescription/units";
+import { LengthField } from "./length-field";
+import { MarginBox } from "./margin-box";
 import { MarginPreview } from "./margin-preview";
 import { PatientEditor } from "./patient-editor";
 import { PrescriptionPad } from "./pad";
 import { paperDims, type SheetDoctor } from "./sheet";
 import { Select } from "@/components/ui/select";
 
-type Tab = "setup" | "header" | "patient" | "footer";
+type Tab = PrintTab;
 
 const FONT_SIZES = [8, 8.5, 9, 9.5, 10, 10.5, 11, 12];
 const MAX_BYTES = 3 * 1024 * 1024;
 
 const toIn = (mm: number) => Math.round((mm / 25.4) * 100) / 100;
-const toMm = (inches: number) => Math.min(40, Math.max(0, Math.round(inches * 25.4)));
+const toMm = (inches: number) => Math.min(40, Math.max(0, Math.round(inches * 25.4 * 10) / 10));
 
 const MARGIN_PRESETS = [
   { key: "none", label: "None", mm: 0 },
@@ -71,8 +76,11 @@ interface PrintLayoutEditorProps {
 }
 
 export function PrintLayoutEditor({ doctor, chamber, settings }: PrintLayoutEditorProps) {
-  const [tab, setTab] = useState<Tab>("setup");
+  const page = usePage();
+  const tab = printTabFromUrl(page.url);
+  const setTab = (next: Tab) => router.replace({ url: printTabHref(next), preserveScroll: true, preserveState: true });
   const [print, setPrint] = useState(settings.print);
+  const [marginUnit, setMarginUnit] = useState<LengthUnit>("in");
   const [customMargins, setCustomMargins] = useState(() => !presetFor(settings.print.margins));
   const [activeMargin, setActiveMargin] = useState<"top" | "right" | "bottom" | "left" | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -259,74 +267,65 @@ export function PrintLayoutEditor({ doctor, chamber, settings }: PrintLayoutEdit
               </section>
 
               <section className="rounded-xl border border-slate-200 p-5">
-                <h3 className="text-base font-semibold text-slate-900">Margins</h3>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {MARGIN_PRESETS.map((preset) => {
-                    const selected = !customMargins && presetFor(margins)?.key === preset.key;
-
-                    return (
-                      <button
-                        key={preset.key}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() => {
-                          setCustomMargins(false);
-                          set({ margins: { top: preset.mm, right: preset.mm, bottom: preset.mm, left: preset.mm } });
-                        }}
-                        className={cn(
-                          "rounded-md px-3 py-2 text-left text-sm ring-1 transition",
-                          selected
-                            ? "font-semibold text-[#136AFB] ring-2 ring-[#136AFB]"
-                            : "text-slate-700 ring-slate-200 hover:ring-slate-400",
-                        )}
-                      >
-                        <span className="block">{preset.label}</span>
-                        <span className="block text-xs font-normal text-slate-500">{toIn(preset.mm)} in</span>
-                      </button>
-                    );
-                  })}
-                  <button
-                    type="button"
-                    aria-pressed={customMargins}
-                    onClick={() => setCustomMargins(true)}
-                    className={cn(
-                      "rounded-md px-3 py-2 text-left text-sm ring-1 transition",
-                      customMargins
-                        ? "font-semibold text-[#136AFB] ring-2 ring-[#136AFB]"
-                        : "text-slate-700 ring-slate-200 hover:ring-slate-400",
-                    )}
-                  >
-                    <span className="block">Custom</span>
-                    <span className="block text-xs font-normal text-slate-500">Set each side</span>
-                  </button>
-                </div>
-
-                <div className="mx-auto mt-6 grid max-w-md grid-cols-[1fr_auto_1fr] items-center gap-x-4 gap-y-3">
-                  {(
-                    [
-                      ["top", "col-start-2 row-start-1"],
-                      ["left", "col-start-1 row-start-2"],
-                      ["right", "col-start-3 row-start-2"],
-                      ["bottom", "col-start-2 row-start-3"],
-                    ] as const
-                  ).map(([side, place]) => (
-                    <div key={side} className={place}>
-                      <MarginInput
-                        side={side}
-                        value={toIn(margins[side])}
-                        active={activeMargin === side}
-                        onFocus={() => setActiveMargin(side)}
-                        onBlur={() => setActiveMargin(null)}
-                        onChange={(inches) => {
-                          setCustomMargins(true);
-                          set({ margins: { ...margins, [side]: toMm(inches) } });
-                        }}
-                      />
-                    </div>
-                  ))}
-                  <div className="col-start-2 row-start-2 flex h-24 w-[4.5rem] items-center justify-center rounded-md border border-dashed border-slate-300 bg-slate-50 text-xs text-slate-400">
-                    Page
+                <div className="flex items-center justify-between gap-4">
+                  <h3 className="text-base font-semibold text-slate-900">Margins</h3>
+                  <div className="w-28">
+                    <Select bare value={marginUnit} onChange={(event) => setMarginUnit(event.target.value as LengthUnit)} className={inputClass} aria-label="Margin unit">
+                      {LENGTH_UNITS.map((item) => (
+                        <option key={item.key} value={item.key}>
+                          {item.label}
+                        </option>
+                      ))}
+                    </Select>
                   </div>
+                </div>
+                <div className="mt-4 grid gap-6 lg:grid-cols-[35fr_65fr]">
+                  <div role="radiogroup" aria-label="Margin size" className="space-y-2">
+                    {[{ key: "custom", label: "Custom", mm: null }, ...MARGIN_PRESETS].map((option) => {
+                      const custom = option.key === "custom";
+                      const selected = custom ? customMargins || !presetFor(margins) : !customMargins && presetFor(margins)?.key === option.key;
+
+                      return (
+                        <button
+                          key={option.key}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          onClick={() => {
+                            if (custom || option.mm === null) {
+                              setCustomMargins(true);
+                              return;
+                            }
+                            setCustomMargins(false);
+                            set({ margins: { top: option.mm, right: option.mm, bottom: option.mm, left: option.mm } });
+                          }}
+                          className={cn(
+                            "flex w-full items-center justify-between gap-3 rounded-lg px-4 py-3 text-left text-sm ring-1 transition",
+                            selected ? "ring-2 ring-[#136AFB]" : "ring-slate-200 hover:ring-slate-400",
+                          )}
+                        >
+                          <span className={cn("font-medium", selected ? "text-[#136AFB]" : "text-slate-800")}>{option.label}</span>
+                          <span className="text-xs tabular-nums text-slate-500">
+                            {option.mm === null ? "Each side" : `${toUnit(option.mm / 25.4, marginUnit)} ${marginUnit}`}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <MarginBox
+                    paperWidth={paper.width}
+                    paperHeight={paper.height}
+                    margins={margins}
+                    unit={marginUnit}
+                    active={activeMargin}
+                    onFocus={setActiveMargin}
+                    onBlur={() => setActiveMargin(null)}
+                    onChange={(side, inches) => {
+                      setCustomMargins(true);
+                      set({ margins: { ...margins, [side]: toMm(inches ?? 0) } });
+                    }}
+                  />
                 </div>
               </section>
 
@@ -492,42 +491,6 @@ function SpaceInput({ label, mm, onChange }: { label: string; mm: number; onChan
       </div>
       <p className="mt-1 text-xs text-slate-500">Up to {shown(MAX_SPACE_MM)} {unit}</p>
     </div>
-  );
-}
-
-function MarginInput({
-  side,
-  value,
-  active,
-  onChange,
-  onFocus,
-  onBlur,
-}: {
-  side: "top" | "right" | "bottom" | "left";
-  value: number;
-  active: boolean;
-  onChange: (inches: number) => void;
-  onFocus: () => void;
-  onBlur: () => void;
-}) {
-  return (
-    <label className="block text-center text-sm font-medium capitalize text-slate-700">
-      {side}
-      <div className="relative mt-1.5">
-        <input
-          type="number"
-          step={0.05}
-          min={0}
-          max={1.5}
-          value={value}
-          onFocus={onFocus}
-          onBlur={onBlur}
-          onChange={(event) => onChange(Number(event.target.value))}
-          className={cn(inputClass, "pr-8 text-center", active && "ring-2 ring-[#136AFB]")}
-        />
-        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">in</span>
-      </div>
-    </label>
   );
 }
 

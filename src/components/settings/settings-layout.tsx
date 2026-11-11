@@ -2,7 +2,16 @@ import { Link, usePage } from "@inertiajs/react";
 import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import DashboardLayout from "@/layouts/dashboard-layout";
-import { isPrescriptionSettingsPath, prescriptionSettingsItems, settingsSections } from "@/config/settings-nav";
+import {
+  isPrescriptionSettingsPath,
+  prescriptionSettingsItems,
+  printSettingsTabs,
+  printTabFromUrl,
+  printTabHref,
+  type PrintTab,
+  settingsSections,
+} from "@/config/settings-nav";
+import { routes } from "@/config/site";
 import { cn } from "@/lib/utils";
 import type { BillingAccess } from "@/types/billing";
 
@@ -14,7 +23,7 @@ const tabClass = (active: boolean) =>
       : "border-transparent font-medium text-slate-600 hover:text-slate-900",
   );
 
-function PrescriptionTab({ path }: { path: string }) {
+function PrescriptionTab({ path, printTab }: { path: string; printTab: PrintTab }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -63,23 +72,50 @@ function PrescriptionTab({ path }: { path: string }) {
         >
           {prescriptionSettingsItems.map((item) => {
             const selected = item.href === current?.href;
+            const isPrint = item.href === routes.rxPrintLayout;
 
             return (
-              <Link
-                key={item.href}
-                href={item.href}
-                role="menuitem"
-                aria-current={selected ? "page" : undefined}
-                onClick={() => setOpen(false)}
-                className={cn(
-                  "rounded-lg px-3 py-2.5 text-sm transition-colors",
-                  selected
-                    ? "bg-brand-50 font-semibold text-brand-700"
-                    : "font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900",
-                )}
-              >
-                {item.label}
-              </Link>
+              <div key={item.href}>
+                <Link
+                  href={item.href}
+                  role="menuitem"
+                  aria-current={selected && (!isPrint || printTab === "setup") ? "page" : undefined}
+                  onClick={() => setOpen(false)}
+                  className={cn(
+                    "block rounded-lg px-3 py-2.5 text-sm transition-colors",
+                    selected
+                      ? "bg-brand-50 font-semibold text-brand-700"
+                      : "font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900",
+                  )}
+                >
+                  {item.label}
+                </Link>
+                {isPrint ? (
+                  <div className="ml-3 mt-0.5 border-l border-slate-200 pl-2">
+                    {printSettingsTabs.map((tab) => {
+                      const active = selected && printTab === tab.key;
+
+                      return (
+                        <Link
+                          key={tab.key}
+                          href={printTabHref(tab.key)}
+                          role="menuitem"
+                          aria-current={active ? "page" : undefined}
+                          onClick={() => setOpen(false)}
+                          className={cn(
+                            "block rounded-lg px-3 py-2 text-sm transition-colors",
+                            active
+                              ? "font-semibold text-brand-700"
+                              : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
+                          )}
+                        >
+                          {tab.label}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                ) : null}
+              </div>
             );
           })}
         </div>
@@ -111,7 +147,7 @@ function SettingsLayout({ children }: { children: ReactNode }) {
             </Link>
           );
         })}
-        {prescriptions ? <PrescriptionTab path={path} /> : null}
+        {prescriptions ? <PrescriptionTab path={path} printTab={printTabFromUrl(url)} /> : null}
       </nav>
       <div className="min-w-0">{children}</div>
     </div>

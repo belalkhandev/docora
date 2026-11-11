@@ -13,7 +13,6 @@ import {
   LoaderCircle,
   RefreshCw,
   Search,
-  Settings,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -78,6 +77,7 @@ import {
   InvestigationPanel,
 } from "./editor/list-panels";
 import { genericStyle, medicineMarker, medicineName, medicineOptions } from "@/lib/prescription/medicine-options";
+import { PrescriptionSettingsMenu } from "./settings-menu";
 import { CustomPanel } from "./editor/custom-panel";
 import { MedicinePanel } from "./editor/medicine-panel";
 import { FloatingPanel, useOutside } from "./editor/ui";
@@ -269,14 +269,7 @@ function HeaderActions({
           New Prescription
         </button>
       )}
-      <Link
-        href={routes.rxLayout}
-        title="Prescription settings"
-        aria-label="Prescription settings"
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#136AFB] bg-white text-[#136AFB] hover:bg-blue-50"
-      >
-        <Settings className="h-[18px] w-[18px]" strokeWidth={1.8} />
-      </Link>
+      <PrescriptionSettingsMenu />
     </div>
   );
 }

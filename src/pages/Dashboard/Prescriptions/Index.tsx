@@ -1,5 +1,6 @@
 import { Head, Link } from "@inertiajs/react";
-import { FileCheck2, FilePen, FilePlus2, FileX2, LayoutTemplate, Settings, Stethoscope } from "lucide-react";
+import { FileCheck2, FilePen, FilePlus2, FileX2, LayoutTemplate, Stethoscope } from "lucide-react";
+import { PrescriptionSettingsMenu } from "@/components/prescription/settings-menu";
 import { PageHeader } from "@/components/layout/page-header";
 import { PrescriptionFilters } from "@/components/prescription/list/filters";
 import { PrescriptionResults } from "@/components/prescription/list/results";
@@ -51,14 +52,7 @@ export default function PrescriptionsIndex({ overview: rawOverview, prescription
               <FilePlus2 className="h-4 w-4" />
               New prescription
             </Link>
-            <Link
-              href={routes.rxLayout}
-              title="Prescription settings"
-              aria-label="Prescription settings"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#136AFB] bg-white text-[#136AFB] hover:bg-blue-50"
-            >
-              <Settings className="h-[18px] w-[18px]" strokeWidth={1.8} />
-            </Link>
+            <PrescriptionSettingsMenu />
           </>
         }
       />

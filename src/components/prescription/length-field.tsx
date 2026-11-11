@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { fromUnit, toUnit, unitOf, type LengthUnit } from "@/lib/prescription/units";
+import { fromUnit, toUnit, unitDigits, type SizeUnit } from "@/lib/prescription/units";
 
 interface LengthFieldProps {
   value: number | null;
   onChange: (inches: number | null) => void;
-  unit: LengthUnit;
+  unit: SizeUnit;
+  base?: number;
   min?: number;
   max?: number;
   placeholder?: string;
@@ -20,6 +21,7 @@ export function LengthField({
   value,
   onChange,
   unit,
+  base = 1,
   min = 0,
   max = 8,
   placeholder,
@@ -27,21 +29,21 @@ export function LengthField({
   className,
   allowEmpty = false,
 }: LengthFieldProps) {
-  const shown = (inches: number | null) => (inches === null ? "" : String(toUnit(inches, unit)));
+  const shown = (inches: number | null) => (inches === null ? "" : String(toUnit(inches, unit, base)));
   const [text, setText] = useState(() => shown(value));
   const typing = useRef(false);
 
   useEffect(() => {
     if (!typing.current) setText(shown(value));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value, unit]);
+  }, [value, unit, base]);
 
   return (
     <div className={cn("relative", className)}>
       <input
         type="number"
         min={0}
-        step={unitOf(unit).digits === 0 ? 1 : 0.05}
+        step={unitDigits(unit) === 0 ? 1 : 0.05}
         value={text}
         placeholder={placeholder}
         aria-label={ariaLabel}
@@ -57,7 +59,7 @@ export function LengthField({
             return;
           }
           const number = Number(event.target.value);
-          if (Number.isFinite(number)) onChange(Math.min(max, Math.max(min, fromUnit(number, unit))));
+          if (Number.isFinite(number)) onChange(Math.min(max, Math.max(min, fromUnit(number, unit, base))));
         }}
         className="h-10 w-full rounded-md border-0 px-3 pr-9 text-sm ring-1 ring-slate-200 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#136AFB]"
       />

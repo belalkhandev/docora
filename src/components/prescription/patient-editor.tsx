@@ -21,7 +21,7 @@ import {
   testValue,
   unusedFields,
 } from "@/lib/prescription/patient";
-import { LENGTH_UNITS, stepOf, toUnit, type LengthUnit } from "@/lib/prescription/units";
+import { SIZE_UNITS, stepOf, toUnit, type SizeUnit } from "@/lib/prescription/units";
 import { cn } from "@/lib/utils";
 import type { RxPatientField, RxPatientSides, RxPrintLayout } from "@/types/prescription";
 import { LengthField } from "./length-field";
@@ -32,6 +32,12 @@ const inputClass =
 
 const SIDES = ["top", "right", "bottom", "left"] as const;
 
+const contentInches = (print: RxPrintLayout) => {
+  const paper = paperDims(print);
+
+  return Math.max(1, (paper.width - print.margins.left - print.margins.right) / 25.4);
+};
+
 interface PatientEditorProps {
   print: RxPrintLayout;
   onChange: (patch: Partial<RxPrintLayout>) => void;
@@ -39,7 +45,8 @@ interface PatientEditorProps {
 
 export function PatientEditor({ print, onChange }: PatientEditorProps) {
   const fields = patientFieldsOf(print);
-  const [unit, setUnit] = useState<LengthUnit>("in");
+  const base = contentInches(print);
+  const [unit, setUnit] = useState<SizeUnit>("in");
   const [selected, setSelected] = useState<RxPatientField | null>(null);
   const [open, setOpen] = useState<RxPatientField | null>(null);
   const [menu, setMenu] = useState(false);
@@ -88,8 +95,8 @@ export function PatientEditor({ print, onChange }: PatientEditorProps) {
         <div className="flex items-center justify-between gap-4">
           <p className="text-sm text-slate-600">All lengths below use</p>
           <div className="w-28">
-            <Select bare value={unit} onChange={(event) => setUnit(event.target.value as LengthUnit)} className={inputClass} aria-label="Unit">
-              {LENGTH_UNITS.map((item) => (
+            <Select bare value={unit} onChange={(event) => setUnit(event.target.value as SizeUnit)} className={inputClass} aria-label="Unit">
+              {SIZE_UNITS.map((item) => (
                 <option key={item.key} value={item.key}>
                   {item.label}
                 </option>
@@ -148,6 +155,7 @@ export function PatientEditor({ print, onChange }: PatientEditorProps) {
               />
 
               <LengthField
+                base={base}
                 value={patientSizeOf(print, key)}
                 onChange={(inches) => setSize(key, inches)}
                 unit={unit}
@@ -187,7 +195,7 @@ export function PatientEditor({ print, onChange }: PatientEditorProps) {
               </button>
 
               {open === key ? (
-                <FieldSettings print={print} field={key} unit={unit} onChange={onChange} onClose={() => setOpen(null)} />
+                <FieldSettings print={print} field={key} unit={unit} base={base} onChange={onChange} onClose={() => setOpen(null)} />
               ) : null}
             </div>
           ))}
@@ -209,6 +217,7 @@ export function PatientEditor({ print, onChange }: PatientEditorProps) {
           <label className="block text-sm font-medium text-slate-700">
             Gap between fields
             <LengthField
+              base={base}
               value={patientGapOf(print)}
               onChange={(inches) => onChange({ patientGap: inches ?? DEFAULT_PATIENT_GAP })}
               unit={unit}
@@ -220,6 +229,7 @@ export function PatientEditor({ print, onChange }: PatientEditorProps) {
           <label className="block text-sm font-medium text-slate-700">
             Space above
             <LengthField
+              base={base}
               value={print.patientSpaceTop ?? DEFAULT_PATIENT_SPACE_TOP}
               onChange={(inches) => onChange({ patientSpaceTop: inches ?? DEFAULT_PATIENT_SPACE_TOP })}
               unit={unit}
@@ -231,6 +241,7 @@ export function PatientEditor({ print, onChange }: PatientEditorProps) {
           <label className="block text-sm font-medium text-slate-700">
             Space below
             <LengthField
+              base={base}
               value={print.patientSpaceBottom ?? DEFAULT_PATIENT_SPACE_BOTTOM}
               onChange={(inches) => onChange({ patientSpaceBottom: inches ?? DEFAULT_PATIENT_SPACE_BOTTOM })}
               unit={unit}
@@ -303,12 +314,14 @@ function FieldSettings({
   print,
   field: key,
   unit,
+  base,
   onChange,
   onClose,
 }: {
   print: RxPrintLayout;
   field: RxPatientField;
-  unit: LengthUnit;
+  unit: SizeUnit;
+  base: number;
   onChange: (patch: Partial<RxPrintLayout>) => void;
   onClose: () => void;
 }) {
@@ -352,6 +365,7 @@ function FieldSettings({
           <label key={side} className="block text-xs capitalize text-slate-500">
             {side}
             <LengthField
+              base={base}
               value={spacing[group][side]}
               onChange={(inches) => setSpacing(group, side, inches)}
               unit={unit}
@@ -458,7 +472,7 @@ function PatientPagePreview({
   onSize,
 }: {
   print: RxPrintLayout;
-  unit: LengthUnit;
+  unit: SizeUnit;
   selected: RxPatientField | null;
   onSelect: (field: RxPatientField | null) => void;
   onSize: (field: RxPatientField, inches: number | null) => void;
@@ -469,6 +483,7 @@ function PatientPagePreview({
   const paper = paperDims(print);
   const fields = patientFieldsOf(print);
   const gap = patientGapOf(print);
+  const base = contentInches(print);
 
   useLayoutEffect(() => {
     const element = box.current;
@@ -491,8 +506,8 @@ function PatientPagePreview({
   };
 
   const nudge = (key: RxPatientField, direction: 1 | -1) => {
-    const base = patientSizeOf(print, key) ?? measured(key);
-    onSize(key, Math.min(MAX_PATIENT_SIZE, Math.max(MIN_PATIENT_SIZE, base + direction * stepOf(unit))));
+    const current = patientSizeOf(print, key) ?? measured(key);
+    onSize(key, Math.min(MAX_PATIENT_SIZE, Math.max(MIN_PATIENT_SIZE, current + direction * stepOf(unit, base))));
   };
 
   const startResize = (key: RxPatientField, event: React.PointerEvent<HTMLSpanElement>) => {
@@ -526,7 +541,7 @@ function PatientPagePreview({
         )}
         style={{ fontSize: `${10 / zoom}px`, padding: `${2 / zoom}px ${4 / zoom}px`, ...style }}
       >
-        {toUnit(value, unit)}
+        {toUnit(value, unit, base)}
       </span>
     ) : null;
 
@@ -647,7 +662,7 @@ function PatientPagePreview({
                         />
                         <div
                           onClick={(event) => event.stopPropagation()}
-                          className="absolute left-0 z-30 flex items-center gap-1 whitespace-nowrap rounded-lg bg-slate-900 p-1 text-white shadow-lg"
+                          className="absolute left-0 z-30 flex items-center gap-1 whitespace-nowrap rounded-lg bg-[#0b0d12] p-1 text-white shadow-lg"
                           style={{ bottom: "100%", marginBottom: 6 / zoom, zoom: 1 / zoom, fontSize: 13 }}
                         >
                           <button
@@ -659,7 +674,7 @@ function PatientPagePreview({
                             <Minus className="h-4 w-4" />
                           </button>
                           <span className="min-w-[4.5rem] text-center text-xs tabular-nums">
-                            {size !== null ? `${toUnit(size, unit)} ${unit}` : "Auto"}
+                            {size !== null ? `${toUnit(size, unit, base)} ${unit}` : "Auto"}
                           </span>
                           <button
                             type="button"

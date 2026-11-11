@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { settingsCrumbs } from "@/config/settings-nav";
 
 export function SettingsHeader({ actions }: { actions?: ReactNode }) {
-  const path = usePage().url.split("?")[0].replace(/\/$/, "");
+  const url = usePage().url;
 
-  return <PageHeader title="Settings" crumbs={settingsCrumbs(path)} actions={actions} />;
+  return <PageHeader title="Settings" crumbs={settingsCrumbs(url)} actions={actions} />;
 }
