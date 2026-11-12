@@ -57,6 +57,7 @@ export interface AdminReview {
   comment: string;
   status: "published" | "hidden";
   verified: boolean;
+  createdAt: string | null;
 }
 
 export interface AdminPost {
