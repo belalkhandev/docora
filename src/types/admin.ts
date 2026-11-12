@@ -159,4 +159,48 @@ export interface SmsRateValues {
   paymentNote: string;
 }
 
+export type BillingProduct = "profile" | "appointments" | "prescriptions";
+export type DiscountKind = "percent" | "fixed" | "free";
+
+export interface PricingRow {
+  product: BillingProduct;
+  label: string;
+  amount: number;
+  term: string;
+  terms: string[];
+  discountType: DiscountKind | null;
+  discountValue: number | null;
+  discountStartsAt: string | null;
+  discountEndsAt: string | null;
+}
+
+export interface PriceQuote {
+  product: BillingProduct;
+  term: string;
+  base: number;
+  final: number;
+  saved: number;
+  source: "none" | "discount" | "campaign";
+  label: string | null;
+  endsAt: string | null;
+  isFree: boolean;
+}
+
+export interface CampaignItem {
+  product: BillingProduct;
+  type: DiscountKind;
+  value: number | null;
+}
+
+export interface Campaign {
+  id: number;
+  name: string;
+  description: string | null;
+  startsAt: string;
+  endsAt: string;
+  isActive: boolean;
+  status: "running" | "scheduled" | "ended" | "paused";
+  items: CampaignItem[];
+}
+
 export type AdminPage<T> = Paginated<T>;
