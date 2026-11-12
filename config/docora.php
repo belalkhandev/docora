@@ -53,4 +53,11 @@ return [
     'search' => [
         'fulltext' => (bool) env('SEARCH_FULLTEXT', true),
     ],
+
+    'join' => [
+        'videos' => [
+            'hero' => env('JOIN_VIDEO_HERO'),
+            'prescription' => env('JOIN_VIDEO_PRESCRIPTION'),
+        ],
+    ],
 ];
