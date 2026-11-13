@@ -12,7 +12,7 @@ final class JoinController extends Controller
 {
     private const int PROFILE_LIFETIME = 1500;
 
-    private const int APPOINTMENTS_MONTHLY = 500;
+    private const int APPOINTMENTS_MONTHLY = 1000;
 
     private const int PRESCRIPTIONS_MONTHLY = 1000;
 
