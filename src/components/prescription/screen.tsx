@@ -259,7 +259,7 @@ export function ScreenColumns({
   return (
     <section
       style={single ? undefined : ({ "--left-width": `${leftWidth}%` } as CSSProperties)}
-      className="flex flex-col border-b border-slate-500 md:flex-row"
+      className="flex flex-1 flex-col border-b border-slate-500 md:flex-row"
     >
       <div
         className={cn(
@@ -285,7 +285,7 @@ export function ScreenColumns({
 
 export function SectionBlock({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn("relative min-h-[8rem] pb-4", className)}>
+    <div className={cn("relative min-h-[4rem] pb-4", className)}>
       {children}
     </div>
   );

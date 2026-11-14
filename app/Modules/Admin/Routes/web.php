@@ -3,12 +3,14 @@
 declare(strict_types=1);
 
 use App\Modules\Admin\Http\Controllers\AiSettingsController;
+use App\Modules\Admin\Http\Controllers\CampaignController;
 use App\Modules\Admin\Http\Controllers\CatalogController;
 use App\Modules\Admin\Http\Controllers\DashboardController;
 use App\Modules\Admin\Http\Controllers\DoctorController;
 use App\Modules\Admin\Http\Controllers\HospitalController;
 use App\Modules\Admin\Http\Controllers\InvoiceController;
 use App\Modules\Admin\Http\Controllers\ModerationController;
+use App\Modules\Admin\Http\Controllers\PricingController;
 use App\Modules\Admin\Http\Controllers\SmsBillingController;
 use App\Modules\Admin\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
@@ -29,6 +31,14 @@ Route::middleware(['auth', 'role:admin', 'inertia'])->prefix('admin')->name('adm
     Route::get('invoices', [InvoiceController::class, 'index'])->name('invoices.index');
     Route::patch('invoices/{id}', [InvoiceController::class, 'review'])->whereNumber('id')->name('invoices.review');
     Route::get('invoices/{id}/attachment', [InvoiceController::class, 'attachment'])->whereNumber('id')->name('invoices.attachment');
+
+    Route::get('pricing', [PricingController::class, 'index'])->name('pricing.index');
+    Route::put('pricing', [PricingController::class, 'update'])->name('pricing.update');
+    Route::get('campaigns', [CampaignController::class, 'index'])->name('campaigns.index');
+    Route::post('campaigns', [CampaignController::class, 'store'])->name('campaigns.store');
+    Route::put('campaigns/{id}', [CampaignController::class, 'update'])->whereNumber('id')->name('campaigns.update');
+    Route::patch('campaigns/{id}/active', [CampaignController::class, 'active'])->whereNumber('id')->name('campaigns.active');
+    Route::delete('campaigns/{id}', [CampaignController::class, 'destroy'])->whereNumber('id')->name('campaigns.destroy');
 
     Route::get('reviews', [ModerationController::class, 'reviews'])->name('reviews.index');
     Route::patch('reviews/{id}', [ModerationController::class, 'review'])->whereNumber('id')->name('reviews.update');

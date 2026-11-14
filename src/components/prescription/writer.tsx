@@ -277,7 +277,7 @@ function HeaderActions({
 function EmptySection({ section, onClick }: { section: PlacedSection; onClick: () => void }) {
   if (section.key === "medicines") {
     return (
-      <div className="mb-4 min-h-[8rem]">
+      <div className="mb-4 min-h-[250px]">
         <button
           type="button"
           onClick={onClick}
@@ -829,7 +829,7 @@ export function PrescriptionWriter({
         );
       case "medicines":
         return (
-          <div className="relative mb-4 min-h-[8rem]">
+          <div className="relative mb-4 min-h-[250px]">
             {readOnly ? (
               <span className="block px-2 font-serif text-3xl font-bold">℞</span>
             ) : (
@@ -948,7 +948,7 @@ export function PrescriptionWriter({
       />
 
       <div className="print:hidden">
-        <div className={cn("rounded-lg border border-slate-200 bg-white p-4 sm:p-8")}>
+        <div style={{ minHeight: `${paper.height}mm` }} className={cn("flex flex-col rounded-lg border border-slate-200 bg-white p-4 sm:p-8")}>
           {hideChrome ? null : <ScreenHeader doctor={doctor} chamber={chamber} print={print} context={padContext} />}
           {patient ? (
             <PatientBar
@@ -971,7 +971,11 @@ export function PrescriptionWriter({
               )
             }
           />
-          {hideChrome ? null : <ScreenFooter print={print} context={padContext} signatureLine={layout.signatureLine} />}
+          {hideChrome ? null : (
+            <div className="mt-auto">
+              <ScreenFooter print={print} context={padContext} signatureLine={layout.signatureLine} />
+            </div>
+          )}
         </div>
       </div>
 

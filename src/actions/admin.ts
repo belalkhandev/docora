@@ -32,6 +32,63 @@ export const saveSmsPricing = (values: { rateNonMasking: string; rateMasking: st
     "SMS pricing saved.",
   );
 
+export interface PricingForm {
+  amount: string;
+  term: string;
+  discountType: string;
+  discountValue: string;
+  discountStartsAt: string;
+  discountEndsAt: string;
+}
+
+export const savePricing = (forms: Record<string, PricingForm>) =>
+  run(
+    () =>
+      submit("/admin/pricing", "PUT", {
+        prices: Object.fromEntries(
+          Object.entries(forms).map(([product, form]) => [
+            product,
+            {
+              amount: form.amount,
+              term: form.term,
+              discount_type: form.discountType || null,
+              discount_value: form.discountType === "free" || !form.discountType ? null : form.discountValue,
+              discount_starts_at: form.discountType ? form.discountStartsAt || null : null,
+              discount_ends_at: form.discountType ? form.discountEndsAt || null : null,
+            },
+          ]),
+        ),
+      }),
+    "Pricing saved.",
+  );
+
+export interface CampaignForm {
+  name: string;
+  description: string;
+  startsAt: string;
+  endsAt: string;
+  isActive: boolean;
+  items: { product: string; type: string; value: string }[];
+}
+
+export const saveCampaign = (id: number | null, form: CampaignForm) => {
+  const body = {
+    name: form.name,
+    description: form.description || null,
+    starts_at: form.startsAt,
+    ends_at: form.endsAt,
+    is_active: form.isActive,
+    items: form.items.map((item) => ({ product: item.product, type: item.type, value: item.type === "free" ? null : item.value })),
+  };
+
+  return run(() => (id === null ? submit("/admin/campaigns", "POST", body) : submit(`/admin/campaigns/${id}`, "PUT", body)), id === null ? "Campaign created." : "Campaign updated.");
+};
+
+export const setCampaignActive = (id: number, active: boolean) =>
+  run(() => submit(`/admin/campaigns/${id}/active`, "PATCH", { active }), active ? "Campaign resumed." : "Campaign paused.");
+
+export const deleteCampaign = (id: number) => run(() => submit(`/admin/campaigns/${id}`, "DELETE"), "Campaign deleted.");
+
 export const approveDoctor = (id: number) =>
   run(() => submit(`/admin/doctors/${id}/status`, "PATCH", { status: "published" }), "Doctor approved and published.");
 

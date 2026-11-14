@@ -1,10 +1,12 @@
 import { usePage } from "@inertiajs/react";
 import {
+  BadgePercent,
   Bot,
   Building2,
   CreditCard,
   FileText,
   Hospital,
+  Megaphone,
   MessageSquareText,
   Tags,
   Users,
@@ -107,6 +109,8 @@ const adminNav: PanelNavItem[] = [
   { href: routes.admin, label: "Overview", icon: <LayoutDashboard className={icon} />, exact: true },
   { href: routes.adminDoctors, label: "Doctors", icon: <Users className={icon} /> },
   { href: routes.adminInvoices, label: "Invoices", icon: <CreditCard className={icon} /> },
+  { href: routes.adminPricing, label: "Pricing", icon: <BadgePercent className={icon} /> },
+  { href: routes.adminCampaigns, label: "Campaigns", icon: <Megaphone className={icon} /> },
   { href: routes.adminHospitals, label: "Hospitals", icon: <Hospital className={icon} /> },
   { href: routes.adminSpecialties, label: "Specialties", icon: <Tags className={icon} /> },
   { href: routes.adminReviews, label: "Reviews", icon: <Star className={icon} /> },

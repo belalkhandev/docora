@@ -48,6 +48,8 @@ export const routes = {
   rxPresets: "/dashboard/prescriptions/presets",
   admin: "/admin",
   adminInvoices: "/admin/invoices",
+  adminPricing: "/admin/pricing",
+  adminCampaigns: "/admin/campaigns",
   adminHospitals: "/admin/hospitals",
   adminSpecialties: "/admin/specialties",
   adminReviews: "/admin/reviews",
