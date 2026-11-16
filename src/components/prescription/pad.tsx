@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { followUpText, historyLines, stepText, vitalLines } from "@/lib/prescription/content";
+import { followUpText, historyGroups, stepText, vitalLines } from "@/lib/prescription/content";
 import { patientCellStyle, patientFieldsOf, patientGapOf, patientLabelOf, patientValue } from "@/lib/prescription/patient";
 import { genericStyle, medicineMarker, medicineName, medicineOptions } from "@/lib/prescription/medicine-options";
 import { customItemParts, customItems, customOptions, isCustomKey } from "@/lib/prescription/custom-sections";
@@ -67,7 +67,10 @@ function PadSection({ section, content }: { section: RxSectionLayout; content: R
     const medicineSettings = medicineOptions(section.medicine);
 
     return (
-      <div style={{ marginBottom: `${style.gap}px` }} className={section.print === false ? "rx-no-print" : undefined}>
+      <div
+        style={{ marginBottom: `${style.gap}px`, minHeight: "16em" }}
+        className={section.print === false ? "rx-no-print" : undefined}
+      >
         <p style={{ color: style.color, fontSize: "2em" }} className="font-serif font-bold leading-none">
           ℞
         </p>
@@ -106,6 +109,7 @@ function PadSection({ section, content }: { section: RxSectionLayout; content: R
 
   let body: ReactNode = null;
   let empty = true;
+  let grouped = false;
 
   if (section.key === "complaints") {
     empty = content.complaints.length === 0;
@@ -116,13 +120,20 @@ function PadSection({ section, content }: { section: RxSectionLayout; content: R
       </li>
     ));
   } else if (section.key === "history") {
-    const lines = historyLines(content.history);
-    empty = lines.length === 0;
-    body = lines.map((line, index) => (
-      <li key={index}>
-        <span style={{ color: line.key === "allergies" ? "#b91c1c" : MUTED }}>{line.prefix}:</span> {line.text}{" "}
-        {line.note ? muted(`(${line.note})`) : null}
-      </li>
+    const groups = historyGroups(content.history);
+    empty = groups.length === 0;
+    grouped = true;
+    body = groups.map((group) => (
+      <div key={group.key} className="mb-[0.5em] last:mb-0">
+        <p className="font-semibold">{group.label}</p>
+        <List bullet={style.bullet}>
+          {group.items.map((item, index) => (
+            <li key={index}>
+              {item.text} {item.note ? muted(`(${item.note})`) : null}
+            </li>
+          ))}
+        </List>
+      </div>
     ));
   } else if (section.key === "examinations") {
     const vitals = vitalLines(content.vitals);
@@ -185,6 +196,8 @@ function PadSection({ section, content }: { section: RxSectionLayout; content: R
     );
   }
 
+  if (empty) return null;
+
   return (
     <div style={{ marginBottom: `${style.gap}px` }} className={section.print === false ? "rx-no-print" : undefined}>
       <p
@@ -199,7 +212,7 @@ function PadSection({ section, content }: { section: RxSectionLayout; content: R
       >
         {section.title}
       </p>
-      {!empty ? <List bullet={style.bullet}>{body}</List> : null}
+      {grouped ? body : <List bullet={style.bullet}>{body}</List>}
     </div>
   );
 }

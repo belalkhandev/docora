@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { RotateCcw } from "lucide-react";
 import { DatePicker } from "@/components/ui/date-picker";
 import { cn } from "@/lib/utils";
-import { HISTORY_TABS, VITAL_FIELDS, followUpText } from "@/lib/prescription/content";
+import { HISTORY_TABS, VITAL_FIELDS, drugTitle, followUpText } from "@/lib/prescription/content";
 import {
   RX_CERTAINTIES,
+  type CatalogDrug,
   type RxCertainty,
   type RxComplaint,
   type RxContent,
@@ -20,7 +21,7 @@ import {
   type RxPresets,
   type RxVitals,
 } from "@/types/prescription";
-import type { RxTermType } from "@/actions/prescriptions";
+import { searchRxDrugs, type RxTermType } from "@/actions/prescriptions";
 import { DurationPicker } from "../duration-picker";
 import {
   DeleteButton,
@@ -441,12 +442,38 @@ export function FollowUpPanel({
 }
 
 const historySuggestions: Record<RxHistoryKey, string[]> = {
-  allergies: ["Penicillin", "Sulfa drugs", "Aspirin", "NSAIDs", "Dust", "Egg", "Peanut"],
   conditions: ["Hypertension", "Type 2 diabetes mellitus", "Asthma", "Ischaemic heart disease", "Hypothyroidism"],
   medications: ["Tab. Amdocal 5 mg", "Tab. Comet 500 mg", "Tab. Ecosprin 75 mg"],
-  surgeries: ["Appendicectomy", "Cholecystectomy", "C-section", "Hernia repair"],
+  investigations: ["CBC", "Blood sugar (fasting)", "HbA1c", "ECG", "Chest X-ray", "Lipid profile", "Serum creatinine", "Urine R/E"],
   family: ["Hypertension", "Diabetes", "Heart disease", "Cancer", "Stroke"],
+  lifestyle: ["Smoker", "Non-smoker", "Alcohol use", "Sedentary", "Regular exercise", "Vegetarian"],
+  surgeries: ["Appendicectomy", "Cholecystectomy", "C-section", "Hernia repair"],
+  allergies: ["Penicillin", "Sulfa drugs", "Aspirin", "NSAIDs", "Dust", "Egg", "Peanut"],
 };
+
+function useDrugOptions(term: string, enabled: boolean) {
+  const [drugs, setDrugs] = useState<CatalogDrug[]>([]);
+
+  useEffect(() => {
+    if (!enabled || term.trim().length < 2) {
+      setDrugs([]);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      const found = await searchRxDrugs(term);
+      if (!cancelled) setDrugs(found);
+    }, 180);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [term, enabled]);
+
+  return drugs;
+}
 
 export function HistoryPanel({
   history,
@@ -455,10 +482,13 @@ export function HistoryPanel({
   history: RxHistory;
   onChange: (history: RxHistory) => void;
 }) {
-  const [tab, setTab] = useState<RxHistoryKey>("allergies");
+  const [tab, setTab] = useState<RxHistoryKey>(HISTORY_TABS[0].key);
   const [draft, setDraft] = useState("");
   const definition = HISTORY_TABS.find((item) => item.key === tab) ?? HISTORY_TABS[0];
-  const items = history[tab];
+  const items = history[tab] ?? [];
+  const searchingDrugs = tab === "medications";
+  const drugs = useDrugOptions(draft, searchingDrugs);
+  const drugTitles = drugs.map(drugTitle);
   const { update, remove } = useRows<RxHistoryItem>(items, (next) =>
     onChange({ ...history, [tab]: next }),
   );
@@ -472,29 +502,38 @@ export function HistoryPanel({
 
   return (
     <>
-      <div className="mb-3 flex gap-1 rounded-md bg-white p-1">
+      <div
+        role="tablist"
+        aria-label="Past history"
+        className="thin-scrollbar mb-3 flex gap-6 overflow-x-auto border-b border-slate-200 px-1"
+      >
         {HISTORY_TABS.map((item) => (
           <button
             key={item.key}
             type="button"
+            role="tab"
+            aria-selected={item.key === tab}
             onClick={() => {
               setTab(item.key);
               setDraft("");
             }}
             className={cn(
-              "flex-1 rounded px-3 py-1.5 text-sm font-medium",
-              item.key === tab ? "bg-[#136AFB] text-white" : "text-slate-600 hover:bg-slate-100",
+              "-mb-px shrink-0 whitespace-nowrap border-b-2 px-0.5 pb-2.5 pt-1.5 text-sm font-medium transition-colors",
+              item.key === tab
+                ? "border-[#136AFB] text-[#136AFB]"
+                : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800",
             )}
           >
-            {item.label}{" "}
-            <span className={item.key === tab ? "text-white/80" : "text-slate-400"}>
-              ({history[item.key].length})
-            </span>
+            {item.label}
           </button>
         ))}
       </div>
 
-      <RowsArea height="h-[220px]">
+      {definition.printed === false ? (
+        <p className="mb-2 px-1 text-xs text-slate-500">Saved for reference only. It is not printed on the prescription.</p>
+      ) : null}
+
+      <RowsArea height="min-h-[220px]">
         {items.map((item, index) => (
           <div key={`${tab}-${index}`} className="flex items-start gap-2">
             <RowMarker />
@@ -525,8 +564,14 @@ export function HistoryPanel({
               value={draft}
               onChange={setDraft}
               onCommit={add}
-              options={historySuggestions[tab].filter((option) => !items.some((item) => item.text === option))}
-              placeholder={`Add ${definition.label.toLowerCase()}…`}
+              options={
+                searchingDrugs && drugTitles.length > 0
+                  ? drugTitles.filter((option) => !items.some((item) => item.text === option))
+                  : historySuggestions[tab].filter((option) => !items.some((item) => item.text === option))
+              }
+              filter={!(searchingDrugs && drugTitles.length > 0)}
+              describe={searchingDrugs ? (option) => drugs.find((drug) => drugTitle(drug) === option)?.generic : undefined}
+              placeholder={searchingDrugs ? "Search medicine…" : `Add ${definition.label.toLowerCase()}…`}
             />
           </div>
           <div className="flex-1">

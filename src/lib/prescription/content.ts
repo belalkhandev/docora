@@ -17,7 +17,7 @@ import {
 import { customItemCount, mergeCustom, sanitizeCustom } from "./custom-sections";
 
 export function emptyHistory(): RxHistory {
-  return { allergies: [], conditions: [], medications: [], surgeries: [], family: [] };
+  return { conditions: [], medications: [], investigations: [], family: [], lifestyle: [], surgeries: [], allergies: [] };
 }
 
 export function emptyVitals(): RxVitals {
@@ -62,12 +62,14 @@ export const VITAL_FIELDS: { key: RxVitalKey; label: string; unit: string }[] = 
   { key: "rbs", label: "RBS", unit: "mmol/L" },
 ];
 
-export const HISTORY_TABS: { key: RxHistoryKey; label: string; prefix: string; notePlaceholder: string }[] = [
-  { key: "allergies", label: "Allergy", prefix: "Allergy", notePlaceholder: "Reaction, e.g. skin rash" },
-  { key: "conditions", label: "Condition", prefix: "Condition", notePlaceholder: "Note, e.g. on insulin" },
+export const HISTORY_TABS: { key: RxHistoryKey; label: string; prefix: string; notePlaceholder: string; printed?: boolean }[] = [
+  { key: "conditions", label: "Disease", prefix: "Disease", notePlaceholder: "Note, e.g. on insulin" },
   { key: "medications", label: "Medication", prefix: "On", notePlaceholder: "Dose, e.g. 1+0+1" },
-  { key: "surgeries", label: "Surgery", prefix: "Surgery", notePlaceholder: "Year or note" },
+  { key: "investigations", label: "Investigations", prefix: "Investigation", notePlaceholder: "Result or date" },
   { key: "family", label: "Family", prefix: "Family", notePlaceholder: "Relation, e.g. father" },
+  { key: "lifestyle", label: "Lifestyle", prefix: "Lifestyle", notePlaceholder: "Detail, e.g. 10 cigarettes a day" },
+  { key: "surgeries", label: "Surgical", prefix: "Surgery", notePlaceholder: "Year or note" },
+  { key: "allergies", label: "Allergy", prefix: "Allergy", notePlaceholder: "Reaction, e.g. skin rash", printed: false },
 ];
 
 export function vitalLines(vitals: RxVitals) {
@@ -76,15 +78,14 @@ export function vitalLines(vitals: RxVitals) {
   );
 }
 
-export function historyLines(history: RxHistory) {
-  return HISTORY_TABS.flatMap((tab) =>
-    history[tab.key].map((item) => ({
+export function historyGroups(history: RxHistory) {
+  return HISTORY_TABS.filter((tab) => tab.printed !== false)
+    .map((tab) => ({
       key: tab.key,
-      prefix: tab.prefix,
-      text: item.text,
-      note: item.note,
-    })),
-  );
+      label: tab.label,
+      items: (history[tab.key] ?? []).filter((item) => item.text.trim()),
+    }))
+    .filter((group) => group.items.length > 0);
 }
 
 export function followUpText(followUp: RxFollowUp) {
@@ -105,7 +106,7 @@ export function stepText(step: RxMedicineStep) {
 }
 
 export function isContentEmpty(content: RxContent) {
-  const hasHistory = RX_HISTORY_KEYS.some((key) => content.history[key].length > 0);
+  const hasHistory = RX_HISTORY_KEYS.some((key) => (content.history[key] ?? []).length > 0);
   const hasVitals = RX_VITAL_KEYS.some((key) => content.vitals[key].trim());
 
   return (
@@ -214,17 +215,11 @@ export function contentItemCount(content: RxTemplateContent | RxContent) {
 }
 
 export function mergeTemplate(content: RxContent, template: RxTemplateContent, customKeys?: Iterable<string>): RxContent {
-  const vitals = { ...content.vitals };
-  RX_VITAL_KEYS.forEach((key) => {
-    if (!vitals[key].trim()) vitals[key] = template.vitals[key];
-  });
-
   const advices = content.advices.filter((item) => item.trim());
 
   return {
     ...content,
     complaints: mergeByText(content.complaints, template.complaints),
-    vitals,
     examinations: mergeByText(content.examinations, template.examinations),
     diagnoses: mergeByText(content.diagnoses, template.diagnoses),
     investigations: mergeByText(content.investigations, template.investigations),
@@ -243,6 +238,7 @@ export function replaceWithTemplate(content: RxContent, template: RxTemplateCont
     ...emptyContent(),
     ...structuredClone(template),
     history: content.history,
+    vitals: content.vitals,
     custom: mergeCustom({}, customKeys ? sanitizeCustom(template.custom, customKeys) : template.custom),
   };
 }

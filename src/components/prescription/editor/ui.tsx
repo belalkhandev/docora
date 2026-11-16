@@ -12,7 +12,7 @@ import {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
-import { Circle, Plus, Trash2, X } from "lucide-react";
+import { Circle, Grip, Plus, Trash2, X } from "lucide-react";
 import { searchRxTerms, type RxTermType } from "@/actions/prescriptions";
 import { cn } from "@/lib/utils";
 
@@ -251,6 +251,7 @@ interface SuggestInputProps {
   filter?: boolean;
   describe?: (option: string) => string | undefined;
   remoteType?: RxTermType;
+  header?: (control: { value: string; set: (value: string) => void; done: () => void }) => ReactNode;
 }
 
 export function SuggestInput({
@@ -266,19 +267,33 @@ export function SuggestInput({
   filter = true,
   describe,
   remoteType,
+  header,
 }: SuggestInputProps) {
   const [open, setOpen] = useState(!!autoFocus);
+  const [keypad, setKeypad] = useState(false);
+  const keypadOpen = useRef(false);
+  keypadOpen.current = keypad;
   const [highlight, setHighlight] = useState(0);
   const box = useRef<HTMLDivElement>(null);
-  const menuStyle = useDropdownPosition(box, open);
-  useOutside(box, () => setOpen(false), open);
+  const menuStyle = useDropdownPosition(box, open, keypad ? 400 : 224, keypad ? 248 : 192);
+  useOutside(
+    box,
+    () => {
+      setOpen(false);
+      setKeypad(false);
+    },
+    open,
+  );
 
   const committed = useRef(false);
   const previous = useRef(value);
   useEffect(() => {
     if (committed.current || (previous.current && !value)) {
       committed.current = false;
-      setOpen(!!autoFocus);
+      if (!keypadOpen.current) {
+        setOpen(!!autoFocus);
+        setKeypad(false);
+      }
       setHighlight(0);
     }
     previous.current = value;
@@ -326,7 +341,10 @@ export function SuggestInput({
         placeholder={placeholder}
         aria-label={ariaLabel ?? placeholder}
         onFocus={() => setOpen(true)}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setOpen(true);
+          setKeypad(false);
+        }}
         onBlur={() => setOpen(false)}
         onChange={(event) => {
           committed.current = false;
@@ -354,8 +372,28 @@ export function SuggestInput({
           }
         }}
         className={fieldClass}
+        style={header ? { paddingRight: 38 } : undefined}
       />
-      {open && shown.length > 0
+      {header ? (
+        <button
+          type="button"
+          aria-label={keypad ? "Hide keypad" : "Show keypad"}
+          aria-pressed={keypad}
+          title="Keypad"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            setKeypad((current) => !current);
+            setOpen(true);
+          }}
+          className={cn(
+            "absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-[#136AFB]",
+            keypad && "bg-blue-50 text-[#136AFB]",
+          )}
+        >
+          <Grip className="h-4 w-4" />
+        </button>
+      ) : null}
+      {open && (keypad ? header : shown.length > 0)
         ? createPortal(
             <div
               data-rx-portal
@@ -363,7 +401,24 @@ export function SuggestInput({
               onMouseDown={(event) => event.preventDefault()}
               className="thin-scrollbar z-[60] overflow-y-auto rounded-md bg-white py-1 shadow-lg ring-1 ring-slate-200 print:hidden"
             >
-              {shown.map((option, index) => (
+              {keypad && header
+                ? header({
+                value,
+                set: (next) => {
+                  committed.current = false;
+                  onChange(next);
+                  setHighlight(0);
+                },
+                done: () => {
+                  committed.current = true;
+                  onCommit?.(value.trim());
+                  setOpen(!!autoFocus);
+                  setKeypad(false);
+                  setHighlight(0);
+                },
+              })
+                : null}
+              {keypad ? null : shown.map((option, index) => (
                 <button
                   key={option}
                   type="button"

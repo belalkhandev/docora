@@ -210,7 +210,7 @@ export const rxTemplateSchema = z
   .object({
     name: required(80),
     group: z.string().trim().max(60, "Group must be 60 characters or fewer").optional(),
-    content: rxContentSchema.omit({ history: true }),
+    content: rxContentSchema.omit({ history: true, vitals: true }),
   })
   .refine(
     ({ content }) =>
