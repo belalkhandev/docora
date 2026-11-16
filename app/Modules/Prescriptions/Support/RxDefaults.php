@@ -10,7 +10,7 @@ final class RxDefaults
     {
         return [
             'complaints' => [],
-            'history' => ['allergies' => [], 'conditions' => [], 'medications' => [], 'surgeries' => [], 'family' => []],
+            'history' => ['conditions' => [], 'medications' => [], 'investigations' => [], 'family' => [], 'lifestyle' => [], 'surgeries' => [], 'allergies' => []],
             'vitals' => array_fill_keys(['bp', 'pulse', 'temperature', 'spo2', 'rr', 'weight', 'height', 'rbs'], ''),
             'examinations' => [],
             'diagnoses' => [],

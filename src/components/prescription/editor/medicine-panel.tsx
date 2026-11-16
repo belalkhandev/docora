@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
-  AlignLeft,
   Droplet,
   FlaskConical,
   Pill,
@@ -15,9 +14,13 @@ import {
 } from "lucide-react";
 import { searchRxDrugs } from "@/actions/prescriptions";
 import { drugTitle, emptyMedicine, emptyStep } from "@/lib/prescription/content";
+import { normalizeFrequency } from "@/lib/prescription/fraction";
 import { cn } from "@/lib/utils";
 import type { CatalogDrug, RxMedicine, RxMedicineStep, RxPresets } from "@/types/prescription";
+
+type Suggestion = NonNullable<CatalogDrug["suggestion"]>;
 import { DurationPicker } from "../duration-picker";
+import { DoseKeypad } from "./dose-keypad";
 import {
   PresetPanels,
   SuggestInput,
@@ -71,6 +74,9 @@ export function MedicinePanel({ items, onChange, presets, onClose, offset }: Med
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
   const [results, setResults] = useState<CatalogDrug[]>([]);
+  const [highlight, setHighlight] = useState(-1);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
   const [noteOpen, setNoteOpen] = useState<number[]>([]);
   const names = items.map((item) => item.name);
 
@@ -85,19 +91,37 @@ export function MedicinePanel({ items, onChange, presets, onClose, offset }: Med
     if (element) element.scrollTop = element.scrollHeight;
   }, [items.length]);
 
-  function add(name: string, generic = "", custom = false, form = "") {
+  function add(name: string, generic = "", custom = false, form = "", suggestion?: Suggestion | null) {
     const value = name.trim();
     if (!value || names.includes(value)) return;
     onChange([
       ...items,
-      { ...emptyMedicine(), name: value, generic, ...(form ? { form } : {}), ...(custom ? { custom: true } : {}) },
+      {
+        ...emptyMedicine(),
+        name: value,
+        generic,
+        ...(suggestion
+          ? {
+              steps: [
+                {
+                  frequency: normalizeFrequency(suggestion.frequency),
+                  instruction: suggestion.instruction,
+                  duration: suggestion.duration,
+                },
+              ],
+            }
+          : {}),
+        ...(form ? { form } : {}),
+        ...(custom ? { custom: true } : {}),
+      },
     ]);
     setQuery("");
     setFocused(false);
+    searchRef.current?.focus();
   }
 
   function addDrug(drug: CatalogDrug) {
-    add(drugTitle(drug), drug.generic, false, drug.form);
+    add(drugTitle(drug), drug.generic, false, drug.form, drug.suggestion);
   }
 
   function setStep(index: number, stepIndex: number, patch: Partial<RxMedicineStep>) {
@@ -107,6 +131,34 @@ export function MedicinePanel({ items, onChange, presets, onClose, offset }: Med
   }
 
   const matches = query.trim() ? results : [];
+  const addRow = matches.length;
+
+  useEffect(() => {
+    setHighlight(results.length > 0 ? 0 : -1);
+  }, [results, query]);
+
+  useEffect(() => {
+    resultsRef.current?.querySelector(`[data-row="${highlight}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [highlight]);
+
+  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (!query.trim()) return;
+
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setFocused(true);
+      setHighlight((current) => Math.min(current + 1, addRow));
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setHighlight((current) => Math.max(current - 1, 0));
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      if (highlight === addRow) add(query, "", true);
+      else if (highlight >= 0 && matches[highlight] && !names.includes(drugTitle(matches[highlight]))) addDrug(matches[highlight]);
+    } else if (event.key === "Escape") {
+      setFocused(false);
+    }
+  }
 
   return (
     <div
@@ -118,15 +170,13 @@ export function MedicinePanel({ items, onChange, presets, onClose, offset }: Med
     >
       <div className="border-b border-slate-200 bg-slate-50 px-4 py-2.5">
         <div className="flex items-center">
-          <h1 className="mr-3 min-w-[110px] shrink-0 text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">
-            Add Medicine
-          </h1>
-          <div className="relative w-full max-w-[35rem]">
+          <div className="relative min-w-0 flex-1">
             <Search
               strokeWidth={1.6}
               className="pointer-events-none absolute left-3 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-500"
             />
             <input
+              ref={searchRef}
               autoFocus
               value={query}
               onFocus={() => setFocused(true)}
@@ -134,85 +184,68 @@ export function MedicinePanel({ items, onChange, presets, onClose, offset }: Med
                 setQuery(event.target.value);
                 setFocused(true);
               }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && matches[0]) {
-                  event.preventDefault();
-                  addDrug(matches[0]);
-                }
-              }}
+              onKeyDown={handleKeyDown}
               placeholder="Search by brand or generic name"
               aria-label="Search medicine"
               className="block h-10 w-full rounded-lg border border-slate-300 bg-white pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-500 focus:border-[#136AFB] focus:outline-none"
             />
-            {query.length > 1 ? (
-              <button
-                type="button"
-                onClick={() => add(query, "", true)}
-                title="Add as custom medicine"
-                aria-label="Add as custom medicine"
-                className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-[#136AFB] text-white ring ring-transparent hover:ring-blue-200"
-              >
-                <Plus className="h-4 w-4" />
-              </button>
-            ) : null}
             {focused && query.trim() ? (
-              <div className="absolute z-30 mt-1 w-full rounded-lg bg-white shadow-lg">
+              <div className="absolute z-30 mt-1 w-full overflow-hidden rounded-lg bg-white shadow-lg">
                 {matches.length > 0 ? (
-                  <div className="thin-scrollbar max-h-[380px] overflow-y-auto rounded-lg">
-                    {matches.map((drug) => {
+                  <div ref={resultsRef} className="thin-scrollbar max-h-[340px] overflow-y-auto">
+                    {matches.map((drug, rowIndex) => {
                       const title = drugTitle(drug);
                       const added = names.includes(title);
+                      const usual = drug.suggestion
+                        ? [drug.suggestion.frequency, drug.suggestion.instruction, drug.suggestion.duration].filter(Boolean).join(" · ")
+                        : "";
 
                       return (
                         <div
                           key={title}
+                          data-row={rowIndex}
                           onClick={() => !added && addDrug(drug)}
+                          onMouseEnter={() => setHighlight(rowIndex)}
                           className={cn(
-                            "group grid w-full grid-cols-12 items-center border-b border-slate-100 px-3 py-2.5 text-sm",
-                            added ? "cursor-not-allowed bg-slate-50" : "cursor-pointer hover:bg-slate-50",
+                            "flex w-full items-center gap-3 border-b border-slate-100 px-4 py-2.5 text-sm",
+                            added ? "cursor-not-allowed bg-slate-50" : "cursor-pointer",
+                            !added && (highlight === rowIndex ? "bg-blue-50" : "hover:bg-slate-50"),
                           )}
                         >
-                          <div className="col-span-11 grid grid-cols-12 items-center">
-                            <span
-                              className={cn(
-                                "col-span-6 mr-1 flex items-center gap-1.5 font-medium",
-                                added ? "text-[#136AFB]" : "text-slate-900",
-                              )}
-                            >
-                              <FormIcon form={drug.form} className="text-slate-700" />
+                          <FormIcon form={drug.form} className="text-slate-600" />
+                          <div className="min-w-0 flex-1">
+                            <p className={cn("truncate font-medium", added ? "text-[#136AFB]" : "text-slate-900")}>
                               {drug.form} {drug.brand} {drug.strength}
-                            </span>
-                            <span className="col-span-6 truncate text-sm text-[#136AFB]">{drug.generic}</span>
+                            </p>
+                            {drug.generic ? <p className="mt-0.5 truncate text-xs text-slate-600">{drug.generic}</p> : null}
                           </div>
-                          <button
-                            type="button"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              setQuery(drug.generic);
-                            }}
-                            title="Other brands of this generic"
-                            className="col-span-1 ml-auto flex h-7 w-10 items-center justify-center rounded text-slate-500 hover:bg-slate-200"
-                          >
-                            <AlignLeft className="h-4 w-4" />
-                          </button>
+                          {usual ? (
+                            <div className="flex max-w-[46%] shrink-0 flex-col items-end text-right">
+                              <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Most used</span>
+                              <span className="max-w-full truncate text-xs font-medium text-slate-700">{usual}</span>
+                            </div>
+                          ) : null}
                         </div>
                       );
                     })}
                   </div>
-                ) : (
-                  <div className="rounded-lg py-8 text-center">
-                    <Pill strokeWidth={1} className="mx-auto mb-4 h-12 w-12 text-slate-300" />
-                    <h5 className="mb-1 text-2xl font-bold text-slate-900">No Medicine Found for {query}</h5>
-                    <p className="mb-6 text-base text-slate-500">Click the below button to write it as a new medicine</p>
-                    <button
-                      type="button"
-                      onClick={() => add(query, "", true)}
-                      className="inline-flex items-center gap-2 rounded-md bg-[#136AFB] px-5 py-3 text-sm font-semibold text-white hover:bg-[#0f57d1]"
-                    >
-                      <Plus className="h-[18px] w-[18px]" /> Create New Medicine
-                    </button>
-                  </div>
-                )}
+                ) : null}
+                <button
+                  type="button"
+                  data-row={addRow}
+                  onClick={() => add(query, "", true)}
+                  onMouseEnter={() => setHighlight(addRow)}
+                  className={cn(
+                    "flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm font-medium text-[#136AFB] hover:bg-blue-50",
+                    highlight === addRow ? "bg-blue-50" : "bg-slate-50",
+                    matches.length > 0 && "border-t border-slate-200",
+                  )}
+                >
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#136AFB] text-white">
+                    <Plus className="h-4 w-4" />
+                  </span>
+                  <span className="truncate">Add &ldquo;{query.trim()}&rdquo; as new medicine</span>
+                </button>
               </div>
             ) : null}
           </div>
@@ -221,7 +254,7 @@ export function MedicinePanel({ items, onChange, presets, onClose, offset }: Med
             onClick={onClose}
             title="Close"
             aria-label="Close"
-            className="-mr-1 ml-auto shrink-0 rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+            className="-mr-1 ml-3 shrink-0 rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
           >
             <X className="h-[15px] w-[15px]" />
           </button>
@@ -245,6 +278,7 @@ export function MedicinePanel({ items, onChange, presets, onClose, offset }: Med
               <div className="mb-2 flex items-center justify-between">
                 {!medicine.custom ? (
                   <div className="flex min-w-0 items-center gap-2">
+                    <FormIcon form={medicine.form || medicine.name} className="text-slate-500" />
                     <h5 className="truncate text-sm font-bold text-slate-800">
                       {index + 1}. {medicine.name || "Medicine"}
                     </h5>
@@ -306,10 +340,13 @@ export function MedicinePanel({ items, onChange, presets, onClose, offset }: Med
                   <SuggestInput
                     id={`${stepId(index, stepIndex)}-frequency`}
                     value={step.frequency}
-                    onChange={(frequency) => setStep(index, stepIndex, { frequency })}
+                    onChange={(frequency) => setStep(index, stepIndex, { frequency: normalizeFrequency(frequency) })}
                     onCommit={() => moveTo(`${stepId(index, stepIndex)}-instruction`)}
                     options={presets.doses}
                     remoteType="dose"
+                    header={({ value, set, done }) => (
+                      <DoseKeypad value={value} onChange={(next) => set(normalizeFrequency(next))} onDone={done} />
+                    )}
                     placeholder="Frequency"
                     autoFocus={medicine.steps.length === 1 && !step.frequency && index === items.length - 1}
                   />

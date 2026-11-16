@@ -646,3 +646,84 @@ it('lists unique patients with the most recently seen first and isolates doctors
     $this->get('/dashboard/prescriptions/patients?search=karim')->assertInertia(fn (Assert $page) => $page
         ->where('patients.meta.total', 1)->where('patients.data.0.name', 'Karim Uddin'));
 });
+
+it('stores all seven past history sections and starts new drafts with every section', function (): void {
+    [$user, , $chamber] = rxDoctor();
+    $appointment = Appointment::factory()->create(['chamber_id' => $chamber->id, 'patient_name' => 'Karim', 'patient_phone' => '01711000111']);
+    $this->actingAs($user);
+
+    $draft = $this->postJson('/dashboard/rx-api/prescriptions', ['appointment_id' => $appointment->id])->assertCreated()->json('data');
+    $keys = ['conditions', 'medications', 'investigations', 'family', 'lifestyle', 'surgeries', 'allergies'];
+
+    expect(array_keys($draft['content']['history']))->toEqualCanonicalizing($keys);
+
+    $history = [
+        'conditions' => [['text' => 'Hypertension', 'note' => '']],
+        'medications' => [['text' => 'Tab. Napa 500 mg', 'note' => '1+0+1']],
+        'investigations' => [['text' => 'HbA1c', 'note' => '7.2']],
+        'family' => [['text' => 'Diabetes', 'note' => 'father']],
+        'lifestyle' => [['text' => 'Smoker', 'note' => '']],
+        'surgeries' => [['text' => 'Appendicectomy', 'note' => '2015']],
+        'allergies' => [['text' => 'Penicillin', 'note' => 'rash']],
+    ];
+
+    $saved = $this->putJson("/dashboard/rx-api/prescriptions/{$draft['id']}", draftPayload($draft, rxContent(['history' => $history])))->assertOk()->json('data');
+
+    expect($saved['content']['history']['investigations'][0]['text'])->toBe('HbA1c')
+        ->and($saved['content']['history']['lifestyle'][0]['text'])->toBe('Smoker')
+        ->and($saved['content']['history']['allergies'][0]['note'])->toBe('rash');
+});
+
+it('keeps a saved prescription editable and saves it again with the same number', function (): void {
+    [$user] = rxDoctor();
+    $this->actingAs($user);
+    $patient = $this->postJson('/dashboard/rx-api/patients', ['name' => 'Edit Again', 'gender' => 'male'])->json('data');
+    $draft = $this->postJson('/dashboard/rx-api/prescriptions', ['patient_id' => $patient['id']])->json('data');
+    $this->putJson("/dashboard/rx-api/prescriptions/{$draft['id']}", draftPayload($draft, rxContent()))->assertOk();
+    $final = $this->postJson("/dashboard/rx-api/prescriptions/{$draft['id']}/finalize")->assertOk()->json('data');
+
+    $changed = rxContent(['advices' => ['Drink water']]);
+    $edited = $this->putJson("/dashboard/rx-api/prescriptions/{$draft['id']}", draftPayload($final, $changed))->assertOk()->json('data');
+    expect($edited['status'])->toBe('finalized')->and($edited['content']['advices'])->toBe(['Drink water']);
+
+    $again = $this->postJson("/dashboard/rx-api/prescriptions/{$draft['id']}/finalize")->assertOk()->json('data');
+    expect($again['number'])->toBe($final['number'])->and($again['status'])->toBe('finalized');
+
+    $this->putJson("/dashboard/rx-api/prescriptions/{$draft['id']}", draftPayload($final, $changed))->assertStatus(409);
+
+    $this->postJson("/dashboard/rx-api/prescriptions/{$draft['id']}/void", ['reason' => 'Wrong patient'])->assertOk();
+    $this->putJson("/dashboard/rx-api/prescriptions/{$draft['id']}", draftPayload($again, $changed))->assertStatus(409);
+    $this->postJson("/dashboard/rx-api/prescriptions/{$draft['id']}/finalize")->assertStatus(409);
+});
+
+it('saves a template without any patient history', function (): void {
+    [$user] = rxDoctor();
+    $this->actingAs($user);
+
+    $content = rxContent();
+    unset($content['history']);
+
+    $this->postJson('/dashboard/rx-api/templates', ['name' => 'No history', 'content' => $content])
+        ->assertCreated()
+        ->assertJsonPath('data.name', 'No history');
+});
+
+it('never stores patient history or vitals inside a template', function (): void {
+    [$user, $doctor] = rxDoctor();
+    $this->actingAs($user);
+
+    $this->postJson('/dashboard/rx-api/templates', ['name' => 'Viaweb', 'content' => rxContent(['history' => ['allergies' => [['text' => 'Penicillin', 'note' => '']]]])])->assertCreated();
+
+    $direct = RxTemplate::query()->create(['doctor_id' => $doctor->id, 'name' => 'Direct', 'content' => rxContent(['history' => ['allergies' => [['text' => 'Penicillin', 'note' => '']]]])]);
+    $direct->update(['content' => [...$direct->content, 'history' => ['family' => [['text' => 'Diabetes', 'note' => '']]]]]);
+
+    foreach (RxTemplate::query()->where('doctor_id', $doctor->id)->get() as $template) {
+        expect($template->content)->not->toHaveKey('history')->and($template->content)->not->toHaveKey('vitals');
+    }
+
+    $listed = $this->getJson('/dashboard/rx-api/templates')->assertOk()->json('data');
+
+    foreach ($listed as $template) {
+        expect($template['content'])->not->toHaveKey('history')->and($template['content'])->not->toHaveKey('vitals');
+    }
+});

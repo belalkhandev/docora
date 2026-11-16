@@ -11,20 +11,20 @@ import {
   CloudOff,
   LayoutTemplate,
   LoaderCircle,
+  Redo2,
   RefreshCw,
   Search,
   Trash2,
+  Undo2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { buttonStyles } from "@/components/ui/button";
 import {
-  amendRx,
   checkRxSafety,
   finalizeRx,
   saveRxDraft,
   saveRxTemplate,
   startFromAppointment,
-  voidRx,
 } from "@/actions/prescriptions";
 import { CHAMBER_STORAGE_KEY } from "@/components/layout/account-menu";
 import { PageHeader } from "@/components/layout/page-header";
@@ -33,7 +33,7 @@ import {
   contentItemCount,
   emptyContent,
   followUpText,
-  historyLines,
+  historyGroups,
   mergeTemplate,
   replaceWithTemplate,
   stepText,
@@ -82,7 +82,6 @@ import { CustomPanel } from "./editor/custom-panel";
 import { MedicinePanel } from "./editor/medicine-panel";
 import { FloatingPanel, useOutside } from "./editor/ui";
 import { TemplateDialog } from "./template-dialog";
-import { InputDialog } from "./input-dialog";
 import { PrescriptionPad } from "./pad";
 import { PATIENT_SEARCH_ID, PatientPicker } from "./patient-picker";
 import { SerialPicker, type PatientSerial } from "./serial-picker";
@@ -140,10 +139,12 @@ function BottomBar({ children }: { children: ReactNode }) {
 function TemplateSearch({
   templates,
   canApply,
+  hasContent,
   onApply,
 }: {
   templates: RxTemplate[];
   canApply: boolean;
+  hasContent: boolean;
   onApply: (template: RxTemplate, mode: "merge" | "replace") => void;
 }) {
   const [query, setQuery] = useState("");
@@ -193,7 +194,21 @@ function TemplateSearch({
               )}
             >
               <LayoutTemplate className="h-[18px] w-[18px] shrink-0 text-[#136AFB]" />
-              <button type="button" onClick={() => setPicked(template)} className="min-w-0 flex-1 text-left">
+              <button
+                type="button"
+                disabled={!canApply}
+                onClick={() => {
+                  if (hasContent) {
+                    setPicked(template);
+                    return;
+                  }
+
+                  onApply(template, "replace");
+                  setQuery("");
+                  close();
+                }}
+                className="min-w-0 flex-1 text-left disabled:cursor-not-allowed"
+              >
                 <span className="block truncate text-sm font-medium text-slate-900">{template.name}</span>
                 <span className="block truncate text-xs text-slate-500">{templateSummary(template)}</span>
               </button>
@@ -437,7 +452,7 @@ export function PrescriptionWriter({
   const [errors, setErrors] = useState<string[] | null>(null);
   const [hideChrome, setHideChrome] = useState(false);
   const [notice, setNotice] = useState("");
-  const [dialog, setDialog] = useState<"template" | "amend" | "void" | null>(null);
+  const [dialog, setDialog] = useState<"template" | null>(null);
   const [dialogError, setDialogError] = useState<string>();
   const [isPending, startTransition] = useTransition();
   const dirty = useRef(false);
@@ -445,7 +460,7 @@ export function PrescriptionWriter({
   const lock = useRef(initial?.lockVersion ?? 0);
   const { layout, print, presets } = settings;
   const paper = paperDims(print);
-  const editable = templateMode || doc?.status === "draft";
+  const editable = templateMode || doc?.status === "draft" || doc?.status === "finalized";
   const patient = doc?.patient ?? (templateMode ? TEMPLATE_PATIENT : null);
   const date = doc?.date ?? new Date().toISOString().slice(0, 10);
   const defaultChamber =
@@ -480,11 +495,55 @@ export function PrescriptionWriter({
   const { medicines } = content;
   const allergies = content.history.allergies;
 
-  const change = useCallback((next: (current: RxContent) => RxContent) => {
+  const contentRef = useRef(content);
+  const past = useRef<RxContent[]>([]);
+  const future = useRef<RxContent[]>([]);
+  const lastStep = useRef(0);
+  const [steps, setSteps] = useState({ undo: false, redo: false });
+
+  const apply = useCallback((next: RxContent) => {
+    contentRef.current = next;
     dirty.current = true;
     revision.current += 1;
     setContent(next);
   }, []);
+
+  const change = useCallback(
+    (next: (current: RxContent) => RxContent, checkpoint = false) => {
+      const current = contentRef.current;
+      const updated = next(current);
+      if (updated === current) return;
+
+      const now = Date.now();
+      if (checkpoint || past.current.length === 0 || now - lastStep.current > 700) {
+        past.current.push(current);
+        if (past.current.length > 100) past.current.shift();
+      }
+      lastStep.current = checkpoint ? 0 : now;
+      future.current = [];
+      apply(updated);
+      setSteps({ undo: true, redo: false });
+    },
+    [apply],
+  );
+
+  const undo = useCallback(() => {
+    const previous = past.current.pop();
+    if (!previous) return;
+    future.current.push(contentRef.current);
+    lastStep.current = 0;
+    apply(previous);
+    setSteps({ undo: past.current.length > 0, redo: true });
+  }, [apply]);
+
+  const redo = useCallback(() => {
+    const following = future.current.pop();
+    if (!following) return;
+    past.current.push(contentRef.current);
+    lastStep.current = 0;
+    apply(following);
+    setSteps({ undo: true, redo: future.current.length > 0 });
+  }, [apply]);
 
   const flush = useCallback(async () => {
     if (!doc) return false;
@@ -509,7 +568,7 @@ export function PrescriptionWriter({
   }, [doc, content, chamberId, layout]);
 
   useEffect(() => {
-    if (!editable || !doc || !dirty.current) return;
+    if (!editable || !doc || doc.status !== "draft" || !dirty.current) return;
     const timer = window.setTimeout(() => void flush(), 900);
     return () => window.clearTimeout(timer);
   }, [editable, doc, flush]);
@@ -523,6 +582,27 @@ export function PrescriptionWriter({
 
     return () => window.clearTimeout(timer);
   }, [editable, templateMode, medicines, allergies]);
+
+  useEffect(() => {
+    if (!editable) return;
+
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (key !== "z" && key !== "y") return;
+
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+
+      event.preventDefault();
+      if (key === "y" || event.shiftKey) redo();
+      else undo();
+    };
+
+    window.addEventListener("keydown", onKey);
+
+    return () => window.removeEventListener("keydown", onKey);
+  }, [editable, undo, redo]);
 
   function nudge() {
     setNotice("Please select patient first");
@@ -582,8 +662,9 @@ export function PrescriptionWriter({
 
   function saveTemplate(name: string, group: string) {
     startTransition(async () => {
-      const { history, ...template } = contentForSave(content, layout);
+      const { history, vitals, ...template } = contentForSave(content, layout);
       void history;
+      void vitals;
       const result = await toastAction(
         saveRxTemplate(name, group, {
           ...template,
@@ -602,41 +683,18 @@ export function PrescriptionWriter({
     });
   }
 
-  function amend(reason: string) {
-    if (!doc) return;
-    startTransition(async () => {
-      const result = await toastAction(amendRx(doc.id, reason), "Creating amendment…");
-      if (result.ok && result.data) router.push(`${routes.rxWrite}/${result.data}`);
-      else if (!result.ok) setDialogError(Object.values(result.fieldErrors)[0] ?? result.message);
-    });
-  }
-
-  function voidIt(reason: string) {
-    if (!doc) return;
-    startTransition(async () => {
-      const result = await toastAction(voidRx(doc.id, reason), "Voiding prescription…");
-      if (result.ok && result.data) {
-        setDoc(result.data);
-        setDialog(null);
-        setDialogError(undefined);
-      } else if (!result.ok) {
-        setDialogError(Object.values(result.fieldErrors)[0] ?? result.message);
-      }
-    });
-  }
-
   function applyTemplate(template: RxTemplate, mode: "merge" | "replace") {
     const customKeys = customKeysOf(layout);
 
     if (mode === "merge") {
       const added = contentItemCount(mergeTemplate(content, template.content, customKeys)) - contentItemCount(content);
-      change((current) => mergeTemplate(current, template.content, customKeys));
+      change((current) => mergeTemplate(current, template.content, customKeys), true);
       if (added > 0) toast.success(`Merged ${added} new ${added === 1 ? "item" : "items"} from “${template.name}”`);
       else toast.info(`“${template.name}” has nothing new to add`);
       return;
     }
 
-    change((current) => replaceWithTemplate(current, template.content, customKeys));
+    change((current) => replaceWithTemplate(current, template.content, customKeys), true);
     toast.success(`Template “${template.name}” loaded`);
   }
 
@@ -767,16 +825,22 @@ export function PrescriptionWriter({
           </SectionBlock>
         );
       case "history": {
-        const lines = historyLines(content.history);
+        const groups = historyGroups(content.history);
 
         return (
           <SectionBlock>
-            {title(lines.length > 0)}
-            {lines.map((line, index) => (
-              <BulletRow key={index} onClick={click}>
-                <span className={line.key === "allergies" ? "text-red-600" : "text-gray-600"}>{line.prefix}:</span>{" "}
-                {line.text} {line.note ? muted(`(${line.note})`) : null}
-              </BulletRow>
+            {title(groups.length > 0)}
+            {groups.map((group) => (
+              <div key={group.key} className="mb-2 mt-1.5">
+                <p className="text-[13px] font-semibold text-slate-700">{group.label}</p>
+                <div className="ml-1">
+                  {group.items.map((item, index) => (
+                    <BulletRow key={index} onClick={click}>
+                      {item.text} {item.note ? muted(`(${item.note})`) : null}
+                    </BulletRow>
+                  ))}
+                </div>
+              </div>
             ))}
             {isOpen ? renderPanel(section, single) : null}
           </SectionBlock>
@@ -935,7 +999,14 @@ export function PrescriptionWriter({
 
       <PageHeader
         title={templateMode ? "New template" : doc?.number ? `Prescription ${doc.number}` : "Prescription"}
-        lead={<TemplateSearch templates={templates} canApply={editable} onApply={applyTemplate} />}
+        lead={
+          <TemplateSearch
+            templates={templates}
+            canApply={editable}
+            hasContent={contentItemCount(content) > 0 || followUpText(content.followUp) !== ""}
+            onApply={applyTemplate}
+          />
+        }
         actions={
           templateMode ? (
             <Link href={routes.rxTemplates} className={buttonStyles({ variant: "secondary" })}>
@@ -1025,6 +1096,28 @@ export function PrescriptionWriter({
           >
             {hideChrome ? "Show header & footer" : "Hide header & footer"}
           </button>
+          <span className="flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={undo}
+              disabled={!editable || !steps.undo}
+              aria-label="Undo"
+              title="Undo (Ctrl+Z)"
+              className="flex h-8 w-8 items-center justify-center rounded-md text-slate-600 transition hover:bg-slate-100 hover:text-[#136AFB] disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent disabled:hover:text-slate-300"
+            >
+              <Undo2 className="h-[18px] w-[18px]" />
+            </button>
+            <button
+              type="button"
+              onClick={redo}
+              disabled={!editable || !steps.redo}
+              aria-label="Redo"
+              title="Redo (Ctrl+Shift+Z)"
+              className="flex h-8 w-8 items-center justify-center rounded-md text-slate-600 transition hover:bg-slate-100 hover:text-[#136AFB] disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent disabled:hover:text-slate-300"
+            >
+              <Redo2 className="h-[18px] w-[18px]" />
+            </button>
+          </span>
           {editable && saveState !== "idle" ? (
             <span
               role="status"
@@ -1100,32 +1193,6 @@ export function PrescriptionWriter({
                 Save &amp; Print
               </button>
             </>
-          ) : doc.status === "finalized" ? (
-            <>
-              <button
-                type="button"
-                onClick={() => {
-                  setDialogError(undefined);
-                  setDialog("void");
-                }}
-                className="text-sm text-red-600 underline-offset-4 hover:underline"
-              >
-                Void
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setDialogError(undefined);
-                  setDialog("amend");
-                }}
-                className={outlineButton}
-              >
-                Amend
-              </button>
-              <button type="button" onClick={() => window.print()} className={primaryButton}>
-                Print
-              </button>
-            </>
           ) : null}
         </div>
       </BottomBar>
@@ -1155,33 +1222,6 @@ export function PrescriptionWriter({
         error={dialogError}
         onClose={() => setDialog(null)}
         onSubmit={saveTemplate}
-      />
-      <InputDialog
-        open={dialog === "amend"}
-        busy={isPending}
-        multiline
-        title="Amend prescription"
-        description="A new draft revision is created. The current one stays valid until the amendment is saved."
-        label="Reason"
-        placeholder="Reason"
-        confirmLabel="Create amendment"
-        error={dialogError}
-        onClose={() => setDialog(null)}
-        onSubmit={amend}
-      />
-      <InputDialog
-        open={dialog === "void"}
-        busy={isPending}
-        multiline
-        title="Void prescription"
-        description="The prescription is marked void and stays on record as cancelled."
-        label="Reason"
-        placeholder="Reason"
-        confirmLabel="Void"
-        danger
-        error={dialogError}
-        onClose={() => setDialog(null)}
-        onSubmit={voidIt}
       />
     </div>
   );

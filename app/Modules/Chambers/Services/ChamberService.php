@@ -14,6 +14,7 @@ use App\Modules\Doctors\Actions\SyncDoctorIndexAction;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Support\DoctorScope;
 use App\Modules\Hospitals\Models\Hospital;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -26,13 +27,16 @@ final readonly class ChamberService
 
     public function list(int $doctorId): array
     {
-        return Chamber::query()
-            ->where('doctor_id', $doctorId)
-            ->with(['area.city', 'hospital:id,slug,name,name_bn'])
+        return $this->owned($doctorId)
             ->orderBy('position')
             ->get()
             ->map(ChamberData::fromModel(...))
             ->all();
+    }
+
+    public function find(int $doctorId, int $id): ChamberData
+    {
+        return ChamberData::fromModel($this->owned($doctorId)->findOrFail($id));
     }
 
     public function listFor(DoctorScope $scope): array
@@ -93,6 +97,13 @@ final readonly class ChamberService
 
         $chamber->delete();
         $this->refresh($doctorId);
+    }
+
+    private function owned(int $doctorId): Builder
+    {
+        return Chamber::query()
+            ->where('doctor_id', $doctorId)
+            ->with(['area.city', 'hospital:id,slug,name,name_bn']);
     }
 
     private function attributes(ChamberInputData $data): array

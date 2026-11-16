@@ -32,9 +32,9 @@ final class PrescriptionApiController extends ApiController
         private readonly RxSettingsService $settings,
     ) {}
 
-    public function drugs(Request $request): JsonResponse
+    public function drugs(Request $request, DoctorScope $scope): JsonResponse
     {
-        return $this->ok($this->drugs->search($request->query('q')));
+        return $this->ok($this->drugs->search($request->query('q'), doctorId: $scope->doctorId));
     }
 
     public function terms(Request $request): JsonResponse

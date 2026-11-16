@@ -3,6 +3,7 @@ import { Search, Upload } from "lucide-react";
 import { useMemo, useRef, useState, useTransition, type ChangeEvent, type FormEvent } from "react";
 import { sendSms } from "@/actions/sms";
 import { PageHeader } from "@/components/layout/page-header";
+import { SmsMenu } from "@/components/sms/sms-menu";
 import { LowBalanceNotice } from "@/components/sms/sms-parts";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -182,7 +183,7 @@ export default function SmsSend({ account, patients, templates, doctorName, maxR
   return (
     <>
       <Head title="Send SMS · Dashboard" />
-      <PageHeader title="Send SMS" />
+      <PageHeader title="Send SMS" actions={<SmsMenu />} />
       <form onSubmit={handleSubmit} className="space-y-5">
         <LowBalanceNotice account={account} />
         <div className="grid gap-5 lg:grid-cols-2 lg:items-start">

@@ -237,7 +237,7 @@ export interface RxHistoryItem {
   note: string;
 }
 
-export const RX_HISTORY_KEYS = ["allergies", "conditions", "medications", "surgeries", "family"] as const;
+export const RX_HISTORY_KEYS = ["conditions", "medications", "investigations", "family", "lifestyle", "surgeries", "allergies"] as const;
 
 export type RxHistoryKey = (typeof RX_HISTORY_KEYS)[number];
 
@@ -325,7 +325,7 @@ export interface RxSettings {
   presets: RxPresets;
 }
 
-export type RxTemplateContent = Omit<RxContent, "history">;
+export type RxTemplateContent = Omit<RxContent, "history" | "vitals">;
 
 export interface RxTemplate {
   id: number;
@@ -345,4 +345,5 @@ export interface CatalogDrug {
   form: string;
   strength: string;
   classes: string[];
+  suggestion?: { frequency: string; instruction: string; duration: string } | null;
 }

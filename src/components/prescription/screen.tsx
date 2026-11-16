@@ -285,7 +285,7 @@ export function ScreenColumns({
 
 export function SectionBlock({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn("relative min-h-[4rem] pb-4", className)}>
+    <div className={cn("relative min-h-[8rem] pb-4", className)}>
       {children}
     </div>
   );
@@ -323,8 +323,7 @@ export function SectionTitle({
       type="button"
       onClick={onClick}
       className={cn(
-        "group flex w-full items-center gap-2 border-b py-1.5 text-left transition",
-        active ? "border-[#136AFB]" : "border-slate-200 hover:border-slate-400",
+        "group flex w-full items-center gap-2 py-1.5 text-left transition",
         empty ? "text-gray-300" : "text-slate-900",
       )}
     >
@@ -335,8 +334,8 @@ export function SectionTitle({
       {showIcon ? (
         <span
           className={cn(
-            "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-blue-400 bg-blue-50 text-[#136AFB] transition",
-            active ? "" : "group-hover:border-[#136AFB] group-hover:bg-blue-100",
+            "flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#136AFB] text-white transition",
+            active ? "ring-2 ring-blue-200" : "group-hover:bg-[#0f57d1]",
           )}
         >
           <Plus className="h-[13px] w-[13px]" strokeWidth={2.25} />

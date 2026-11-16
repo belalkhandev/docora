@@ -2,6 +2,7 @@ import { Head } from "@inertiajs/react";
 import { useState, useTransition, type FormEvent } from "react";
 import { requestSmsPurchase } from "@/actions/sms";
 import { PageHeader } from "@/components/layout/page-header";
+import { SmsMenu } from "@/components/sms/sms-menu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -47,7 +48,7 @@ export default function SmsBuy({ account, minPurchase, paymentNote, methods, pur
   return (
     <>
       <Head title="Buy SMS · Dashboard" />
-      <PageHeader title="Buy SMS" />
+      <PageHeader title="Buy SMS" actions={<SmsMenu />} />
       <div className="grid gap-5 lg:grid-cols-[24rem_1fr] lg:items-start">
         <Card>
           <CardHeader title="Add SMS credit" description={`Current balance ${formatTaka(account.balance)}`} />
