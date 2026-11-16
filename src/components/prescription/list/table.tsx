@@ -66,6 +66,7 @@ export function PrescriptionTable({ rows }: { rows: RxSummary[] }) {
                   </td>
                   <td className="px-5 py-4 align-middle">
                     <p className="text-sm font-semibold text-gray-900">{row.number ?? "Draft"}</p>
+                    {row.chamberName ? <p className="text-xs text-gray-500">{row.chamberName}</p> : null}
                     {row.revision > 1 ? <p className="text-xs text-gray-500">Revision {row.revision}</p> : null}
                   </td>
                   <td className="min-w-0 px-5 py-4 align-middle">

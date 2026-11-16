@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Prescriptions\Models;
 
 use App\Modules\Appointments\Models\Appointment;
+use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Desktop\Concerns\Syncable;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Prescriptions\Enums\RxStatus;
@@ -48,6 +49,11 @@ class Prescription extends Model
     public function patient(): BelongsTo
     {
         return $this->belongsTo(Patient::class);
+    }
+
+    public function chamber(): BelongsTo
+    {
+        return $this->belongsTo(Chamber::class);
     }
 
     public function appointment(): BelongsTo
