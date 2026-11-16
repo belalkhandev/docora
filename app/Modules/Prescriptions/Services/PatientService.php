@@ -8,8 +8,12 @@ use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Support\DoctorScope;
 use App\Modules\Prescriptions\Data\PatientData;
+use App\Modules\Prescriptions\Data\PatientFilterData;
 use App\Modules\Prescriptions\Data\PatientInputData;
+use App\Modules\Prescriptions\Enums\RxStatus;
 use App\Modules\Prescriptions\Models\Patient;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
 final class PatientService
@@ -29,6 +33,41 @@ final class PatientService
             ->get()
             ->map(PatientData::fromModel(...))
             ->all();
+    }
+
+    /**
+     * One row per person (same name and phone), most recently seen first.
+     */
+    public function list(DoctorScope $scope, PatientFilterData $filters): LengthAwarePaginator
+    {
+        $term = trim((string) $filters->search);
+
+        $people = DB::table('patients')
+            ->leftJoin('prescriptions', fn ($join) => $join
+                ->on('prescriptions.patient_id', '=', 'patients.id')
+                ->where('prescriptions.status', '!=', RxStatus::Voided->value))
+            ->where('patients.doctor_id', $scope->doctorId)
+            ->when($term !== '', fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
+                ->where('patients.name', 'like', "%{$term}%")
+                ->orWhere('patients.phone', 'like', "{$term}%")
+                ->orWhere('patients.code', 'like', "{$term}%")))
+            ->groupByRaw("LOWER(TRIM(patients.name)), COALESCE(patients.phone, '')")
+            ->selectRaw('MAX(patients.id) AS latest_id')
+            ->selectRaw('COUNT(prescriptions.id) AS visits')
+            ->selectRaw('MAX(prescriptions.date) AS last_visit')
+            ->selectRaw('MAX(COALESCE(prescriptions.created_at, patients.created_at)) AS last_seen');
+
+        return Patient::query()
+            ->joinSub($people, 'people', 'people.latest_id', '=', 'patients.id')
+            ->orderByDesc('people.last_seen')
+            ->orderByDesc('patients.id')
+            ->select(['patients.*', 'people.visits', 'people.last_visit'])
+            ->paginate($filters->per_page, page: $filters->page)
+            ->through(fn (Patient $patient): array => [
+                ...PatientData::fromModel($patient)->toArray(),
+                'visits' => (int) $patient->getAttribute('visits'),
+                'last_visit' => $patient->getAttribute('last_visit'),
+            ]);
     }
 
     public function create(DoctorScope $scope, PatientInputData $data): Patient

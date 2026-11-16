@@ -9,11 +9,13 @@ use App\Modules\Catalog\Database\Seeders\CatalogSeeder;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Prescriptions\Models\Drug;
+use App\Modules\Prescriptions\Models\Patient;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\RxTemplate;
 use App\Modules\Prescriptions\Models\RxTerm;
 use App\Modules\Prescriptions\Support\RxDefaults;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
 function rxDoctor(): array
@@ -603,4 +605,44 @@ it('exposes custom suggestions on the versioned api', function (): void {
 
     $this->actingAs($user, 'sanctum');
     $this->getJson('/api/v1/doctor/rx/custom-suggestions?section=custom_0001')->assertOk()->assertJsonCount(0, 'data');
+});
+
+it('lists unique patients with the most recently seen first and isolates doctors', function (): void {
+    [$user, $doctor] = rxDoctor();
+    [, $other] = rxDoctor();
+    $this->actingAs($user);
+
+    $patient = fn (string $name, ?string $phone, ?int $doctorId = null, string $at = '2026-10-01 09:00:00') => Patient::query()->create([
+        'doctor_id' => $doctorId ?? $doctor->id, 'code' => 'PT-'.Str::random(6), 'name' => $name, 'phone' => $phone, 'gender' => 'female',
+        'created_at' => $at, 'updated_at' => $at,
+    ]);
+    $rx = fn (Patient $owner, string $date, string $at, string $status = 'finalized') => Prescription::query()->create([
+        'doctor_id' => $owner->doctor_id, 'patient_id' => $owner->id, 'status' => $status, 'date' => $date,
+        'content' => [], 'created_at' => $at, 'updated_at' => $at,
+    ]);
+
+    $rahela = $patient('Rahela Khatun', '01711223344');
+    $rahelaAgain = $patient('rahela khatun ', '01711223344');
+    $karim = $patient('Karim Uddin', '01811223344');
+    // Registered on 14 Nov, but the only prescription is voided, so he ranks by registration time with 0 visits.
+    $son = $patient('Rafi Khatun', '01711223344', null, '2026-11-14 09:00:00');
+    $patient('Other Doctor Patient', '01911223344', $other->id);
+
+    $rx($rahela, '2026-11-01', '2026-11-01 10:00:00');
+    $rx($rahelaAgain, '2026-11-12', '2026-11-12 10:00:00');
+    $rx($karim, '2026-11-13', '2026-11-13 10:00:00');
+    $rx($son, '2026-11-14', '2026-11-14 10:00:00', 'voided');
+
+    $this->get('/dashboard/prescriptions/patients')->assertInertia(fn (Assert $page) => $page
+        ->component('Dashboard/Prescriptions/Patients')
+        ->where('patients.meta.total', 3)
+        ->where('patients.data.0.name', 'Rafi Khatun')
+        ->where('patients.data.0.visits', 0)
+        ->where('patients.data.1.name', 'Karim Uddin')
+        ->where('patients.data.2.id', $rahelaAgain->id)
+        ->where('patients.data.2.visits', 2)
+        ->where('patients.data.2.last_visit', '2026-11-12'));
+
+    $this->get('/dashboard/prescriptions/patients?search=karim')->assertInertia(fn (Assert $page) => $page
+        ->where('patients.meta.total', 1)->where('patients.data.0.name', 'Karim Uddin'));
 });
