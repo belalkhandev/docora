@@ -11,9 +11,11 @@ use App\Modules\Appointments\Services\AppointmentService;
 use App\Modules\Chambers\Services\ChamberService;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Support\DoctorScope;
+use App\Modules\Prescriptions\Data\PatientFilterData;
 use App\Modules\Prescriptions\Data\PrescriptionData;
 use App\Modules\Prescriptions\Data\RxFilterData;
 use App\Modules\Prescriptions\Data\StartInputData;
+use App\Modules\Prescriptions\Services\PatientService;
 use App\Modules\Prescriptions\Services\PrescriptionService;
 use App\Modules\Prescriptions\Services\RxSettingsService;
 use App\Support\Http\Paginate;
@@ -33,6 +35,7 @@ final class PrescriptionPageController extends Controller
         private readonly RxSettingsService $settings,
         private readonly ChamberService $chambers,
         private readonly AppointmentService $appointments,
+        private readonly PatientService $patients,
     ) {}
 
     public function index(RxFilterData $filters, DoctorScope $scope): Response
@@ -78,6 +81,14 @@ final class PrescriptionPageController extends Controller
     {
         return Inertia::render('Dashboard/Prescriptions/Templates', [
             'templates' => $this->prescriptions->templates($scope),
+        ]);
+    }
+
+    public function patients(PatientFilterData $filters, DoctorScope $scope): Response
+    {
+        return Inertia::render('Dashboard/Prescriptions/Patients', [
+            'patients' => Paginate::props($this->patients->list($scope, $filters)),
+            'filters' => $filters,
         ]);
     }
 

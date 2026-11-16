@@ -11,6 +11,7 @@ Route::middleware(['auth', 'role:doctor', 'doctor.access:prescriptions'])->prefi
         Route::get('write', [PrescriptionPageController::class, 'write'])->name('write');
         Route::get('write/{id}', [PrescriptionPageController::class, 'edit'])->whereNumber('id')->name('write.show');
         Route::get('templates', [PrescriptionPageController::class, 'templates'])->name('templates');
+        Route::get('patients', [PrescriptionPageController::class, 'patients'])->name('patients');
         Route::get('templates/new', [PrescriptionPageController::class, 'newTemplate'])->name('templates.new');
         Route::get('layout', [PrescriptionPageController::class, 'layout'])->name('layout');
         Route::get('print-layout', [PrescriptionPageController::class, 'printLayout'])->name('print-layout');
