@@ -283,3 +283,68 @@ it('creates assistants who only see their assigned chambers', function (): void 
     $this->actingAs($user)->delete("/dashboard/assistants/{$assistant->id}");
     expect(User::query()->where('email', 'sabbir@example.com')->exists())->toBeFalse();
 });
+
+it('renders the chamber create page without the chambers list', function (): void {
+    [$user, $doctor] = doctorWithChamber();
+
+    $this->actingAs($user)->get('/dashboard/chambers/create')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('Dashboard/Chambers/Create')
+        ->has('areas')
+        ->has('hospitals')
+        ->where('doctor.id', $doctor->id)
+        ->missing('chambers')
+        ->missing('chamber'));
+
+    expect(route('dashboard.chambers.create', absolute: false))->toBe('/dashboard/chambers/create');
+});
+
+it('renders the chamber details page with the chamber in the list shape', function (): void {
+    [$user, $doctor, $chamber] = doctorWithChamber();
+
+    $this->actingAs($user)->get("/dashboard/chambers/{$chamber->id}")->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('Dashboard/Chambers/Show')
+        ->has('areas')
+        ->has('hospitals')
+        ->where('doctor.id', $doctor->id)
+        ->where('chamber.id', $chamber->id)
+        ->where('chamber.name', $chamber->name)
+        ->where('chamber.fee', 700)
+        ->has('chamber.area')
+        ->has('chamber.schedule')
+        ->missing('chambers'));
+
+    $listed = $this->actingAs($user)->get('/dashboard/chambers')->viewData('page')['props']['chambers'][0];
+    $shown = $this->actingAs($user)->get("/dashboard/chambers/{$chamber->id}")->viewData('page')['props']['chamber'];
+
+    expect(json_decode(json_encode($shown), true))->toEqual(json_decode(json_encode($listed), true));
+});
+
+it('returns 404 when showing a chamber of another doctor or a missing chamber', function (): void {
+    [$user] = doctorWithChamber();
+    $foreign = Chamber::factory()->create();
+
+    $this->actingAs($user)->get("/dashboard/chambers/{$foreign->id}")->assertNotFound();
+    $this->actingAs($user)->get('/dashboard/chambers/999999')->assertNotFound();
+});
+
+it('redirects guests away from the chamber create and details pages', function (): void {
+    [, , $chamber] = doctorWithChamber();
+
+    $this->get('/dashboard/chambers/create')->assertRedirect('/login');
+    $this->get("/dashboard/chambers/{$chamber->id}")->assertRedirect('/login');
+});
+
+it('redirects to the details page of the chamber it just created', function (): void {
+    [$user] = doctorWithChamber();
+
+    $response = $this->actingAs($user)->post('/dashboard/chambers', chamberPayload())->assertSessionHasNoErrors();
+
+    $created = Chamber::query()->where('name', 'New Clinic')->firstOrFail();
+
+    $response->assertRedirect(route('dashboard.chambers.show', $created->id))->assertSessionHas('success');
+    expect(route('dashboard.chambers.show', $created->id, absolute: false))->toBe("/dashboard/chambers/{$created->id}");
+
+    $this->actingAs($user)->get("/dashboard/chambers/{$created->id}")->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('Dashboard/Chambers/Show')
+        ->where('chamber.id', $created->id));
+});

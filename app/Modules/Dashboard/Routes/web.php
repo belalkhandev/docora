@@ -35,7 +35,9 @@ Route::middleware(['auth', 'role:doctor,assistant', 'contacts.verified', 'inerti
             Route::post('profile/photo', [ProfileController::class, 'photo'])->name('profile.photo');
 
             Route::get('chambers', [ChamberController::class, 'index'])->name('chambers.index');
+            Route::get('chambers/create', [ChamberController::class, 'create'])->name('chambers.create');
             Route::post('chambers', [ChamberController::class, 'store'])->name('chambers.store');
+            Route::get('chambers/{id}', [ChamberController::class, 'show'])->whereNumber('id')->name('chambers.show');
             Route::put('chambers/{id}', [ChamberController::class, 'update'])->whereNumber('id')->name('chambers.update');
             Route::patch('chambers/{id}/active', [ChamberController::class, 'active'])->whereNumber('id')->name('chambers.active');
             Route::delete('chambers/{id}', [ChamberController::class, 'destroy'])->whereNumber('id')->name('chambers.destroy');

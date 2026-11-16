@@ -24,17 +24,28 @@ final class ChamberController extends Controller
     {
         return Inertia::render('Dashboard/Chambers/Index', [
             'chambers' => $this->chambers->list($scope->doctorId),
-            'areas' => $catalog->areas(),
-            'hospitals' => $hospitals->options(),
-            'doctor' => Doctor::query()->select(['id', 'slug', 'status'])->find($scope->doctorId),
+            ...$this->formProps($scope, $catalog, $hospitals),
+        ]);
+    }
+
+    public function create(DoctorScope $scope, CatalogService $catalog, HospitalService $hospitals): Response
+    {
+        return Inertia::render('Dashboard/Chambers/Create', $this->formProps($scope, $catalog, $hospitals));
+    }
+
+    public function show(int $id, DoctorScope $scope, CatalogService $catalog, HospitalService $hospitals): Response
+    {
+        return Inertia::render('Dashboard/Chambers/Show', [
+            ...$this->formProps($scope, $catalog, $hospitals),
+            'chamber' => $this->chambers->find($scope->doctorId, $id),
         ]);
     }
 
     public function store(ChamberInputData $data, DoctorScope $scope): RedirectResponse
     {
-        $this->chambers->create($scope->doctorId, $data);
+        $created = $this->chambers->create($scope->doctorId, $data);
 
-        return back()->with('success', __('dashboard::messages.chamber_saved'));
+        return redirect()->route('dashboard.chambers.show', $created->id)->with('success', __('dashboard::messages.chamber_saved'));
     }
 
     public function update(int $id, ChamberInputData $data, DoctorScope $scope): RedirectResponse
@@ -58,5 +69,14 @@ final class ChamberController extends Controller
         $this->chambers->delete($scope->doctorId, $id);
 
         return back()->with('success', __('dashboard::messages.chamber_deleted'));
+    }
+
+    private function formProps(DoctorScope $scope, CatalogService $catalog, HospitalService $hospitals): array
+    {
+        return [
+            'areas' => $catalog->areas(),
+            'hospitals' => $hospitals->options(),
+            'doctor' => Doctor::query()->select(['id', 'slug', 'status'])->find($scope->doctorId),
+        ];
     }
 }
