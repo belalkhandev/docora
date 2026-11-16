@@ -2,6 +2,7 @@ import { Head, router } from "@inertiajs/react";
 import { Search } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { PageHeader } from "@/components/layout/page-header";
+import { SmsMenu } from "@/components/sms/sms-menu";
 import { SmsLogList } from "@/components/sms/sms-parts";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -33,7 +34,7 @@ export default function SmsLogs({ logs, meta, filters }: Props) {
   return (
     <>
       <Head title="SMS log · Dashboard" />
-      <PageHeader title="SMS log" />
+      <PageHeader title="SMS log" actions={<SmsMenu />} />
       <div className="space-y-4">
         <form onSubmit={submit} className="flex flex-wrap gap-2">
           <div className="relative min-w-56 flex-1">

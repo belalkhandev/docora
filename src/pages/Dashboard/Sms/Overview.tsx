@@ -2,6 +2,7 @@ import { Head, Link, router } from "@inertiajs/react";
 import { ChevronLeft, ChevronRight, Send, ShoppingCart, Wallet } from "lucide-react";
 import { useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
+import { SmsMenu } from "@/components/sms/sms-menu";
 import { LowBalanceNotice, SmsLogList } from "@/components/sms/sms-parts";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -47,7 +48,7 @@ export default function SmsOverview({ account, recent, stats, period }: Props) {
   return (
     <>
       <Head title="SMS · Dashboard" />
-      <PageHeader title="SMS" />
+      <PageHeader title="SMS" actions={<SmsMenu />} />
       <div className="space-y-5">
         <LowBalanceNotice account={account} />
 
