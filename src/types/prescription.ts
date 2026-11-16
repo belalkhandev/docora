@@ -298,6 +298,7 @@ export interface RxSummary {
   patient: Pick<RxPatient, "name" | "code" | "phone" | "age" | "gender">;
   diagnoses: string[];
   date: string;
+  chamberName: string | null;
   createdAt: string;
   finalizedAt: string | null;
 }

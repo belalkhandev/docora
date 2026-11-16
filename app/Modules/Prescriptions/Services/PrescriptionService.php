@@ -6,6 +6,7 @@ namespace App\Modules\Prescriptions\Services;
 
 use App\Modules\Appointments\Enums\AppointmentStatus;
 use App\Modules\Appointments\Queries\ScopedAppointments;
+use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Support\DoctorScope;
 use App\Modules\Prescriptions\Data\DraftInputData;
 use App\Modules\Prescriptions\Data\PatientData;
@@ -31,10 +32,11 @@ final readonly class PrescriptionService
     public function list(DoctorScope $scope, RxFilterData $filters): LengthAwarePaginator
     {
         $term = $filters->search;
+        $withChamber = Chamber::query()->where('doctor_id', $scope->doctorId)->count() > 1;
 
         return Prescription::query()
             ->where('doctor_id', $scope->doctorId)
-            ->with('patient:id,code,name,phone,age,gender')
+            ->with(['patient:id,code,name,phone,age,gender', 'chamber:id,name'])
             ->when($filters->status, fn (Builder $query, RxStatus $status) => $query->where('status', $status->value))
             ->when($filters->from, fn (Builder $query, string $from) => $query->where('date', '>=', $from))
             ->when($filters->to, fn (Builder $query, string $to) => $query->where('date', '<=', $to))
@@ -45,8 +47,8 @@ final readonly class PrescriptionService
                     ->orWhere('code', 'like', "{$term}%")
                     ->orWhere('phone', 'like', "{$term}%"))))
             ->orderByDesc('id')
-            ->paginate($filters->per_page, ['id', 'patient_id', 'number', 'status', 'revision', 'date', 'content', 'created_at', 'finalized_at'], page: $filters->page)
-            ->through(PrescriptionSummaryData::fromModel(...));
+            ->paginate($filters->per_page, ['id', 'patient_id', 'number', 'status', 'revision', 'chamber_id', 'date', 'content', 'created_at', 'finalized_at'], page: $filters->page)
+            ->through(fn (Prescription $prescription) => PrescriptionSummaryData::fromModel($prescription, $withChamber));
     }
 
     public function overview(DoctorScope $scope): array
