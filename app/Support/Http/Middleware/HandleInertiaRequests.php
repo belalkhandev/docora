@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Support\Http\Middleware;
 
 use App\Modules\Auth\Data\AuthUserData;
+use App\Modules\Auth\Models\User;
+use App\Modules\Auth\Services\ImpersonationService;
 use App\Modules\Dashboard\Services\PanelService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -22,6 +24,7 @@ final class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'auth' => ['user' => $user ? AuthUserData::fromModel($user) : null],
+            'impersonating' => fn () => $this->impersonating($request, $user),
             'flash' => ['success' => fn () => $request->session()->get('success')],
             'panel' => fn () => $this->panel->for($user),
             'locale' => app()->getLocale(),
@@ -30,5 +33,16 @@ final class HandleInertiaRequests extends Middleware
                 'home' => locale_route('home'),
             ],
         ];
+    }
+
+    private function impersonating(Request $request, ?User $user): ?array
+    {
+        $adminId = $request->session()->get(ImpersonationService::SESSION_KEY);
+
+        if ($adminId === null || $user === null) {
+            return null;
+        }
+
+        return ['name' => $user->name, 'admin' => User::query()->whereKey($adminId)->value('name')];
     }
 }

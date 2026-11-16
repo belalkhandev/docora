@@ -8,6 +8,7 @@ use App\Modules\Admin\Http\Controllers\CatalogController;
 use App\Modules\Admin\Http\Controllers\DashboardController;
 use App\Modules\Admin\Http\Controllers\DoctorController;
 use App\Modules\Admin\Http\Controllers\HospitalController;
+use App\Modules\Admin\Http\Controllers\ImpersonationController;
 use App\Modules\Admin\Http\Controllers\InvoiceController;
 use App\Modules\Admin\Http\Controllers\ModerationController;
 use App\Modules\Admin\Http\Controllers\PricingController;
@@ -59,6 +60,7 @@ Route::middleware(['auth', 'role:admin', 'inertia'])->prefix('admin')->name('adm
 
     Route::get('users', [UserController::class, 'index'])->name('users.index');
     Route::patch('users/{id}', [UserController::class, 'active'])->whereNumber('id')->name('users.update');
+    Route::post('users/{id}/impersonate', [ImpersonationController::class, 'start'])->whereNumber('id')->middleware('throttle:20,1')->name('users.impersonate');
     Route::get('sms', [UserController::class, 'sms'])->name('sms.index');
     Route::get('sms/settings', [SmsBillingController::class, 'settings'])->name('sms.settings');
     Route::put('sms/settings', [SmsBillingController::class, 'updateSettings'])->name('sms.settings.update');
@@ -69,3 +71,5 @@ Route::middleware(['auth', 'role:admin', 'inertia'])->prefix('admin')->name('adm
     Route::get('ai', [AiSettingsController::class, 'edit'])->name('ai.index');
     Route::put('ai', [AiSettingsController::class, 'update'])->name('ai.update');
 });
+
+Route::post('admin/impersonate/stop', [ImpersonationController::class, 'stop'])->middleware(['auth', 'throttle:20,1'])->name('admin.impersonate.stop');
