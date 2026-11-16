@@ -416,3 +416,36 @@ input[type="number"]::-webkit-outer-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
+
+@keyframes panel-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.panel-main :is(ul.divide-y, ul.space-y-3, ul.space-y-2, tbody) > :nth-child(-n + 12) {
+  animation: panel-rise 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.panel-main :is(ul.divide-y, ul.space-y-3, ul.space-y-2, tbody) > :nth-child(2) { animation-delay: 35ms; }
+.panel-main :is(ul.divide-y, ul.space-y-3, ul.space-y-2, tbody) > :nth-child(3) { animation-delay: 70ms; }
+.panel-main :is(ul.divide-y, ul.space-y-3, ul.space-y-2, tbody) > :nth-child(4) { animation-delay: 105ms; }
+.panel-main :is(ul.divide-y, ul.space-y-3, ul.space-y-2, tbody) > :nth-child(5) { animation-delay: 140ms; }
+.panel-main :is(ul.divide-y, ul.space-y-3, ul.space-y-2, tbody) > :nth-child(6) { animation-delay: 175ms; }
+.panel-main :is(ul.divide-y, ul.space-y-3, ul.space-y-2, tbody) > :nth-child(7) { animation-delay: 210ms; }
+.panel-main :is(ul.divide-y, ul.space-y-3, ul.space-y-2, tbody) > :nth-child(8) { animation-delay: 245ms; }
+.panel-main :is(ul.divide-y, ul.space-y-3, ul.space-y-2, tbody) > :nth-child(9) { animation-delay: 280ms; }
+.panel-main :is(ul.divide-y, ul.space-y-3, ul.space-y-2, tbody) > :nth-child(10) { animation-delay: 315ms; }
+.panel-main :is(ul.divide-y, ul.space-y-3, ul.space-y-2, tbody) > :nth-child(11) { animation-delay: 350ms; }
+.panel-main :is(ul.divide-y, ul.space-y-3, ul.space-y-2, tbody) > :nth-child(12) { animation-delay: 385ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-main :is(ul.divide-y, ul.space-y-3, ul.space-y-2, tbody) > * {
+    animation: none;
+  }
+}

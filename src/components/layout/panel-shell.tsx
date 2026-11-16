@@ -3,6 +3,7 @@
 import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { ChevronDown, Menu, ChevronsLeft, ChevronsRight, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useDocumentTheme } from "@/lib/use-document-theme";
@@ -163,10 +164,12 @@ export function PanelShell({ homeHref, navItems, account, children }: PanelShell
   const [mobileOpen, setMobileOpen] = useState(false);
   const collapsed = sidebar === "collapsed";
   const dark = theme === "dark";
+  const pathname = usePathname();
 
   useDocumentTheme(dark);
 
   return (
+    <MotionConfig reducedMotion="user">
     <div
       className={cn("min-h-screen bg-slate-50 text-slate-900", dark && "theme-dark")}
       style={{ "--panel-left": collapsed ? "100px" : "16rem" } as CSSProperties}
@@ -209,33 +212,45 @@ export function PanelShell({ homeHref, navItems, account, children }: PanelShell
         <AccountMenu account={account} collapsed={collapsed} theme={theme} onThemeChange={setTheme} />
       </aside>
 
-      {mobileOpen ? (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <button
-            type="button"
-            aria-label="Close menu"
-            onClick={() => setMobileOpen(false)}
-            className="absolute inset-0 bg-black/40"
-          />
-          <aside className="relative flex h-full w-72 max-w-[85%] flex-col border-r border-slate-200 bg-white">
-            <div className="flex h-16 items-center justify-between px-5">
-              <Brand href={homeHref} />
-              <button
-                type="button"
-                aria-label="Close menu"
-                onClick={() => setMobileOpen(false)}
-                className={iconButton}
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto pb-6" onClick={() => setMobileOpen(false)}>
-              <NavItems items={navItems} collapsed={false} />
-            </div>
-            <AccountMenu account={account} collapsed={false} theme={theme} onThemeChange={setTheme} />
-          </aside>
-        </div>
-      ) : null}
+      <AnimatePresence>
+        {mobileOpen ? (
+          <div className="fixed inset-0 z-50 lg:hidden">
+            <motion.button
+              type="button"
+              aria-label="Close menu"
+              onClick={() => setMobileOpen(false)}
+              className="absolute inset-0 bg-black/40"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+            />
+            <motion.aside
+              className="relative flex h-full w-72 max-w-[85%] flex-col border-r border-slate-200 bg-white"
+              initial={{ x: "-100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-100%" }}
+              transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
+            >
+              <div className="flex h-16 items-center justify-between px-5">
+                <Brand href={homeHref} />
+                <button
+                  type="button"
+                  aria-label="Close menu"
+                  onClick={() => setMobileOpen(false)}
+                  className={iconButton}
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto pb-6" onClick={() => setMobileOpen(false)}>
+                <NavItems items={navItems} collapsed={false} />
+              </div>
+              <AccountMenu account={account} collapsed={false} theme={theme} onThemeChange={setTheme} />
+            </motion.aside>
+          </div>
+        ) : null}
+      </AnimatePresence>
 
       <div className={cn("transition-[padding] duration-200", collapsed ? "lg:pl-[100px]" : "lg:pl-64")}>
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white px-6">
@@ -252,8 +267,17 @@ export function PanelShell({ homeHref, navItems, account, children }: PanelShell
           </div>
           <div id={PANEL_ACTIONS_SLOT} className="flex shrink-0 items-center gap-2" />
         </header>
-        <main className="w-full p-6">{children}</main>
+        <motion.main
+          key={pathname}
+          className="panel-main w-full p-6"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+        >
+          {children}
+        </motion.main>
       </div>
     </div>
+    </MotionConfig>
   );
 }
