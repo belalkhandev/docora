@@ -4,19 +4,26 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Services;
 
+use App\Modules\Prescriptions\Enums\RxStatus;
 use App\Modules\Prescriptions\Models\Drug;
 use App\Modules\Prescriptions\Models\DrugGeneric;
+use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\RxTerm;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 
 final class DrugService
 {
-    public function search(?string $term, int $limit = 8): array
+    private const USAGE_PRESCRIPTIONS = 400;
+
+    private const USAGE_TTL_MINUTES = 10;
+
+    public function search(?string $term, int $limit = 8, ?int $doctorId = null): array
     {
         $term = trim((string) $term);
         $escaped = addcslashes($term, '%_\\');
 
-        return Drug::query()
+        $results = Drug::query()
             ->when($term !== '', fn ($query) => $query->where(fn ($inner) => $inner
                 ->where('brand', 'like', "{$escaped}%")
                 ->orWhere('generic', 'like', "{$escaped}%")
@@ -28,6 +35,18 @@ final class DrugService
             ->get(['brand', 'generic', 'form', 'strength', 'classes'])
             ->map(fn (Drug $drug): array => $drug->only(['brand', 'generic', 'form', 'strength', 'classes']))
             ->all();
+
+        if ($doctorId === null || $results === []) {
+            return $results;
+        }
+
+        $usage = $this->usageFor($doctorId);
+
+        return array_map(function (array $drug) use ($usage): array {
+            $drug['suggestion'] = $usage[$this->usageKey("{$drug['form']} {$drug['brand']} {$drug['strength']}")] ?? null;
+
+            return $drug;
+        }, $results);
     }
 
     public function terms(string $type, ?string $term, int $limit = 12): array
@@ -88,6 +107,59 @@ final class DrugService
         }
 
         return $alerts;
+    }
+
+    private function usageFor(int $doctorId): array
+    {
+        return Cache::remember(
+            "prescriptions.drug-usage.{$doctorId}",
+            now()->addMinutes(self::USAGE_TTL_MINUTES),
+            fn (): array => $this->buildUsage($doctorId),
+        );
+    }
+
+    private function buildUsage(int $doctorId): array
+    {
+        $tally = [];
+        $position = 0;
+
+        Prescription::query()
+            ->where('doctor_id', $doctorId)
+            ->where('status', '!=', RxStatus::Voided->value)
+            ->orderByDesc('id')
+            ->limit(self::USAGE_PRESCRIPTIONS)
+            ->get(['id', 'content'])
+            ->each(function (Prescription $prescription) use (&$tally, &$position): void {
+                foreach ((array) ($prescription->content['medicines'] ?? []) as $medicine) {
+                    $key = $this->usageKey((string) ($medicine['name'] ?? ''));
+                    $step = $medicine['steps'][0] ?? null;
+
+                    if ($key === '' || ! is_array($step) || trim((string) ($step['frequency'] ?? '')) === '') {
+                        continue;
+                    }
+
+                    $combo = [
+                        'frequency' => trim((string) $step['frequency']),
+                        'instruction' => trim((string) ($step['instruction'] ?? '')),
+                        'duration' => trim((string) ($step['duration'] ?? '')),
+                    ];
+                    $comboKey = implode("\0", $combo);
+
+                    $tally[$key][$comboKey] ??= ['count' => 0, 'position' => $position++, 'combo' => $combo];
+                    $tally[$key][$comboKey]['count']++;
+                }
+            });
+
+        return array_map(function (array $combos): array {
+            uasort($combos, fn (array $a, array $b): int => [$b['count'], $a['position']] <=> [$a['count'], $b['position']]);
+
+            return array_values($combos)[0]['combo'];
+        }, $tally);
+    }
+
+    private function usageKey(string $name): string
+    {
+        return mb_strtolower(trim($name));
     }
 
     private function catalogFor(array $medicines): Collection

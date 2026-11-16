@@ -13,5 +13,18 @@ class RxTemplate extends Model
 
     protected $guarded = [];
 
+    private const array PATIENT_ONLY = ['history' => true, 'vitals' => true];
+
     protected $casts = ['content' => 'array'];
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $template): void {
+            $content = $template->content;
+
+            if (is_array($content) && array_intersect_key($content, self::PATIENT_ONLY) !== []) {
+                $template->content = array_diff_key($content, self::PATIENT_ONLY);
+            }
+        });
+    }
 }

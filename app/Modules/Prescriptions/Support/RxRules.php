@@ -65,7 +65,7 @@ final class RxRules
             "{$prefix}.custom.*.*.note" => ['nullable', 'string', 'max:200'],
         ];
 
-        foreach (['allergies', 'conditions', 'medications', 'surgeries', 'family'] as $key) {
+        foreach (['conditions', 'medications', 'investigations', 'family', 'lifestyle', 'surgeries', 'allergies'] as $key) {
             $rules["{$prefix}.history.{$key}"] = ['nullable', 'array', 'max:30'];
             $rules["{$prefix}.history.{$key}.*.text"] = ['required', 'string', 'max:200'];
             $rules["{$prefix}.history.{$key}.*.note"] = ['nullable', 'string', 'max:300'];

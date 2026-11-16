@@ -131,7 +131,7 @@ final readonly class PrescriptionService
         return DB::transaction(function () use ($scope, $id, $data): PrescriptionData {
             $prescription = $this->owned($scope, $id, lock: true);
 
-            abort_if($prescription->status !== RxStatus::Draft, 409, __('prescriptions::messages.locked'));
+            abort_if($prescription->status === RxStatus::Voided, 409, __('prescriptions::messages.locked'));
             abort_if($prescription->lock_version !== $data->lock_version, 409, __('prescriptions::messages.stale'));
 
             $prescription->update([
@@ -150,8 +150,9 @@ final readonly class PrescriptionService
         return DB::transaction(function () use ($scope, $id): PrescriptionData {
             $prescription = $this->owned($scope, $id, lock: true);
 
-            abort_if($prescription->status !== RxStatus::Draft, 409, __('prescriptions::messages.locked'));
+            abort_if($prescription->status === RxStatus::Voided, 409, __('prescriptions::messages.locked'));
 
+            $firstSave = $prescription->status === RxStatus::Draft;
             $medicines = $prescription->content['medicines'] ?? [];
             $diagnoses = $prescription->content['diagnoses'] ?? [];
 
@@ -168,7 +169,7 @@ final readonly class PrescriptionService
                 'lock_version' => $prescription->lock_version + 1,
             ]);
 
-            if ($prescription->amends_id) {
+            if ($firstSave && $prescription->amends_id) {
                 Prescription::query()
                     ->where('doctor_id', $scope->doctorId)
                     ->whereKey($prescription->amends_id)
@@ -176,7 +177,7 @@ final readonly class PrescriptionService
                     ->each->update(['status' => RxStatus::Voided->value, 'void_reason' => 'Amended by '.$prescription->number]);
             }
 
-            if ($prescription->appointment_id) {
+            if ($firstSave && $prescription->appointment_id) {
                 ScopedAppointments::for($scope)
                     ->whereKey($prescription->appointment_id)
                     ->where('status', AppointmentStatus::Confirmed->value)
@@ -249,7 +250,7 @@ final readonly class PrescriptionService
 
     public function createTemplate(DoctorScope $scope, string $name, ?string $group, array $content): array
     {
-        unset($content['history']);
+        unset($content['history'], $content['vitals']);
         $content['custom'] = RxDefaults::custom($content['custom'] ?? null);
 
         $template = RxTemplate::query()->create([

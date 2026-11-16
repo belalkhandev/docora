@@ -21,6 +21,8 @@ final class TemplateInputData extends Data
             'name' => ['required', 'string', 'max:80'],
             'group' => ['nullable', 'string', 'max:60'],
             ...RxRules::content(),
+            'content.history' => ['sometimes', 'array'],
+            'content.vitals' => ['sometimes', 'array'],
         ];
     }
 }
