@@ -92,6 +92,11 @@ export const deleteCampaign = (id: number) => run(() => submit(`/admin/campaigns
 export const approveDoctor = (id: number) =>
   run(() => submit(`/admin/doctors/${id}/status`, "PATCH", { status: "published" }), "Doctor approved and published.");
 
+export const impersonateUser = (id: number) =>
+  run(() => submit(`/admin/users/${id}/impersonate`, "POST"), "Signed in as this user.");
+
+export const stopImpersonating = () => run(() => submit("/admin/impersonate/stop", "POST"), "Back to your account.");
+
 export const setUserActive = (id: number, active: boolean) =>
   run(() => submit(`/admin/users/${id}`, "PATCH", { active }), active ? "User activated." : "User deactivated.");
 

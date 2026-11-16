@@ -28,6 +28,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-full">
+    <x-impersonation-banner />
     <div class="flex min-h-screen flex-col">
         <div class="bg-brand-900 text-brand-100">
             <div class="mx-auto flex h-10 max-w-site items-center justify-between gap-4 px-4 text-xs sm:px-6 lg:px-8">

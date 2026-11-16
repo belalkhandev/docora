@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
+import { usePage } from "@inertiajs/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
@@ -10,6 +11,7 @@ import { useDocumentTheme } from "@/lib/use-document-theme";
 import { useStoredState } from "@/lib/use-stored-state";
 import { AccountMenu, type PanelAccount } from "./account-menu";
 import { Brand } from "./brand";
+import { ImpersonationBanner, type Impersonating } from "./impersonation-banner";
 import { Tooltip } from "./tooltip";
 import { PANEL_ACTIONS_SLOT, PANEL_TITLE_SLOT } from "./page-header";
 
@@ -165,6 +167,7 @@ export function PanelShell({ homeHref, navItems, account, children }: PanelShell
   const collapsed = sidebar === "collapsed";
   const dark = theme === "dark";
   const pathname = usePathname();
+  const impersonating = usePage<{ impersonating?: Impersonating | null }>().props.impersonating ?? null;
 
   useDocumentTheme(dark);
 
@@ -253,7 +256,11 @@ export function PanelShell({ homeHref, navItems, account, children }: PanelShell
       </AnimatePresence>
 
       <div className={cn("transition-[padding] duration-200", collapsed ? "lg:pl-[100px]" : "lg:pl-64")}>
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white px-6">
+        {impersonating ? <ImpersonationBanner info={impersonating} /> : null}
+        <header
+          style={impersonating ? { top: "2.25rem" } : undefined}
+          className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white px-6"
+        >
           <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
