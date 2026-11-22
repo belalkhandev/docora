@@ -54,6 +54,7 @@
 
             @if ($doctors->hasMorePages())
                 <div data-view-more-wrap class="mt-6 flex justify-center">
+                    <template data-skeleton-template><x-doctor.card-skeleton /></template>
                     <a data-view-more rel="next" href="{{ $doctors->nextPageUrl() }}" class="inline-flex h-11 items-center gap-2 rounded-md border border-slate-300 bg-white px-6 text-sm font-semibold text-slate-700 transition-colors hover:border-brand-600 hover:text-brand-700 aria-disabled:opacity-60">
                         <x-lucide-chevron-down class="h-4 w-4" />
                         {{ ui('common.viewMore') }}

@@ -5,6 +5,7 @@
     $nav = ui('doctorSite.nav');
     $profile = $doctor->url;
     $links = [
+        [locale_route('doctors.index'), ui('header.findDoctors')],
         ["{$profile}#about", $nav['about']],
         ["{$profile}#services", $nav['services']],
         ["{$profile}#experience", $nav['experience']],
