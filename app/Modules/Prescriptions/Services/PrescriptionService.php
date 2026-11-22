@@ -114,11 +114,24 @@ final readonly class PrescriptionService
                 'revision' => 1,
                 'lock_version' => 1,
                 'date' => CarbonImmutable::now()->toDateString(),
-                'content' => RxDefaults::content(),
+                'content' => $this->seedContent($patient),
             ]);
 
             return PrescriptionData::fromModel($prescription->setRelation('patient', $patient));
         });
+    }
+
+    private function seedContent(Patient $patient): array
+    {
+        $content = RxDefaults::content();
+        $entries = fn (?array $items): array => array_map(fn (string $text): array => ['text' => $text, 'note' => ''], $items ?? []);
+
+        $content['history']['allergies'] = $entries($patient->allergies);
+        $content['history']['conditions'] = $entries($patient->conditions);
+        $content['vitals']['weight'] = (string) $patient->weight;
+        $content['vitals']['height'] = (string) $patient->height;
+
+        return $content;
     }
 
     public function find(DoctorScope $scope, int $id): PrescriptionData

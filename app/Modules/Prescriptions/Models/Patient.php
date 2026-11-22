@@ -16,6 +16,12 @@ class Patient extends Model
 
     protected $guarded = [];
 
+    protected $casts = [
+        'date_of_birth' => 'date:Y-m-d',
+        'allergies' => 'array',
+        'conditions' => 'array',
+    ];
+
     public function doctor(): BelongsTo
     {
         return $this->belongsTo(Doctor::class);

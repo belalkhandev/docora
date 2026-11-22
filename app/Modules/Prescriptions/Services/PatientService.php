@@ -81,13 +81,18 @@ final class PatientService
                 'doctor_id' => $scope->doctorId,
                 'code' => sprintf('PT-%05d', $next),
                 'name' => $data->name,
-                'phone' => $data->phone ? preg_replace('/\D/', '', $data->phone) : null,
-                'age' => $data->age,
-                'gender' => $data->gender,
-                'weight' => $data->weight,
-                'blood_group' => $data->blood_group,
+                ...$data->columns(),
             ]);
         });
+    }
+
+    public function update(DoctorScope $scope, int $id, PatientInputData $data): Patient
+    {
+        $patient = Patient::query()->where('doctor_id', $scope->doctorId)->findOrFail($id);
+
+        $patient->update(['name' => $data->name, ...$data->columns()]);
+
+        return $patient;
     }
 
     public function fromAppointment(DoctorScope $scope, Appointment $appointment): Patient
@@ -105,6 +110,8 @@ final class PatientService
             age: $this->ageLabel($appointment),
             weight: $appointment->patient_weight ? (string) $appointment->patient_weight : null,
             blood_group: $appointment->patient_blood_group,
+            date_of_birth: $appointment->patient_dob?->toDateString(),
+            height: $appointment->patient_height ? (string) $appointment->patient_height : null,
         ));
     }
 

@@ -72,6 +72,11 @@ final class PrescriptionApiController extends ApiController
         return $this->created(PatientData::fromModel($this->patients->create($scope, $data)));
     }
 
+    public function updatePatient(int $id, PatientInputData $data, DoctorScope $scope): JsonResponse
+    {
+        return $this->ok(PatientData::fromModel($this->patients->update($scope, $id, $data)));
+    }
+
     public function templates(DoctorScope $scope): JsonResponse
     {
         return $this->ok($this->prescriptions->templates($scope));
