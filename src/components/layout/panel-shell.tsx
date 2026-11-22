@@ -5,10 +5,11 @@ import { usePage } from "@inertiajs/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { ChevronDown, Menu, ChevronsLeft, ChevronsRight, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, Menu, ChevronsLeft, ChevronsRight, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useDocumentTheme } from "@/lib/use-document-theme";
 import { useStoredState } from "@/lib/use-stored-state";
+import { useResumePath } from "@/lib/prescription/resume";
 import { AccountMenu, type PanelAccount } from "./account-menu";
 import { Brand } from "./brand";
 import { ImpersonationBanner, type Impersonating } from "./impersonation-banner";
@@ -167,6 +168,8 @@ export function PanelShell({ homeHref, navItems, account, children }: PanelShell
   const collapsed = sidebar === "collapsed";
   const dark = theme === "dark";
   const pathname = usePathname();
+  const resume = useResumePath();
+  const resumeHere = resume !== null && pathname.replace(/\/$/, "") === resume;
   const impersonating = usePage<{ impersonating?: Impersonating | null }>().props.impersonating ?? null;
 
   useDocumentTheme(dark);
@@ -270,6 +273,15 @@ export function PanelShell({ homeHref, navItems, account, children }: PanelShell
             >
               <Menu className="h-5 w-5" />
             </button>
+            {resume && !resumeHere && !pathname.startsWith("/dashboard/prescriptions/write") ? (
+              <Link
+                href={resume}
+                className="flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-brand-600 px-3 text-sm font-medium text-brand-700 hover:bg-brand-50"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                <span className="hidden sm:inline">Back to prescription</span>
+              </Link>
+            ) : null}
             <div id={PANEL_TITLE_SLOT} className="flex min-w-0 items-center gap-6" />
           </div>
           <div id={PANEL_ACTIONS_SLOT} className="flex shrink-0 items-center gap-2" />

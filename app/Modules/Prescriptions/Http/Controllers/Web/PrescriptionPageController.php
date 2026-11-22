@@ -15,6 +15,7 @@ use App\Modules\Prescriptions\Data\PatientFilterData;
 use App\Modules\Prescriptions\Data\PrescriptionData;
 use App\Modules\Prescriptions\Data\RxFilterData;
 use App\Modules\Prescriptions\Data\StartInputData;
+use App\Modules\Prescriptions\Enums\RxStatus;
 use App\Modules\Prescriptions\Services\PatientService;
 use App\Modules\Prescriptions\Services\PrescriptionService;
 use App\Modules\Prescriptions\Services\RxSettingsService;
@@ -77,10 +78,18 @@ final class PrescriptionPageController extends Controller
         return redirect()->route('dashboard.prescriptions.write');
     }
 
-    public function templates(DoctorScope $scope): Response
+    public function templates(Request $request, DoctorScope $scope): Response
     {
+        $current = $this->current($request, $scope);
+        $writing = $current?->status === RxStatus::Draft ? $current : null;
+
         return Inertia::render('Dashboard/Prescriptions/Templates', [
+            ...$this->context($scope),
             'templates' => $this->prescriptions->templates($scope),
+            'writing' => $writing === null ? null : [
+                'id' => $writing->id,
+                'patient' => $writing->patient->name,
+            ],
         ]);
     }
 

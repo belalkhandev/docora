@@ -7,9 +7,9 @@ import { useRouter } from "next/navigation";
 import {
   AlertOctagon,
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   CloudOff,
-  LayoutTemplate,
   LoaderCircle,
   Redo2,
   RefreshCw,
@@ -47,8 +47,9 @@ import {
   customOptions,
   normalizeContent,
 } from "@/lib/prescription/custom-sections";
-import { groupTemplates, matchesTemplate, templateGroupNames, templateSummary } from "@/lib/prescription/templates";
+import { matchesTemplate, sortTemplates, templateGroupNames } from "@/lib/prescription/templates";
 import { TEMPLATE_PATIENT } from "@/lib/prescription/template-patient";
+import { setResumePath, takePendingTemplate } from "@/lib/prescription/resume";
 import { formatAge } from "@/lib/patient";
 import { toastAction } from "@/lib/toast";
 import { useStoredState } from "@/lib/use-stored-state";
@@ -142,11 +143,13 @@ function TemplateSearch({
   canApply,
   hasContent,
   onApply,
+  onBlocked,
 }: {
   templates: RxTemplate[];
   canApply: boolean;
   hasContent: boolean;
   onApply: (template: RxTemplate, mode: "merge" | "replace") => void;
+  onBlocked?: () => void;
 }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -159,16 +162,21 @@ function TemplateSearch({
   useOutside(box, close, open);
 
   const term = query.trim().toLowerCase();
-  const groups = groupTemplates(templates.filter((template) => matchesTemplate(template, term)));
-  const count = groups.reduce((total, entry) => total + entry.items.length, 0);
-  const showHeadings = groups.some((entry) => entry.group !== null);
+  const items = sortTemplates(templates.filter((template) => matchesTemplate(template, term)));
+  const count = items.length;
 
   return (
     <div ref={box} className="relative w-64 min-w-0 lg:w-[22rem]">
       <Search className="pointer-events-none absolute left-3 top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-slate-500" />
       <input
         value={query}
-        onFocus={() => setOpen(true)}
+        onFocus={() => {
+          if (onBlocked) return onBlocked();
+          setOpen(true);
+        }}
+        onClick={() => {
+          onBlocked?.();
+        }}
         onChange={(event) => {
           setQuery(event.target.value);
           setOpen(true);
@@ -179,14 +187,7 @@ function TemplateSearch({
       />
       {open ? (
         <div className="absolute z-50 mt-1 max-h-80 w-full overflow-y-auto rounded-lg bg-white shadow-lg ring-1 ring-slate-200">
-          {groups.map((entry) => (
-            <div key={entry.group ?? "ungrouped"}>
-              {showHeadings ? (
-                <p className="sticky top-0 z-10 border-b border-slate-100 bg-slate-50 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  {entry.group ?? "Ungrouped"}
-                </p>
-              ) : null}
-            {entry.items.map((template) => (
+          {items.map((template) => (
             <div
               key={template.id}
               className={cn(
@@ -194,7 +195,6 @@ function TemplateSearch({
                 picked?.id === template.id ? "bg-slate-50" : "hover:bg-slate-50",
               )}
             >
-              <LayoutTemplate className="h-[18px] w-[18px] shrink-0 text-[#136AFB]" />
               <button
                 type="button"
                 disabled={!canApply}
@@ -208,10 +208,12 @@ function TemplateSearch({
                   setQuery("");
                   close();
                 }}
-                className="min-w-0 flex-1 text-left disabled:cursor-not-allowed"
+                className="flex min-w-0 flex-1 items-baseline gap-2 text-left disabled:cursor-not-allowed"
               >
-                <span className="block truncate text-sm font-medium text-slate-900">{template.name}</span>
-                <span className="block truncate text-xs text-slate-500">{templateSummary(template)}</span>
+                <span className="truncate text-sm font-medium text-slate-900">{template.name}</span>
+                {template.group?.trim() ? (
+                  <span className="shrink-0 truncate text-xs text-slate-400">{template.group.trim()}</span>
+                ) : null}
               </button>
               {picked?.id === template.id ? (
                 <span className="flex gap-1.5">
@@ -241,16 +243,16 @@ function TemplateSearch({
               ) : null}
             </div>
           ))}
-            </div>
-          ))}
           {count === 0 ? (
             <p className="px-4 py-6 text-center text-sm text-slate-500">No template found</p>
           ) : null}
-          {!canApply && count > 0 ? (
-            <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-400">
-              Pick a patient first to use a template
-            </p>
-          ) : null}
+          <Link
+            href={routes.rxTemplates}
+            className="sticky bottom-0 flex items-center justify-between border-t border-slate-100 bg-slate-50 px-4 py-2.5 text-sm font-medium text-[#136AFB] hover:bg-blue-50"
+          >
+            All templates
+            <ArrowRight className="h-4 w-4" />
+          </Link>
         </div>
       ) : null}
     </div>
@@ -570,6 +572,11 @@ export function PrescriptionWriter({
   }, [doc, content, chamberId, layout]);
 
   useEffect(() => {
+    if (templateMode || !doc) return;
+    setResumePath(doc.status === "draft" ? `${routes.rxWrite}/${doc.id}` : null);
+  }, [templateMode, doc]);
+
+  useEffect(() => {
     if (!editable || !doc || doc.status !== "draft" || !dirty.current) return;
     const timer = window.setTimeout(() => void flush(), 900);
     return () => window.clearTimeout(timer);
@@ -701,6 +708,13 @@ export function PrescriptionWriter({
     change((current) => replaceWithTemplate(current, template.content, customKeys), true);
     toast.success(`Template “${template.name}” loaded`);
   }
+
+  useEffect(() => {
+    if (templateMode || doc?.status !== "draft") return;
+    const pending = takePendingTemplate();
+    const template = pending ? templates.find((item) => item.id === pending.id) : undefined;
+    if (pending && template) applyTemplate(template, pending.mode);
+  }, []);
 
   function startFromSerial(id: number) {
     startTransition(async () => {
@@ -1007,6 +1021,7 @@ export function PrescriptionWriter({
           <TemplateSearch
             templates={templates}
             canApply={editable}
+            onBlocked={patient ? undefined : nudge}
             hasContent={contentItemCount(content) > 0 || followUpText(content.followUp) !== ""}
             onApply={applyTemplate}
           />

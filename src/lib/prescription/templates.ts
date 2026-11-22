@@ -1,11 +1,6 @@
 import type { RxTemplate } from "@/types/prescription";
 import { customItemCount } from "./custom-sections";
 
-export interface TemplateGroup {
-  group: string | null;
-  items: RxTemplate[];
-}
-
 const byText = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true });
 
 export function templateGroupNames(templates: RxTemplate[]): string[] {
@@ -18,27 +13,8 @@ export function templateGroupNames(templates: RxTemplate[]): string[] {
   return [...seen.values()].sort(byText);
 }
 
-export function groupTemplates(templates: RxTemplate[]): TemplateGroup[] {
-  const groups = new Map<string, TemplateGroup>();
-  const ungrouped: RxTemplate[] = [];
-
-  templates.forEach((template) => {
-    const group = template.group?.trim();
-    if (!group) {
-      ungrouped.push(template);
-      return;
-    }
-    const key = group.toLowerCase();
-    const entry = groups.get(key) ?? { group, items: [] };
-    entry.items.push(template);
-    groups.set(key, entry);
-  });
-
-  const named = [...groups.values()].sort((a, b) => byText(a.group ?? "", b.group ?? ""));
-  named.forEach((entry) => entry.items.sort((a, b) => byText(a.name, b.name)));
-  ungrouped.sort((a, b) => byText(a.name, b.name));
-
-  return ungrouped.length ? [...named, { group: null, items: ungrouped }] : named;
+export function sortTemplates(templates: RxTemplate[]): RxTemplate[] {
+  return [...templates].sort((a, b) => byText(a.name, b.name));
 }
 
 export function matchesTemplate(template: RxTemplate, term: string): boolean {
