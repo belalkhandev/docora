@@ -134,6 +134,16 @@ export function samplePatient(): RxPatient {
     gender: "male",
     weight: "72",
     bloodGroup: "B+",
+    dateOfBirth: null,
+    height: "",
+    allergies: [],
+    conditions: [],
+    email: "",
+    city: "",
+    address: "",
+    guardianName: "",
+    guardianPhone: "",
+    notes: "",
   };
 }
 

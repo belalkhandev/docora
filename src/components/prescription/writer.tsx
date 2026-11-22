@@ -83,6 +83,7 @@ import { MedicinePanel } from "./editor/medicine-panel";
 import { FloatingPanel, useOutside } from "./editor/ui";
 import { TemplateDialog } from "./template-dialog";
 import { PrescriptionPad } from "./pad";
+import { PatientModal } from "./patient-modal";
 import { PATIENT_SEARCH_ID, PatientPicker } from "./patient-picker";
 import { SerialPicker, type PatientSerial } from "./serial-picker";
 import {
@@ -453,6 +454,7 @@ export function PrescriptionWriter({
   const [hideChrome, setHideChrome] = useState(false);
   const [notice, setNotice] = useState("");
   const [dialog, setDialog] = useState<"template" | null>(null);
+  const [editingPatient, setEditingPatient] = useState(false);
   const [dialogError, setDialogError] = useState<string>();
   const [isPending, startTransition] = useTransition();
   const dirty = useRef(false);
@@ -606,8 +608,10 @@ export function PrescriptionWriter({
 
   function nudge() {
     setNotice("Please select patient first");
-    document.getElementById(PATIENT_SEARCH_ID)?.focus();
     window.setTimeout(() => setNotice(""), 1800);
+    const input = document.getElementById(PATIENT_SEARCH_ID) as HTMLInputElement | null;
+    input?.scrollIntoView({ block: "center", behavior: "smooth" });
+    window.requestAnimationFrame(() => input?.focus({ preventScroll: true }));
   }
 
   function toggle(key: RxSectionKey) {
@@ -1027,11 +1031,23 @@ export function PrescriptionWriter({
               print={print}
               date={date}
               number={doc?.number ?? null}
-              onRemove={doc && editable && doc.revision === 1 ? () => router.push(routes.rxWriteNew) : undefined}
+              onEdit={doc?.status === "draft" ? () => setEditingPatient(true) : undefined}
+              onChange={doc && editable && doc.revision === 1 ? () => router.push(routes.rxWriteNew) : undefined}
             />
           ) : (
             <PatientPicker chamberId={defaultChamber} />
           )}
+          {doc && patient && editingPatient ? (
+            <PatientModal
+              open
+              patient={patient}
+              onClose={() => setEditingPatient(false)}
+              onSaved={(saved) => {
+                setDoc((current) => (current ? { ...current, patient: saved } : current));
+                setEditingPatient(false);
+              }}
+            />
+          ) : null}
           <ScreenColumns
             layout={layout}
             render={(section, single) =>

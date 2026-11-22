@@ -13,6 +13,7 @@ interface RxDialogProps {
   description?: string;
   children: ReactNode;
   className?: string;
+  bare?: boolean;
 }
 
 export const dialogInput =
@@ -24,7 +25,7 @@ export const dialogCancel =
 export const dialogConfirm =
   "inline-flex h-10 items-center gap-2 rounded-md bg-[#136AFB] px-4 text-sm font-semibold text-white hover:bg-[#0f57d1] disabled:opacity-40";
 
-export function RxDialog({ open, onClose, title, description, children, className }: RxDialogProps) {
+export function RxDialog({ open, onClose, title, description, children, className, bare }: RxDialogProps) {
   useEffect(() => {
     if (!open) return;
     const close = (event: KeyboardEvent) => {
@@ -52,7 +53,8 @@ export function RxDialog({ open, onClose, title, description, children, classNam
             aria-modal="true"
             aria-label={title}
             className={cn(
-              "fixed left-1/2 top-1/2 z-[71] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-md bg-white p-4 shadow-xl ring-1 ring-gray-100 sm:w-full sm:p-6 print:hidden",
+              "fixed left-1/2 top-1/2 z-[71] max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-md bg-white shadow-xl ring-1 ring-gray-100 sm:w-full print:hidden",
+              bare ? "flex flex-col overflow-hidden" : "overflow-y-auto p-4 sm:p-6",
               className,
             )}
             initial={{ opacity: 0, scale: 0.95, y: 10 }}
@@ -60,7 +62,7 @@ export function RxDialog({ open, onClose, title, description, children, classNam
             exit={{ opacity: 0, scale: 0.95, y: 10 }}
             transition={{ duration: 0.18, ease: "easeOut" }}
           >
-            {title || description ? (
+            {!bare && (title || description) ? (
               <div className="mb-4">
                 {title ? <h2 className="text-lg font-semibold text-gray-900">{title}</h2> : null}
                 {description ? <p className="mt-1 text-sm text-gray-500">{description}</p> : null}

@@ -10,6 +10,11 @@ use Illuminate\Database\Eloquent\Model;
 
 final class PatientSyncer extends BaseSyncer
 {
+    private const array FIELDS = [
+        'code', 'name', 'phone', 'age', 'date_of_birth', 'gender', 'weight', 'height', 'blood_group',
+        'allergies', 'conditions', 'email', 'city', 'address', 'guardian_name', 'guardian_phone', 'notes',
+    ];
+
     public function type(): SyncType
     {
         return SyncType::Patient;
@@ -17,7 +22,7 @@ final class PatientSyncer extends BaseSyncer
 
     public function export(Model $model): array
     {
-        return $this->envelope($model, $model->only(['code', 'name', 'phone', 'age', 'gender', 'weight', 'blood_group']));
+        return $this->envelope($model, $model->only(self::FIELDS));
     }
 
     public function rules(): array
@@ -30,6 +35,18 @@ final class PatientSyncer extends BaseSyncer
             'gender' => ['required', 'in:female,male,other'],
             'weight' => ['nullable', 'string', 'max:10'],
             'blood_group' => ['nullable', 'in:A+,A-,B+,B-,AB+,AB-,O+,O-'],
+            'date_of_birth' => ['nullable', 'date_format:Y-m-d'],
+            'height' => ['nullable', 'string', 'max:10'],
+            'allergies' => ['nullable', 'array', 'max:30'],
+            'allergies.*' => ['string', 'max:100'],
+            'conditions' => ['nullable', 'array', 'max:30'],
+            'conditions.*' => ['string', 'max:100'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'city' => ['nullable', 'string', 'max:80'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'guardian_name' => ['nullable', 'string', 'max:120'],
+            'guardian_phone' => ['nullable', 'string', 'max:20'],
+            'notes' => ['nullable', 'string', 'max:2000'],
         ];
     }
 

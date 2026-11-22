@@ -13,6 +13,7 @@ return function (): void {
     Route::post('safety-check', [Rx::class, 'safety'])->name('safety');
     Route::get('patients', [Rx::class, 'patients'])->name('patients.index');
     Route::post('patients', [Rx::class, 'storePatient'])->name('patients.store');
+    Route::put('patients/{id}', [Rx::class, 'updatePatient'])->whereNumber('id')->name('patients.update');
     Route::get('templates', [Rx::class, 'templates'])->name('templates.index');
     Route::post('templates', [Rx::class, 'storeTemplate'])->name('templates.store');
     Route::put('templates/{id}', [Rx::class, 'updateTemplate'])->whereNumber('id')->name('templates.update');

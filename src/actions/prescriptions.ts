@@ -38,6 +38,16 @@ export interface PatientInput {
   gender: string;
   weight: string;
   bloodGroup: string;
+  dateOfBirth: string;
+  height: string;
+  allergies: string[];
+  conditions: string[];
+  email: string;
+  city: string;
+  address: string;
+  guardianName: string;
+  guardianPhone: string;
+  notes: string;
 }
 
 async function guard<T>(task: () => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
@@ -125,6 +135,12 @@ export const createPatient = (input: PatientInput): Promise<ActionResult<RxPatie
   guard(async () => {
     const patient = (await api<{ data: RxPatient }>(`${RX}/patients`, { method: "POST", body: input })).data;
     return { ok: true, message: `${patient.name} added.`, data: patient };
+  });
+
+export const updatePatient = (id: number, input: PatientInput): Promise<ActionResult<RxPatient>> =>
+  guard(async () => {
+    const patient = (await api<{ data: RxPatient }>(`${RX}/patients/${id}`, { method: "PUT", body: input })).data;
+    return { ok: true, message: "Patient updated.", data: patient };
   });
 
 export const startPrescription = (

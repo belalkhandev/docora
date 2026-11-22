@@ -1,20 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { LoaderCircle, Search, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
-import { createPatient, searchPatients, startPrescription } from "@/actions/prescriptions";
+import { searchPatients, startPrescription } from "@/actions/prescriptions";
 import { routes } from "@/config/site";
-import { toastAction } from "@/lib/toast";
-import { capitalize, cn } from "@/lib/utils";
-import type { ActionFailure } from "@/types/api";
-import { GENDERS, type Gender } from "@/types/appointment";
+import { cn } from "@/lib/utils";
 import type { RxPatient } from "@/types/prescription";
-import { RxDialog, dialogCancel, dialogConfirm, dialogInput } from "./dialog";
+import { PatientModal } from "./patient-modal";
 import { useDropdownPosition, useOutside } from "./editor/ui";
-import { Select } from "@/components/ui/select";
 
 function MatchText({ text, term }: { text: string; term: string }) {
   const at = term ? text.toLowerCase().indexOf(term) : -1;
@@ -48,138 +44,6 @@ function GenderAvatar({ gender }: { gender?: string | null }) {
       {male ? <path d="M13.5 15.5c0-5 3-7.5 6.5-7.5s6.5 2.5 6.5 7.5c-1.5-2-4-3-6.5-3s-5 1-6.5 3Z" fill="#3F2A1D" /> : null}
       {female ? <path d="M13.5 17c0-6 2.8-9 6.5-9s6.5 3 6.5 9c-1.2-3-3.8-4.5-6.5-4.5S14.7 14 13.5 17Z" fill="#7C3F58" /> : null}
     </svg>
-  );
-}
-
-interface PatientModalProps {
-  open: boolean;
-  initialName: string;
-  initialPhone: string;
-  onClose: () => void;
-  onSaved: (patient: RxPatient) => void;
-}
-
-function PatientModal({ open, initialName, initialPhone, onClose, onSaved }: PatientModalProps) {
-  const [values, setValues] = useState({
-    name: initialName,
-    phone: initialPhone,
-    age: "",
-    gender: "female" as Gender,
-    weight: "",
-    bloodGroup: "",
-  });
-  const [failure, setFailure] = useState<ActionFailure | null>(null);
-  const [busy, setBusy] = useState(false);
-  const errors = failure?.fieldErrors ?? {};
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy(true);
-    const result = await toastAction(createPatient(values), "Adding patient…");
-    setBusy(false);
-    if (result.ok && result.data) onSaved(result.data);
-    else if (!result.ok) setFailure(result);
-  }
-
-  const label = "mb-1.5 block text-sm font-medium text-gray-700";
-  const invalid = "border-red-300 focus:border-red-500 focus:ring-red-100";
-
-  return (
-    <RxDialog open={open} onClose={onClose} title="Add patient" className="max-w-lg!">
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        <div>
-          <label htmlFor="pt-name" className={label}>
-            Name
-          </label>
-          <input
-            id="pt-name"
-            autoFocus
-            value={values.name}
-            onChange={(event) => setValues({ ...values, name: event.target.value })}
-            className={cn(dialogInput, errors.name && invalid)}
-          />
-          {errors.name ? <p className="mt-1 text-xs text-red-600">{errors.name}</p> : null}
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="pt-phone" className={label}>
-              Mobile number
-            </label>
-            <input
-              id="pt-phone"
-              type="tel"
-              placeholder="+880 1XXX XXXXXX"
-              value={values.phone}
-              onChange={(event) => setValues({ ...values, phone: event.target.value })}
-              className={cn(dialogInput, errors.phone && invalid)}
-            />
-            {errors.phone ? <p className="mt-1 text-xs text-red-600">{errors.phone}</p> : null}
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="pt-age" className={label}>
-                Age
-              </label>
-              <input
-                id="pt-age"
-                value={values.age}
-                onChange={(event) => setValues({ ...values, age: event.target.value })}
-                className={dialogInput}
-              />
-            </div>
-            <div>
-              <label htmlFor="pt-gender" className={label}>
-                Gender
-              </label>
-              <Select bare
-                id="pt-gender"
-                value={values.gender}
-                onChange={(event) => setValues({ ...values, gender: event.target.value as Gender })}
-                className={dialogInput}
-              >
-                {GENDERS.map((gender) => (
-                  <option key={gender} value={gender}>
-                    {capitalize(gender)}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          </div>
-          <div>
-            <label htmlFor="pt-weight" className={label}>
-              Weight (kg)
-            </label>
-            <input
-              id="pt-weight"
-              value={values.weight}
-              onChange={(event) => setValues({ ...values, weight: event.target.value })}
-              className={dialogInput}
-            />
-          </div>
-          <div>
-            <label htmlFor="pt-blood" className={label}>
-              Blood group
-            </label>
-            <input
-              id="pt-blood"
-              placeholder="e.g. B+"
-              value={values.bloodGroup}
-              onChange={(event) => setValues({ ...values, bloodGroup: event.target.value })}
-              className={dialogInput}
-            />
-          </div>
-        </div>
-        <div className="flex justify-end gap-2 pt-2">
-          <button type="button" onClick={onClose} disabled={busy} className={dialogCancel}>
-            Cancel
-          </button>
-          <button type="submit" disabled={busy} className={dialogConfirm}>
-            {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null}
-            Add patient
-          </button>
-        </div>
-      </form>
-    </RxDialog>
   );
 }
 
@@ -239,7 +103,7 @@ export function PatientPicker({ chamberId }: PatientPickerProps) {
     <section className="mt-6 print:hidden">
       <div
         ref={box}
-        className="flex h-[42px] overflow-hidden rounded-lg border border-slate-300 bg-white p-[2px] transition focus-within:border-[#136AFB]"
+        className="flex h-[42px] items-center overflow-hidden border-y border-slate-500 bg-white"
       >
         <div className="relative flex-1">
           {starting ? (
@@ -281,7 +145,7 @@ export function PatientPicker({ chamberId }: PatientPickerProps) {
             }}
             placeholder={starting ? "Starting the prescription…" : "Search Patient by phone/name or patient id"}
             aria-label="Search patient"
-            className="h-full w-full bg-transparent pl-11 pr-9 text-sm text-slate-700 placeholder:text-slate-500 focus:outline-none"
+            className="h-full w-full bg-transparent pl-11 pr-9 text-sm text-slate-700 placeholder:text-slate-500 focus:outline-none focus:ring-0"
           />
           {query ? (
             <button
@@ -305,9 +169,10 @@ export function PatientPicker({ chamberId }: PatientPickerProps) {
             setOpen(false);
             setAdding(true);
           }}
-          className="h-full shrink-0 rounded-md bg-[#136AFB] px-7 text-sm font-semibold text-white transition hover:bg-[#0f57d1] disabled:opacity-50"
+          className="mr-2 inline-flex shrink-0 items-center gap-1 rounded px-2 py-1 text-sm font-semibold text-[#136AFB] hover:bg-blue-50 hover:text-[#0f57d1] disabled:opacity-50"
         >
-          Add Patient
+          <UserPlus className="h-3.5 w-3.5" strokeWidth={1.75} />
+          Add new patient
         </button>
       </div>
 

@@ -172,6 +172,16 @@ export interface RxPatient {
   gender: Gender;
   weight: string;
   bloodGroup: string;
+  dateOfBirth: string | null;
+  height: string;
+  allergies: string[];
+  conditions: string[];
+  email: string;
+  city: string;
+  address: string;
+  guardianName: string;
+  guardianPhone: string;
+  notes: string;
 }
 
 export interface RxComplaint {

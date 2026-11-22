@@ -79,6 +79,67 @@ it('creates patients and a draft that is reused for the same patient', function 
     $this->postJson('/dashboard/rx-api/patients', ['name' => 'X'])->assertUnprocessable();
 });
 
+it('keeps the extended patient profile and seeds new prescriptions from it', function (): void {
+    [$user] = rxDoctor();
+    $this->actingAs($user);
+    $this->travelTo(CarbonImmutable::parse('2026-11-22'));
+
+    $patient = $this->postJson('/dashboard/rx-api/patients', [
+        'name' => 'Rahela Khatun', 'gender' => 'female', 'phone' => '01711223344',
+        'date_of_birth' => '1981-08-10', 'weight' => '62', 'height' => '158', 'blood_group' => 'B+',
+        'allergies' => ['Penicillin', ' Penicillin ', 'Dust', ''], 'conditions' => ['Diabetes'],
+        'email' => 'rahela@example.com', 'city' => 'Mymensingh', 'address' => '51 Charpara',
+        'guardian_name' => 'Karim', 'guardian_phone' => '01700112233', 'notes' => 'Prefers morning visits',
+    ])->assertCreated()
+        ->assertJsonPath('data.age', '45y 3m')
+        ->assertJsonPath('data.date_of_birth', '1981-08-10')
+        ->assertJsonPath('data.allergies', ['Penicillin', 'Dust'])
+        ->assertJsonPath('data.height', '158')
+        ->json('data');
+
+    expect(Patient::query()->find($patient['id'])->guardian_phone)->toBe('01700112233');
+
+    $draft = $this->postJson('/dashboard/rx-api/prescriptions', ['patient_id' => $patient['id']])->assertCreated()->json('data');
+
+    expect($draft['content']['history']['allergies'])->toBe([['text' => 'Penicillin', 'note' => ''], ['text' => 'Dust', 'note' => '']])
+        ->and($draft['content']['history']['conditions'])->toBe([['text' => 'Diabetes', 'note' => '']])
+        ->and($draft['content']['vitals']['weight'])->toBe('62')
+        ->and($draft['content']['vitals']['height'])->toBe('158');
+
+    $this->travelTo(CarbonImmutable::parse('2027-02-10'));
+    $this->putJson("/dashboard/rx-api/patients/{$patient['id']}", ['name' => 'Rahela Khatun', 'gender' => 'female', 'date_of_birth' => '1981-08-10'])
+        ->assertOk()->assertJsonPath('data.age', '45y 6m')->assertJsonPath('data.allergies', []);
+
+    $this->postJson('/dashboard/rx-api/patients', ['name' => 'Bad', 'gender' => 'male', 'date_of_birth' => '2999-01-01', 'email' => 'nope', 'height' => '5ft 6in'])
+        ->assertUnprocessable()->assertJsonValidationErrors(['date_of_birth', 'email', 'height']);
+});
+
+it('edits a patient in place and never touches another doctor\'s patient', function (): void {
+    [$user] = rxDoctor();
+    [$other] = rxDoctor();
+
+    $this->actingAs($other);
+    $foreign = $this->postJson('/dashboard/rx-api/patients', ['name' => 'Foreign', 'gender' => 'male'])->json('data');
+
+    $this->actingAs($user);
+    $patient = $this->postJson('/dashboard/rx-api/patients', ['name' => 'Rahela Khatun', 'gender' => 'female', 'phone' => '01711223344'])->json('data');
+
+    $this->putJson("/dashboard/rx-api/patients/{$patient['id']}", ['name' => 'Rahela K. Begum', 'gender' => 'female', 'phone' => '+880 1711-223355', 'age' => '46y', 'weight' => '62', 'blood_group' => 'B+'])
+        ->assertOk()
+        ->assertJsonPath('data.id', $patient['id'])
+        ->assertJsonPath('data.code', $patient['code'])
+        ->assertJsonPath('data.name', 'Rahela K. Begum')
+        ->assertJsonPath('data.phone', '8801711223355')
+        ->assertJsonPath('data.age', '46y');
+
+    expect(Patient::query()->count())->toBe(2)
+        ->and(Patient::query()->find($patient['id'])->blood_group)->toBe('B+');
+
+    $this->putJson("/dashboard/rx-api/patients/{$patient['id']}", ['name' => '', 'gender' => 'female'])->assertUnprocessable();
+    $this->putJson("/dashboard/rx-api/patients/{$foreign['id']}", ['name' => 'Hijacked', 'gender' => 'male'])->assertNotFound();
+    expect(Patient::query()->find($foreign['id'])->name)->toBe('Foreign');
+});
+
 it('starts from an appointment, saves with optimistic locking and finalizes', function (): void {
     [$user, , $chamber] = rxDoctor();
     $appointment = Appointment::factory()->create(['chamber_id' => $chamber->id, 'patient_name' => 'Karim', 'patient_phone' => '01711000111']);
