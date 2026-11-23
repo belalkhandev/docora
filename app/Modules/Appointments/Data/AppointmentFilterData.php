@@ -6,6 +6,7 @@ namespace App\Modules\Appointments\Data;
 
 use App\Modules\Appointments\Enums\AppointmentStatus;
 use App\Modules\Appointments\Enums\AppointmentView;
+use Spatie\LaravelData\Attributes\Validation\DateFormat;
 use Spatie\LaravelData\Attributes\Validation\IntegerType;
 use Spatie\LaravelData\Attributes\Validation\Max;
 use Spatie\LaravelData\Attributes\Validation\Min;
@@ -22,11 +23,29 @@ final class AppointmentFilterData extends Data
         #[Nullable, IntegerType]
         public ?int $chamber_id = null,
         public ?AppointmentStatus $status = null,
+        #[Nullable, DateFormat('Y-m-d')]
+        public ?string $from = null,
+        #[Nullable, DateFormat('Y-m-d')]
+        public ?string $to = null,
         #[IntegerType, Min(1)]
         public int $page = 1,
         #[IntegerType, Min(1), Max(100)]
         public int $per_page = 20,
     ) {}
+
+    public function hasDateRange(): bool
+    {
+        return $this->from !== null || $this->to !== null;
+    }
+
+    public function range(): array
+    {
+        if ($this->from !== null && $this->to !== null && $this->from > $this->to) {
+            return [$this->to, $this->from];
+        }
+
+        return [$this->from, $this->to];
+    }
 
     public static function prepareForPipeline(array $properties): array
     {

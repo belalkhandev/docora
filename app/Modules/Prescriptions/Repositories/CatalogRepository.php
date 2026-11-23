@@ -13,7 +13,7 @@ final class CatalogRepository
 {
     private const int MAX_LENGTH = 300;
 
-    public function resolve(CatalogKind $kind, int $doctorId, array $texts): array
+    public function resolve(CatalogKind $kind, int $doctorId, array $texts, array $scope = []): array
     {
         $texts = $this->clean($texts);
 
@@ -21,7 +21,7 @@ final class CatalogRepository
             return [];
         }
 
-        $found = $this->lookup($kind, $doctorId, $texts);
+        $found = $this->lookup($kind, $doctorId, $texts, $scope);
         $missing = array_values(array_filter($texts, fn (string $text): bool => ! isset($found[$this->key($text)])));
 
         if ($missing === []) {
@@ -31,6 +31,7 @@ final class CatalogRepository
         $now = now();
 
         $kind->model()::query()->insertOrIgnore(array_map(fn (string $text): array => [
+            ...$scope,
             'en' => $this->isBangla($text) ? null : $text,
             'bn' => $this->isBangla($text) ? $text : null,
             'doctor_id' => $doctorId,
@@ -39,7 +40,7 @@ final class CatalogRepository
             'updated_at' => $now,
         ], $missing));
 
-        return $this->lookup($kind, $doctorId, $texts);
+        return $this->lookup($kind, $doctorId, $texts, $scope);
     }
 
     public function search(CatalogKind $kind, int $doctorId, ?string $term, int $limit): array
@@ -58,12 +59,13 @@ final class CatalogRepository
             ->all();
     }
 
-    private function lookup(CatalogKind $kind, int $doctorId, array $texts): array
+    private function lookup(CatalogKind $kind, int $doctorId, array $texts, array $scope): array
     {
         [$bangla, $latin] = Collection::make($texts)->partition(fn (string $text): bool => $this->isBangla($text));
 
         return $kind->model()::query()
             ->visibleTo($doctorId)
+            ->where($scope)
             ->where(fn (Builder $query) => $query
                 ->when($latin->isNotEmpty(), fn (Builder $inner) => $inner->orWhereIn('en', $latin->all()))
                 ->when($bangla->isNotEmpty(), fn (Builder $inner) => $inner->orWhereIn('bn', $bangla->all())))

@@ -67,6 +67,8 @@ const NAMES: Record<RxBuiltinSectionKey | "signature", string> = {
   medicines: "Medicine (Rx)",
   advices: "Advice",
   followUp: "Follow Up",
+  referred: "Referred",
+  specialNote: "Special Note",
   signature: "Signature",
 };
 
@@ -112,6 +114,8 @@ const sample: Partial<Record<ItemKey, ReactNode>> = {
     </>
   ),
   followUp: <li>After 7 days - come with reports</li>,
+  referred: <li>Dr. Anwar Hossain (Cardiology) - for ECHO review</li>,
+  specialNote: <li>Avoid heavy lifting for two weeks</li>,
 };
 
 const bulletClass: Record<RxBullet, string> = { dot: "list-disc", number: "list-decimal", none: "list-none pl-0" };

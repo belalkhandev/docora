@@ -146,7 +146,48 @@ export function useAnchoredPanel(offset: PanelOffset = {}) {
   return { ref, style, reposition: place };
 }
 
+export interface FocusRequest {
+  section: string;
+  area?: string;
+  index: number;
+  tab?: string;
+  nonce: number;
+}
+
+const FOCUSABLE = "input:not([disabled]):not([type=hidden]), textarea:not([disabled]), select:not([disabled])";
+
+export function useFocusRequest(root: RefObject<HTMLElement | null>, request?: FocusRequest | null) {
+  const nonce = request?.nonce;
+
+  useEffect(() => {
+    if (!request) return;
+
+    let inner = 0;
+    const outer = window.requestAnimationFrame(() => {
+      inner = window.requestAnimationFrame(() => {
+        const scope = root.current;
+        if (!scope) return;
+
+        const area = request.area ? scope.querySelector<HTMLElement>(`[data-area="${request.area}"]`) : null;
+        const row = area?.children[request.index] as HTMLElement | undefined;
+        const target = (row ?? area ?? scope).querySelector<HTMLElement>(FOCUSABLE);
+
+        row?.scrollIntoView({ block: "nearest" });
+        target?.focus({ preventScroll: true });
+        if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) target.select();
+      });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(outer);
+      window.cancelAnimationFrame(inner);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nonce]);
+}
+
 interface FloatingPanelProps {
+  focus?: FocusRequest | null;
   title: string;
   onClose: () => void;
   children: ReactNode;
@@ -154,9 +195,10 @@ interface FloatingPanelProps {
   offset?: PanelOffset;
 }
 
-export function FloatingPanel({ title, onClose, children, headerExtra, offset }: FloatingPanelProps) {
+export function FloatingPanel({ title, onClose, children, headerExtra, offset, focus }: FloatingPanelProps) {
   const { ref, style } = useAnchoredPanel(offset);
   useOutside(ref, onClose);
+  useFocusRequest(ref, focus);
 
   return (
     <div
@@ -186,7 +228,41 @@ export function FloatingPanel({ title, onClose, children, headerExtra, offset }:
   );
 }
 
-export function RowsArea({ children, height = "h-[188px]" }: { children: ReactNode; height?: string }) {
+export function PanelTabs<K extends string>({
+  tabs,
+  active,
+  onChange,
+  label,
+}: {
+  tabs: { key: K; label: string }[];
+  active: K;
+  onChange: (key: K) => void;
+  label: string;
+}) {
+  return (
+    <div role="tablist" aria-label={label} className="thin-scrollbar mb-3 flex gap-6 overflow-x-auto border-b border-slate-200 px-1">
+      {tabs.map((item) => (
+        <button
+          key={item.key}
+          type="button"
+          role="tab"
+          aria-selected={item.key === active}
+          onClick={() => onChange(item.key)}
+          className={cn(
+            "-mb-px shrink-0 whitespace-nowrap border-b-2 px-0.5 pb-2.5 pt-1.5 text-sm font-medium transition-colors",
+            item.key === active
+              ? "border-[#136AFB] text-[#136AFB]"
+              : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800",
+          )}
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function RowsArea({ children, height = "h-[188px]", area }: { children: ReactNode; height?: string; area?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const count = Children.count(children);
 
@@ -198,6 +274,7 @@ export function RowsArea({ children, height = "h-[188px]" }: { children: ReactNo
   return (
     <div
       ref={ref}
+      data-area={area}
       className={cn(
         height,
         "thin-scrollbar space-y-1.5 overflow-y-auto rounded-md border border-slate-200 bg-white px-2.5 pb-2 pt-2.5",

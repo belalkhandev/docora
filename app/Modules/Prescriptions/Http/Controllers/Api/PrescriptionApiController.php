@@ -39,7 +39,7 @@ final class PrescriptionApiController extends ApiController
 
     public function terms(Request $request, DoctorScope $scope): JsonResponse
     {
-        $validated = $request->validate(['type' => ['required', 'in:complaint,diagnosis,investigation,advice,examination,instruction,dose'], 'q' => ['nullable', 'string', 'max:80']]);
+        $validated = $request->validate(['type' => ['required', 'in:complaint,diagnosis,investigation,advice,examination,observation,instruction,dose'], 'q' => ['nullable', 'string', 'max:80']]);
 
         return $this->ok($this->drugs->terms($validated['type'], $validated['q'] ?? null, $scope->doctorId));
     }

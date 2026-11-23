@@ -51,6 +51,18 @@
         "title": "Follow-up",
         "visible": true,
         "column": "right"
+      },
+      {
+        "key": "referred",
+        "title": "Referred",
+        "visible": true,
+        "column": "right"
+      },
+      {
+        "key": "specialNote",
+        "title": "Special Note",
+        "visible": true,
+        "column": "right"
       }
     ]
   },

@@ -61,7 +61,7 @@ export default function AdminDoctorEdit({ doctorId, profile, chambers, specialti
           ]}
         />
         <div className="min-w-0 space-y-8">
-          <ProfileForm initialValues={toDoctorFormValues(doctor)} action={(values) => updateDoctorAsAdmin(doctorId, values, specialties)} canEditStatus />
+          <ProfileForm initialValues={toDoctorFormValues(doctor)} action={(values) => updateDoctorAsAdmin(doctorId, values, specialties)} specialties={specialties} canEditStatus />
           <section aria-labelledby="admin-chambers" className="-mt-12 space-y-4 pb-20">
             <h2 id="admin-chambers" className="font-display text-lg font-bold text-slate-900">
               Chambers

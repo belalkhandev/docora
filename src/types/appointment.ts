@@ -64,6 +64,9 @@ export interface AppointmentFilters {
   search?: string;
   chamberId?: number;
   status?: AppointmentStatus;
+  from?: string;
+  to?: string;
+  page?: number;
 }
 
 export interface AppointmentStats {

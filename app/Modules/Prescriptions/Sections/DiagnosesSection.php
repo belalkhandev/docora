@@ -40,7 +40,7 @@ final class DiagnosesSection extends CatalogListSection
         return 'diagnosis_id';
     }
 
-    protected function columns(array $item): array
+    protected function columns(array $item, array $context): array
     {
         return ['certainty' => $item['certainty'] ?? 'confirmed'];
     }

@@ -93,7 +93,7 @@ export async function listPrescriptions(params: RxListParams): Promise<Paginated
   });
 }
 
-export type RxTermType = "complaint" | "diagnosis" | "investigation" | "advice" | "instruction" | "dose";
+export type RxTermType = "complaint" | "diagnosis" | "investigation" | "advice" | "examination" | "observation" | "instruction" | "dose";
 
 export async function searchRxTerms(type: RxTermType, query: string): Promise<string[]> {
   try {

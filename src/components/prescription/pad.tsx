@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { followUpText, historyGroups, stepText, vitalLines } from "@/lib/prescription/content";
+import { bodyMetricLines, breastExamLines, followUpText, gynaeExamLines, gynaeHistoryLines, historyGroups, stepText, vitalLines } from "@/lib/prescription/content";
 import { patientCellStyle, patientFieldsOf, patientGapOf, patientLabelOf, patientValue } from "@/lib/prescription/patient";
 import { genericStyle, medicineMarker, medicineName, medicineOptions } from "@/lib/prescription/medicine-options";
 import { customItemParts, customItems, customOptions, isCustomKey } from "@/lib/prescription/custom-sections";
@@ -121,33 +121,57 @@ function PadSection({ section, content }: { section: RxSectionLayout; content: R
     ));
   } else if (section.key === "history") {
     const groups = historyGroups(content.history);
-    empty = groups.length === 0;
+    const gynaeLines = gynaeHistoryLines(content.gynaeHistory);
+    empty = groups.length === 0 && gynaeLines.length === 0;
     grouped = true;
-    body = groups.map((group) => (
+    body = [...groups.map((group) => (
       <div key={group.key} className="mb-[0.5em] last:mb-0">
         <p className="font-semibold">{group.label}</p>
         <List bullet={style.bullet}>
           {group.items.map((item, index) => (
             <li key={index}>
-              {item.text} {item.note ? muted(`(${item.note})`) : null}
+              {item.text} {item.detail ? muted(`- ${item.detail}`) : null} {item.note ? muted(`(${item.note})`) : null}
             </li>
           ))}
         </List>
       </div>
-    ));
+    )),
+      ...(gynaeLines.length > 0
+        ? [
+            <div key="gynecology" className="mb-[0.5em] last:mb-0">
+              <p className="font-semibold">Gynecology</p>
+              <List bullet={style.bullet}>
+                {gynaeLines.map((line, index) => (
+                  <li key={index}>{line}</li>
+                ))}
+              </List>
+            </div>,
+          ]
+        : []),
+    ];
   } else if (section.key === "examinations") {
-    const vitals = vitalLines(content.vitals);
-    empty = vitals.length + content.examinations.length === 0;
+    const vitals = [...vitalLines(content.vitals), ...bodyMetricLines(content.bodyMetrics)];
+    const specialty = [...gynaeExamLines(content.gynaeExam), ...breastExamLines(content.breastExam)];
+    empty = vitals.length + content.observations.length + content.examinations.length + specialty.length === 0;
     body = (
       <>
         {vitals.map((line) => (
           <li key={line}>{line}</li>
+        ))}
+        {content.observations.map((item, index) => (
+          <li key={`observation-${index}`}>
+            {item.text}
+            {item.note ? muted(`: ${item.note}`) : null}
+          </li>
         ))}
         {content.examinations.map((item, index) => (
           <li key={index}>
             {item.text}
             {item.value ? muted(`: ${item.value}`) : null}
           </li>
+        ))}
+        {specialty.map((line, index) => (
+          <li key={`specialty-${index}`}>{line}</li>
         ))}
       </>
     );
@@ -186,6 +210,17 @@ function PadSection({ section, content }: { section: RxSectionLayout; content: R
         </li>
       );
     });
+  } else if (section.key === "referred") {
+    const referrals = content.referrals.filter((item) => item.name.trim() || item.note.trim());
+    empty = referrals.length === 0;
+    body = referrals.map((item, index) => (
+      <li key={index}>
+        {item.name} {item.note ? muted(`${item.name ? "- " : ""}${item.note}`) : null}
+      </li>
+    ));
+  } else if (section.key === "specialNote") {
+    empty = !content.specialNote.trim();
+    body = empty ? null : <li className="whitespace-pre-line">{content.specialNote}</li>;
   } else if (section.key === "followUp") {
     const text = followUpText(content.followUp);
     const advices = content.followUp.advices.filter((advice) => advice.trim() !== "");

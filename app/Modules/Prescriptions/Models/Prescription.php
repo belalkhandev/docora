@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 class Prescription extends Model
@@ -104,9 +105,39 @@ class Prescription extends Model
         return $this->hasMany(PrescriptionFollowUpAdvice::class)->orderBy('position');
     }
 
-    public function historyItems(): HasMany
+    public function historyConditions(): HasMany
     {
-        return $this->hasMany(PrescriptionHistoryItem::class)->orderBy('position');
+        return $this->hasMany(RxHistoryCondition::class)->orderBy('position');
+    }
+
+    public function historyMedications(): HasMany
+    {
+        return $this->hasMany(RxHistoryMedication::class)->orderBy('position');
+    }
+
+    public function historyInvestigations(): HasMany
+    {
+        return $this->hasMany(RxHistoryInvestigation::class)->orderBy('position');
+    }
+
+    public function historyFamily(): HasMany
+    {
+        return $this->hasMany(RxHistoryFamily::class)->orderBy('position');
+    }
+
+    public function historyLifestyles(): HasMany
+    {
+        return $this->hasMany(RxHistoryLifestyle::class)->orderBy('position');
+    }
+
+    public function historySurgeries(): HasMany
+    {
+        return $this->hasMany(RxHistorySurgery::class)->orderBy('position');
+    }
+
+    public function historyAllergies(): HasMany
+    {
+        return $this->hasMany(RxHistoryAllergy::class)->orderBy('position');
     }
 
     public function customItems(): HasMany
@@ -119,9 +150,44 @@ class Prescription extends Model
         return $this->hasMany(PrescriptionMedicine::class)->orderBy('position');
     }
 
-    public function vitals(): HasMany
+    public function vitals(): HasOne
     {
-        return $this->hasMany(PrescriptionVital::class);
+        return $this->hasOne(PrescriptionVital::class);
+    }
+
+    public function bodyMetrics(): HasOne
+    {
+        return $this->hasOne(PrescriptionBodyMetric::class);
+    }
+
+    public function historyGynecology(): HasOne
+    {
+        return $this->hasOne(RxHistoryGynecology::class);
+    }
+
+    public function examGynae(): HasOne
+    {
+        return $this->hasOne(RxExamGynae::class);
+    }
+
+    public function examBreasts(): HasMany
+    {
+        return $this->hasMany(RxExamBreast::class);
+    }
+
+    public function referrals(): HasMany
+    {
+        return $this->hasMany(PrescriptionReferral::class)->orderBy('position');
+    }
+
+    public function specialNote(): HasOne
+    {
+        return $this->hasOne(PrescriptionSpecialNote::class);
+    }
+
+    public function observations(): HasMany
+    {
+        return $this->hasMany(PrescriptionObservation::class)->orderBy('position');
     }
 
     public function doctor(): BelongsTo

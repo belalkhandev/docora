@@ -390,3 +390,32 @@ it('redirects to the details page of the chamber it just created', function (): 
         ->component('Dashboard/Chambers/Show')
         ->where('chamber.id', $created->id));
 });
+
+it('filters appointments by a date range regardless of the selected view', function (): void {
+    [$user, , $chamber] = doctorWithChamber();
+    $today = CarbonImmutable::now();
+
+    foreach ([-10, -3, 0, 2, 9] as $offset) {
+        Appointment::factory()->create(['chamber_id' => $chamber->id, 'date' => $today->addDays($offset)->toDateString()]);
+    }
+
+    $from = $today->subDays(3)->toDateString();
+    $to = $today->addDays(2)->toDateString();
+
+    $this->actingAs($user)->get("/dashboard/appointments?view=today&from={$from}&to={$to}")
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('appointments', 3)
+            ->where('filters.from', $from)
+            ->where('filters.to', $to));
+
+    $this->actingAs($user)->get("/dashboard/appointments?from={$from}")
+        ->assertInertia(fn (Assert $page) => $page->has('appointments', 4));
+
+    $this->actingAs($user)->get("/dashboard/appointments?to={$from}")
+        ->assertInertia(fn (Assert $page) => $page->has('appointments', 2));
+
+    $this->actingAs($user)->get("/dashboard/appointments?from={$to}&to={$from}")
+        ->assertInertia(fn (Assert $page) => $page->has('appointments', 3));
+
+    $this->actingAs($user)->get('/dashboard/appointments?view=all&from=not-a-date')->assertSessionHasErrors('from');
+});

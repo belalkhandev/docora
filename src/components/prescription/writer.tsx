@@ -31,10 +31,15 @@ import {
 import { CHAMBER_STORAGE_KEY } from "@/components/layout/account-menu";
 import { PageHeader } from "@/components/layout/page-header";
 import { routes } from "@/config/site";
+import { ageYearsOf } from "@/lib/prescription/body-metrics";
 import {
+  bodyMetricLines,
+  breastExamLines,
   contentItemCount,
   emptyContent,
   followUpText,
+  gynaeExamLines,
+  gynaeHistoryLines,
   historyGroups,
   mergeTemplate,
   replaceWithTemplate,
@@ -65,6 +70,7 @@ import type {
   RxListKey,
   RxMedicine,
   RxMedicineOptions,
+  RxFindings,
   RxSectionKey,
   RxSettings,
   RxTemplate,
@@ -79,11 +85,12 @@ import {
   HistoryPanel,
   InvestigationPanel,
 } from "./editor/list-panels";
+import { ReferredPanel, SpecialNotePanel } from "./editor/referral-panels";
 import { genericStyle, medicineMarker, medicineName, medicineOptions } from "@/lib/prescription/medicine-options";
 import { PrescriptionSettingsMenu } from "./settings-menu";
 import { CustomPanel } from "./editor/custom-panel";
 import { MedicinePanel } from "./editor/medicine-panel";
-import { FloatingPanel, useOutside } from "./editor/ui";
+import { FloatingPanel, useOutside, type FocusRequest } from "./editor/ui";
 import { TemplateDialog } from "./template-dialog";
 import { PrescriptionPad } from "./pad";
 import { PatientModal } from "./patient-modal";
@@ -112,6 +119,8 @@ interface WriterProps {
   templates: RxTemplate[];
   appointments: Appointment[];
   document: RxDocument | null;
+  packs: string[];
+  findings: RxFindings;
   templateMode?: boolean;
 }
 
@@ -444,6 +453,8 @@ export function PrescriptionWriter({
   templates,
   appointments,
   document: initial,
+  packs,
+  findings,
   templateMode = false,
 }: WriterProps) {
   const router = useRouter();
@@ -451,6 +462,7 @@ export function PrescriptionWriter({
   const [doc, setDoc] = useState(initial);
   const [content, setContent] = useState<RxContent>(() => (initial ? normalizeContent(initial.content) : emptyContent()));
   const [open, setOpen] = useState<RxSectionKey | null>(null);
+  const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [alerts, setAlerts] = useState<RxAlert[]>([]);
   const [acknowledged, setAcknowledged] = useState(false);
@@ -630,6 +642,13 @@ export function PrescriptionWriter({
     setOpen((current) => (current === key ? null : key));
   }
 
+  function openItem(section: RxSectionKey, area: string | undefined, index: number, tab?: string) {
+    if (!patient) return nudge();
+    if (!editable) return;
+    setOpen(section);
+    setFocusRequest({ section, area, index, tab, nonce: Date.now() });
+  }
+
   function removeCustomItem(key: string, index: number) {
     change((current) => ({
       ...current,
@@ -637,8 +656,9 @@ export function PrescriptionWriter({
     }));
   }
 
-  function removeItem(key: RxListKey | "medicines" | "followUp", index: number) {
+  function removeItem(key: RxListKey | "medicines" | "followUp" | "specialNote", index: number) {
     change((current) => {
+      if (key === "specialNote") return { ...current, specialNote: "" };
       if (key === "followUp") return { ...current, followUp: emptyContent().followUp };
       return { ...current, [key]: (current[key] as unknown[]).filter((_, i) => i !== index) };
     });
@@ -730,8 +750,9 @@ export function PrescriptionWriter({
   function renderPanel(section: PlacedSection, single: boolean) {
     const offset = offsetFor(section, single);
     const close = () => setOpen(null);
+    const focusFor = (key: RxSectionKey) => (focusRequest?.section === key ? focusRequest : null);
     const panel = (body: ReactNode) => (
-      <FloatingPanel title={section.title} onClose={close} offset={offset}>
+      <FloatingPanel title={section.title} onClose={close} offset={offset} focus={focusFor(section.key)}>
         {body}
       </FloatingPanel>
     );
@@ -747,16 +768,34 @@ export function PrescriptionWriter({
         );
       case "history":
         return panel(
-          <HistoryPanel history={content.history} onChange={(history) => change((c) => ({ ...c, history }))} />,
+          <HistoryPanel
+            history={content.history}
+            gynaeHistory={content.gynaeHistory}
+            packs={packs}
+            focus={focusFor(section.key)}
+            onChange={(history) => change((c) => ({ ...c, history }))}
+            onGynaeChange={(gynaeHistory) => change((c) => ({ ...c, gynaeHistory }))}
+          />,
         );
       case "examinations":
         return panel(
           <ExaminationPanel
             items={content.examinations}
+            observations={content.observations}
             vitals={content.vitals}
+            bodyMetrics={content.bodyMetrics}
+            gynaeExam={content.gynaeExam}
+            breastExam={content.breastExam}
+            packs={packs}
+            findings={findings}
+            focus={focusFor(section.key)}
+            profile={{ gender: patient?.gender ?? "male", ageYears: patient ? ageYearsOf(patient.age, patient.dateOfBirth) : null }}
             env={env}
             onChange={(examinations) => change((c) => ({ ...c, examinations }))}
-            onVitalsChange={(vitals) => change((c) => ({ ...c, vitals }))}
+            onObservationsChange={(observations) => change((c) => ({ ...c, observations }))}
+            onVitalsChange={(vitals, bodyMetrics) => change((c) => ({ ...c, vitals, bodyMetrics }))}
+            onGynaeExamChange={(gynaeExam) => change((c) => ({ ...c, gynaeExam }))}
+            onBreastExamChange={(breastExam) => change((c) => ({ ...c, breastExam }))}
           />,
         );
       case "diagnoses":
@@ -780,6 +819,7 @@ export function PrescriptionWriter({
           <MedicinePanel
             items={content.medicines}
             presets={presets}
+            focus={focusFor(section.key)}
             onChange={(next) => change((c) => ({ ...c, medicines: next }))}
             onClose={close}
             offset={offset}
@@ -793,6 +833,10 @@ export function PrescriptionWriter({
             onChange={(advices) => change((c) => ({ ...c, advices }))}
           />,
         );
+      case "referred":
+        return panel(<ReferredPanel items={content.referrals} onChange={(referrals) => change((c) => ({ ...c, referrals }))} />);
+      case "specialNote":
+        return panel(<SpecialNotePanel value={content.specialNote} onChange={(specialNote) => change((c) => ({ ...c, specialNote }))} />);
       case "followUp":
         return panel(
           <FollowUpPanel
@@ -829,6 +873,7 @@ export function PrescriptionWriter({
       />
     );
     const click = () => toggle(section.key);
+    const rowClick = (area: string | undefined, index: number, tab?: string) => (readOnly ? undefined : () => openItem(section.key, area, index, tab));
     const muted = (text: string) => <span className="text-gray-600">{text}</span>;
 
     switch (section.key) {
@@ -837,7 +882,7 @@ export function PrescriptionWriter({
           <SectionBlock>
             {title(content.complaints.length > 0)}
             {content.complaints.map((item, index) => (
-              <BulletRow key={index} onClick={click} onDelete={remove("complaints", index)}>
+              <BulletRow key={index} onClick={rowClick("complaint", index)} onDelete={remove("complaints", index)}>
                 {item.text} {item.duration ? muted(item.duration) : null}{" "}
                 {item.note ? muted(`- ${item.note}`) : null}
               </BulletRow>
@@ -847,41 +892,69 @@ export function PrescriptionWriter({
         );
       case "history": {
         const groups = historyGroups(content.history);
+        const gynaeLines = gynaeHistoryLines(content.gynaeHistory);
 
         return (
           <SectionBlock>
-            {title(groups.length > 0)}
+            {title(groups.length > 0 || gynaeLines.length > 0)}
             {groups.map((group) => (
               <div key={group.key} className="mb-2 mt-1.5">
                 <p className="text-[13px] font-semibold text-slate-700">{group.label}</p>
                 <div className="ml-1">
                   {group.items.map((item, index) => (
-                    <BulletRow key={index} onClick={click}>
-                      {item.text} {item.note ? muted(`(${item.note})`) : null}
+                    <BulletRow key={index} onClick={rowClick("history", index, group.key)}>
+                      {item.text} {item.detail ? muted(`- ${item.detail}`) : null} {item.note ? muted(`(${item.note})`) : null}
                     </BulletRow>
                   ))}
                 </div>
               </div>
             ))}
+            {gynaeLines.length > 0 ? (
+              <div className="mb-2 mt-1.5">
+                <p className="text-[13px] font-semibold text-slate-700">Gynecology</p>
+                <div className="ml-1">
+                  {gynaeLines.map((line, index) => (
+                    <BulletRow key={index} onClick={rowClick("history", 0, "gynecology")}>
+                      {line}
+                    </BulletRow>
+                  ))}
+                </div>
+              </div>
+            ) : null}
             {isOpen ? renderPanel(section, single) : null}
           </SectionBlock>
         );
       }
       case "examinations": {
-        const vitals = vitalLines(content.vitals);
+        const vitals = [...vitalLines(content.vitals), ...bodyMetricLines(content.bodyMetrics)];
+        const specialty = [
+          ...gynaeExamLines(content.gynaeExam).map((line) => ({ line, tab: "gynae" })),
+          ...breastExamLines(content.breastExam).map((line) => ({ line, tab: "breast" })),
+        ];
 
         return (
           <SectionBlock>
-            {title(content.examinations.length > 0 || vitals.length > 0)}
+            {title(content.examinations.length > 0 || content.observations.length > 0 || vitals.length > 0 || specialty.length > 0)}
             {vitals.map((line) => (
-              <BulletRow key={line} onClick={click}>
+              <BulletRow key={line} onClick={rowClick("vitals", 0, "vitals")}>
                 {line}
               </BulletRow>
             ))}
+            {content.observations.map((item, index) => (
+              <BulletRow key={`observation-${index}`} onClick={rowClick("observation", index, "observation")} onDelete={remove("observations", index)}>
+                {item.text}
+                {item.note ? muted(`: ${item.note}`) : null}
+              </BulletRow>
+            ))}
             {content.examinations.map((item, index) => (
-              <BulletRow key={index} onClick={click} onDelete={remove("examinations", index)}>
+              <BulletRow key={index} onClick={rowClick("examination", index, "general")} onDelete={remove("examinations", index)}>
                 {item.text}
                 {item.value ? muted(`: ${item.value}`) : null}
+              </BulletRow>
+            ))}
+            {specialty.map(({ line, tab }, index) => (
+              <BulletRow key={`specialty-${index}`} onClick={rowClick(undefined, 0, tab)}>
+                {line}
               </BulletRow>
             ))}
             {isOpen ? renderPanel(section, single) : null}
@@ -893,7 +966,7 @@ export function PrescriptionWriter({
           <SectionBlock>
             {title(content.diagnoses.length > 0)}
             {content.diagnoses.map((item, index) => (
-              <BulletRow key={index} onClick={click} onDelete={remove("diagnoses", index)}>
+              <BulletRow key={index} onClick={rowClick("diagnosis", index)} onDelete={remove("diagnoses", index)}>
                 {item.text} {item.certainty !== "confirmed" ? muted(`(${item.certainty})`) : null}
               </BulletRow>
             ))}
@@ -905,7 +978,7 @@ export function PrescriptionWriter({
           <SectionBlock>
             {title(content.investigations.length > 0)}
             {content.investigations.map((item, index) => (
-              <BulletRow key={index} onClick={click} onDelete={remove("investigations", index)}>
+              <BulletRow key={index} onClick={rowClick("investigation", index)} onDelete={remove("investigations", index)}>
                 {item.text} {item.instruction ? muted(`(${item.instruction})`) : null}
               </BulletRow>
             ))}
@@ -937,7 +1010,7 @@ export function PrescriptionWriter({
                   index={index}
                   medicine={medicine}
                   options={section.medicine ?? medicineOptions()}
-                  onClick={readOnly ? undefined : click}
+                  onClick={rowClick("medicine", index)}
                   onDelete={remove("medicines", index)}
                 />
               ))}
@@ -950,10 +1023,39 @@ export function PrescriptionWriter({
           <SectionBlock>
             {title(content.advices.length > 0)}
             {content.advices.map((item, index) => (
-              <BulletRow key={index} onClick={click} onDelete={remove("advices", index)}>
+              <BulletRow key={index} onClick={rowClick("advice", index)} onDelete={remove("advices", index)}>
                 {item}
               </BulletRow>
             ))}
+            {isOpen ? renderPanel(section, single) : null}
+          </SectionBlock>
+        );
+      case "referred": {
+        const referrals = content.referrals.filter((item) => item.name.trim() || item.note.trim());
+
+        return (
+          <SectionBlock>
+            {title(referrals.length > 0)}
+            {content.referrals.map((item, index) =>
+              item.name.trim() || item.note.trim() ? (
+                <BulletRow key={index} onClick={rowClick("referral", index)} onDelete={remove("referrals", index)}>
+                  {item.name} {item.note ? muted(`${item.name ? "- " : ""}${item.note}`) : null}
+                </BulletRow>
+              ) : null,
+            )}
+            {isOpen ? renderPanel(section, single) : null}
+          </SectionBlock>
+        );
+      }
+      case "specialNote":
+        return (
+          <SectionBlock>
+            {title(!!content.specialNote.trim())}
+            {content.specialNote.trim() ? (
+              <BulletRow onClick={click} onDelete={readOnly ? undefined : () => removeItem("specialNote", 0)}>
+                <span className="whitespace-pre-line">{content.specialNote}</span>
+              </BulletRow>
+            ) : null}
             {isOpen ? renderPanel(section, single) : null}
           </SectionBlock>
         );
@@ -987,7 +1089,7 @@ export function PrescriptionWriter({
               return (
                 <BulletRow
                   key={index}
-                  onClick={click}
+                  onClick={rowClick("custom", index)}
                   onDelete={readOnly ? undefined : () => removeCustomItem(section.key, index)}
                 >
                   {options.textarea ? <span className="whitespace-pre-line">{text}</span> : text}

@@ -62,7 +62,7 @@ export default function ProfileEdit({ profile, chambers, specialties }: Props) {
             { label: "Phone", value: doctor.phone },
           ]}
         />
-        <ProfileForm initialValues={toDoctorFormValues(doctor)} action={(values) => updateMyProfile(values, specialties)} />
+        <ProfileForm initialValues={toDoctorFormValues(doctor)} action={(values) => updateMyProfile(values, specialties)} specialties={specialties} />
       </div>
     </>
   );

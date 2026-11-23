@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   CalendarCheck,
   CalendarClock,
+  Check,
   CalendarPlus,
   CalendarX,
   FileText,
@@ -13,12 +14,13 @@ import {
   TrendingUp,
   UserPlus,
   Users,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { updateAppointmentStatus } from "@/actions/appointments";
 import { AppointmentActions } from "@/components/dashboard/appointment-actions";
 import { AppointmentStatusBadge } from "@/components/dashboard/appointment-status-badge";
-import { Button, buttonStyles } from "@/components/ui/button";
+import { buttonStyles } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { routes } from "@/config/site";
@@ -352,17 +354,6 @@ export function UpcomingSchedule({ appointments, canPrescribe }: { appointments:
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-5 py-4 sm:px-6">
-        <h3 className="text-base font-semibold text-slate-900">
-          Schedule list <span className="text-sm font-normal text-slate-400">· {rows.length}</span>
-        </h3>
-        <div className="flex gap-2">
-          <Link href={routes.dashboardAppointments} className={buttonStyles({ variant: "secondary", size: "sm" })}>
-            All appointments
-          </Link>
-        </div>
-      </div>
-
       {rows.length === 0 ? (
         <div className="flex flex-col items-center border-t border-slate-100 px-6 py-12 text-center">
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
@@ -396,6 +387,16 @@ export function UpcomingSchedule({ appointments, canPrescribe }: { appointments:
   );
 }
 
+const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+
+function requestedAgo(createdAt: string) {
+  const minutes = Math.round((new Date(createdAt).getTime() - Date.now()) / 60000);
+  if (!Number.isFinite(minutes)) return "";
+  if (Math.abs(minutes) < 60) return relative.format(minutes, "minute");
+  if (Math.abs(minutes) < 1440) return relative.format(Math.round(minutes / 60), "hour");
+  return relative.format(Math.round(minutes / 1440), "day");
+}
+
 export function AppointmentRequests({ requests }: { requests: Appointment[] }) {
   const [busy, startTransition] = useTransition();
 
@@ -405,51 +406,63 @@ export function AppointmentRequests({ requests }: { requests: Appointment[] }) {
     });
 
   return (
-    <Card>
-      <CardHeader
-        title="Appointment requests"
-        action={
-          <Link href={`${routes.dashboardAppointments}?view=all&status=pending`} className="text-sm font-medium text-brand-700 hover:underline">
-            See all
-          </Link>
-        }
-      />
+    <Card className="overflow-hidden">
+      <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+        <div className="flex items-center gap-2.5">
+          <h2 className="text-base font-semibold text-slate-900">Appointment requests</h2>
+          {requests.length > 0 ? (
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700">{requests.length}</span>
+          ) : null}
+        </div>
+        <Link href={`${routes.dashboardAppointments}?view=all&status=pending`} className="shrink-0 text-sm font-medium text-brand-700 hover:underline">
+          All appointments
+        </Link>
+      </div>
       {requests.length === 0 ? (
-        <div className="flex flex-col items-center px-6 py-10 text-center">
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+        <div className="flex flex-col items-center px-6 py-12 text-center">
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
             <Inbox className="h-5 w-5" />
           </span>
-          <p className="mt-3 text-sm text-slate-500">No requests waiting for you.</p>
+          <p className="mt-3 text-sm font-medium text-slate-700">All caught up</p>
+          <p className="mt-0.5 text-xs text-slate-500">No requests are waiting for you.</p>
         </div>
       ) : (
-        <ul className="space-y-3 p-4 sm:p-5">
+        <ul className="divide-y divide-slate-100">
           {requests.map((request) => (
-            <li key={request.id} className="rounded-lg border border-slate-200 p-3.5">
-              <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-50 text-sm font-semibold text-brand-700">{request.patientName.charAt(0).toUpperCase()}</span>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-slate-900">{request.patientName}</p>
-                  <p className="truncate text-xs text-slate-500">
-                    {formatDay(request.date, { day: "numeric", month: "short" })} · {request.chamberName}
-                  </p>
-                  <p className="truncate text-xs text-slate-400">{request.reason || "No reason given"}</p>
-                </div>
+            <li key={request.id} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-slate-50/70">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-sm font-semibold text-brand-700">
+                {request.patientName.charAt(0).toUpperCase()}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-slate-900">{request.patientName}</p>
+                <p className="truncate text-xs text-slate-500">
+                  {formatDay(request.date, { weekday: "short", day: "numeric", month: "short" })} · {request.chamberName}
+                </p>
+                <p className="truncate text-[11px] text-slate-400">{request.reason || requestedAgo(request.createdAt)}</p>
               </div>
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                <Button
-                  variant="secondary"
-                  size="sm"
+              <div className="flex shrink-0 gap-1.5">
+                <button
+                  type="button"
                   disabled={busy}
-                  className="border-rose-100 bg-rose-50 text-rose-600 hover:border-rose-200 hover:bg-rose-100"
+                  aria-label={`Accept the request from ${request.patientName}`}
+                  title="Accept"
+                  onClick={() => respond(request.id, "confirmed")}
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 transition hover:bg-emerald-100 disabled:opacity-50"
+                >
+                  <Check className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  aria-label={`Reject the request from ${request.patientName}`}
+                  title="Reject"
                   onClick={() => {
                     if (window.confirm(`Reject the request from ${request.patientName}?`)) respond(request.id, "cancelled");
                   }}
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-rose-50 text-rose-600 transition hover:bg-rose-100 disabled:opacity-50"
                 >
-                  Reject
-                </Button>
-                <Button size="sm" disabled={busy} onClick={() => respond(request.id, "confirmed")}>
-                  Accept
-                </Button>
+                  <X className="h-4 w-4" />
+                </button>
               </div>
             </li>
           ))}

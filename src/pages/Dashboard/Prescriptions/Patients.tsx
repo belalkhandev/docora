@@ -1,7 +1,8 @@
 import { Head, Link, router } from "@inertiajs/react";
-import { ChevronLeft, ChevronRight, FilePlus2, Search, UserPlus, UsersRound, X } from "lucide-react";
+import { FilePlus2, Search, UserPlus, UsersRound, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
+import { Pager } from "@/components/ui/pager";
 import { PatientModal } from "@/components/prescription/patient-modal";
 import { buttonStyles } from "@/components/ui/button";
 import { routes } from "@/config/site";
@@ -41,7 +42,7 @@ function genderLabel(value: string) {
 
 export default function Patients({ patients, filters }: Props) {
   const list = camel<Paginated<PatientRow>>(patients);
-  const { currentPage, lastPage, total, from } = list.meta;
+  const { total, from } = list.meta;
   const [search, setSearch] = useState(filters.search ?? "");
   const first = useRef(true);
   const [adding, setAdding] = useState(false);
@@ -197,31 +198,14 @@ export default function Patients({ patients, filters }: Props) {
             ))}
           </div>
 
-          {lastPage > 1 ? (
-            <div className="flex items-center justify-between">
-              <button
-                type="button"
-                onClick={() => visit(currentPage - 1)}
-                disabled={currentPage <= 1}
-                className={buttonStyles({ variant: "secondary" })}
-              >
-                <ChevronLeft className="h-4 w-4" />
-                Previous
-              </button>
-              <span className="text-sm text-gray-500">
-                Page {currentPage} of {lastPage}
-              </span>
-              <button
-                type="button"
-                onClick={() => visit(currentPage + 1)}
-                disabled={currentPage >= lastPage}
-                className={buttonStyles({ variant: "secondary" })}
-              >
-                Next
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
-          ) : null}
+          <Pager
+            meta={list.meta}
+            noun="patients"
+            hrefForPage={(page) => {
+              const query = new URLSearchParams({ ...(search.trim() ? { search: search.trim() } : {}), ...(page > 1 ? { page: String(page) } : {}) }).toString();
+              return `${routes.rxPatients}${query ? `?${query}` : ""}`;
+            }}
+          />
         </>
       )}
     </div>

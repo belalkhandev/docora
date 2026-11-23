@@ -12,6 +12,7 @@ use App\Modules\Auth\Enums\UserRole;
 use App\Modules\Chambers\Services\ChamberService;
 use App\Modules\Doctors\Support\DoctorScope;
 use App\Modules\Sms\Services\SmsService;
+use App\Support\Http\Paginate;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -29,10 +30,12 @@ final class AppointmentController extends Controller
 
     public function index(AppointmentFilterData $filters, DoctorScope $scope): Response
     {
-        $filters->per_page = 100;
+        $filters->per_page = 15;
+        $page = $this->appointments->paginate($scope, $filters);
 
         return Inertia::render('Dashboard/Appointments/Index', [
-            'appointments' => $this->appointments->paginate($scope, $filters)->items(),
+            'appointments' => $page->items(),
+            'pagination' => Paginate::meta($page),
             'stats' => $this->appointments->stats($scope),
             'filters' => $filters,
             'chambers' => $this->chambers->listFor($scope),

@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 final class DrugSeeder extends Seeder
 {
-    private const array FILES = ['drug_generics', 'drugs', 'complaints', 'diagnoses', 'investigations', 'advices', 'examinations', 'frequencies', 'instructions'];
+    private const array FILES = ['drug_generics', 'drugs', 'complaints', 'diagnoses', 'investigations', 'advices', 'examinations', 'frequencies', 'instructions', 'allergies', 'surgeries', 'lifestyles', 'units', 'observations', 'exam_findings'];
 
     public function run(): void
     {

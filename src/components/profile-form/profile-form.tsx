@@ -41,6 +41,7 @@ import { TagInput } from "@/components/forms/tag-input";
 interface ProfileFormProps {
   initialValues: DoctorUpdateInput;
   action: (values: DoctorUpdateInput) => Promise<ActionResult>;
+  specialties: { name: string }[];
   canEditStatus?: boolean;
 }
 
@@ -112,6 +113,7 @@ function TabPanel({
 export function ProfileForm({
   initialValues,
   action,
+  specialties,
   canEditStatus = false,
 }: ProfileFormProps) {
   const [values, setValues] = useState(initialValues);
@@ -343,11 +345,20 @@ export function ProfileForm({
               htmlFor="specialty"
               error={errors.specialty}
             >
-              <Input
+              <Select
                 id="specialty"
                 value={values.specialty}
                 onChange={(event) => set("specialty", event.target.value)}
-              />
+                searchPlaceholder="Search specialty…"
+                aria-invalid={Boolean(errors.specialty)}
+              >
+                <option value="">Select specialty</option>
+                {specialties.map((specialty) => (
+                  <option key={specialty.name} value={specialty.name}>
+                    {specialty.name}
+                  </option>
+                ))}
+              </Select>
             </Field>
             <Field
               label="Registration number"

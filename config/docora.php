@@ -14,6 +14,10 @@ return [
     // Language of the base database columns; other locales read the translations tables.
     'base_locale' => 'en',
 
+    'specialty_packs' => [
+        'gynecology' => ['gynecology'],
+    ],
+
     'site' => [
         'name' => 'Docora',
         'tagline' => 'Find trusted doctors near you',

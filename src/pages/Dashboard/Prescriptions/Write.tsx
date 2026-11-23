@@ -2,7 +2,7 @@ import { Head } from "@inertiajs/react";
 import { PrescriptionWriter } from "@/components/prescription/writer";
 import { camel } from "@/lib/api/client";
 import { mapAppointment, mapChamber } from "@/lib/map";
-import type { RxDocument, RxSettings, RxTemplate } from "@/types/prescription";
+import type { RxDocument, RxFindings, RxSettings, RxTemplate } from "@/types/prescription";
 
 interface Props {
   doctor: Parameters<typeof PrescriptionWriter>[0]["doctor"];
@@ -11,10 +11,12 @@ interface Props {
   templates: unknown[];
   appointments: unknown[];
   document: unknown | null;
+  packs?: string[];
+  findings?: RxFindings;
   templateMode?: boolean;
 }
 
-export default function Write({ doctor, chambers, settings, templates, appointments, document, templateMode = false }: Props) {
+export default function Write({ doctor, chambers, settings, templates, appointments, document, packs = [], findings = {}, templateMode = false }: Props) {
   const doc = document ? camel<RxDocument>(document) : null;
 
   return (
@@ -28,6 +30,8 @@ export default function Write({ doctor, chambers, settings, templates, appointme
         templates={camel<RxTemplate[]>(templates)}
         appointments={appointments.map(mapAppointment)}
         document={doc}
+        packs={packs}
+        findings={findings}
         templateMode={templateMode}
       />
     </>

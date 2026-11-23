@@ -9,6 +9,10 @@ import {
   RX_MAX_CUSTOM_SECTIONS,
   RX_PAPERS,
   RX_PATIENT_FIELDS,
+  RX_BREAST_FLAG_KEYS,
+  RX_BREAST_TEXT_KEYS,
+  RX_GYNAE_EXAM_KEYS,
+  RX_GYNAE_HISTORY_KEYS,
   RX_PRESET_KEYS,
   RX_SECTION_KEYS,
   RX_VITAL_KEYS,
@@ -150,7 +154,20 @@ export const rxPresetsSchema = z.object(
   >,
 );
 
-const historyItem = z.object({ text: line, note: line });
+const historyItem = z.object({
+  text: line,
+  note: line,
+  kind: z.string().max(12).optional(),
+  duration: z.string().max(60).optional(),
+  frequency: z.string().max(60).optional(),
+  instruction: z.string().max(100).optional(),
+  status: z.string().max(8).optional(),
+  date: z.string().max(10).optional(),
+  result: z.string().max(60).optional(),
+  unit: z.string().max(30).optional(),
+  relation: z.string().max(20).optional(),
+  severity: z.string().max(10).optional(),
+});
 
 const medicine = z.object({
   name: line,
@@ -165,6 +182,11 @@ const medicine = z.object({
 
 const customItem = z.object({ text: line, duration: line, note: line });
 
+const breastSide = z.object({
+  ...(Object.fromEntries(RX_BREAST_FLAG_KEYS.map((key) => [key, z.boolean()])) as Record<(typeof RX_BREAST_FLAG_KEYS)[number], z.ZodBoolean>),
+  ...(Object.fromEntries(RX_BREAST_TEXT_KEYS.map((key) => [key, z.string().max(255)])) as Record<(typeof RX_BREAST_TEXT_KEYS)[number], z.ZodString>),
+});
+
 export const rxContentSchema = z.object({
   complaints: z.array(z.object({ text: line, duration: line, note: line })).max(100),
   history: z.object(
@@ -173,12 +195,28 @@ export const rxContentSchema = z.object({
       z.ZodArray<typeof historyItem>
     >,
   ),
-  vitals: z.object(
-    Object.fromEntries(RX_VITAL_KEYS.map((key) => [key, z.string().trim().max(20)])) as Record<
-      (typeof RX_VITAL_KEYS)[number],
-      z.ZodString
-    >,
-  ),
+  vitals: z
+    .object(Object.fromEntries(RX_VITAL_KEYS.map((key) => [key, z.string().trim().max(20)])) as Record<(typeof RX_VITAL_KEYS)[number], z.ZodString>)
+    .extend({ temperature_unit: z.enum(["c", "f"]), weight_unit: z.enum(["kg", "lb"]), height_unit: z.enum(["cm", "in"]) }),
+  bodyMetrics: z.object({
+    activity_level: z.string().max(12),
+    extra_calories: z.string().max(6),
+    ideal_weight_unit: z.enum(["kg", "lb"]),
+    bmi: z.string().max(10),
+    bmi_category: z.string().max(20),
+    bsa: z.string().max(10),
+    bmr: z.string().max(10),
+    tdee: z.string().max(10),
+    ideal_weight: z.string().max(10),
+    ideal_bmi: z.string().max(10),
+    target_calories: z.string().max(10),
+  }),
+  gynaeHistory: z.object(Object.fromEntries(RX_GYNAE_HISTORY_KEYS.map((key) => [key, z.string().max(300)])) as Record<(typeof RX_GYNAE_HISTORY_KEYS)[number], z.ZodString>),
+  gynaeExam: z.object(Object.fromEntries(RX_GYNAE_EXAM_KEYS.map((key) => [key, z.string().max(500)])) as Record<(typeof RX_GYNAE_EXAM_KEYS)[number], z.ZodString>),
+  breastExam: z.object({ left: breastSide, right: breastSide }),
+  observations: z.array(z.object({ text: line, note: line })).max(100),
+  referrals: z.array(z.object({ name: z.string().trim().max(150), note: z.string().trim().max(300) })).max(10),
+  specialNote: z.string().trim().max(2000),
   examinations: z.array(z.object({ text: line, value: line })).max(100),
   diagnoses: z.array(z.object({ text: line, certainty: z.enum(RX_CERTAINTIES) })).max(100),
   investigations: z.array(z.object({ text: line, instruction: line })).max(100),
@@ -210,7 +248,7 @@ export const rxTemplateSchema = z
   .object({
     name: required(80),
     group: z.string().trim().max(60, "Group must be 60 characters or fewer").optional(),
-    content: rxContentSchema.omit({ history: true, vitals: true }),
+    content: rxContentSchema.omit({ history: true, vitals: true, bodyMetrics: true, gynaeHistory: true, gynaeExam: true, breastExam: true }),
   })
   .refine(
     ({ content }) =>

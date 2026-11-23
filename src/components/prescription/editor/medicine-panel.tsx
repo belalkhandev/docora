@@ -26,8 +26,10 @@ import {
   SuggestInput,
   fieldClass,
   useAnchoredPanel,
+  useFocusRequest,
   useOutside,
   useRows,
+  type FocusRequest,
   type PanelOffset,
 } from "./ui";
 
@@ -47,6 +49,7 @@ export function FormIcon({ form, className }: { form?: string | null; className?
 }
 
 interface MedicinePanelProps {
+  focus?: FocusRequest | null;
   items: RxMedicine[];
   onChange: (items: RxMedicine[]) => void;
   presets: RxPresets;
@@ -66,10 +69,11 @@ function moveTo(id: string, open = false) {
   });
 }
 
-export function MedicinePanel({ items, onChange, presets, onClose, offset }: MedicinePanelProps) {
+export function MedicinePanel({ items, onChange, presets, onClose, offset, focus }: MedicinePanelProps) {
   const listRef = useRef<HTMLDivElement>(null);
   const { ref: panel, style: panelStyle } = useAnchoredPanel(offset);
   useOutside(panel, onClose);
+  useFocusRequest(panel, focus);
   const { update, remove } = useRows(items, onChange);
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
@@ -263,6 +267,7 @@ export function MedicinePanel({ items, onChange, presets, onClose, offset }: Med
 
       <div
         ref={listRef}
+        data-area="medicine"
         className="thin-scrollbar relative h-[336px] divide-y divide-slate-200 overflow-y-scroll bg-white p-3"
       >
         {items.length === 0 ? (

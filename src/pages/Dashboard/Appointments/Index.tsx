@@ -8,17 +8,21 @@ import { AppointmentModal } from "@/components/dashboard/appointment-modal";
 import { SmsOutbox } from "@/components/dashboard/sms-outbox";
 import { PageHeader } from "@/components/layout/page-header";
 import { buttonStyles } from "@/components/ui/button";
+import { Pager } from "@/components/ui/pager";
 import { Card } from "@/components/ui/card";
 import { routes } from "@/config/site";
+import { camel } from "@/lib/api/client";
 import { buildAppointmentQuery, type AppointmentQuery } from "@/lib/appointments/query";
 import { mapAppointment, mapChamber, mapSms } from "@/lib/map";
 import { capitalize, cn } from "@/lib/utils";
+import type { PaginationMeta } from "@/types/api";
 import { APPOINTMENT_VIEWS, type AppointmentView } from "@/types/appointment";
 
 interface Props {
   appointments: unknown[];
+  pagination: PaginationMeta;
   stats: { today: number; pending: number; upcoming: number; completed: number };
-  filters: { view: AppointmentView; search: string | null; chamber_id: number | null; status: AppointmentQuery["status"] | null };
+  filters: { view: AppointmentView; search: string | null; chamber_id: number | null; status: AppointmentQuery["status"] | null; from: string | null; to: string | null; page: number };
   chambers: Parameters<typeof mapChamber>[0][];
   sms: unknown[];
   canPrescribe: boolean;
@@ -31,7 +35,7 @@ const emptyLabels: Record<AppointmentView, string> = {
   all: "No appointments yet.",
 };
 
-export default function AppointmentsIndex({ appointments, stats, filters, chambers, sms, canPrescribe }: Props) {
+export default function AppointmentsIndex({ appointments, pagination, stats, filters, chambers, sms, canPrescribe }: Props) {
   const [adding, setAdding] = useState(false);
   const bookable = chambers.map(mapChamber).filter((chamber) => chamber.isActive);
   const query: AppointmentQuery = {
@@ -39,8 +43,12 @@ export default function AppointmentsIndex({ appointments, stats, filters, chambe
     search: filters.search ?? undefined,
     chamberId: filters.chamber_id ?? undefined,
     status: filters.status ?? undefined,
+    from: filters.from ?? undefined,
+    to: filters.to ?? undefined,
+    page: filters.page,
   };
-  const filtered = Boolean(query.search || query.chamberId || query.status);
+  const ranged = Boolean(query.from || query.to);
+  const filtered = Boolean(query.search || query.chamberId || query.status || ranged);
   const cards = [
     { label: "Today", value: stats.today, icon: CalendarDays },
     { label: "Awaiting confirmation", value: stats.pending, icon: Hourglass },
@@ -83,11 +91,11 @@ export default function AppointmentsIndex({ appointments, stats, filters, chambe
             {APPOINTMENT_VIEWS.map((item) => (
               <Link
                 key={item}
-                href={`${routes.dashboardAppointments}${buildAppointmentQuery({ ...query, view: item })}`}
-                aria-current={item === query.view ? "page" : undefined}
+                href={`${routes.dashboardAppointments}${buildAppointmentQuery({ ...query, view: item, from: undefined, to: undefined, page: undefined })}`}
+                aria-current={item === query.view && !ranged ? "page" : undefined}
                 className={cn(
                   "whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium transition-colors",
-                  item === query.view ? "bg-brand-50 text-brand-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
+                  item === query.view && !ranged ? "bg-brand-50 text-brand-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
                 )}
               >
                 {capitalize(item)}
@@ -97,9 +105,15 @@ export default function AppointmentsIndex({ appointments, stats, filters, chambe
           <AppointmentFilters chambers={chambers.map(({ id, name }) => ({ id, name }))} values={query} />
           <AppointmentList
             appointments={appointments.map(mapAppointment)}
-            showDate={query.view !== "today"}
+            showDate={query.view !== "today" || ranged}
             canPrescribe={canPrescribe}
             emptyLabel={filtered ? "No appointments match your filters." : emptyLabels[query.view]}
+          />
+          <Pager
+            meta={camel<PaginationMeta>(pagination)}
+            noun="appointments"
+            className="border-t border-slate-100 px-5 py-3.5"
+            hrefForPage={(page) => `${routes.dashboardAppointments}${buildAppointmentQuery({ ...query, page })}`}
           />
         </Card>
 

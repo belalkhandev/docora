@@ -4,20 +4,29 @@ import { useEffect, useState, type ReactNode } from "react";
 import { RotateCcw } from "lucide-react";
 import { DatePicker } from "@/components/ui/date-picker";
 import { cn } from "@/lib/utils";
-import { HISTORY_TABS, VITAL_FIELDS, drugTitle, followUpText } from "@/lib/prescription/content";
+import { HISTORY_TABS, drugTitle, followUpText, type HistoryExtra } from "@/lib/prescription/content";
+import type { BodyProfile } from "@/lib/prescription/body-metrics";
+import { VitalsEditor } from "./vitals-editor";
+import { BreastExamForm, GynaeExamForm, GynaeHistoryForm, OtherExamForm } from "./gyne-forms";
 import {
   RX_CERTAINTIES,
   type CatalogDrug,
   type RxCertainty,
+  type RxBodyMetrics,
   type RxComplaint,
   type RxContent,
   type RxDiagnosis,
   type RxExamination,
+  type RxBreastExam,
+  type RxFindings,
   type RxFollowUp,
+  type RxGynaeExam,
+  type RxGynaeHistory,
   type RxHistory,
   type RxHistoryItem,
   type RxHistoryKey,
   type RxInvestigation,
+  type RxObservation,
   type RxPresets,
   type RxVitals,
 } from "@/types/prescription";
@@ -29,7 +38,9 @@ import {
   RowMarker,
   RowsArea,
   SuggestInput,
+  PanelTabs,
   fieldClass,
+  type FocusRequest,
   useRows,
 } from "./ui";
 
@@ -76,7 +87,7 @@ function ListPanel<T extends { text: string }>({
 
   return (
     <>
-      <RowsArea height={height}>
+      <RowsArea height={height} area={remoteType}>
         {items.map((item, index) => (
           <div key={index} className="flex items-start gap-2">
             <RowMarker />
@@ -266,62 +277,113 @@ export function AdvicePanel({
 
 const FINDING_VALUES = ["Normal", "Absent", "Present", "Mild", "Moderate", "Severe", "Clear", "NAD"];
 
+type ExamTab = "vitals" | "observation" | "general" | "gynae" | "breast" | "others";
+
 export function ExaminationPanel({
   items,
+  observations,
   vitals,
+  bodyMetrics,
+  gynaeExam,
+  breastExam,
+  profile,
+  packs,
+  findings,
   onChange,
+  onObservationsChange,
   onVitalsChange,
+  onGynaeExamChange,
+  onBreastExamChange,
+  focus,
   env,
 }: {
   items: RxExamination[];
+  observations: RxObservation[];
   vitals: RxVitals;
+  bodyMetrics: RxBodyMetrics;
+  gynaeExam: RxGynaeExam;
+  breastExam: RxBreastExam;
+  profile: BodyProfile;
+  packs: string[];
+  findings: RxFindings;
   onChange: (items: RxExamination[]) => void;
-  onVitalsChange: (vitals: RxVitals) => void;
+  onObservationsChange: (items: RxObservation[]) => void;
+  onVitalsChange: (vitals: RxVitals, bodyMetrics: RxBodyMetrics) => void;
+  onGynaeExamChange: (value: RxGynaeExam) => void;
+  onBreastExamChange: (value: RxBreastExam) => void;
+  focus?: FocusRequest | null;
   env: PanelEnv;
 }) {
+  const [tab, setTab] = useState<ExamTab>((focus?.tab as ExamTab | undefined) ?? "vitals");
+  const gynae = packs.includes("gynecology");
+  const tabs: { key: ExamTab; label: string }[] = [
+    { key: "vitals", label: "Vitals & body metrics" },
+    { key: "observation", label: "Observation" },
+    { key: "general", label: "General examination" },
+    ...(gynae
+      ? [
+          { key: "gynae" as const, label: "Gynae examination" },
+          { key: "breast" as const, label: "Breast examination" },
+          { key: "others" as const, label: "Others" },
+        ]
+      : []),
+  ];
+
+  useEffect(() => {
+    if (focus?.tab) setTab(focus.tab as ExamTab);
+  }, [focus?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <>
-      <div className="mb-3 rounded bg-white p-3 ring-1 ring-slate-100">
-        <div className="grid grid-cols-8 gap-2">
-          {VITAL_FIELDS.map((field) => (
-            <label key={field.key} className="text-xs font-medium text-slate-600">
-              {field.label}
-              <div className="relative mt-1">
-                <input
-                  value={vitals[field.key]}
-                  onChange={(event) => onVitalsChange({ ...vitals, [field.key]: event.target.value })}
-                  placeholder="-"
-                  inputMode={field.key === "bp" ? "text" : "decimal"}
-                  className={cn(fieldClass, "h-9 pr-9")}
-                />
-                <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-slate-400">
-                  {field.unit}
-                </span>
-              </div>
-            </label>
-          ))}
-        </div>
-      </div>
-      <ListPanel
-        items={items}
-        onChange={onChange}
-        make={(text) => ({ text, value: "" })}
-        suggestions={env.presets.examinations}
-        placeholder="Write examination finding…"
-        nameWidth="w-[40%]"
-        height="h-[200px]"
-        renderExtra={(item, update) => (
-          <div className="flex-1">
-            <SuggestInput
-              value={item.value}
-              onChange={(value) => update({ value })}
-              options={FINDING_VALUES}
-              placeholder="Value"
-            />
-          </div>
-        )}
-        draftExtra={<input disabled placeholder="Value" aria-hidden className={cn(fieldClass, "flex-1 bg-slate-50 text-slate-400")} />}
-      />
+      <PanelTabs label="On examination" tabs={tabs} active={tab} onChange={setTab} />
+      {tab === "vitals" ? <VitalsEditor vitals={vitals} metrics={bodyMetrics} profile={profile} onChange={onVitalsChange} /> : null}
+      {tab === "observation" ? (
+        <ListPanel
+          items={observations}
+          onChange={onObservationsChange}
+          make={(text) => ({ text, note: "" })}
+          suggestions={[]}
+          remoteType="observation"
+          placeholder="Write observation here…"
+          nameWidth="w-[40%]"
+          height="h-[260px]"
+          renderExtra={(item, update) => (
+            <div className="flex-1">
+              <input
+                value={item.note}
+                onChange={(event) => update({ note: event.target.value })}
+                placeholder="Note"
+                aria-label="Observation note"
+                className={fieldClass}
+              />
+            </div>
+          )}
+          draftExtra={<input disabled placeholder="Note" aria-hidden className={cn(fieldClass, "flex-1 bg-slate-50 text-slate-400")} />}
+        />
+      ) : null}
+      {tab === "general" ? (
+        <ListPanel
+          items={items}
+          onChange={onChange}
+          make={(text) => ({ text, value: "" })}
+          suggestions={env.presets.examinations}
+          remoteType="examination"
+          placeholder="Write examination finding…"
+          nameWidth="w-[40%]"
+          height="h-[260px]"
+          renderExtra={(item, update) => (
+            <div className="flex-1">
+              <SuggestInput value={item.value} onChange={(value) => update({ value })} options={FINDING_VALUES} placeholder="Value" />
+            </div>
+          )}
+          draftExtra={<input disabled placeholder="Value" aria-hidden className={cn(fieldClass, "flex-1 bg-slate-50 text-slate-400")} />}
+        />
+      ) : null}
+      {gynae && tab === "gynae" ? <GynaeExamForm value={gynaeExam} onChange={onGynaeExamChange} findings={findings} /> : null}
+      {gynae && tab === "breast" ? <BreastExamForm value={breastExam} onChange={onBreastExamChange} findings={findings} /> : null}
+      {gynae && tab === "others" ? (
+        <OtherExamForm value={gynaeExam.other_findings} onChange={(other_findings) => onGynaeExamChange({ ...gynaeExam, other_findings })} />
+      ) : null}
     </>
   );
 }
@@ -475,76 +537,119 @@ function useDrugOptions(term: string, enabled: boolean) {
   return drugs;
 }
 
-export function HistoryPanel({
-  history,
+function HistoryExtraField({
+  extra,
+  value,
   onChange,
 }: {
-  history: RxHistory;
-  onChange: (history: RxHistory) => void;
+  extra: HistoryExtra;
+  value: string;
+  onChange: (value: string) => void;
 }) {
-  const [tab, setTab] = useState<RxHistoryKey>(HISTORY_TABS[0].key);
+  return (
+    <div className={cn("shrink-0", extra.width)}>
+      {extra.type === "date" ? (
+        <DatePicker value={value || null} onChange={(date) => onChange(date ?? "")} disableFuture placeholder={extra.placeholder} />
+      ) : extra.type === "select" ? (
+        <select value={value} onChange={(event) => onChange(event.target.value)} aria-label={extra.placeholder} className={fieldClass}>
+          <option value="">{extra.placeholder}</option>
+          {extra.options?.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <input value={value} onChange={(event) => onChange(event.target.value)} placeholder={extra.placeholder} aria-label={extra.placeholder} className={fieldClass} />
+      )}
+    </div>
+  );
+}
+
+type HistoryTab = RxHistoryKey | "gynecology";
+
+export function HistoryPanel({
+  history,
+  gynaeHistory,
+  packs,
+  onChange,
+  onGynaeChange,
+  focus,
+}: {
+  history: RxHistory;
+  gynaeHistory: RxGynaeHistory;
+  packs: string[];
+  onChange: (history: RxHistory) => void;
+  onGynaeChange: (value: RxGynaeHistory) => void;
+  focus?: FocusRequest | null;
+}) {
+  const [tab, setTab] = useState<HistoryTab>((focus?.tab as HistoryTab | undefined) ?? HISTORY_TABS[0].key);
+
+  useEffect(() => {
+    if (focus?.tab) setTab(focus.tab as HistoryTab);
+  }, [focus?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   const [draft, setDraft] = useState("");
-  const definition = HISTORY_TABS.find((item) => item.key === tab) ?? HISTORY_TABS[0];
-  const items = history[tab] ?? [];
-  const searchingDrugs = tab === "medications";
+  const tabs: { key: HistoryTab; label: string }[] = [
+    ...HISTORY_TABS.map(({ key, label }) => ({ key: key as HistoryTab, label })),
+    ...(packs.includes("gynecology") ? [{ key: "gynecology" as const, label: "Gynecology" }] : []),
+  ];
+  const listTab: RxHistoryKey = tab === "gynecology" ? HISTORY_TABS[0].key : tab;
+  const definition = HISTORY_TABS.find((item) => item.key === listTab) ?? HISTORY_TABS[0];
+  const items = history[listTab] ?? [];
+  const searchingDrugs = listTab === "medications";
   const drugs = useDrugOptions(draft, searchingDrugs);
   const drugTitles = drugs.map(drugTitle);
   const { update, remove } = useRows<RxHistoryItem>(items, (next) =>
-    onChange({ ...history, [tab]: next }),
+    onChange({ ...history, [listTab]: next }),
   );
 
   function add(text: string) {
     const value = text.trim();
     if (!value || items.some((item) => item.text === value)) return;
-    onChange({ ...history, [tab]: [...items, { text: value, note: "" }] });
+    onChange({ ...history, [listTab]: [...items, { text: value, note: "" }] });
     setDraft("");
   }
 
   return (
     <>
-      <div
-        role="tablist"
-        aria-label="Past history"
-        className="thin-scrollbar mb-3 flex gap-6 overflow-x-auto border-b border-slate-200 px-1"
-      >
-        {HISTORY_TABS.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            role="tab"
-            aria-selected={item.key === tab}
-            onClick={() => {
-              setTab(item.key);
-              setDraft("");
-            }}
-            className={cn(
-              "-mb-px shrink-0 whitespace-nowrap border-b-2 px-0.5 pb-2.5 pt-1.5 text-sm font-medium transition-colors",
-              item.key === tab
-                ? "border-[#136AFB] text-[#136AFB]"
-                : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800",
-            )}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
+      <PanelTabs
+        label="Past history"
+        tabs={tabs}
+        active={tab}
+        onChange={(next) => {
+          setTab(next);
+          setDraft("");
+        }}
+      />
 
+      {tab === "gynecology" ? (
+        <GynaeHistoryForm value={gynaeHistory} onChange={onGynaeChange} />
+      ) : (
+        <>
       {definition.printed === false ? (
         <p className="mb-2 px-1 text-xs text-slate-500">Saved for reference only. It is not printed on the prescription.</p>
       ) : null}
 
-      <RowsArea height="min-h-[220px]">
+      <RowsArea height="min-h-[220px]" area="history">
         {items.map((item, index) => (
-          <div key={`${tab}-${index}`} className="flex items-start gap-2">
+          <div key={`${listTab}-${index}`} className="flex items-start gap-2">
             <RowMarker />
-            <div className="w-[40%]">
+            <div className="w-[28%] min-w-40">
               <SuggestInput
                 value={item.text}
                 onChange={(text) => update(index, { text })}
-                options={historySuggestions[tab]}
+                options={historySuggestions[listTab]}
               />
             </div>
-            <div className="flex-1">
+            {definition.extras.map((extra) => (
+              <HistoryExtraField
+                key={extra.key}
+                extra={extra}
+                value={item[extra.key] ?? ""}
+                onChange={(next) => update(index, { [extra.key]: next })}
+              />
+            ))}
+            <div className="min-w-32 flex-1">
               <input
                 value={item.note}
                 onChange={(event) => update(index, { note: event.target.value })}
@@ -558,7 +663,7 @@ export function HistoryPanel({
         ))}
         <div className="flex items-start gap-2">
           <RowMarker draft />
-          <div className="w-[40%]">
+          <div className="w-[28%] min-w-40">
             <SuggestInput
               autoFocus
               value={draft}
@@ -567,19 +672,26 @@ export function HistoryPanel({
               options={
                 searchingDrugs && drugTitles.length > 0
                   ? drugTitles.filter((option) => !items.some((item) => item.text === option))
-                  : historySuggestions[tab].filter((option) => !items.some((item) => item.text === option))
+                  : historySuggestions[listTab].filter((option) => !items.some((item) => item.text === option))
               }
               filter={!(searchingDrugs && drugTitles.length > 0)}
               describe={searchingDrugs ? (option) => drugs.find((drug) => drugTitle(drug) === option)?.generic : undefined}
               placeholder={searchingDrugs ? "Search medicine…" : `Add ${definition.label.toLowerCase()}…`}
             />
           </div>
-          <div className="flex-1">
+          {definition.extras.map((extra) => (
+            <div key={extra.key} className={cn("shrink-0", extra.width)}>
+              <input disabled placeholder={extra.placeholder} aria-hidden className={cn(fieldClass, "bg-slate-50 text-slate-400")} />
+            </div>
+          ))}
+          <div className="min-w-32 flex-1">
             <input disabled placeholder={definition.notePlaceholder} aria-hidden className={cn(fieldClass, "bg-slate-50 text-slate-400")} />
           </div>
           <DeleteButton onClick={() => undefined} disabled />
         </div>
       </RowsArea>
+        </>
+      )}
     </>
   );
 }

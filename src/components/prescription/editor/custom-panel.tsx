@@ -123,7 +123,7 @@ export function CustomPanel({ sectionKey, options, items, onChange }: CustomPane
 
   return (
     <>
-      <RowsArea>
+      <RowsArea area="custom">
         {rows.map(({ item, index }) => {
           const real = index < items.length;
 

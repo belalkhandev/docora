@@ -27,7 +27,7 @@ use Illuminate\Validation\ValidationException;
 
 final readonly class PrescriptionService
 {
-    public function __construct(private PatientService $patients) {}
+    public function __construct(private PatientService $patients, private PrescriptionComposer $composer) {}
 
     public function list(DoctorScope $scope, RxFilterData $filters): LengthAwarePaginator
     {
@@ -183,24 +183,47 @@ final readonly class PrescriptionService
                 'revision' => 1,
                 'lock_version' => 1,
                 'date' => CarbonImmutable::now()->toDateString(),
-                'content' => $this->seedContent($patient),
+                'content' => $this->seedContent($scope, $patient),
             ]);
 
             return PrescriptionData::fromModel($prescription->setRelation('patient', $patient));
         });
     }
 
-    private function seedContent(Patient $patient): array
+    private function seedContent(DoctorScope $scope, Patient $patient): array
     {
         $content = RxDefaults::content();
-        $entries = fn (?array $items): array => array_map(fn (string $text): array => ['text' => $text, 'note' => ''], $items ?? []);
-
-        $content['history']['allergies'] = $entries($patient->allergies);
-        $content['history']['conditions'] = $entries($patient->conditions);
+        $carried = $this->carried($scope, $patient);
+        $content['history'] = $carried['history'];
+        $content['gynaeHistory'] = $carried['gynaeHistory'] ?? $content['gynaeHistory'];
+        $content['bodyMetrics']['activity_level'] = $carried['bodyMetrics']['activity_level'] ?? '';
+        $content['bodyMetrics']['ideal_weight_unit'] = $carried['bodyMetrics']['ideal_weight_unit'] ?? 'kg';
         $content['vitals']['weight'] = (string) $patient->weight;
         $content['vitals']['height'] = (string) $patient->height;
 
         return $content;
+    }
+
+    private function carried(DoctorScope $scope, Patient $patient): array
+    {
+        $previous = Prescription::query()
+            ->where('doctor_id', $scope->doctorId)
+            ->where('patient_id', $patient->id)
+            ->where('status', RxStatus::Finalized->value)
+            ->latest('id')
+            ->first(['id', 'doctor_id', 'patient_id']);
+
+        if ($previous !== null) {
+            return $this->composer->carried($previous);
+        }
+
+        $entries = fn (?array $items): array => array_map(fn (string $text): array => ['text' => $text, 'note' => ''], $items ?? []);
+
+        return ['history' => [
+            ...RxDefaults::content()['history'],
+            'allergies' => $entries($patient->allergies),
+            'conditions' => $entries($patient->conditions),
+        ]];
     }
 
     public function find(DoctorScope $scope, int $id): PrescriptionData
@@ -338,7 +361,7 @@ final readonly class PrescriptionService
 
     public function createTemplate(DoctorScope $scope, string $name, ?string $group, array $content): array
     {
-        unset($content['history'], $content['vitals']);
+        unset($content['history'], $content['vitals'], $content['bodyMetrics']);
         $content['custom'] = RxDefaults::custom($content['custom'] ?? null);
 
         $template = RxTemplate::query()->create([

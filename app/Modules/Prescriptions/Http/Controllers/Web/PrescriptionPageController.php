@@ -17,9 +17,11 @@ use App\Modules\Prescriptions\Data\PrescriptionData;
 use App\Modules\Prescriptions\Data\RxFilterData;
 use App\Modules\Prescriptions\Data\StartInputData;
 use App\Modules\Prescriptions\Enums\RxStatus;
+use App\Modules\Prescriptions\Services\ExamFindingOptions;
 use App\Modules\Prescriptions\Services\PatientService;
 use App\Modules\Prescriptions\Services\PrescriptionService;
 use App\Modules\Prescriptions\Services\RxSettingsService;
+use App\Modules\Prescriptions\Services\SpecialtyPacks;
 use App\Support\Http\Paginate;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\RedirectResponse;
@@ -38,11 +40,13 @@ final class PrescriptionPageController extends Controller
         private readonly ChamberService $chambers,
         private readonly AppointmentService $appointments,
         private readonly PatientService $patients,
+        private readonly SpecialtyPacks $packs,
+        private readonly ExamFindingOptions $findings,
     ) {}
 
     public function index(RxFilterData $filters, DoctorScope $scope): Response
     {
-        $filters->per_page = 8;
+        $filters->per_page = 15;
 
         return Inertia::render('Dashboard/Prescriptions/Index', [
             'overview' => $this->prescriptions->overview($scope),
@@ -177,6 +181,8 @@ final class PrescriptionPageController extends Controller
 
         return [
             'settings' => $this->settings->get($scope),
+            'packs' => $packs = $this->packs->for($scope->doctorId),
+            'findings' => in_array('gynecology', $packs, true) ? $this->findings->for($scope->doctorId) : (object) [],
             'chambers' => $this->chambers->list($scope->doctorId),
             'doctor' => [
                 'name' => $doctor->fullName(),

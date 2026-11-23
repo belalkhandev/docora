@@ -4,6 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { LoaderCircle, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input, Select } from "@/components/ui/field";
 import { buildAppointmentQuery, type AppointmentQuery } from "@/lib/appointments/query";
 import { capitalize } from "@/lib/utils";
@@ -20,12 +21,12 @@ export function AppointmentFilters({ chambers, values }: AppointmentFiltersProps
   const [isPending, startTransition] = useTransition();
   const [search, setSearch] = useState(values.search ?? "");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const hasFilters = Boolean(search || values.chamberId || values.status);
+  const hasFilters = Boolean(search || values.chamberId || values.status || values.from || values.to);
 
   function apply(next: Partial<AppointmentQuery>) {
     clearTimeout(timer.current);
     startTransition(() => {
-      router.replace(`${pathname}${buildAppointmentQuery({ ...values, ...next })}`, {
+      router.replace(`${pathname}${buildAppointmentQuery({ ...values, ...next, page: undefined })}`, {
         scroll: false,
       });
     });
@@ -39,7 +40,7 @@ export function AppointmentFilters({ chambers, values }: AppointmentFiltersProps
 
   function reset() {
     setSearch("");
-    apply({ search: undefined, chamberId: undefined, status: undefined });
+    apply({ search: undefined, chamberId: undefined, status: undefined, from: undefined, to: undefined });
   }
 
   return (
@@ -91,6 +92,20 @@ export function AppointmentFilters({ chambers, values }: AppointmentFiltersProps
           </option>
         ))}
       </Select>
+      <DatePicker
+        value={values.from ?? null}
+        onChange={(date) => apply({ from: date ?? undefined })}
+        maxDate={values.to}
+        placeholder="From date"
+        className="sm:w-40"
+      />
+      <DatePicker
+        value={values.to ?? null}
+        onChange={(date) => apply({ to: date ?? undefined })}
+        minDate={values.from}
+        placeholder="To date"
+        className="sm:w-40"
+      />
       {hasFilters ? (
         <Button variant="ghost" onClick={reset}>
           <X className="h-4 w-4" />

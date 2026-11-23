@@ -25,6 +25,8 @@ export function createDefaultRxSettings(): RxSettings {
         { key: "medicines", title: "Rx", visible: true, column: "right" },
         { key: "advices", title: "Advise", visible: true, column: "right" },
         { key: "followUp", title: "Follow-up", visible: true, column: "right" },
+        { key: "referred", title: "Referred", visible: true, column: "right" },
+        { key: "specialNote", title: "Special Note", visible: true, column: "right" },
       ],
     },
     print: {

@@ -48,7 +48,7 @@ final class AdvicesSection extends CatalogListSection
         );
     }
 
-    protected function columns(array $item): array
+    protected function columns(array $item, array $context): array
     {
         return [];
     }

@@ -101,8 +101,8 @@ it('keeps the extended patient profile and seeds new prescriptions from it', fun
 
     $draft = $this->postJson('/dashboard/rx-api/prescriptions', ['patient_id' => $patient['id']])->assertCreated()->json('data');
 
-    expect($draft['content']['history']['allergies'])->toBe([['text' => 'Penicillin', 'note' => ''], ['text' => 'Dust', 'note' => '']])
-        ->and($draft['content']['history']['conditions'])->toBe([['text' => 'Diabetes', 'note' => '']])
+    expect($draft['content']['history']['allergies'])->toBe([['text' => 'Penicillin', 'note' => '', 'severity' => ''], ['text' => 'Dust', 'note' => '', 'severity' => '']])
+        ->and($draft['content']['history']['conditions'])->toBe([['text' => 'Diabetes', 'note' => '', 'kind' => 'past', 'duration' => '']])
         ->and($draft['content']['vitals']['weight'])->toBe('62')
         ->and($draft['content']['vitals']['height'])->toBe('158');
 
@@ -258,7 +258,7 @@ it('stores presets, layout and print settings with validation and templates', fu
     $this->actingAs($user);
 
     $settings = $this->getJson('/dashboard/rx-api/settings')->assertOk()->json('data');
-    expect($settings['layout']['sections'])->toHaveCount(8)->and($settings['print']['paper'])->toBe('A4');
+    expect($settings['layout']['sections'])->toHaveCount(10)->and($settings['print']['paper'])->toBe('A4');
 
     $settings['layout']['leftWidth'] = 35;
     $this->putJson('/dashboard/rx-api/settings/layout', $settings['layout'])->assertOk()->assertJsonPath('data.layout.leftWidth', 35);
@@ -404,13 +404,13 @@ it('saves layouts with custom sections and per section print flags', function ()
     $layout['sections'][0]['print'] = false;
 
     $saved = $this->putJson('/dashboard/rx-api/settings/layout', $layout)->assertOk()->json('data.layout.sections');
-    expect($saved)->toHaveCount(10)
+    expect($saved)->toHaveCount(12)
         ->and($saved[0]['print'])->toBeFalse()
         ->and($saved[1])->not->toHaveKey('print')
-        ->and($saved[8]['custom'])->toBe(['search' => true, 'duration' => false, 'note' => true])
-        ->and($saved[9]['title'])->toBe('Diet plan');
+        ->and($saved[10]['custom'])->toBe(['search' => true, 'duration' => false, 'note' => true])
+        ->and($saved[11]['title'])->toBe('Diet plan');
 
-    $this->getJson('/dashboard/rx-api/settings')->assertJsonPath('data.layout.sections.9.key', 'custom_0002');
+    $this->getJson('/dashboard/rx-api/settings')->assertJsonPath('data.layout.sections.11.key', 'custom_0002');
     $this->putJson('/dashboard/rx-api/settings/layout', rxLayout(array_map(fn (int $i): string => "Section {$i}", range(1, 30))))->assertOk();
 });
 
@@ -478,18 +478,18 @@ it('rejects duplicate custom section names ignoring case and spacing', function 
 
     $this->putJson('/dashboard/rx-api/settings/layout', rxLayout(['Diet plan', '  diet PLAN ']))
         ->assertUnprocessable()
-        ->assertJsonPath('errors', ['sections.9.title' => ['A section named “diet PLAN” already exists.']]);
+        ->assertJsonPath('errors', ['sections.11.title' => ['A section named “diet PLAN” already exists.']]);
 
     $this->putJson('/dashboard/rx-api/settings/layout', rxLayout(['ÉCOLE', 'école']))
-        ->assertJsonValidationErrors(['sections.9.title']);
+        ->assertJsonValidationErrors(['sections.11.title']);
 
     $this->putJson('/dashboard/rx-api/settings/layout', rxLayout(['  chief complaints ']))
         ->assertUnprocessable()
-        ->assertJsonPath('errors', ['sections.8.title' => ['A section named “chief complaints” already exists.']]);
+        ->assertJsonPath('errors', ['sections.10.title' => ['A section named “chief complaints” already exists.']]);
 
     $renamed = rxLayout(['Notes']);
     $renamed['sections'][0]['title'] = 'Notes';
-    $this->putJson('/dashboard/rx-api/settings/layout', $renamed)->assertJsonValidationErrors(['sections.8.title']);
+    $this->putJson('/dashboard/rx-api/settings/layout', $renamed)->assertJsonValidationErrors(['sections.10.title']);
 
     $this->putJson('/dashboard/rx-api/settings/layout', rxLayout(['Diet plan']))->assertOk();
 
@@ -511,12 +511,12 @@ it('rejects malformed layouts around custom sections', function (): void {
     $put($dropped)->assertUnprocessable();
 
     $bare = rxLayout(['Notes']);
-    unset($bare['sections'][8]['custom']);
-    $put($bare)->assertJsonValidationErrors('sections.8.custom');
+    unset($bare['sections'][10]['custom']);
+    $put($bare)->assertJsonValidationErrors('sections.10.custom');
 
     $partial = rxLayout(['Notes']);
-    unset($partial['sections'][8]['custom']['note']);
-    $put($partial)->assertJsonValidationErrors('sections.8.custom.note');
+    unset($partial['sections'][10]['custom']['note']);
+    $put($partial)->assertJsonValidationErrors('sections.10.custom.note');
 
     $builtIn = rxLayout();
     $builtIn['sections'][0]['custom'] = ['search' => true, 'duration' => true, 'note' => true];
@@ -524,16 +524,16 @@ it('rejects malformed layouts around custom sections', function (): void {
 
     foreach (['custom_abc', 'custom_ABCD', 'custom_'.str_repeat('a', 17), 'other_1234', 'custom-1234'] as $key) {
         $bad = rxLayout(['Notes']);
-        $bad['sections'][8]['key'] = $key;
-        $put($bad)->assertJsonValidationErrors('sections.8.key');
+        $bad['sections'][10]['key'] = $key;
+        $put($bad)->assertJsonValidationErrors('sections.10.key');
     }
 
     $twice = rxLayout(['Notes', 'Other']);
-    $twice['sections'][9]['key'] = 'custom_0001';
-    $put($twice)->assertJsonValidationErrors('sections.9.key');
+    $twice['sections'][11]['key'] = 'custom_0001';
+    $put($twice)->assertJsonValidationErrors('sections.11.key');
 
     $long = rxLayout([str_repeat('t', 61)]);
-    $put($long)->assertJsonValidationErrors('sections.8.title');
+    $put($long)->assertJsonValidationErrors('sections.10.title');
 
     $badPrint = rxLayout();
     $badPrint['sections'][0]['print'] = 'maybe';

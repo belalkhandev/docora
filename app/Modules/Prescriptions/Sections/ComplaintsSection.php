@@ -41,7 +41,7 @@ final class ComplaintsSection extends CatalogListSection
         return 'complaint_id';
     }
 
-    protected function columns(array $item): array
+    protected function columns(array $item, array $context): array
     {
         return [...Duration::parse((string) ($item['duration'] ?? ''))->columns(), 'note' => $this->blank($item['note'] ?? null)];
     }

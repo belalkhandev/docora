@@ -24,6 +24,7 @@ final class DrugService
         'investigation' => [CatalogKind::Investigation],
         'advice' => [CatalogKind::Advice],
         'examination' => [CatalogKind::Examination],
+        'observation' => [CatalogKind::Observation],
         'instruction' => [CatalogKind::Instruction],
         'dose' => [CatalogKind::Frequency],
     ];

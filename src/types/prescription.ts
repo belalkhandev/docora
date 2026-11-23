@@ -9,6 +9,8 @@ export const RX_SECTION_KEYS = [
   "medicines",
   "advices",
   "followUp",
+  "referred",
+  "specialNote",
 ] as const;
 
 export type RxBuiltinSectionKey = (typeof RX_SECTION_KEYS)[number];
@@ -23,7 +25,7 @@ export const RX_MAX_CUSTOM_ITEMS = 50;
 
 export const RX_CUSTOM_TITLE_MAX = 60;
 
-export type RxListKey = "complaints" | "examinations" | "diagnoses" | "investigations" | "advices";
+export type RxListKey = "complaints" | "referrals" | "observations" | "examinations" | "diagnoses" | "investigations" | "advices";
 
 export type RxColumn = "left" | "right";
 
@@ -240,11 +242,89 @@ export const RX_VITAL_KEYS = ["bp", "pulse", "temperature", "spo2", "rr", "weigh
 
 export type RxVitalKey = (typeof RX_VITAL_KEYS)[number];
 
-export type RxVitals = Record<RxVitalKey, string>;
+export const RX_VITAL_UNIT_KEYS = ["temperature_unit", "weight_unit", "height_unit"] as const;
+
+export type RxVitalUnitKey = (typeof RX_VITAL_UNIT_KEYS)[number];
+
+export type RxVitals = Record<RxVitalKey | RxVitalUnitKey, string>;
+
+export const RX_ACTIVITY_LEVELS = ["sedentary", "light", "moderate", "very", "extra"] as const;
+
+export type RxActivityLevel = (typeof RX_ACTIVITY_LEVELS)[number];
+
+export interface RxBodyMetrics {
+  activity_level: string;
+  extra_calories: string;
+  ideal_weight_unit: string;
+  bmi: string;
+  bmi_category: string;
+  bsa: string;
+  bmr: string;
+  tdee: string;
+  ideal_weight: string;
+  ideal_bmi: string;
+  target_calories: string;
+}
+
+export interface RxReferral {
+  name: string;
+  note: string;
+}
+
+export const RX_GYNAE_HISTORY_KEYS = [
+  "cycle_type", "cycle_note", "menstrual_days", "cycle_days", "menarche_age", "menopause_age", "lmp", "lmp_note", "edd", "edd_note",
+  "marital_status", "married_years", "married_months", "gravida", "para_term", "para_preterm", "abortions", "living_children",
+  "last_child_age", "obstetric_note", "contraception_method", "contraception_note",
+] as const;
+
+export type RxGynaeHistory = Record<(typeof RX_GYNAE_HISTORY_KEYS)[number], string>;
+
+export const RX_GYNAE_EXAM_KEYS = [
+  "sfh", "fetal_movement", "fhs_status", "fhs_rate", "presentation", "os", "cervix", "effacement", "station", "membrane",
+  "abdomen_status", "abdomen_uterus_size", "abdomen_uterus_unit", "abdomen_uterus_note", "abdomen_lump", "pv_inspection",
+  "speculum_cervix", "bimanual_uterus_size", "bimanual_uterus_unit", "bimanual_uterus_note", "fornices", "cmt", "bleeding",
+  "wound_status", "wound_note", "other_findings",
+] as const;
+
+export type RxGynaeExam = Record<(typeof RX_GYNAE_EXAM_KEYS)[number], string>;
+
+export const RX_BREAST_FLAG_KEYS = [
+  "lump", "lump_uoq", "lump_loq", "lump_uiq", "lump_liq", "nipple_retraction", "nipple_erosion", "nipple_crack",
+  "nipple_discoloration", "node_pectoral", "node_medial", "node_lateral", "node_apical",
+] as const;
+
+export const RX_BREAST_TEXT_KEYS = [
+  "lump_size", "lump_size_unit", "margin", "temperature", "skin", "consistency", "mobility", "nipple_other",
+  "node_count", "node_size", "node_size_unit", "lymph_other", "note",
+] as const;
+
+export type RxBreastSide = Record<(typeof RX_BREAST_FLAG_KEYS)[number], boolean> & Record<(typeof RX_BREAST_TEXT_KEYS)[number], string>;
+
+export interface RxBreastExam {
+  left: RxBreastSide;
+  right: RxBreastSide;
+}
+
+export type RxFindings = Record<string, string[]>;
+
+export interface RxObservation {
+  text: string;
+  note: string;
+}
 
 export interface RxHistoryItem {
   text: string;
   note: string;
+  kind?: string;
+  duration?: string;
+  frequency?: string;
+  instruction?: string;
+  status?: string;
+  date?: string;
+  result?: string;
+  unit?: string;
+  relation?: string;
+  severity?: string;
 }
 
 export const RX_HISTORY_KEYS = ["conditions", "medications", "investigations", "family", "lifestyle", "surgeries", "allergies"] as const;
@@ -272,12 +352,19 @@ export interface RxContent {
   complaints: RxComplaint[];
   history: RxHistory;
   vitals: RxVitals;
+  bodyMetrics: RxBodyMetrics;
+  gynaeHistory: RxGynaeHistory;
+  gynaeExam: RxGynaeExam;
+  breastExam: RxBreastExam;
+  observations: RxObservation[];
   examinations: RxExamination[];
   diagnoses: RxDiagnosis[];
   investigations: RxInvestigation[];
   medicines: RxMedicine[];
   advices: string[];
   followUp: RxFollowUp;
+  referrals: RxReferral[];
+  specialNote: string;
   custom?: RxCustomContent;
 }
 
@@ -341,7 +428,7 @@ export interface RxSettings {
   presets: RxPresets;
 }
 
-export type RxTemplateContent = Omit<RxContent, "history" | "vitals">;
+export type RxTemplateContent = Omit<RxContent, "history" | "vitals" | "bodyMetrics" | "gynaeHistory" | "gynaeExam" | "breastExam">;
 
 export interface RxTemplate {
   id: number;

@@ -40,7 +40,7 @@ final class InvestigationsSection extends CatalogListSection
         return 'investigation_id';
     }
 
-    protected function columns(array $item): array
+    protected function columns(array $item, array $context): array
     {
         return ['instruction' => $this->blank($item['instruction'] ?? null)];
     }

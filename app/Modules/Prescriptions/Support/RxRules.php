@@ -14,7 +14,7 @@ final class RxRules
 
     public const int MAX_CUSTOM_SECTIONS = 30;
 
-    public const array SECTION_KEYS = ['complaints', 'history', 'examinations', 'diagnoses', 'investigations', 'medicines', 'advices', 'followUp'];
+    public const array SECTION_KEYS = ['complaints', 'history', 'examinations', 'diagnoses', 'investigations', 'medicines', 'advices', 'followUp', 'referred', 'specialNote'];
 
     public const array PATIENT_FIELDS = ['name', 'age', 'gender', 'weight', 'code', 'phone', 'bloodGroup', 'date', 'number'];
 
@@ -73,8 +73,133 @@ final class RxRules
             $rules["{$prefix}.history.{$key}.*.note"] = ['nullable', 'string', 'max:300'];
         }
 
+        $extras = [
+            'conditions' => ['kind' => ['nullable', 'in:past,comorbidity'], 'duration' => ['nullable', 'string', 'max:60']],
+            'medications' => ['frequency' => ['nullable', 'string', 'max:60'], 'instruction' => ['nullable', 'string', 'max:100'], 'duration' => ['nullable', 'string', 'max:60'], 'status' => ['nullable', 'in:current,past']],
+            'investigations' => ['date' => ['nullable', 'date_format:Y-m-d'], 'result' => ['nullable', 'string', 'max:60'], 'unit' => ['nullable', 'string', 'max:30']],
+            'family' => ['relation' => ['nullable', 'string', 'max:20']],
+            'lifestyle' => ['duration' => ['nullable', 'string', 'max:60']],
+            'surgeries' => ['date' => ['nullable', 'date_format:Y-m-d']],
+            'allergies' => ['severity' => ['nullable', 'in:mild,moderate,severe']],
+        ];
+
+        foreach ($extras as $key => $fields) {
+            foreach ($fields as $field => $rule) {
+                $rules["{$prefix}.history.{$key}.*.{$field}"] = $rule;
+            }
+        }
+
         foreach (['bp', 'pulse', 'temperature', 'spo2', 'rr', 'weight', 'height', 'rbs'] as $key) {
             $rules["{$prefix}.vitals.{$key}"] = ['nullable', 'string', 'max:20'];
+        }
+
+        $rules["{$prefix}.vitals.temperature_unit"] = ['nullable', 'in:c,f'];
+        $rules["{$prefix}.vitals.weight_unit"] = ['nullable', 'in:kg,lb'];
+        $rules["{$prefix}.vitals.height_unit"] = ['nullable', 'in:cm,in'];
+        $rules["{$prefix}.bodyMetrics"] = ['nullable', 'array'];
+        $rules["{$prefix}.bodyMetrics.activity_level"] = ['nullable', 'in:sedentary,light,moderate,very,extra'];
+        $rules["{$prefix}.bodyMetrics.extra_calories"] = ['nullable', 'integer', 'between:-5000,5000'];
+        $rules["{$prefix}.bodyMetrics.ideal_weight_unit"] = ['nullable', 'in:kg,lb'];
+        $rules = [...$rules, ...self::gynecology($prefix)];
+        $rules["{$prefix}.referrals"] = ['nullable', 'array', 'max:10'];
+        $rules["{$prefix}.referrals.*.name"] = ['nullable', 'string', 'max:150'];
+        $rules["{$prefix}.referrals.*.note"] = ['nullable', 'string', 'max:300'];
+        $rules["{$prefix}.specialNote"] = ['nullable', 'string', 'max:2000'];
+        $rules["{$prefix}.observations"] = ['nullable', 'array', 'max:30'];
+        $rules["{$prefix}.observations.*.text"] = ['required', 'string', 'max:200'];
+        $rules["{$prefix}.observations.*.note"] = ['nullable', 'string', 'max:300'];
+
+        return $rules;
+    }
+
+    private static function gynecology(string $prefix): array
+    {
+        $rules = ["{$prefix}.gynaeHistory" => ['nullable', 'array'], "{$prefix}.gynaeExam" => ['nullable', 'array'], "{$prefix}.breastExam" => ['nullable', 'array']];
+
+        $history = [
+            'cycle_type' => 'in:regular,irregular,menopause,pregnant',
+            'cycle_note' => 'string|max:255',
+            'menstrual_days' => 'integer|between:0,31',
+            'cycle_days' => 'integer|between:0,120',
+            'menarche_age' => 'integer|between:5,25',
+            'menopause_age' => 'integer|between:25,70',
+            'lmp' => 'date_format:Y-m-d',
+            'lmp_note' => 'string|max:255',
+            'edd' => 'date_format:Y-m-d',
+            'edd_note' => 'string|max:255',
+            'marital_status' => 'in:married,unmarried,widowed,divorced,separated',
+            'married_years' => 'integer|between:0,80',
+            'married_months' => 'integer|between:0,11',
+            'gravida' => 'integer|between:0,30',
+            'para_term' => 'integer|between:0,30',
+            'para_preterm' => 'integer|between:0,30',
+            'abortions' => 'integer|between:0,30',
+            'living_children' => 'integer|between:0,30',
+            'last_child_age' => 'string|max:60',
+            'obstetric_note' => 'string|max:255',
+            'contraception_method' => 'in:barrier,pill,injectable,iud,implant,natural,btl,vasectomy,none',
+            'contraception_note' => 'string|max:255',
+        ];
+
+        $exam = [
+            'sfh' => 'integer|between:0,60',
+            'fetal_movement' => 'in:present,absent',
+            'fhs_status' => 'in:present,absent',
+            'fhs_rate' => 'integer|between:0,250',
+            'presentation' => 'string|max:200',
+            'os' => 'string|max:255',
+            'cervix' => 'string|max:200',
+            'effacement' => 'string|max:255',
+            'station' => 'string|max:255',
+            'membrane' => 'string|max:200',
+            'abdomen_status' => 'in:nad,abnormal',
+            'abdomen_uterus_size' => 'integer|between:0,60',
+            'abdomen_uterus_unit' => 'in:week,cm',
+            'abdomen_uterus_note' => 'string|max:255',
+            'abdomen_lump' => 'string|max:255',
+            'pv_inspection' => 'in:normal,abnormal',
+            'speculum_cervix' => 'string|max:200',
+            'bimanual_uterus_size' => 'integer|between:0,60',
+            'bimanual_uterus_unit' => 'in:week,cm',
+            'bimanual_uterus_note' => 'string|max:255',
+            'fornices' => 'string|max:200',
+            'cmt' => 'in:positive,negative',
+            'bleeding' => 'in:present,absent',
+            'wound_status' => 'in:healthy,infected',
+            'wound_note' => 'string|max:255',
+            'other_findings' => 'string|max:500',
+        ];
+
+        $side = [
+            'lump_size' => 'numeric|between:0,200',
+            'lump_size_unit' => 'in:mm,cm',
+            'margin' => 'string|max:200',
+            'temperature' => 'string|max:200',
+            'skin' => 'string|max:200',
+            'consistency' => 'string|max:200',
+            'mobility' => 'string|max:200',
+            'nipple_other' => 'string|max:200',
+            'node_count' => 'integer|between:0,100',
+            'node_size' => 'numeric|between:0,200',
+            'node_size_unit' => 'in:mm,cm',
+            'lymph_other' => 'string|max:200',
+            'note' => 'string|max:255',
+        ];
+
+        foreach ($history as $field => $rule) {
+            $rules["{$prefix}.gynaeHistory.{$field}"] = "nullable|{$rule}";
+        }
+
+        foreach ($exam as $field => $rule) {
+            $rules["{$prefix}.gynaeExam.{$field}"] = "nullable|{$rule}";
+        }
+
+        foreach (['left', 'right'] as $name) {
+            $rules["{$prefix}.breastExam.{$name}"] = ['nullable', 'array'];
+
+            foreach ($side as $field => $rule) {
+                $rules["{$prefix}.breastExam.{$name}.{$field}"] = "nullable|{$rule}";
+            }
         }
 
         return $rules;

@@ -19,12 +19,7 @@ final class AppointmentListQuery
         $today = CarbonImmutable::now()->toDateString();
         $query = ScopedAppointments::for($scope)->with('chamber:id,name');
 
-        match ($filters->view) {
-            AppointmentView::Today => $query->where('date', $today),
-            AppointmentView::Upcoming => $query->where('date', '>', $today),
-            AppointmentView::Past => $query->where('date', '<', $today),
-            AppointmentView::All => null,
-        };
+        $this->restrictDates($query, $filters, $today);
 
         if ($filters->search !== null) {
             $term = $filters->search;
@@ -38,13 +33,33 @@ final class AppointmentListQuery
             ->when($filters->chamber_id, fn (Builder $inner, int $id) => $inner->where('chamber_id', $id))
             ->when($filters->status, fn (Builder $inner, $status) => $inner->where('status', $status->value));
 
-        if ($filters->view === AppointmentView::Past) {
+        if ($filters->view === AppointmentView::Past && ! $filters->hasDateRange()) {
             $query->orderByDesc('date')->orderByDesc('id');
         } else {
             $query->orderBy('date')->orderByRaw('serial IS NULL')->orderBy('serial')->orderBy('id');
         }
 
         return $query->paginate($filters->per_page, page: $filters->page);
+    }
+
+    private function restrictDates(Builder $query, AppointmentFilterData $filters, string $today): void
+    {
+        if ($filters->hasDateRange()) {
+            [$from, $to] = $filters->range();
+
+            $query
+                ->when($from, fn (Builder $inner, string $date) => $inner->where('date', '>=', $date))
+                ->when($to, fn (Builder $inner, string $date) => $inner->where('date', '<=', $date));
+
+            return;
+        }
+
+        match ($filters->view) {
+            AppointmentView::Today => $query->where('date', $today),
+            AppointmentView::Upcoming => $query->where('date', '>', $today),
+            AppointmentView::Past => $query->where('date', '<', $today),
+            AppointmentView::All => null,
+        };
     }
 
     public function stats(DoctorScope $scope): AppointmentStatsData

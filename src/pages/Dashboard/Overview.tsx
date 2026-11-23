@@ -67,7 +67,7 @@ export default function Overview({ profile, chambers, specialties, overview }: P
           <AgeChart demographics={overview.demographics} />
         </div>
 
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] xl:items-start">
           <UpcomingSchedule appointments={overview.schedule.map(mapAppointment)} canPrescribe={overview.access.prescriptions} />
           <div className="space-y-5">
             <AppointmentRequests requests={overview.requests.map(mapAppointment)} />

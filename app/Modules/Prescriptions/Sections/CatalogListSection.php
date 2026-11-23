@@ -25,7 +25,7 @@ abstract class CatalogListSection implements PrescriptionSection
 
     abstract protected function foreign(): string;
 
-    abstract protected function columns(array $item): array;
+    abstract protected function columns(array $item, array $context): array;
 
     abstract protected function item(string $text, PrescriptionRow $row): array|string;
 
@@ -44,12 +44,13 @@ abstract class CatalogListSection implements PrescriptionSection
         }
 
         $ids = $this->catalog->resolve($this->kind(), $prescription->doctor_id, array_column($items, 'text'));
+        $context = $this->context($prescription, $items);
 
         $this->model()::query()->insert(array_map(fn (array $item, int $position): array => [
             'prescription_id' => $prescription->id,
             'position' => $position,
             $this->foreign() => $ids[mb_strtolower(trim((string) $item['text']))],
-            ...$this->columns($item),
+            ...$this->columns($item, $context),
         ], $items, array_keys($items)));
     }
 
@@ -58,6 +59,11 @@ abstract class CatalogListSection implements PrescriptionSection
         return $this->wrap($prescription, $prescription->{$this->relation()}
             ->map(fn (PrescriptionRow $row): array|string => $this->item($row->{$this->catalogRelation()}->label(), $row))
             ->all());
+    }
+
+    protected function context(Prescription $prescription, array $items): array
+    {
+        return [];
     }
 
     protected function items(array $content): array

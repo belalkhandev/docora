@@ -91,7 +91,7 @@ export default function PrescriptionsIndex({ overview: rawOverview, prescription
           ) : null}
         </div>
       ) : (
-        <PrescriptionResults key={buildRxListQuery(params)} initial={list} params={params} />
+        <PrescriptionResults list={list} params={params} />
       )}
     </div>
   );

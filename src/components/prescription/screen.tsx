@@ -28,6 +28,8 @@ export const SECTION_ORDER = [
   "medicines",
   "advices",
   "followUp",
+  "referred",
+  "specialNote",
 ] as const satisfies readonly RxBuiltinSectionKey[];
 
 const DEFAULT_TITLES: Record<RxBuiltinSectionKey, string> = {
@@ -39,6 +41,8 @@ const DEFAULT_TITLES: Record<RxBuiltinSectionKey, string> = {
   medicines: "Rx",
   advices: "Advise",
   followUp: "Follow-up",
+  referred: "Referred",
+  specialNote: "Special Note",
 };
 
 export interface PlacedSection {
