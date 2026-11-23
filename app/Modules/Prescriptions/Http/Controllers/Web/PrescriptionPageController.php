@@ -11,6 +11,7 @@ use App\Modules\Appointments\Services\AppointmentService;
 use App\Modules\Chambers\Services\ChamberService;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Support\DoctorScope;
+use App\Modules\Prescriptions\Data\PatientData;
 use App\Modules\Prescriptions\Data\PatientFilterData;
 use App\Modules\Prescriptions\Data\PrescriptionData;
 use App\Modules\Prescriptions\Data\RxFilterData;
@@ -98,6 +99,16 @@ final class PrescriptionPageController extends Controller
         return Inertia::render('Dashboard/Prescriptions/Patients', [
             'patients' => Paginate::props($this->patients->list($scope, $filters)),
             'filters' => $filters,
+        ]);
+    }
+
+    public function patient(int $id, DoctorScope $scope): Response
+    {
+        $patient = $this->patients->find($scope, $id);
+
+        return Inertia::render('Dashboard/Prescriptions/PatientShow', [
+            'patient' => PatientData::fromModel($patient),
+            'prescriptions' => $this->prescriptions->forPatients($scope, $this->patients->sameRecordIds($scope, $patient)),
         ]);
     }
 

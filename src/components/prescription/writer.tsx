@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   CloudOff,
   LoaderCircle,
+  Lock,
   Redo2,
   RefreshCw,
   Search,
@@ -24,6 +25,7 @@ import {
   finalizeRx,
   saveRxDraft,
   saveRxTemplate,
+  startFollowUp,
   startFromAppointment,
 } from "@/actions/prescriptions";
 import { CHAMBER_STORAGE_KEY } from "@/components/layout/account-menu";
@@ -464,7 +466,8 @@ export function PrescriptionWriter({
   const lock = useRef(initial?.lockVersion ?? 0);
   const { layout, print, presets } = settings;
   const paper = paperDims(print);
-  const editable = templateMode || doc?.status === "draft" || doc?.status === "finalized";
+  const locked = !templateMode && !!doc?.locked;
+  const editable = templateMode || doc?.status === "draft" || (doc?.status === "finalized" && !locked);
   const patient = doc?.patient ?? (templateMode ? TEMPLATE_PATIENT : null);
   const date = doc?.date ?? new Date().toISOString().slice(0, 10);
   const defaultChamber =
@@ -1007,6 +1010,15 @@ export function PrescriptionWriter({
     error: "Not saved",
     conflict: "Changed elsewhere - reload",
   };
+  function writeFollowUp() {
+    if (!doc) return;
+    startTransition(async () => {
+      const result = await startFollowUp(doc.id);
+      if (result.ok && result.data) router.push(`${routes.rxWrite}/${result.data}`);
+      else toast.error(result.ok ? "Could not start the follow-up." : result.message);
+    });
+  }
+
   const finalizedDate = doc?.finalizedAt
     ? formatDay(doc.finalizedAt.slice(0, 10), { day: "numeric", month: "short", year: "numeric" })
     : "";
@@ -1036,6 +1048,17 @@ export function PrescriptionWriter({
           )
         }
       />
+
+      {locked ? (
+        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 print:hidden">
+          <Lock className="h-4 w-4 shrink-0" />
+          <p className="min-w-0 flex-1">This prescription was saved on an earlier day, so it is view-only. To change anything, write a follow-up prescription.</p>
+          <button type="button" disabled={isPending} onClick={writeFollowUp} className={primaryButton}>
+            {isPending ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null}
+            Write follow-up
+          </button>
+        </div>
+      ) : null}
 
       <div className="print:hidden">
         <div style={{ minHeight: `${paper.height}mm` }} className={cn("flex flex-col rounded-lg border border-slate-200 bg-white p-4 sm:p-8")}>
@@ -1222,6 +1245,16 @@ export function PrescriptionWriter({
               >
                 {isPending ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null}
                 Save &amp; Print
+              </button>
+            </>
+          ) : locked ? (
+            <>
+              <button type="button" onClick={() => window.print()} className={barLink}>
+                Preview
+              </button>
+              <button type="button" disabled={isPending} onClick={writeFollowUp} className={primaryButton}>
+                {isPending ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null}
+                Write follow-up
               </button>
             </>
           ) : null}

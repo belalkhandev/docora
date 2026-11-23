@@ -47,6 +47,7 @@ export const routes = {
   rxTemplates: "/dashboard/prescriptions/templates",
   rxTemplateNew: "/dashboard/prescriptions/templates/new",
   rxPatients: "/dashboard/prescriptions/patients",
+  rxPatient: (id: number) => `/dashboard/prescriptions/patients/${id}`,
   rxLayout: "/dashboard/prescriptions/layout",
   rxPrintLayout: "/dashboard/prescriptions/print-layout",
   rxPresets: "/dashboard/prescriptions/presets",

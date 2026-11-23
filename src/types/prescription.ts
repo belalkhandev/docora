@@ -299,6 +299,7 @@ export interface RxDocument {
   voidReason: string | null;
   amendsId: number | null;
   followUpOfId: number | null;
+  locked: boolean;
 }
 
 export interface RxSummary {

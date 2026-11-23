@@ -46,6 +46,13 @@ class Prescription extends Model
         return $this->belongsTo(Doctor::class);
     }
 
+    public function isLocked(): bool
+    {
+        return $this->status === RxStatus::Finalized
+            && $this->finalized_at !== null
+            && $this->finalized_at->lt(now()->startOfDay());
+    }
+
     public function followUpOf(): BelongsTo
     {
         return $this->belongsTo(self::class, 'follow_up_of_id');

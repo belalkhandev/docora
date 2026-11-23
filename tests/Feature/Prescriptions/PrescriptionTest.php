@@ -835,3 +835,35 @@ it('shows a patient with their prescriptions', function (): void {
     Doctor::factory()->create(['user_id' => $other->id]);
     $this->actingAs($other)->getJson("/dashboard/rx-api/patients/{$patient['id']}")->assertNotFound();
 });
+
+it('locks a finalized prescription from the next day and only allows a follow-up', function (): void {
+    [$user] = rxDoctor();
+    $this->actingAs($user);
+    $patient = $this->postJson('/dashboard/rx-api/patients', ['name' => 'Locked Patient', 'gender' => 'male'])->json('data');
+    $draft = $this->postJson('/dashboard/rx-api/prescriptions', ['patient_id' => $patient['id']])->json('data');
+    $this->putJson("/dashboard/rx-api/prescriptions/{$draft['id']}", draftPayload($draft, rxContent()));
+    $saved = $this->postJson("/dashboard/rx-api/prescriptions/{$draft['id']}/finalize")->assertOk()->json('data');
+
+    expect($saved['locked'])->toBeFalse();
+    $this->postJson("/dashboard/rx-api/prescriptions/{$draft['id']}/finalize")->assertOk();
+
+    $this->travel(1)->days();
+
+    $this->getJson("/dashboard/rx-api/prescriptions/{$draft['id']}")->assertOk()->assertJsonPath('data.locked', true);
+    $this->putJson("/dashboard/rx-api/prescriptions/{$draft['id']}", draftPayload($saved, rxContent()))->assertStatus(409);
+    $this->postJson("/dashboard/rx-api/prescriptions/{$draft['id']}/finalize")->assertStatus(409);
+    $this->postJson("/dashboard/rx-api/prescriptions/{$draft['id']}/amend", ['reason' => 'Late fix'])->assertStatus(409);
+    $this->postJson("/dashboard/rx-api/prescriptions/{$draft['id']}/void", ['reason' => 'Late void'])->assertStatus(409);
+    $this->postJson("/dashboard/rx-api/prescriptions/{$draft['id']}/follow-up")->assertCreated()->assertJsonPath('data.follow_up_of_id', $draft['id']);
+});
+
+it('renders the patient page with their prescriptions', function (): void {
+    [$user] = rxDoctor();
+    $this->actingAs($user);
+    $patient = $this->postJson('/dashboard/rx-api/patients', ['name' => 'Page Patient', 'gender' => 'female'])->json('data');
+
+    $this->get("/dashboard/prescriptions/patients/{$patient['id']}")->assertInertia(fn (Assert $page) => $page
+        ->component('Dashboard/Prescriptions/PatientShow')
+        ->where('patient.name', 'Page Patient')
+        ->has('prescriptions', 0));
+});

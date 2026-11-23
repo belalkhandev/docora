@@ -3,7 +3,6 @@ import { ChevronLeft, ChevronRight, FilePlus2, Search, UserPlus, UsersRound, X }
 import { useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { PatientModal } from "@/components/prescription/patient-modal";
-import { PatientPanel } from "@/components/prescription/patient-panel";
 import { buttonStyles } from "@/components/ui/button";
 import { routes } from "@/config/site";
 import { camel } from "@/lib/api/client";
@@ -46,7 +45,7 @@ export default function Patients({ patients, filters }: Props) {
   const [search, setSearch] = useState(filters.search ?? "");
   const first = useRef(true);
   const [adding, setAdding] = useState(false);
-  const [selected, setSelected] = useState<number | null>(null);
+  const view = (id: number) => router.visit(routes.rxPatient(id));
 
   const visit = (page: number, term = search) =>
     router.get(
@@ -87,16 +86,13 @@ export default function Patients({ patients, filters }: Props) {
         }
       />
 
-      <PatientPanel patientId={selected} onClose={() => setSelected(null)} onChanged={() => router.reload({ only: ["patients"] })} />
-
       {adding ? (
         <PatientModal
           open
           onClose={() => setAdding(false)}
           onSaved={(saved) => {
             setAdding(false);
-            setSelected(saved.id);
-            router.reload({ only: ["patients"] });
+            view(saved.id);
           }}
         />
       ) : null}
@@ -167,8 +163,8 @@ export default function Patients({ patients, filters }: Props) {
                   {list.data.map((row, index) => (
                     <tr
                       key={row.id}
-                      onClick={() => setSelected(row.id)}
-                      className={cn("cursor-pointer border-b border-gray-100 last:border-0 hover:bg-blue-50/40", selected === row.id && "bg-blue-50/60")}
+                      onClick={() => view(row.id)}
+                      className="cursor-pointer border-b border-gray-100 last:border-0 hover:bg-blue-50/40"
                     >
                       <td className="px-5 py-4 align-middle text-sm font-medium tabular-nums text-gray-400">{serialStart + index}</td>
                       <td className="min-w-0 px-5 py-4 align-middle">
@@ -188,7 +184,7 @@ export default function Patients({ patients, filters }: Props) {
 
           <div className="flex flex-col gap-3 sm:hidden">
             {list.data.map((row) => (
-              <div key={row.id} role="button" tabIndex={0} onClick={() => setSelected(row.id)} className="cursor-pointer space-y-1 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+              <div key={row.id} role="button" tabIndex={0} onClick={() => view(row.id)} className="cursor-pointer space-y-1 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-semibold text-gray-900">{row.name}</span>
                   <span className="text-xs text-gray-500">{row.code}</span>

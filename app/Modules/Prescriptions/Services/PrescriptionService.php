@@ -214,6 +214,7 @@ final readonly class PrescriptionService
             $prescription = $this->owned($scope, $id, lock: true);
 
             abort_if($prescription->status === RxStatus::Voided, 409, __('prescriptions::messages.locked'));
+            abort_if($prescription->isLocked(), 409, __('prescriptions::messages.locked_after_day'));
             abort_if($prescription->lock_version !== $data->lock_version, 409, __('prescriptions::messages.stale'));
 
             $prescription->update([
@@ -233,6 +234,7 @@ final readonly class PrescriptionService
             $prescription = $this->owned($scope, $id, lock: true);
 
             abort_if($prescription->status === RxStatus::Voided, 409, __('prescriptions::messages.locked'));
+            abort_if($prescription->isLocked(), 409, __('prescriptions::messages.locked_after_day'));
 
             $firstSave = $prescription->status === RxStatus::Draft;
             $medicines = $prescription->content['medicines'] ?? [];
@@ -280,6 +282,8 @@ final readonly class PrescriptionService
                 throw ValidationException::withMessages(['status' => __('prescriptions::messages.only_saved_amend')]);
             }
 
+            abort_if($original->isLocked(), 409, __('prescriptions::messages.locked_after_day'));
+
             $existing = Prescription::query()->where('doctor_id', $scope->doctorId)->where('amends_id', $original->id)
                 ->where('status', RxStatus::Draft->value)->with('patient')->first();
 
@@ -309,6 +313,8 @@ final readonly class PrescriptionService
             if ($prescription->status !== RxStatus::Finalized) {
                 throw ValidationException::withMessages(['status' => __('prescriptions::messages.only_saved_void')]);
             }
+
+            abort_if($prescription->isLocked(), 409, __('prescriptions::messages.locked_after_day'));
 
             $prescription->update([
                 'status' => RxStatus::Voided,
