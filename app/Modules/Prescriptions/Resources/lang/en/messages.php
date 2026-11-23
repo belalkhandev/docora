@@ -8,6 +8,7 @@ return [
     'empty' => 'Add at least one diagnosis or medicine before saving.',
     'only_saved_amend' => 'Only a saved prescription can be amended.',
     'only_saved_void' => 'Only a saved prescription can be voided.',
+    'only_saved_follow_up' => 'A follow-up can only be written from a saved prescription.',
     'allergy_alert' => 'Patient is allergic to :allergy. :drug may cause a reaction.',
     'layout_incomplete' => 'The layout must contain every standard section exactly once.',
     'custom_key' => 'Custom section keys must look like custom_ followed by 4 to 16 lowercase letters or digits.',

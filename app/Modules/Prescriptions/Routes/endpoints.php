@@ -13,6 +13,7 @@ return function (): void {
     Route::post('safety-check', [Rx::class, 'safety'])->name('safety');
     Route::get('patients', [Rx::class, 'patients'])->name('patients.index');
     Route::post('patients', [Rx::class, 'storePatient'])->name('patients.store');
+    Route::get('patients/{id}', [Rx::class, 'showPatient'])->whereNumber('id')->name('patients.show');
     Route::put('patients/{id}', [Rx::class, 'updatePatient'])->whereNumber('id')->name('patients.update');
     Route::get('templates', [Rx::class, 'templates'])->name('templates.index');
     Route::post('templates', [Rx::class, 'storeTemplate'])->name('templates.store');
@@ -28,6 +29,7 @@ return function (): void {
     Route::get('prescriptions/{id}', [Rx::class, 'show'])->whereNumber('id')->name('show');
     Route::put('prescriptions/{id}', [Rx::class, 'update'])->whereNumber('id')->name('update');
     Route::post('prescriptions/{id}/finalize', [Rx::class, 'finalize'])->whereNumber('id')->name('finalize');
+    Route::post('prescriptions/{id}/follow-up', [Rx::class, 'followUp'])->whereNumber('id')->name('follow-up');
     Route::post('prescriptions/{id}/amend', [Rx::class, 'amend'])->whereNumber('id')->name('amend');
     Route::post('prescriptions/{id}/void', [Rx::class, 'void'])->whereNumber('id')->name('void');
 };

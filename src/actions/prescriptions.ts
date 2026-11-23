@@ -158,6 +158,23 @@ export const startPrescription = (
     return { ok: true, message: "Prescription started.", data: document.id };
   });
 
+export const startFollowUp = (id: number): Promise<ActionResult<number>> =>
+  guard(async () => {
+    const document = (await api<{ data: RxDocument }>(`${RX}/prescriptions/${id}/follow-up`, { method: "POST" })).data;
+    return { ok: true, message: "Follow-up prescription started.", data: document.id };
+  });
+
+export interface PatientProfile {
+  patient: RxPatient;
+  prescriptions: RxSummary[];
+}
+
+export const getPatientProfile = (id: number): Promise<ActionResult<PatientProfile>> =>
+  guard(async () => {
+    const data = (await api<{ data: PatientProfile }>(`${RX}/patients/${id}`)).data;
+    return { ok: true, message: "", data };
+  });
+
 export const startFromAppointment = (appointmentId: number): Promise<ActionResult<number>> =>
   guard(async () => {
     const document = (

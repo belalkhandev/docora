@@ -1,7 +1,9 @@
 import { Head, Link, router } from "@inertiajs/react";
-import { ChevronLeft, ChevronRight, FilePlus2, LayoutTemplate, Search, UsersRound, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, FilePlus2, Search, UserPlus, UsersRound, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
+import { PatientModal } from "@/components/prescription/patient-modal";
+import { PatientPanel } from "@/components/prescription/patient-panel";
 import { buttonStyles } from "@/components/ui/button";
 import { routes } from "@/config/site";
 import { camel } from "@/lib/api/client";
@@ -43,6 +45,8 @@ export default function Patients({ patients, filters }: Props) {
   const { currentPage, lastPage, total, from } = list.meta;
   const [search, setSearch] = useState(filters.search ?? "");
   const first = useRef(true);
+  const [adding, setAdding] = useState(false);
+  const [selected, setSelected] = useState<number | null>(null);
 
   const visit = (page: number, term = search) =>
     router.get(
@@ -71,20 +75,31 @@ export default function Patients({ patients, filters }: Props) {
         title="Patients"
         actions={
           <>
-            <Link href={routes.rxList} className={buttonStyles({ variant: "secondary" })}>
-              All prescriptions
-            </Link>
-            <Link href={routes.rxTemplates} className={buttonStyles({ variant: "secondary" })}>
-              <LayoutTemplate className="h-4 w-4" />
-              Templates
-            </Link>
-            <Link href={routes.rxWriteNew} className={buttonStyles()}>
+            <Link href={routes.rxWriteNew} className={buttonStyles({ variant: "secondary" })}>
               <FilePlus2 className="h-4 w-4" />
               New prescription
             </Link>
+            <button type="button" onClick={() => setAdding(true)} className={buttonStyles()}>
+              <UserPlus className="h-4 w-4" />
+              Add patient
+            </button>
           </>
         }
       />
+
+      <PatientPanel patientId={selected} onClose={() => setSelected(null)} onChanged={() => router.reload({ only: ["patients"] })} />
+
+      {adding ? (
+        <PatientModal
+          open
+          onClose={() => setAdding(false)}
+          onSaved={(saved) => {
+            setAdding(false);
+            setSelected(saved.id);
+            router.reload({ only: ["patients"] });
+          }}
+        />
+      ) : null}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative max-w-sm flex-1">
@@ -118,7 +133,7 @@ export default function Patients({ patients, filters }: Props) {
           <UsersRound className="mx-auto h-7 w-7 text-gray-300" />
           <p className="mt-3 text-sm font-semibold text-gray-900">{filters.search ? "No patients match this search" : "No patients yet"}</p>
           {!filters.search ? (
-            <p className="mx-auto mt-1 max-w-lg text-sm text-gray-500">Patients appear here once you write a prescription for them.</p>
+            <p className="mx-auto mt-1 max-w-lg text-sm text-gray-500">Add a patient to get started, or they appear here once you write a prescription for them.</p>
           ) : null}
         </div>
       ) : (
@@ -150,7 +165,11 @@ export default function Patients({ patients, filters }: Props) {
                 </thead>
                 <tbody>
                   {list.data.map((row, index) => (
-                    <tr key={row.id} className="border-b border-gray-100 last:border-0 hover:bg-blue-50/40">
+                    <tr
+                      key={row.id}
+                      onClick={() => setSelected(row.id)}
+                      className={cn("cursor-pointer border-b border-gray-100 last:border-0 hover:bg-blue-50/40", selected === row.id && "bg-blue-50/60")}
+                    >
                       <td className="px-5 py-4 align-middle text-sm font-medium tabular-nums text-gray-400">{serialStart + index}</td>
                       <td className="min-w-0 px-5 py-4 align-middle">
                         <p className="truncate text-sm font-medium text-gray-900">{row.name}</p>
@@ -169,7 +188,7 @@ export default function Patients({ patients, filters }: Props) {
 
           <div className="flex flex-col gap-3 sm:hidden">
             {list.data.map((row) => (
-              <div key={row.id} className="space-y-1 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+              <div key={row.id} role="button" tabIndex={0} onClick={() => setSelected(row.id)} className="cursor-pointer space-y-1 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-semibold text-gray-900">{row.name}</span>
                   <span className="text-xs text-gray-500">{row.code}</span>

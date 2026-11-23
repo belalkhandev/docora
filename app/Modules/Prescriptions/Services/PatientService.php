@@ -70,6 +70,23 @@ final class PatientService
             ]);
     }
 
+    public function find(DoctorScope $scope, int $id): Patient
+    {
+        return Patient::query()->where('doctor_id', $scope->doctorId)->findOrFail($id);
+    }
+
+    public function sameRecordIds(DoctorScope $scope, Patient $patient): array
+    {
+        return Patient::query()
+            ->where('doctor_id', $scope->doctorId)
+            ->whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower(trim($patient->name))])
+            ->where(fn ($query) => $patient->phone === null
+                ? $query->whereNull('phone')
+                : $query->where('phone', $patient->phone))
+            ->pluck('id')
+            ->all();
+    }
+
     public function create(DoctorScope $scope, PatientInputData $data): Patient
     {
         return DB::transaction(function () use ($scope, $data): Patient {

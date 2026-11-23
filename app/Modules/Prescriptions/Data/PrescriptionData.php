@@ -26,6 +26,7 @@ final class PrescriptionData extends Data
         public ?string $finalized_at,
         public ?string $void_reason,
         public ?int $amends_id,
+        public ?int $follow_up_of_id,
     ) {}
 
     public static function fromModel(Prescription $prescription): self
@@ -45,6 +46,7 @@ final class PrescriptionData extends Data
             finalized_at: $prescription->finalized_at?->toIso8601String(),
             void_reason: $prescription->void_reason,
             amends_id: $prescription->amends_id,
+            follow_up_of_id: $prescription->follow_up_of_id,
         );
     }
 }

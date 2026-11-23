@@ -34,9 +34,9 @@ final readonly class PrescriptionService
         $term = $filters->search;
         $withChamber = Chamber::query()->where('doctor_id', $scope->doctorId)->count() > 1;
 
-        return Prescription::query()
+        $page = Prescription::query()
             ->where('doctor_id', $scope->doctorId)
-            ->with(['patient:id,code,name,phone,age,gender', 'chamber:id,name'])
+            ->with(['patient:id,code,name,phone,age,gender', 'chamber:id,name', 'followUpOf:id,number'])
             ->when($filters->status, fn (Builder $query, RxStatus $status) => $query->where('status', $status->value))
             ->when($filters->from, fn (Builder $query, string $from) => $query->where('date', '>=', $from))
             ->when($filters->to, fn (Builder $query, string $to) => $query->where('date', '<=', $to))
@@ -47,8 +47,77 @@ final readonly class PrescriptionService
                     ->orWhere('code', 'like', "{$term}%")
                     ->orWhere('phone', 'like', "{$term}%"))))
             ->orderByDesc('id')
-            ->paginate($filters->per_page, ['id', 'patient_id', 'number', 'status', 'revision', 'chamber_id', 'date', 'content', 'created_at', 'finalized_at'], page: $filters->page)
-            ->through(fn (Prescription $prescription) => PrescriptionSummaryData::fromModel($prescription, $withChamber));
+            ->paginate($filters->per_page, ['id', 'patient_id', 'number', 'status', 'revision', 'chamber_id', 'date', 'content', 'created_at', 'finalized_at', 'follow_up_date', 'follow_up_of_id'], page: $filters->page);
+
+        return $this->summarise($page, $scope, $withChamber);
+    }
+
+    public function forPatients(DoctorScope $scope, array $patientIds): array
+    {
+        $rows = Prescription::query()
+            ->where('doctor_id', $scope->doctorId)
+            ->whereIn('patient_id', $patientIds)
+            ->with(['patient:id,code,name,phone,age,gender', 'chamber:id,name', 'followUpOf:id,number'])
+            ->orderByDesc('id')
+            ->limit(100)
+            ->get(['id', 'patient_id', 'number', 'status', 'revision', 'chamber_id', 'date', 'content', 'created_at', 'finalized_at', 'follow_up_date', 'follow_up_of_id']);
+
+        $children = $this->followUpChildren($scope, $rows->pluck('id')->all());
+
+        return $rows->map(fn (Prescription $prescription) => PrescriptionSummaryData::fromModel($prescription, true, $children[$prescription->id] ?? null))->all();
+    }
+
+    public function followUp(DoctorScope $scope, int $id): PrescriptionData
+    {
+        return DB::transaction(function () use ($scope, $id): PrescriptionData {
+            $original = $this->owned($scope, $id, lock: true);
+
+            if ($original->status !== RxStatus::Finalized) {
+                throw ValidationException::withMessages(['status' => __('prescriptions::messages.only_saved_follow_up')]);
+            }
+
+            $existing = Prescription::query()->where('doctor_id', $scope->doctorId)->where('follow_up_of_id', $original->id)
+                ->where('status', RxStatus::Draft->value)->with('patient')->first();
+
+            $content = $original->content;
+            $content['followUp'] = RxDefaults::content()['followUp'];
+
+            $copy = $existing ?? Prescription::query()->create([
+                'doctor_id' => $scope->doctorId,
+                'patient_id' => $original->patient_id,
+                'chamber_id' => $original->chamber_id,
+                'follow_up_of_id' => $original->id,
+                'status' => RxStatus::Draft,
+                'revision' => 1,
+                'lock_version' => 1,
+                'date' => CarbonImmutable::now()->toDateString(),
+                'content' => $content,
+            ])->setRelation('patient', $original->patient);
+
+            return PrescriptionData::fromModel($copy);
+        });
+    }
+
+    private function summarise(LengthAwarePaginator $page, DoctorScope $scope, bool $withChamber): LengthAwarePaginator
+    {
+        $children = $this->followUpChildren($scope, collect($page->items())->pluck('id')->all());
+
+        return $page->through(fn (Prescription $prescription) => PrescriptionSummaryData::fromModel($prescription, $withChamber, $children[$prescription->id] ?? null));
+    }
+
+    private function followUpChildren(DoctorScope $scope, array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        return Prescription::query()
+            ->where('doctor_id', $scope->doctorId)
+            ->whereIn('follow_up_of_id', $ids)
+            ->where('status', '!=', RxStatus::Voided->value)
+            ->orderBy('id')
+            ->pluck('id', 'follow_up_of_id')
+            ->all();
     }
 
     public function overview(DoctorScope $scope): array

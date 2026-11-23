@@ -31,6 +31,7 @@ final class PrescriptionSyncer extends BaseSyncer
             'appointment_uuid' => $model->appointment?->uuid,
             'chamber_id' => $model->chamber_id,
             'amends_uuid' => $model->amends_id ? Prescription::query()->whereKey($model->amends_id)->value('uuid') : null,
+            'follow_up_of_uuid' => $model->follow_up_of_id ? Prescription::query()->whereKey($model->follow_up_of_id)->value('uuid') : null,
             'number' => $model->number,
             'status' => $model->status->value,
             'revision' => $model->revision,
@@ -49,6 +50,7 @@ final class PrescriptionSyncer extends BaseSyncer
             'appointment_uuid' => ['nullable', 'uuid'],
             'chamber_id' => ['nullable', 'integer'],
             'amends_uuid' => ['nullable', 'uuid'],
+            'follow_up_of_uuid' => ['nullable', 'uuid'],
             'number' => ['nullable', 'string', 'max:30'],
             'status' => ['required', Rule::enum(RxStatus::class)],
             'revision' => ['required', 'integer', 'min:1'],
@@ -67,6 +69,7 @@ final class PrescriptionSyncer extends BaseSyncer
 
         $appointment = $this->dependency(Appointment::class, $doctorId, $data['appointment_uuid'] ?? null, 'appointment_uuid');
         $amends = $this->dependency(Prescription::class, $doctorId, $data['amends_uuid'] ?? null, 'amends_uuid');
+        $followUpOf = $this->dependency(Prescription::class, $doctorId, $data['follow_up_of_uuid'] ?? null, 'follow_up_of_uuid');
 
         $chamber = ! empty($data['chamber_id']) && Chamber::query()->where('doctor_id', $doctorId)->whereKey($data['chamber_id'])->exists()
             ? (int) $data['chamber_id']
@@ -84,6 +87,7 @@ final class PrescriptionSyncer extends BaseSyncer
             'appointment_id' => $appointment?->id,
             'chamber_id' => $chamber,
             'amends_id' => $amends?->id,
+            'follow_up_of_id' => $followUpOf?->id,
             'number' => $data['number'] ?? null,
             'status' => $data['status'],
             'revision' => $data['revision'],

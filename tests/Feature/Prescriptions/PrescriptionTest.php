@@ -788,3 +788,50 @@ it('never stores patient history or vitals inside a template', function (): void
         expect($template['content'])->not->toHaveKey('history')->and($template['content'])->not->toHaveKey('vitals');
     }
 });
+
+it('creates a follow-up draft from a finalized prescription and links it to the parent', function (): void {
+    [$user] = rxDoctor();
+    $this->actingAs($user);
+    $patient = $this->postJson('/dashboard/rx-api/patients', ['name' => 'Follow Me', 'gender' => 'female'])->json('data');
+    $draft = $this->postJson('/dashboard/rx-api/prescriptions', ['patient_id' => $patient['id']])->json('data');
+
+    $this->postJson("/dashboard/rx-api/prescriptions/{$draft['id']}/follow-up")->assertUnprocessable();
+
+    $content = rxContent(['followUp' => ['mode' => 'after', 'value' => '7', 'unit' => 'day', 'date' => '', 'note' => '']]);
+    $this->putJson("/dashboard/rx-api/prescriptions/{$draft['id']}", draftPayload($draft, $content));
+    $parent = $this->postJson("/dashboard/rx-api/prescriptions/{$draft['id']}/finalize")->json('data');
+
+    $child = $this->postJson("/dashboard/rx-api/prescriptions/{$parent['id']}/follow-up")->assertCreated()->json('data');
+
+    expect($child['follow_up_of_id'])->toBe($parent['id'])
+        ->and($child['status'])->toBe('draft')
+        ->and($child['patient']['id'])->toBe($patient['id'])
+        ->and($child['content']['medicines'][0]['name'])->toBe('Tab. Napa 500 mg')
+        ->and($child['content']['followUp']['mode'])->toBe('none');
+
+    $again = $this->postJson("/dashboard/rx-api/prescriptions/{$parent['id']}/follow-up")->json('data');
+    expect($again['id'])->toBe($child['id']);
+
+    $rows = collect($this->getJson('/dashboard/rx-api/prescriptions')->json('data'));
+    expect($rows->firstWhere('id', $parent['id'])['follow_up_id'])->toBe($child['id'])
+        ->and($rows->firstWhere('id', $child['id'])['follow_up_of_id'])->toBe($parent['id'])
+        ->and($rows->firstWhere('id', $child['id'])['follow_up_of_number'])->toBe($parent['number']);
+});
+
+it('shows a patient with their prescriptions', function (): void {
+    [$user] = rxDoctor();
+    $this->actingAs($user);
+    $patient = $this->postJson('/dashboard/rx-api/patients', ['name' => 'Detail Patient', 'gender' => 'male', 'phone' => '01712345678'])->json('data');
+    $draft = $this->postJson('/dashboard/rx-api/prescriptions', ['patient_id' => $patient['id']])->json('data');
+    $this->putJson("/dashboard/rx-api/prescriptions/{$draft['id']}", draftPayload($draft, rxContent()));
+    $this->postJson("/dashboard/rx-api/prescriptions/{$draft['id']}/finalize");
+
+    $response = $this->getJson("/dashboard/rx-api/patients/{$patient['id']}")->assertOk();
+
+    expect($response->json('data.patient.name'))->toBe('Detail Patient')
+        ->and($response->json('data.prescriptions'))->toHaveCount(1);
+
+    $other = User::factory()->create();
+    Doctor::factory()->create(['user_id' => $other->id]);
+    $this->actingAs($other)->getJson("/dashboard/rx-api/patients/{$patient['id']}")->assertNotFound();
+});

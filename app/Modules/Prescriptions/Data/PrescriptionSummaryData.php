@@ -21,9 +21,13 @@ final class PrescriptionSummaryData extends Data
         public ?string $chamber_name,
         public string $created_at,
         public ?string $finalized_at,
+        public ?string $follow_up_date,
+        public ?int $follow_up_of_id,
+        public ?string $follow_up_of_number,
+        public ?int $follow_up_id,
     ) {}
 
-    public static function fromModel(Prescription $prescription, bool $withChamber = false): self
+    public static function fromModel(Prescription $prescription, bool $withChamber = false, ?int $followUpId = null): self
     {
         return new self(
             id: $prescription->id,
@@ -42,6 +46,10 @@ final class PrescriptionSummaryData extends Data
             chamber_name: $withChamber ? $prescription->chamber?->name : null,
             created_at: $prescription->created_at->toIso8601String(),
             finalized_at: $prescription->finalized_at?->toIso8601String(),
+            follow_up_date: $prescription->follow_up_date?->toDateString(),
+            follow_up_of_id: $prescription->follow_up_of_id,
+            follow_up_of_number: $prescription->relationLoaded('followUpOf') ? $prescription->followUpOf?->number : null,
+            follow_up_id: $followUpId,
         );
     }
 }

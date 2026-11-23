@@ -42,6 +42,7 @@ export const routes = {
   dashboardBlogEdit: (id: number) => `/dashboard/blogs/${id}/edit`,
   rxList: "/dashboard/prescriptions",
   rxWrite: "/dashboard/prescriptions/write",
+  rxWriteShow: (id: number) => `/dashboard/prescriptions/write/${id}`,
   rxWriteNew: "/dashboard/prescriptions/write?new=1",
   rxTemplates: "/dashboard/prescriptions/templates",
   rxTemplateNew: "/dashboard/prescriptions/templates/new",

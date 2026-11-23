@@ -67,6 +67,16 @@ final class PrescriptionApiController extends ApiController
         return $this->ok($this->patients->search($scope, $request->query('q')));
     }
 
+    public function showPatient(int $id, DoctorScope $scope): JsonResponse
+    {
+        $patient = $this->patients->find($scope, $id);
+
+        return $this->ok([
+            'patient' => PatientData::fromModel($patient),
+            'prescriptions' => $this->prescriptions->forPatients($scope, $this->patients->sameRecordIds($scope, $patient)),
+        ]);
+    }
+
     public function storePatient(PatientInputData $data, DoctorScope $scope): JsonResponse
     {
         return $this->created(PatientData::fromModel($this->patients->create($scope, $data)));
@@ -158,6 +168,11 @@ final class PrescriptionApiController extends ApiController
     public function finalize(int $id, DoctorScope $scope): JsonResponse
     {
         return $this->ok($this->prescriptions->finalize($scope, $id));
+    }
+
+    public function followUp(int $id, DoctorScope $scope): JsonResponse
+    {
+        return $this->created($this->prescriptions->followUp($scope, $id));
     }
 
     public function amend(int $id, Request $request, DoctorScope $scope): JsonResponse

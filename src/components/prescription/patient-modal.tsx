@@ -136,7 +136,7 @@ function Rule() {
   return <span aria-hidden="true" className="h-px flex-1 bg-gray-200" />;
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+export function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="py-4">
       <div className="mb-4 flex items-center gap-3">
@@ -179,7 +179,7 @@ function Collapsible({
   );
 }
 
-function Label({ htmlFor, required, bare, children }: { htmlFor?: string; required?: boolean; bare?: boolean; children: React.ReactNode }) {
+export function Label({ htmlFor, required, bare, children }: { htmlFor?: string; required?: boolean; bare?: boolean; children: React.ReactNode }) {
   return (
     <label htmlFor={htmlFor} className={cn(labelClass, bare ? "" : "mb-1.5")}>
       {children}
@@ -188,7 +188,7 @@ function Label({ htmlFor, required, bare, children }: { htmlFor?: string; requir
   );
 }
 
-function FieldError({ message }: { message?: string }) {
+export function FieldError({ message }: { message?: string }) {
   return message ? <p className="mt-1 text-xs text-red-600">{message}</p> : null;
 }
 
@@ -272,38 +272,7 @@ function TagField({
   );
 }
 
-function Segmented<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: { value: T; label: string }[];
-  value: T | "";
-  onChange: (next: T) => void;
-}) {
-  return (
-    <div role="group" aria-label={label} className="flex h-[42px] gap-1 rounded-md border border-gray-200 bg-white p-[3px]">
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          aria-pressed={value === option.value}
-          onClick={() => onChange(option.value)}
-          className={cn(
-            "h-full flex-1 rounded text-sm font-medium transition",
-            value === option.value ? "bg-blue-100 font-semibold text-[#136AFB] ring-1 ring-[#136AFB]/40" : "text-gray-500 hover:bg-gray-50 hover:text-gray-800",
-          )}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function ModeSwitch<T extends string>({
+export function ModeSwitch<T extends string>({
   label,
   options,
   value,
@@ -417,12 +386,24 @@ export function PatientModal({ open, initialName = "", initialPhone = "", patien
               <div className="mb-1.5 flex h-7 items-center">
                 <Label required bare>Gender</Label>
               </div>
-              <Segmented
-                label="Gender"
-                value={values.gender}
-                onChange={(next) => set("gender", next)}
-                options={GENDERS.map((gender) => ({ value: gender, label: gender.charAt(0).toUpperCase() + gender.slice(1) }))}
-              />
+              <div role="group" aria-label="Gender" className="grid grid-cols-3 gap-1.5">
+                {GENDERS.map((gender) => (
+                  <button
+                    key={gender}
+                    type="button"
+                    aria-pressed={values.gender === gender}
+                    onClick={() => set("gender", gender)}
+                    className={cn(
+                      "h-[42px] rounded-md border text-sm font-semibold transition",
+                      values.gender === gender
+                        ? "border-[#136AFB] bg-[#136AFB] text-white"
+                        : "border-gray-200 bg-white text-gray-800 hover:border-gray-400",
+                    )}
+                  >
+                    {gender.charAt(0).toUpperCase() + gender.slice(1)}
+                  </button>
+                ))}
+              </div>
               <FieldError message={errors.gender} />
             </div>
             <div>

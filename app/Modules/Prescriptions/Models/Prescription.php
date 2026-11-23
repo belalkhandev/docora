@@ -46,6 +46,11 @@ class Prescription extends Model
         return $this->belongsTo(Doctor::class);
     }
 
+    public function followUpOf(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'follow_up_of_id');
+    }
+
     public function patient(): BelongsTo
     {
         return $this->belongsTo(Patient::class);

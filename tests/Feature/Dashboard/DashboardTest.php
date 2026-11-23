@@ -149,7 +149,49 @@ it('renders the overview with stats and todays appointments', function (): void 
         ->component('Dashboard/Overview')
         ->where('stats.today', 1)
         ->where('stats.pending', 1)
-        ->has('today', 1));
+        ->has('overview.schedule', 1));
+});
+
+it('exposes dashboard metrics, requests and alerts on the overview', function (): void {
+    [$user, , $chamber] = doctorWithChamber();
+    Appointment::factory()->create(['chamber_id' => $chamber->id, 'date' => CarbonImmutable::now()->addDay()->toDateString(), 'status' => 'pending']);
+    $chamber->update(['is_active' => false]);
+
+    $this->actingAs($user)->get('/dashboard')->assertInertia(fn (Assert $page) => $page
+        ->component('Dashboard/Overview')
+        ->has('overview.requests', 1)
+        ->where('overview.metrics.upcoming.value', 1)
+        ->where('overview.metrics.reviews', 0)
+        ->where('overview.alerts', fn ($alerts) => collect($alerts)->pluck('kind')->contains('sms') && collect($alerts)->pluck('kind')->contains('chamber')));
+});
+
+it('builds the appointment trend and cancelled metric for the overview', function (): void {
+    [$user, , $chamber] = doctorWithChamber();
+    $today = CarbonImmutable::now()->toDateString();
+    Appointment::factory()->create(['chamber_id' => $chamber->id, 'date' => $today, 'status' => 'completed']);
+    Appointment::factory()->create(['chamber_id' => $chamber->id, 'date' => $today, 'status' => 'cancelled']);
+
+    $this->actingAs($user)->get('/dashboard')->assertInertia(fn (Assert $page) => $page
+        ->has('overview.trend', 30)
+        ->where('overview.trend.29.total', 1)
+        ->where('overview.metrics.today.value', 1)
+        ->where('overview.schedule.0.status', 'completed')
+        ->has('overview.schedule', 1));
+});
+
+it('groups unique patients by gender and age range for the overview', function (): void {
+    [$user, , $chamber] = doctorWithChamber();
+    $today = CarbonImmutable::now()->toDateString();
+    Appointment::factory()->create(['chamber_id' => $chamber->id, 'date' => $today, 'patient_name' => 'Rina', 'patient_phone' => '01711111111', 'patient_gender' => 'female', 'patient_age' => 28, 'patient_dob' => null]);
+    Appointment::factory()->create(['chamber_id' => $chamber->id, 'date' => $today, 'patient_name' => 'Rina', 'patient_phone' => '01711111111', 'patient_gender' => 'female', 'patient_age' => 28, 'patient_dob' => null]);
+    Appointment::factory()->create(['chamber_id' => $chamber->id, 'date' => $today, 'patient_name' => 'Karim', 'patient_phone' => '01722222222', 'patient_gender' => 'male', 'patient_age' => 8, 'patient_dob' => null]);
+
+    $this->actingAs($user)->get('/dashboard')->assertInertia(fn (Assert $page) => $page
+        ->where('overview.demographics.total', 2)
+        ->where('overview.demographics.gender.female', 1)
+        ->where('overview.demographics.gender.male', 1)
+        ->where('overview.demographics.ages.0.male', 1)
+        ->where('overview.demographics.ages.2.female', 1));
 });
 
 it('manages appointments from the dashboard', function (): void {

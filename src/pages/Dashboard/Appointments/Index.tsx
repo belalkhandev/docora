@@ -1,14 +1,17 @@
 import { Head, Link } from "@inertiajs/react";
+import { useState } from "react";
+import { toast } from "sonner";
 import { CalendarCheck, CalendarClock, CalendarDays, Hourglass, Plus } from "lucide-react";
 import { AppointmentFilters } from "@/components/dashboard/appointment-filters";
 import { AppointmentList } from "@/components/dashboard/appointment-list";
+import { AppointmentModal } from "@/components/dashboard/appointment-modal";
 import { SmsOutbox } from "@/components/dashboard/sms-outbox";
 import { PageHeader } from "@/components/layout/page-header";
 import { buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { routes } from "@/config/site";
 import { buildAppointmentQuery, type AppointmentQuery } from "@/lib/appointments/query";
-import { mapAppointment, mapSms } from "@/lib/map";
+import { mapAppointment, mapChamber, mapSms } from "@/lib/map";
 import { capitalize, cn } from "@/lib/utils";
 import { APPOINTMENT_VIEWS, type AppointmentView } from "@/types/appointment";
 
@@ -16,7 +19,7 @@ interface Props {
   appointments: unknown[];
   stats: { today: number; pending: number; upcoming: number; completed: number };
   filters: { view: AppointmentView; search: string | null; chamber_id: number | null; status: AppointmentQuery["status"] | null };
-  chambers: { id: number; name: string }[];
+  chambers: Parameters<typeof mapChamber>[0][];
   sms: unknown[];
   canPrescribe: boolean;
 }
@@ -29,6 +32,8 @@ const emptyLabels: Record<AppointmentView, string> = {
 };
 
 export default function AppointmentsIndex({ appointments, stats, filters, chambers, sms, canPrescribe }: Props) {
+  const [adding, setAdding] = useState(false);
+  const bookable = chambers.map(mapChamber).filter((chamber) => chamber.isActive);
   const query: AppointmentQuery = {
     view: filters.view,
     search: filters.search ?? undefined,
@@ -49,12 +54,14 @@ export default function AppointmentsIndex({ appointments, stats, filters, chambe
       <PageHeader
         title="Appointments"
         actions={
-          <Link href={routes.dashboardAppointmentNew} className={buttonStyles()}>
+          <button type="button" onClick={() => (bookable.length > 0 ? setAdding(true) : toast.error("Switch on a chamber first to book appointments."))} className={buttonStyles()}>
             <Plus className="h-4 w-4" />
             Add appointment
-          </Link>
+          </button>
         }
       />
+
+      {adding ? <AppointmentModal open chambers={bookable} onClose={() => setAdding(false)} /> : null}
 
       <div className="space-y-5">
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">

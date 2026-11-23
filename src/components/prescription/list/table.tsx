@@ -5,6 +5,7 @@ import { ChevronRight } from "lucide-react";
 import { routes } from "@/config/site";
 import { cn } from "@/lib/utils";
 import type { RxStatus, RxSummary } from "@/types/prescription";
+import { FollowUpBadge, FollowUpButton } from "./follow-up";
 
 const tone: Record<RxStatus, string> = {
   draft: "bg-amber-50 text-amber-700",
@@ -51,6 +52,9 @@ export function PrescriptionTable({ rows }: { rows: RxSummary[] }) {
                 <th scope="col" className={head}>
                   Status
                 </th>
+                <th scope="col" className={head}>
+                  Follow-up
+                </th>
                 <th scope="col" className="w-10" aria-hidden />
               </tr>
             </thead>
@@ -68,6 +72,7 @@ export function PrescriptionTable({ rows }: { rows: RxSummary[] }) {
                     <p className="text-sm font-semibold text-gray-900">{row.number ?? "Draft"}</p>
                     {row.chamberName ? <p className="text-xs text-gray-500">{row.chamberName}</p> : null}
                     {row.revision > 1 ? <p className="text-xs text-gray-500">Revision {row.revision}</p> : null}
+                    <FollowUpBadge row={row} />
                   </td>
                   <td className="min-w-0 px-5 py-4 align-middle">
                     <p className="truncate text-sm font-medium text-gray-900">{row.patient.name}</p>
@@ -89,6 +94,9 @@ export function PrescriptionTable({ rows }: { rows: RxSummary[] }) {
                       {label[row.status]}
                     </span>
                   </td>
+                  <td className="px-5 py-4 align-middle">
+                    <FollowUpButton row={row} />
+                  </td>
                   <td className="pr-4 text-right text-gray-300">
                     <ChevronRight className="inline-block h-4 w-4" />
                   </td>
@@ -101,11 +109,15 @@ export function PrescriptionTable({ rows }: { rows: RxSummary[] }) {
 
       <div className="flex flex-col gap-3 sm:hidden">
         {rows.map((row) => (
-          <button
+          <div
             key={row.id}
-            type="button"
+            role="button"
+            tabIndex={0}
             onClick={() => open(row)}
-            className="space-y-1.5 rounded-xl border border-gray-200 bg-white p-4 text-left shadow-sm"
+            onKeyDown={(event) => {
+              if (event.key === "Enter") open(row);
+            }}
+            className="cursor-pointer space-y-1.5 rounded-xl border border-gray-200 bg-white p-4 text-left shadow-sm"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-semibold text-gray-900">{row.number ?? "Draft"}</span>
@@ -113,12 +125,16 @@ export function PrescriptionTable({ rows }: { rows: RxSummary[] }) {
                 {label[row.status]}
               </span>
             </div>
+            <FollowUpBadge row={row} />
             <p className="text-sm text-gray-800">{row.patient.name}</p>
             <p className="text-xs text-gray-500">
               {formatDate(row.date)}
               {row.diagnoses.length > 0 ? ` · ${row.diagnoses.join(", ")}` : ""}
             </p>
-          </button>
+            <div onClick={(event) => event.stopPropagation()}>
+              <FollowUpButton row={row} className="mt-1" />
+            </div>
+          </div>
         ))}
       </div>
     </>

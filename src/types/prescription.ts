@@ -298,6 +298,7 @@ export interface RxDocument {
   finalizedAt: string | null;
   voidReason: string | null;
   amendsId: number | null;
+  followUpOfId: number | null;
 }
 
 export interface RxSummary {
@@ -311,6 +312,10 @@ export interface RxSummary {
   chamberName: string | null;
   createdAt: string;
   finalizedAt: string | null;
+  followUpDate: string | null;
+  followUpOfId: number | null;
+  followUpOfNumber: string | null;
+  followUpId: number | null;
 }
 
 export interface RxListParams {
