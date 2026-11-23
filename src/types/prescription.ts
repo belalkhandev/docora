@@ -233,7 +233,7 @@ export interface RxFollowUp {
   value: string;
   unit: "day" | "week" | "month";
   date: string;
-  note: string;
+  advices: string[];
 }
 
 export const RX_VITAL_KEYS = ["bp", "pulse", "temperature", "spo2", "rr", "weight", "height", "rbs"] as const;

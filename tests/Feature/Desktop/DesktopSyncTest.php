@@ -115,12 +115,12 @@ it('rejects wrong passwords, non doctors and plain app tokens', function (): voi
 it('serves reference datasets in pages', function (): void {
     [$user] = desktopDoctor();
     $token = desktopLogin($this, $user)->json('data.token');
-    DB::table('rx_terms')->insert(array_map(fn (int $i): array => ['type' => 'advice', 'name' => "Term {$i}"], range(1, 5)));
+    DB::table('advices')->insert(array_map(fn (int $i): array => ['en' => "Term {$i}", 'is_sanitized' => true], range(1, 5)));
 
-    $first = $this->getJson('/api/v1/desktop/bootstrap/rx_terms?limit=3', desktopHeaders($token))->assertOk();
+    $first = $this->getJson('/api/v1/desktop/bootstrap/advices?limit=3', desktopHeaders($token))->assertOk();
     expect($first->json('data.rows'))->toHaveCount(3)->and($first->json('data.next_after'))->not->toBeNull();
 
-    $second = $this->getJson('/api/v1/desktop/bootstrap/rx_terms?limit=3&after='.$first->json('data.next_after'), desktopHeaders($token))->assertOk();
+    $second = $this->getJson('/api/v1/desktop/bootstrap/advices?limit=3&after='.$first->json('data.next_after'), desktopHeaders($token))->assertOk();
     expect($second->json('data.rows'))->toHaveCount(2)->and($second->json('data.next_after'))->toBeNull();
 
     $this->getJson('/api/v1/desktop/bootstrap/users', desktopHeaders($token))->assertNotFound();

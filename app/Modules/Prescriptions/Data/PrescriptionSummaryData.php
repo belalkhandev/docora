@@ -41,7 +41,7 @@ final class PrescriptionSummaryData extends Data
                 'age' => $prescription->patient->age,
                 'gender' => $prescription->patient->gender,
             ],
-            diagnoses: array_values(array_filter(array_column($prescription->content['diagnoses'] ?? [], 'text'))),
+            diagnoses: $prescription->diagnoses->map(fn ($row): string => $row->diagnosis->label())->all(),
             date: $prescription->date->toDateString(),
             chamber_name: $withChamber ? $prescription->chamber?->name : null,
             created_at: $prescription->created_at->toIso8601String(),

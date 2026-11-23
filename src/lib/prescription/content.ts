@@ -25,7 +25,7 @@ export function emptyVitals(): RxVitals {
 }
 
 export function emptyFollowUp(): RxFollowUp {
-  return { mode: "none", value: "", unit: "week", date: "", note: "" };
+  return { mode: "none", value: "", unit: "week", date: "", advices: [] };
 }
 
 export function emptyContent(): RxContent {
@@ -184,7 +184,7 @@ export function sampleContent(): RxContent {
       },
     ],
     advices: ["Take less salt and oily food", "Walk for 30 minutes every day"],
-    followUp: { mode: "after", value: "1", unit: "month", date: "", note: "with reports" },
+    followUp: { mode: "after", value: "1", unit: "month", date: "", advices: ["with reports"] },
   };
 }
 

@@ -39,7 +39,6 @@ return new class extends Migration
             $table->unsignedSmallInteger('revision')->default(1);
             $table->unsignedInteger('lock_version')->default(1);
             $table->date('date');
-            $table->json('content');
             $table->timestamp('finalized_at')->nullable();
             $table->string('void_reason')->nullable();
             $table->timestamps();

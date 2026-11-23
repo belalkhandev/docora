@@ -336,7 +336,7 @@ const QUICK_FOLLOW_UPS: { value: string; unit: RxFollowUp["unit"] }[] = [
   { value: "6", unit: "month" },
 ];
 
-const emptyFollowUp = (): RxFollowUp => ({ mode: "none", value: "", unit: "week", date: "", note: "" });
+const emptyFollowUp = (): RxFollowUp => ({ mode: "none", value: "", unit: "week", date: "", advices: [] });
 
 function afterText(value: string, unit: RxFollowUp["unit"]) {
   return `${value} ${Number(value) === 1 ? unit : `${unit}s`}`;
@@ -418,10 +418,10 @@ export function FollowUpPanel({
         </div>
         <textarea
           rows={2}
-          value={value.note}
-          onChange={(event) => onChange({ ...value, note: event.target.value })}
-          placeholder="Note, e.g. come with reports"
-          aria-label="Follow-up note"
+          value={value.advices.join("\n")}
+          onChange={(event) => onChange({ ...value, advices: event.target.value.split("\n") })}
+          placeholder="Follow-up advice, one per line, e.g. come with reports"
+          aria-label="Follow-up advice"
           className="w-full resize-none rounded-md border-0 bg-white px-3 py-2.5 text-sm ring-1 ring-slate-200 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#136AFB]"
         />
       </div>

@@ -59,6 +59,9 @@ final class DoctorSeeder extends Seeder
                 'reviews_count' => $row['reviewCount'],
                 'status' => $row['status'],
                 'published_at' => $row['status'] === 'published' ? $row['createdAt'] : null,
+                'profile_paid_at' => $row['status'] === 'published' ? now() : null,
+                'appointments_until' => $row['status'] === 'published' ? now()->addYear() : null,
+                'prescriptions_until' => $row['status'] === 'published' ? now()->addYear() : null,
             ]);
 
             if ($row['bn']) {

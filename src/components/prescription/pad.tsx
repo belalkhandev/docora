@@ -188,10 +188,11 @@ function PadSection({ section, content }: { section: RxSectionLayout; content: R
     });
   } else if (section.key === "followUp") {
     const text = followUpText(content.followUp);
-    empty = !text && !content.followUp.note;
+    const advices = content.followUp.advices.filter((advice) => advice.trim() !== "");
+    empty = !text && advices.length === 0;
     body = empty ? null : (
       <li>
-        {text} {content.followUp.note ? muted(`${text ? "- " : ""}${content.followUp.note}`) : null}
+        {text} {advices.length > 0 ? muted(`${text ? "- " : ""}${advices.join(", ")}`) : null}
       </li>
     );
   }

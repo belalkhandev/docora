@@ -36,7 +36,7 @@ final readonly class PrescriptionService
 
         $page = Prescription::query()
             ->where('doctor_id', $scope->doctorId)
-            ->with(['patient:id,code,name,phone,age,gender', 'chamber:id,name', 'followUpOf:id,number'])
+            ->with(['patient:id,code,name,phone,age,gender', 'chamber:id,name', 'followUpOf:id,number', 'diagnoses.diagnosis'])
             ->when($filters->status, fn (Builder $query, RxStatus $status) => $query->where('status', $status->value))
             ->when($filters->from, fn (Builder $query, string $from) => $query->where('date', '>=', $from))
             ->when($filters->to, fn (Builder $query, string $to) => $query->where('date', '<=', $to))
@@ -47,7 +47,7 @@ final readonly class PrescriptionService
                     ->orWhere('code', 'like', "{$term}%")
                     ->orWhere('phone', 'like', "{$term}%"))))
             ->orderByDesc('id')
-            ->paginate($filters->per_page, ['id', 'patient_id', 'number', 'status', 'revision', 'chamber_id', 'date', 'content', 'created_at', 'finalized_at', 'follow_up_date', 'follow_up_of_id'], page: $filters->page);
+            ->paginate($filters->per_page, ['id', 'patient_id', 'number', 'status', 'revision', 'chamber_id', 'date', 'created_at', 'finalized_at', 'follow_up_date', 'follow_up_of_id'], page: $filters->page);
 
         return $this->summarise($page, $scope, $withChamber);
     }
@@ -57,10 +57,10 @@ final readonly class PrescriptionService
         $rows = Prescription::query()
             ->where('doctor_id', $scope->doctorId)
             ->whereIn('patient_id', $patientIds)
-            ->with(['patient:id,code,name,phone,age,gender', 'chamber:id,name', 'followUpOf:id,number'])
+            ->with(['patient:id,code,name,phone,age,gender', 'chamber:id,name', 'followUpOf:id,number', 'diagnoses.diagnosis'])
             ->orderByDesc('id')
             ->limit(100)
-            ->get(['id', 'patient_id', 'number', 'status', 'revision', 'chamber_id', 'date', 'content', 'created_at', 'finalized_at', 'follow_up_date', 'follow_up_of_id']);
+            ->get(['id', 'patient_id', 'number', 'status', 'revision', 'chamber_id', 'date', 'created_at', 'finalized_at', 'follow_up_date', 'follow_up_of_id']);
 
         $children = $this->followUpChildren($scope, $rows->pluck('id')->all());
 

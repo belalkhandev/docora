@@ -189,7 +189,7 @@ export const rxContentSchema = z.object({
     value: z.string().trim().max(4),
     unit: z.enum(["day", "week", "month"]),
     date: z.string().max(10),
-    note: line,
+    advices: z.array(z.string().max(300)).max(10),
   }),
   custom: z.record(customKey, z.array(customItem).max(RX_MAX_CUSTOM_ITEMS)).optional(),
 });

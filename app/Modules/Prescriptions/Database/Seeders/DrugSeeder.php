@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 final class DrugSeeder extends Seeder
 {
-    private const array FILES = ['drug_generics', 'drugs', 'rx_terms'];
+    private const array FILES = ['drug_generics', 'drugs', 'complaints', 'diagnoses', 'investigations', 'advices', 'examinations', 'frequencies', 'instructions'];
 
     public function run(): void
     {
@@ -24,5 +24,7 @@ final class DrugSeeder extends Seeder
 
             fclose($handle);
         }
+
+        DB::table('drugs')->whereNull('doctor_id')->update(['is_sanitized' => true]);
     }
 }

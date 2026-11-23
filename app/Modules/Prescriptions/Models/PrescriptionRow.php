@@ -6,7 +6,7 @@ namespace App\Modules\Prescriptions\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-class RxTerm extends Model
+abstract class PrescriptionRow extends Model
 {
     public $timestamps = false;
 

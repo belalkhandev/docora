@@ -33,6 +33,7 @@ final readonly class FollowUpReminderService
                 'doctor:id,slug,title,first_name,last_name,status,accepts_appointments,notification_settings',
                 'patient:id,name,phone',
                 'appointment:id,patient_email',
+                'followUpAdvices.advice',
             ])
             ->chunkById(200, function ($prescriptions) use ($today, &$sent): void {
                 foreach ($prescriptions as $prescription) {
@@ -83,7 +84,7 @@ final readonly class FollowUpReminderService
                 'patient' => $patient->name,
                 'date' => $date->locale(app()->getLocale())->isoFormat('dddd, D MMMM YYYY'),
                 'last_visit' => CarbonImmutable::parse($prescription->date)->locale(app()->getLocale())->isoFormat('dddd, D MMMM YYYY'),
-                'note' => trim((string) ($prescription->content['followUp']['note'] ?? '')) ?: null,
+                'note' => $prescription->followUpAdvices->map(fn ($row): string => $row->advice->label())->implode(', ') ?: null,
                 'days' => $days,
                 'days_label' => ui_number($days),
                 'book_url' => $bookUrl,

@@ -959,14 +959,15 @@ export function PrescriptionWriter({
         );
       case "followUp": {
         const text = followUpText(content.followUp);
-        const hasFollowUp = !!text || !!content.followUp.note;
+        const advices = content.followUp.advices.filter((advice) => advice.trim() !== "");
+        const hasFollowUp = !!text || advices.length > 0;
 
         return (
           <SectionBlock>
             {title(hasFollowUp)}
             {hasFollowUp ? (
               <BulletRow onClick={click} onDelete={readOnly ? undefined : () => removeItem("followUp", 0)}>
-                {text} {content.followUp.note ? muted(`${text ? "- " : ""}${content.followUp.note}`) : null}
+                {text} {advices.length > 0 ? muted(`${text ? "- " : ""}${advices.join(", ")}`) : null}
               </BulletRow>
             ) : null}
             {isOpen ? renderPanel(section, single) : null}

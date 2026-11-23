@@ -7,6 +7,7 @@ namespace App\Modules\Prescriptions\Services;
 use App\Modules\Doctors\Support\DoctorScope;
 use App\Modules\Prescriptions\Enums\RxStatus;
 use App\Modules\Prescriptions\Models\Prescription;
+use App\Modules\Prescriptions\Models\PrescriptionCustomItem;
 
 final class CustomSuggestionService
 {
@@ -19,41 +20,35 @@ final class CustomSuggestionService
         $needle = mb_strtolower(trim((string) $query));
         $groups = [];
 
-        $contents = Prescription::query()
+        $ids = Prescription::query()
             ->where('doctor_id', $scope->doctorId)
             ->where('status', '!=', RxStatus::Voided->value)
             ->orderByDesc('id')
             ->limit(self::WINDOW)
-            ->get(['id', 'content'])
-            ->map(fn (Prescription $prescription): mixed => $prescription->content['custom'][$section] ?? null);
+            ->pluck('id')
+            ->flip();
 
-        foreach ($contents as $recency => $items) {
-            if (! is_array($items)) {
-                continue;
-            }
+        $items = PrescriptionCustomItem::query()
+            ->whereIn('prescription_id', $ids->keys())
+            ->where('section', $section)
+            ->orderByDesc('prescription_id')
+            ->orderBy('position')
+            ->get(['prescription_id', 'text', 'duration', 'note']);
 
-            foreach ($items as $item) {
-                $text = is_array($item) && is_string($item['text'] ?? null) ? trim($item['text']) : '';
+        foreach ($items as $item) {
+            $text = trim($item->text);
+            $name = mb_strtolower($text);
 
-                if ($text === '') {
-                    continue;
-                }
+            $groups[$name] ??= [
+                'text' => $text,
+                'duration' => (string) $item->duration,
+                'note' => (string) $item->note,
+                'uses' => 0,
+                'recency' => $ids[$item->prescription_id],
+                'name' => $name,
+            ];
 
-                $name = mb_strtolower($text);
-
-                if (! isset($groups[$name])) {
-                    $groups[$name] = [
-                        'text' => $text,
-                        'duration' => is_string($item['duration'] ?? null) ? $item['duration'] : '',
-                        'note' => is_string($item['note'] ?? null) ? $item['note'] : '',
-                        'uses' => 0,
-                        'recency' => $recency,
-                        'name' => $name,
-                    ];
-                }
-
-                $groups[$name]['uses']++;
-            }
+            $groups[$name]['uses']++;
         }
 
         $matches = array_filter($groups, fn (array $group): bool => $needle === '' || str_contains($group['name'], $needle));

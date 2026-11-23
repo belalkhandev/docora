@@ -4,19 +4,35 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Services;
 
+use App\Modules\Prescriptions\Enums\CatalogKind;
 use App\Modules\Prescriptions\Enums\RxStatus;
 use App\Modules\Prescriptions\Models\Drug;
 use App\Modules\Prescriptions\Models\DrugGeneric;
 use App\Modules\Prescriptions\Models\Prescription;
-use App\Modules\Prescriptions\Models\RxTerm;
+use App\Modules\Prescriptions\Models\PrescriptionMedicine;
+use App\Modules\Prescriptions\Repositories\CatalogRepository;
+use App\Modules\Prescriptions\Support\Duration;
+use App\Modules\Prescriptions\Support\Label;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
 final class DrugService
 {
+    private const TERM_KINDS = [
+        'complaint' => [CatalogKind::Complaint],
+        'diagnosis' => [CatalogKind::Diagnosis, CatalogKind::Complaint],
+        'investigation' => [CatalogKind::Investigation],
+        'advice' => [CatalogKind::Advice],
+        'examination' => [CatalogKind::Examination],
+        'instruction' => [CatalogKind::Instruction],
+        'dose' => [CatalogKind::Frequency],
+    ];
+
     private const USAGE_PRESCRIPTIONS = 400;
 
     private const USAGE_TTL_MINUTES = 10;
+
+    public function __construct(private readonly CatalogRepository $catalog) {}
 
     public function search(?string $term, int $limit = 8, ?int $doctorId = null): array
     {
@@ -49,18 +65,15 @@ final class DrugService
         }, $results);
     }
 
-    public function terms(string $type, ?string $term, int $limit = 12): array
+    public function terms(string $type, ?string $term, int $doctorId, int $limit = 12): array
     {
-        $term = addcslashes(trim((string) $term), '%_\\');
-        $types = $type === 'diagnosis' ? ['diagnosis', 'complaint'] : [$type];
+        $names = [];
 
-        return RxTerm::query()
-            ->whereIn('type', $types)
-            ->when($term !== '', fn ($query) => $query->where('name', 'like', "%{$term}%")->orderByRaw('(name LIKE ?) DESC', ["{$term}%"]))
-            ->orderByRaw('CHAR_LENGTH(name)')
-            ->limit($limit)
-            ->pluck('name')
-            ->all();
+        foreach (self::TERM_KINDS[$type] as $kind) {
+            $names = [...$names, ...$this->catalog->search($kind, $doctorId, $term, $limit)];
+        }
+
+        return array_slice(array_values(array_unique($names)), 0, $limit);
     }
 
     public function generic(string $name): ?array
@@ -123,31 +136,41 @@ final class DrugService
         $tally = [];
         $position = 0;
 
-        Prescription::query()
+        $ids = Prescription::query()
             ->where('doctor_id', $doctorId)
             ->where('status', '!=', RxStatus::Voided->value)
             ->orderByDesc('id')
             ->limit(self::USAGE_PRESCRIPTIONS)
-            ->get(['id', 'content'])
-            ->each(function (Prescription $prescription) use (&$tally, &$position): void {
-                foreach ((array) ($prescription->content['medicines'] ?? []) as $medicine) {
-                    $key = $this->usageKey((string) ($medicine['name'] ?? ''));
-                    $step = $medicine['steps'][0] ?? null;
+            ->pluck('id');
 
-                    if ($key === '' || ! is_array($step) || trim((string) ($step['frequency'] ?? '')) === '') {
-                        continue;
-                    }
+        PrescriptionMedicine::query()
+            ->join('drugs', 'drugs.id', '=', 'prescription_medicines.drug_id')
+            ->join('prescription_medicine_dosages as dosages', fn ($join) => $join
+                ->on('dosages.prescription_medicine_id', '=', 'prescription_medicines.id')
+                ->where('dosages.position', 0))
+            ->join('frequencies', 'frequencies.id', '=', 'dosages.frequency_id')
+            ->leftJoin('instructions', 'instructions.id', '=', 'dosages.instruction_id')
+            ->whereIn('prescription_medicines.prescription_id', $ids)
+            ->orderByDesc('prescription_medicines.prescription_id')
+            ->orderBy('prescription_medicines.position')
+            ->get([
+                'drugs.display_name as name',
+                'frequencies.en as frequency_en', 'frequencies.bn as frequency_bn',
+                'instructions.en as instruction_en', 'instructions.bn as instruction_bn',
+                'dosages.duration', 'dosages.duration_type', 'dosages.duration_text',
+            ])
+            ->each(function (PrescriptionMedicine $medicine) use (&$tally, &$position): void {
+                $key = $this->usageKey((string) $medicine->name);
 
-                    $combo = [
-                        'frequency' => trim((string) $step['frequency']),
-                        'instruction' => trim((string) ($step['instruction'] ?? '')),
-                        'duration' => trim((string) ($step['duration'] ?? '')),
-                    ];
-                    $comboKey = implode("\0", $combo);
+                $combo = [
+                    'frequency' => Label::pick($medicine->frequency_en, $medicine->frequency_bn),
+                    'instruction' => Label::pick($medicine->instruction_en, $medicine->instruction_bn),
+                    'duration' => Duration::fromColumns($medicine->duration, $medicine->duration_type, $medicine->duration_text)->label(),
+                ];
+                $comboKey = implode("\0", $combo);
 
-                    $tally[$key][$comboKey] ??= ['count' => 0, 'position' => $position++, 'combo' => $combo];
-                    $tally[$key][$comboKey]['count']++;
-                }
+                $tally[$key][$comboKey] ??= ['count' => 0, 'position' => $position++, 'combo' => $combo];
+                $tally[$key][$comboKey]['count']++;
             });
 
         return array_map(function (array $combos): array {

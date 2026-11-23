@@ -27,7 +27,7 @@ final class SyncController extends ApiController
             'limit' => ['nullable', 'integer', 'between:1,5000'],
         ]);
 
-        return $this->ok($this->bootstrap->page($dataset, (int) ($validated['after'] ?? 0), (int) ($validated['limit'] ?? 2000)));
+        return $this->ok($this->bootstrap->page($dataset, (int) ($validated['after'] ?? 0), (int) ($validated['limit'] ?? 2000), $this->device($request)->doctor_id));
     }
 
     public function pull(Request $request): JsonResponse

@@ -57,6 +57,8 @@ final class RxRules
             "{$prefix}.followUp.value" => ['nullable', 'string', 'max:10'],
             "{$prefix}.followUp.date" => ['nullable', 'date_format:Y-m-d'],
             "{$prefix}.followUp.note" => ['nullable', 'string', 'max:200'],
+            "{$prefix}.followUp.advices" => ['nullable', 'array', 'max:10'],
+            "{$prefix}.followUp.advices.*" => ['string', 'max:300'],
             "{$prefix}.custom" => ['nullable', 'array', self::customKeys(...)],
             "{$prefix}.custom.*" => ['array', 'max:50'],
             "{$prefix}.custom.*.*" => ['array'],

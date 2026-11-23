@@ -17,7 +17,7 @@ final class RxDefaults
             'investigations' => [],
             'medicines' => [],
             'advices' => [],
-            'followUp' => ['mode' => 'none', 'value' => '', 'unit' => 'day', 'date' => '', 'note' => ''],
+            'followUp' => ['mode' => 'none', 'value' => '', 'unit' => 'day', 'date' => '', 'note' => '', 'advices' => []],
             'custom' => [],
         ];
     }
