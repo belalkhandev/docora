@@ -65,6 +65,8 @@ final readonly class PortalRecords
             'last' => $last === null ? null : $this->latest($last),
             'alerts' => $last === null ? [] : $this->alerts($last, $person->name),
             'next_appointment' => collect($appointments['upcoming'])->first(),
+            'recent_appointments' => array_slice($appointments['history'], 0, 2),
+            'recent_prescriptions' => $person === null ? [] : array_slice($this->prescriptions(collect([$person])), 0, 2),
             'last_appointment' => collect($appointments['history'])->first(fn (array $item): bool => $item['date'] <= $today),
         ];
     }

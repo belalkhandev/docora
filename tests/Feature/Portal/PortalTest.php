@@ -64,7 +64,9 @@ it('logs a patient in with a phone number and a code and shows the whole family'
         ->where('people.1.name', 'Rafi Khatun')
         ->where('people.1.is_child', true)
         ->where('person', 'Rahela Khatun')
-        ->where('last.medicines.0.name', 'Tab. Napa 500 mg'));
+        ->where('last.medicines.0.name', 'Tab. Napa 500 mg')
+        ->has('recent_prescriptions', 1)
+        ->has('recent_appointments', 0));
 
     $this->get("/patient?person={$son->id}")->assertInertia(fn (Assert $page) => $page->where('person', 'Rafi Khatun')->has('last'));
 

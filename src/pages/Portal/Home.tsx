@@ -1,5 +1,6 @@
 import { Link, router } from "@inertiajs/react";
-import { CalendarDays, FileText } from "lucide-react";
+import { CalendarDays, ChevronRight, FileText } from "lucide-react";
+import type { ReactNode } from "react";
 import { PersonTabs, PortalLayout, type PortalPerson } from "@/components/portal/portal-layout";
 import { daysFromToday, firstName, formatDay, formatShort, formatTime, greeting } from "@/lib/portal";
 import { cn } from "@/lib/utils";
@@ -43,14 +44,31 @@ interface HomeProps {
   alerts: Alert[];
   next_appointment: Appointment | null;
   last_appointment: Appointment | null;
+  recent_appointments: Appointment[];
+  recent_prescriptions: RecentPrescription[];
 }
+
+interface RecentPrescription {
+  id: number;
+  patient: string;
+  doctor: string | null;
+  date: string;
+  diagnoses: string[];
+}
+
+const appointmentStatus: Record<string, { label: string; className: string }> = {
+  pending: { label: "Pending", className: "text-[#8A5A00]" },
+  confirmed: { label: "Confirmed", className: "text-[#08439B]" },
+  completed: { label: "Completed", className: "text-[#0B6B49]" },
+  cancelled: { label: "Cancelled", className: "text-[#B42346]" },
+};
 
 const tones = {
   prescription: { card: "border-[#F2D48E] bg-[#FFF6E0]", chip: "bg-[#FFE7A8]", ink: "text-[#7A4B00]", label: "New prescription", icon: FileText },
   follow_up: { card: "border-[#BFD4F8] bg-[#EAF1FE]", chip: "bg-[#CFE0FB]", ink: "text-[#08439B]", label: "Coming up", icon: CalendarDays },
 };
 
-export default function Home({ phone, people, person_id, person, last, alerts, next_appointment, last_appointment }: HomeProps) {
+export default function Home({ phone, people, person_id, person, last, alerts, next_appointment, last_appointment, recent_appointments, recent_prescriptions }: HomeProps) {
   const choose = (key: string) => router.get("/patient", { person: key }, { preserveScroll: true, preserveState: false });
 
   return (
@@ -164,12 +182,28 @@ export default function Home({ phone, people, person_id, person, last, alerts, n
               <p className="mt-3.5 text-[13px] text-[#5B6779]">No upcoming visit.</p>
             </div>
           ) : null}
-          <Link href="/patient/appointments" className="rounded-[14px] bg-white py-3.5 text-center text-sm font-bold">
-            All appointments
-          </Link>
-          <Link href="/patient/prescriptions" className="rounded-[14px] bg-white py-3.5 text-center text-sm font-bold">
-            All prescriptions
-          </Link>
+          <SideList title="Appointments" href="/patient/appointments" action="All appointments" empty="No past appointments yet.">
+            {recent_appointments.map((item) => (
+              <div key={item.id} className="px-5 py-3.5">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm font-bold">{formatDay(item.date)}</p>
+                  <span className={cn("text-xs font-bold", appointmentStatus[item.status]?.className)}>{appointmentStatus[item.status]?.label ?? item.status}</span>
+                </div>
+                <p className="mt-0.5 truncate text-[13px] text-slate-600">{[item.doctor, item.chamber].filter(Boolean).join(" · ")}</p>
+              </div>
+            ))}
+          </SideList>
+          <SideList title="Prescriptions" href="/patient/prescriptions" action="All prescriptions" empty="No prescriptions yet.">
+            {recent_prescriptions.map((item) => (
+              <Link key={item.id} href={`/patient/prescriptions/${item.id}`} className="block px-5 py-3.5 hover:bg-slate-50">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm font-bold">{formatDay(item.date)}</p>
+                  <ChevronRight className="h-4 w-4 text-[#5B6779]" aria-hidden />
+                </div>
+                <p className="mt-0.5 truncate text-[13px] text-slate-600">{[item.doctor, item.diagnoses.join(", ")].filter(Boolean).join(" · ")}</p>
+              </Link>
+            ))}
+          </SideList>
         </div>
       </div>
     </PortalLayout>
@@ -195,5 +229,20 @@ function NextCard({ appointment, showPerson }: { appointment: Appointment; showP
         {appointment.status === "confirmed" ? "Confirmed" : "Awaiting confirmation"} · {when}
       </div>
     </div>
+  );
+}
+
+function SideList({ title, href, action, empty, children }: { title: string; href: string; action: string; empty: string; children: ReactNode[] }) {
+  return (
+    <section className="overflow-hidden rounded-[20px] bg-white">
+      <h2 className="px-5 pb-2 pt-5 text-base font-extrabold tracking-tight">{title}</h2>
+      <div className="divide-y divide-[#EEF1F7] border-t border-[#EEF1F7]">
+        {children.length === 0 ? <p className="px-5 py-6 text-center text-sm text-slate-600">{empty}</p> : children}
+      </div>
+      <Link href={href} className="flex items-center justify-between border-t border-[#EEF1F7] bg-[#F8FAFE] px-5 py-3.5 text-sm font-bold text-[#0A5BD3] hover:bg-[#F0F5FD]">
+        {action}
+        <ChevronRight className="h-4 w-4" aria-hidden />
+      </Link>
+    </section>
   );
 }

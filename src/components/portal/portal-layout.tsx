@@ -27,8 +27,7 @@ export function PortalLayout({ title, phone, active, children }: PortalLayoutPro
       <header className="mx-auto flex h-16 max-w-[1120px] items-center justify-between gap-4 px-5 md:h-[76px] md:px-8">
         <div className="flex items-center gap-9">
           <Link href={phone ? "/patient" : "/patient/login"} className="flex items-center gap-2.5" aria-label="Docora">
-            <img src="/images/icon.svg" alt="" width={100} height={82} className="h-8 w-auto" />
-            <span className="text-[19px] font-extrabold tracking-tight">docora</span>
+            <img src="/images/logo.svg" alt="Docora" width={300} height={82} className="h-9 w-auto md:h-10" />
           </Link>
           {phone ? (
             <nav aria-label="Main" className="hidden gap-1 md:flex">
