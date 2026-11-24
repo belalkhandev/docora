@@ -11,12 +11,11 @@ import { Tooltip } from "./tooltip";
 
 export const CHAMBER_STORAGE_KEY = "panel-chamber";
 
-export type PanelTheme = "light" | "split" | "dark" | "mono";
+export type PanelTheme = "light" | "split" | "dark";
 
 const THEME_OPTIONS = [
   { value: "light", short: "Light", label: "Light", side: "bg-slate-200", page: "bg-slate-50", bar: "bg-slate-300", card: "bg-white" },
   { value: "split", short: "Sidebar", label: "Dark sidebar, light content", side: "bg-slate-800", page: "bg-slate-50", bar: "bg-slate-500", card: "bg-white" },
-  { value: "mono", short: "B & W", label: "Black & white", side: "bg-neutral-900", page: "bg-black", bar: "bg-neutral-500", card: "bg-neutral-800" },
   { value: "dark", short: "Dark", label: "Dark", side: "bg-slate-800", page: "bg-slate-950", bar: "bg-slate-500", card: "bg-slate-900" },
 ] as const;
 
@@ -222,7 +221,7 @@ export function AccountMenu({ account, collapsed, theme, onThemeChange, dark = f
 
                 <div className="border-t border-slate-100 px-5 py-4">
                   <p className={cn(sectionLabel, "mb-2")}>Appearance</p>
-                  <div className="grid grid-cols-4 gap-2">
+                  <div className="grid grid-cols-3 gap-2">
                     {THEME_OPTIONS.map((option) => {
                       const selected = theme === option.value;
 

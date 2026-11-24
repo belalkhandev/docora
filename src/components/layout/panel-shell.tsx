@@ -171,20 +171,19 @@ export function PanelShell({ homeHref, navItems, account, children }: PanelShell
   const [theme, setTheme] = useStoredState<PanelTheme>("panel-theme", "light");
   const [mobileOpen, setMobileOpen] = useState(false);
   const collapsed = sidebar === "collapsed";
-  const mono = theme === "mono";
-  const dark = theme === "dark" || mono;
+  const dark = theme === "dark";
   const darkSidebar = theme === "split" || dark;
   const pathname = usePathname();
   const resume = useResumePath();
   const resumeHere = resume !== null && pathname.replace(/\/$/, "") === resume;
   const impersonating = usePage<{ impersonating?: Impersonating | null }>().props.impersonating ?? null;
 
-  useDocumentTheme(dark, mono);
+  useDocumentTheme(dark);
 
   return (
     <MotionConfig reducedMotion="user">
     <div
-      className={cn("min-h-screen bg-slate-50 text-slate-900", dark && "theme-dark", mono && "theme-mono")}
+      className={cn("min-h-screen bg-slate-50 text-slate-900", dark && "theme-dark")}
       style={{ "--panel-left": collapsed ? "100px" : "16rem" } as CSSProperties}
     >
       <aside
