@@ -16,23 +16,52 @@ final class PortalController
 
     public function home(Request $request): Response
     {
-        $phone = (string) $request->session()->get(EnsurePatientSession::KEY);
+        $phone = $this->phone($request);
         $family = $this->records->family($phone);
 
         return Inertia::render('Portal/Home', [
             'phone' => $phone,
             'people' => $this->records->people($family),
-            'appointments' => $this->records->appointments($phone),
+            ...$this->records->home($family, $phone, $request->integer('person') ?: null),
+        ]);
+    }
+
+    public function prescriptions(Request $request): Response
+    {
+        $phone = $this->phone($request);
+        $family = $this->records->family($phone);
+
+        return Inertia::render('Portal/Prescriptions', [
+            'phone' => $phone,
+            'people' => $this->records->people($family),
             'prescriptions' => $this->records->prescriptions($family),
+        ]);
+    }
+
+    public function appointments(Request $request): Response
+    {
+        $phone = $this->phone($request);
+        $family = $this->records->family($phone);
+
+        return Inertia::render('Portal/Appointments', [
+            'phone' => $phone,
+            'people' => $this->records->people($family),
+            ...$this->records->appointments($phone),
         ]);
     }
 
     public function prescription(Request $request, int $id): Response
     {
-        $family = $this->records->family((string) $request->session()->get(EnsurePatientSession::KEY));
+        $phone = $this->phone($request);
 
         return Inertia::render('Portal/Prescription', [
-            'prescription' => $this->records->prescription($family, $id),
+            'phone' => $phone,
+            'sheet' => $this->records->sheet($this->records->family($phone), $id),
         ]);
+    }
+
+    private function phone(Request $request): string
+    {
+        return (string) $request->session()->get(EnsurePatientSession::KEY);
     }
 }

@@ -4,17 +4,26 @@ declare(strict_types=1);
 
 namespace App\Modules\Portal\Services;
 
+use App\Modules\Appointments\Enums\AppointmentStatus;
 use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Auth\Support\PhoneNumber;
+use App\Modules\Chambers\Services\ChamberService;
+use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Support\DoctorScope;
+use App\Modules\Prescriptions\Data\PatientData;
 use App\Modules\Prescriptions\Enums\RxStatus;
 use App\Modules\Prescriptions\Models\Patient;
 use App\Modules\Prescriptions\Models\Prescription;
-use App\Modules\Prescriptions\Support\AgeLabel;
+use App\Modules\Prescriptions\Services\RxSettingsService;
+use App\Modules\Prescriptions\Support\RxDefaults;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
-final class PortalRecords
+final readonly class PortalRecords
 {
+    public function __construct(private RxSettingsService $settings, private ChamberService $chambers) {}
+
     /**
      * Every patient on this phone: the account holder first, then the family members under them.
      *
@@ -34,24 +43,49 @@ final class PortalRecords
         return $family->map(fn (Patient $patient): array => [
             'id' => $patient->id,
             'name' => $patient->name,
-            'gender' => $patient->gender,
-            'age' => $patient->date_of_birth ? AgeLabel::from($patient->date_of_birth) : $patient->age,
             'is_child' => $patient->parent_id !== null,
         ])->all();
     }
 
-    public function appointments(string $phone): array
+    public function home(Collection $family, string $phone, ?int $personId): array
     {
-        return Appointment::query()
-            ->whereIn('patient_phone', PhoneNumber::variants($phone))
+        $person = $family->firstWhere('id', $personId) ?? $family->first();
+        $last = $person === null ? null : $this->completed(collect([$person]))
             ->with(['doctor:id,title,first_name,last_name', 'chamber:id,name'])
             ->orderByDesc('date')
             ->orderByDesc('id')
-            ->limit(100)
+            ->first();
+
+        $appointments = $this->appointments($phone, $family->count() > 1 ? $person?->name : null);
+        $today = CarbonImmutable::now()->toDateString();
+
+        return [
+            'person_id' => $person?->id,
+            'person' => $person?->name,
+            'last' => $last === null ? null : $this->latest($last),
+            'alerts' => $last === null ? [] : $this->alerts($last, $person->name),
+            'next_appointment' => collect($appointments['upcoming'])->first(),
+            'last_appointment' => collect($appointments['history'])->first(fn (array $item): bool => $item['date'] <= $today),
+        ];
+    }
+
+    /**
+     * @return array{upcoming: list<array>, history: list<array>}
+     */
+    public function appointments(string $phone, ?string $person = null): array
+    {
+        $today = CarbonImmutable::now()->toDateString();
+
+        $rows = Appointment::query()
+            ->whereIn('patient_phone', PhoneNumber::variants($phone))
+            ->when($person !== null, fn (Builder $query) => $query->whereRaw('LOWER(TRIM(patient_name)) = ?', [mb_strtolower(trim($person))]))
+            ->with(['doctor:id,title,first_name,last_name', 'chamber:id,name'])
+            ->orderByDesc('date')
+            ->orderByDesc('id')
+            ->limit(200)
             ->get()
             ->map(fn (Appointment $appointment): array => [
                 'id' => $appointment->id,
-                'reference' => $appointment->reference,
                 'patient' => $appointment->patient_name,
                 'doctor' => $appointment->doctor?->fullName(),
                 'chamber' => $appointment->chamber?->name,
@@ -59,38 +93,71 @@ final class PortalRecords
                 'serial' => $appointment->serial,
                 'time' => $appointment->expected_time,
                 'status' => $appointment->status->value,
-                'reason' => $appointment->reason,
-            ])
-            ->all();
+            ]);
+
+        $isUpcoming = fn (array $item): bool => $item['date'] >= $today
+            && in_array($item['status'], [AppointmentStatus::Pending->value, AppointmentStatus::Confirmed->value], true);
+
+        return [
+            'upcoming' => $rows->filter($isUpcoming)->sortBy('date')->values()->all(),
+            'history' => $rows->reject($isUpcoming)->values()->all(),
+        ];
     }
 
     public function prescriptions(Collection $family): array
     {
         return $this->completed($family)
-            ->with(['doctor:id,title,first_name,last_name', 'chamber:id,name', 'patient:id,name', 'diagnoses.diagnosis'])
+            ->with(['doctor:id,title,first_name,last_name', 'patient:id,name', 'diagnoses.diagnosis', 'medicines:id,prescription_id'])
             ->orderByDesc('date')
             ->orderByDesc('id')
-            ->limit(100)
+            ->limit(200)
             ->get()
             ->map(fn (Prescription $prescription): array => [
                 'id' => $prescription->id,
                 'number' => $prescription->number,
                 'patient' => $prescription->patient->name,
                 'doctor' => $prescription->doctor?->fullName(),
-                'chamber' => $prescription->chamber?->name,
                 'date' => $prescription->date->toDateString(),
                 'diagnoses' => $prescription->diagnoses->map(fn ($row): string => $row->diagnosis->label())->all(),
-                'follow_up_date' => $prescription->follow_up_date?->toDateString(),
+                'medicines' => $prescription->medicines->count(),
             ])
             ->all();
     }
 
-    public function prescription(Collection $family, int $id): array
+    /**
+     * Everything the sheet needs to draw the prescription exactly as the doctor's own layout prints it.
+     */
+    public function sheet(Collection $family, int $id): array
     {
-        $prescription = $this->completed($family)
-            ->with(['doctor:id,title,first_name,last_name', 'chamber:id,name', 'patient'])
-            ->findOrFail($id);
+        $prescription = $this->completed($family)->findOrFail($id);
+        $doctor = Doctor::query()->with('specialty:id,name')->findOrFail($prescription->doctor_id);
+        $settings = $this->settings->get(new DoctorScope($doctor->id));
+        $patient = PatientData::fromModel($prescription->patientRecord())->toArray();
 
+        foreach (['notes', 'allergies', 'conditions', 'guardian_name', 'guardian_phone', 'email', 'address', 'city'] as $private) {
+            $patient[$private] = is_array($patient[$private] ?? null) ? [] : null;
+        }
+
+        return [
+            'doctor' => [
+                'name' => $doctor->fullName(),
+                'degrees' => $doctor->degrees,
+                'specialty' => $doctor->specialty->name,
+                'registrationNumber' => (string) $doctor->registration_number,
+            ],
+            'chamber' => $prescription->chamber_id === null ? null : $this->chambers->find($doctor->id, $prescription->chamber_id)->toArray(),
+            'settings' => ['layout' => $settings['layout'], 'print' => $settings['print']],
+            'patient' => $patient,
+            'document' => [
+                'number' => $prescription->number,
+                'date' => $prescription->date->toDateString(),
+                'content' => RxDefaults::expose($prescription->content),
+            ],
+        ];
+    }
+
+    private function latest(Prescription $prescription): array
+    {
         $content = $prescription->content;
 
         return [
@@ -98,29 +165,50 @@ final class PortalRecords
             'number' => $prescription->number,
             'date' => $prescription->date->toDateString(),
             'doctor' => $prescription->doctor?->fullName(),
-            'chamber' => $prescription->chamber?->name,
-            'patient' => [
-                'name' => $prescription->patient->name,
-                'gender' => $prescription->patient->gender,
-                'age' => $prescription->patient->date_of_birth ? AgeLabel::from($prescription->patient->date_of_birth) : $prescription->patient->age,
-            ],
-            'complaints' => $this->lines($content['complaints'] ?? []),
             'diagnoses' => $this->lines($content['diagnoses'] ?? []),
-            'investigations' => $this->lines($content['investigations'] ?? []),
             'medicines' => array_map(fn (array $medicine): array => [
                 'name' => (string) ($medicine['name'] ?? ''),
                 'generic' => (string) ($medicine['generic'] ?? ''),
-                'note' => (string) ($medicine['note'] ?? ''),
-                'steps' => array_map(fn (array $step): array => [
-                    'frequency' => (string) ($step['frequency'] ?? ''),
-                    'instruction' => (string) ($step['instruction'] ?? ''),
-                    'duration' => (string) ($step['duration'] ?? ''),
-                ], array_values($medicine['steps'] ?? [])),
+                'schedule' => implode('; ', array_filter(array_map(
+                    fn (array $step): string => implode(' · ', array_filter([
+                        trim((string) ($step['frequency'] ?? '')),
+                        trim((string) ($step['instruction'] ?? '')),
+                        trim((string) ($step['duration'] ?? '')),
+                    ])),
+                    array_values($medicine['steps'] ?? []),
+                ))),
             ], array_values($content['medicines'] ?? [])),
+            'tests' => $this->lines($content['investigations'] ?? []),
             'advices' => $this->lines($content['advices'] ?? []),
-            'follow_up_date' => $prescription->follow_up_date?->toDateString(),
-            'follow_up_note' => (string) ($content['followUp']['note'] ?? ''),
         ];
+    }
+
+    private function alerts(Prescription $last, string $person): array
+    {
+        $alerts = [];
+        $doctor = $last->doctor?->fullName();
+
+        if ($last->finalized_at !== null && $last->finalized_at->gte(now()->subDays(7))) {
+            $alerts[] = [
+                'kind' => 'prescription',
+                'title' => "New prescription from {$doctor}",
+                'text' => $last->date->format('j M Y'),
+                'href' => "/patient/prescriptions/{$last->id}",
+                'action' => 'Open prescription',
+            ];
+        }
+
+        if ($last->follow_up_date !== null && $last->follow_up_date->gte(CarbonImmutable::now()->startOfDay())) {
+            $alerts[] = [
+                'kind' => 'follow_up',
+                'title' => 'Follow-up visit on '.$last->follow_up_date->format('j F'),
+                'text' => trim("{$doctor}".($last->chamber ? ", {$last->chamber->name}" : '')),
+                'href' => "/patient/prescriptions/{$last->id}",
+                'action' => 'Open prescription',
+            ];
+        }
+
+        return $alerts;
     }
 
     private function completed(Collection $family): Builder

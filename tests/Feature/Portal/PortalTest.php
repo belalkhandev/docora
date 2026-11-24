@@ -63,8 +63,23 @@ it('logs a patient in with a phone number and a code and shows the whole family'
         ->where('people.0.is_child', false)
         ->where('people.1.name', 'Rafi Khatun')
         ->where('people.1.is_child', true)
-        ->has('prescriptions', 2)
-        ->where('prescriptions.0.doctor', fn ($name) => is_string($name)));
+        ->where('person', 'Rahela Khatun')
+        ->where('last.medicines.0.name', 'Tab. Napa 500 mg'));
+
+    $this->get("/patient?person={$son->id}")->assertInertia(fn (Assert $page) => $page->where('person', 'Rafi Khatun')->has('last'));
+
+    $this->get('/patient/prescriptions')->assertInertia(fn (Assert $page) => $page
+        ->component('Portal/Prescriptions')
+        ->has('prescriptions', 2));
+});
+
+it('shows no family tabs data when the phone has a single patient', function (): void {
+    [, $doctor] = portalDoctor();
+    sharedPatient($doctor, ['name' => 'Karim Uddin', 'phone' => '01811223344']);
+
+    portalLogin($this, '01811223344');
+
+    $this->get('/patient')->assertInertia(fn (Assert $page) => $page->has('people', 1)->where('last', null)->where('next_appointment', null));
 });
 
 it('rejects a wrong code, an unknown number and anonymous visitors', function (): void {
@@ -109,11 +124,19 @@ it('lists appointments by phone and opens only the family prescriptions', functi
 
     portalLogin($this, '01711223344');
 
-    $this->get('/patient')->assertInertia(fn (Assert $page) => $page->has('appointments', 1)->where('appointments.0.patient', 'Rahela Khatun'));
+    $props = $this->get('/patient/appointments')->assertInertia(fn (Assert $page) => $page->component('Portal/Appointments'))->viewData('page')['props'];
+
+    expect(count($props['upcoming']) + count($props['history']))->toBe(1)
+        ->and(collect([...$props['upcoming'], ...$props['history']])->pluck('patient')->all())->toBe(['Rahela Khatun']);
 
     $this->get("/patient/prescriptions/{$mine->id}")->assertInertia(fn (Assert $page) => $page
         ->component('Portal/Prescription')
-        ->where('prescription.medicines.0.name', 'Tab. Napa 500 mg'));
+        ->where('sheet.document.number', $mine->number)
+        ->where('sheet.doctor.name', $doctor->fullName())
+        ->has('sheet.settings.layout')
+        ->has('sheet.settings.print')
+        ->where('sheet.patient.notes', null)
+        ->where('sheet.document.content.medicines.0.name', 'Tab. Napa 500 mg'));
 
     $this->get("/patient/prescriptions/{$theirs->id}")->assertNotFound();
 });

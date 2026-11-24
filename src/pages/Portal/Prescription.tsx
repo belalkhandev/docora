@@ -1,117 +1,91 @@
 import { Link } from "@inertiajs/react";
 import { ArrowLeft } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { PortalLayout } from "@/components/portal/portal-layout";
-import { Card } from "@/components/ui/card";
-import { formatDate } from "@/lib/utils";
+import { PrescriptionPad } from "@/components/prescription/pad";
+import { paperDims, type SheetDoctor } from "@/components/prescription/sheet";
+import { camel } from "@/lib/api/client";
+import { mapChamber } from "@/lib/map";
+import { formatDay } from "@/lib/portal";
+import { completeContent } from "@/lib/prescription/content";
+import { normalizeContent } from "@/lib/prescription/custom-sections";
+import type { RxContent, RxPatient, RxSettings } from "@/types/prescription";
 
-interface Medicine {
-  name: string;
-  generic: string;
-  note: string;
-  steps: { frequency: string; instruction: string; duration: string }[];
-}
-
-interface PrescriptionProps {
-  prescription: {
-    number: string | null;
-    date: string;
-    doctor: string | null;
-    chamber: string | null;
-    patient: { name: string; gender: string; age: string | null };
-    complaints: string[];
-    diagnoses: string[];
-    investigations: string[];
-    medicines: Medicine[];
-    advices: string[];
-    follow_up_date: string | null;
-    follow_up_note: string;
+interface SheetProps {
+  phone: string;
+  sheet: {
+    doctor: SheetDoctor;
+    chamber: Parameters<typeof mapChamber>[0] | null;
+    settings: Pick<RxSettings, "layout" | "print">;
+    patient: unknown;
+    document: { number: string | null; date: string; content: unknown };
   };
 }
 
-export default function Prescription({ prescription: rx }: PrescriptionProps) {
+const MM_TO_PX = 96 / 25.4;
+
+export default function Prescription({ phone, sheet }: SheetProps) {
+  const frame = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState(1);
+  const { layout, print } = sheet.settings;
+  const content = useMemo(() => normalizeContent(completeContent(camel<RxContent>(sheet.document.content))), [sheet.document.content]);
+  const patient = useMemo(() => camel<RxPatient>(sheet.patient), [sheet.patient]);
+  const chamber = useMemo(() => (sheet.chamber ? mapChamber(sheet.chamber) : null), [sheet.chamber]);
+  const paper = paperDims(print).width * MM_TO_PX;
+
+  useEffect(() => {
+    const element = frame.current;
+    if (!element) return;
+
+    const fit = () => setZoom(Math.min(1, (element.clientWidth - 24) / paper));
+    const actual = () => setZoom(1);
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(element);
+    window.addEventListener("beforeprint", actual);
+    window.addEventListener("afterprint", fit);
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("beforeprint", actual);
+      window.removeEventListener("afterprint", fit);
+    };
+  }, [paper]);
+
   return (
-    <PortalLayout title={rx.number ?? "Prescription"}>
-      <Link href="/patient" className="mb-4 inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-800">
+    <PortalLayout title={sheet.document.number ?? "Prescription"} phone={phone} active="prescriptions">
+      <Link href="/patient/prescriptions" className="inline-flex items-center gap-1.5 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900">
         <ArrowLeft className="h-4 w-4" aria-hidden />
-        Back
+        Back to prescriptions
       </Link>
 
-      <Card className="overflow-hidden">
-        <div className="border-b border-slate-100 px-5 py-4 sm:px-6">
-          <p className="text-base font-semibold text-slate-900">{rx.doctor ?? "Doctor"}</p>
-          <p className="mt-0.5 text-sm text-slate-500">
-            {formatDate(rx.date)}
-            {rx.chamber ? ` · ${rx.chamber}` : ""}
-            {rx.number ? ` · ${rx.number}` : ""}
-          </p>
-          <p className="mt-2 text-sm text-slate-700">
-            {rx.patient.name}
-            {rx.patient.age ? `, ${rx.patient.age}` : ""}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold leading-tight tracking-tight md:text-[28px]">Prescription from {formatDay(sheet.document.date)}</h1>
+          <p className="mt-1.5 text-[15px] text-slate-600">
+            {[sheet.doctor.name, patient.name, sheet.document.number].filter(Boolean).join(" · ")}
           </p>
         </div>
+        <button type="button" onClick={() => window.print()} className="h-11 rounded-xl bg-[#0A5BD3] px-5 text-sm font-bold text-white hover:bg-[#08439B]">
+          Print or save as PDF
+        </button>
+      </div>
 
-        <div className="space-y-6 px-5 py-5 sm:px-6">
-          <List title="Complaints" items={rx.complaints} />
-          <List title="Diagnosis" items={rx.diagnoses} />
-          <List title="Tests advised" items={rx.investigations} />
-
-          {rx.medicines.length > 0 ? (
-            <Block title="Medicines">
-              <ul className="space-y-3">
-                {rx.medicines.map((medicine, index) => (
-                  <li key={index} className="rounded-md border border-slate-200 px-4 py-3">
-                    <p className="text-sm font-medium text-slate-900">{medicine.name}</p>
-                    {medicine.generic ? <p className="text-xs text-slate-500">{medicine.generic}</p> : null}
-                    {medicine.steps.map((step, stepIndex) => (
-                      <p key={stepIndex} className="mt-1 text-sm text-slate-700">
-                        {[step.frequency, step.instruction, step.duration].filter(Boolean).join(" · ")}
-                      </p>
-                    ))}
-                    {medicine.note ? <p className="mt-1 text-xs text-slate-500">{medicine.note}</p> : null}
-                  </li>
-                ))}
-              </ul>
-            </Block>
-          ) : null}
-
-          <List title="Advice" items={rx.advices} />
-
-          {rx.follow_up_date ? (
-            <Block title="Follow-up">
-              <p className="text-sm text-slate-700">
-                {formatDate(rx.follow_up_date)}
-                {rx.follow_up_note ? ` · ${rx.follow_up_note}` : ""}
-              </p>
-            </Block>
-          ) : null}
+      <div ref={frame} className="mt-6 flex justify-center overflow-hidden rounded-[20px] bg-[#E7ECF5] px-3 py-6 md:py-10 print:bg-transparent print:p-0">
+        <div className="rx-portal shadow-[0_2px_4px_rgba(15,23,42,0.06),0_24px_48px_rgba(15,23,42,0.14)] [&_.rx-no-print]:!hidden">
+          <PrescriptionPad
+            doctor={sheet.doctor}
+            chamber={chamber}
+            layout={layout}
+            print={print}
+            patient={patient}
+            date={sheet.document.date}
+            number={sheet.document.number}
+            content={content}
+            zoom={zoom}
+          />
         </div>
-      </Card>
+      </div>
     </PortalLayout>
-  );
-}
-
-Prescription.layout = (page: ReactNode) => page;
-
-function Block({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section>
-      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-function List({ title, items }: { title: string; items: string[] }) {
-  if (items.length === 0) return null;
-
-  return (
-    <Block title={title}>
-      <ul className="list-disc space-y-1 pl-5 text-sm text-slate-700">
-        {items.map((item, index) => (
-          <li key={index}>{item}</li>
-        ))}
-      </ul>
-    </Block>
   );
 }
