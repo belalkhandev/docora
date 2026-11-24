@@ -165,3 +165,16 @@ it('does not send a prescription sms when the patient has no phone', function ()
 
     expect(SmsLog::query()->where('kind', 'prescription')->count())->toBe(0);
 });
+
+it('keeps the doctor login and the patient login apart', function (): void {
+    [$user, $doctor] = portalDoctor();
+    sharedPatient($doctor, ['name' => 'Karim Uddin', 'phone' => '01811223344']);
+
+    $this->actingAs($user)->get('/patient')->assertRedirect('/patient/login');
+    $this->get('/patient/login')->assertInertia(fn (Assert $page) => $page->component('Portal/Login'));
+
+    portalLogin($this, '01811223344');
+    $this->post('/patient/logout')->assertRedirect('/patient/login');
+
+    $this->assertAuthenticatedAs($user);
+});

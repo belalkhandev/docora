@@ -20,7 +20,7 @@ createInertiaApp({
     }
 
     const page = (await loader()).default;
-    page.layout ??= (node) => <DashboardLayout>{node}</DashboardLayout>;
+    page.layout ??= name.startsWith("Portal/") ? (node) => node : (node) => <DashboardLayout>{node}</DashboardLayout>;
 
     return page;
   },
