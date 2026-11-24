@@ -61,6 +61,8 @@ it('logs a patient in with a phone number and a code and shows the whole family'
         ->has('people', 2)
         ->where('people.0.name', 'Rahela Khatun')
         ->where('people.0.is_child', false)
+        ->where('account.name', 'Rahela Khatun')
+        ->where('account.phone', '01711223344')
         ->where('people.1.name', 'Rafi Khatun')
         ->where('people.1.is_child', true)
         ->where('person', 'Rahela Khatun')

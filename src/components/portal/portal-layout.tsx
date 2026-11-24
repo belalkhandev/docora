@@ -1,6 +1,6 @@
-import { Head, Link, router } from "@inertiajs/react";
-import { CalendarDays, FileText, House } from "lucide-react";
-import type { ReactNode } from "react";
+import { Head, Link, router, usePage } from "@inertiajs/react";
+import { CalendarDays, FileText, House, LogOut, Phone } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 type Section = "home" | "prescriptions" | "appointments";
@@ -19,8 +19,6 @@ interface PortalLayoutProps {
 }
 
 export function PortalLayout({ title, phone, active, children }: PortalLayoutProps) {
-  const logout = () => router.post("/patient/logout");
-
   return (
     <div className="min-h-screen bg-[#F6F8FC] pb-24 text-[#0F172A] md:pb-0">
       <Head title={`${title} · Patient`} />
@@ -46,14 +44,7 @@ export function PortalLayout({ title, phone, active, children }: PortalLayoutPro
             </nav>
           ) : null}
         </div>
-        {phone ? (
-          <div className="flex items-center gap-5">
-            <span className="hidden text-sm text-slate-600 sm:inline">{phone}</span>
-            <button type="button" onClick={logout} className="py-3 text-sm font-semibold hover:text-[#0A5BD3]">
-              Log out
-            </button>
-          </div>
-        ) : null}
+        {phone ? <AccountMenu phone={phone} /> : null}
       </header>
 
       <main className="mx-auto max-w-[1120px] px-5 pb-16 pt-2 md:px-8">{children}</main>
@@ -103,6 +94,75 @@ export function PersonTabs({ options, value, onChange }: { options: { key: strin
           {option.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+const initials = (name: string) =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("") || "P";
+
+function AccountMenu({ phone }: { phone: string }) {
+  const account = usePage<{ account?: { name: string; phone: string } }>().props.account;
+  const name = account?.name ?? "";
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const close = (event: MouseEvent | KeyboardEvent) => {
+      if (event instanceof KeyboardEvent ? event.key === "Escape" : !box.current?.contains(event.target as Node)) setOpen(false);
+    };
+
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+
+  return (
+    <div ref={box} className="relative print:hidden">
+      <button
+        type="button"
+        aria-label="Account"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className="flex h-10 w-10 items-center justify-center rounded-full bg-[#E4ECFB] text-sm font-extrabold text-[#08439B] ring-2 ring-transparent transition hover:ring-[#BFD4F8] focus-visible:ring-[#0A5BD3] aria-expanded:ring-[#BFD4F8]"
+      >
+        {initials(name)}
+      </button>
+      {open ? (
+        <div role="menu" className="absolute right-0 top-[calc(100%+10px)] z-40 w-72 rounded-2xl border border-[#E3E8F2] bg-white p-2 shadow-[0_16px_40px_rgba(15,23,42,0.14)]">
+          <div className="flex items-center gap-3 px-3 py-3.5">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#E4ECFB] text-base font-extrabold text-[#08439B]">{initials(name)}</span>
+            <div className="min-w-0">
+              <p className="truncate text-[15px] font-bold">{name || "Patient"}</p>
+              <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-slate-600">
+                <Phone className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                {phone}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => router.post("/patient/logout")}
+            className="flex w-full items-center gap-2.5 rounded-xl border-t border-[#EEF1F7] px-3 py-3 text-sm font-semibold text-[#B42346] hover:bg-[#FDECEF]"
+          >
+            <LogOut className="h-4 w-4" aria-hidden />
+            Log out
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
