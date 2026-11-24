@@ -7,7 +7,6 @@ use App\Modules\Catalog\Database\Seeders\CatalogSeeder;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Prescriptions\Models\Drug;
-use App\Modules\Prescriptions\Models\Patient;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Services\DrugService;
 use Illuminate\Support\Str;

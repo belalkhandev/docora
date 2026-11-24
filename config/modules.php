@@ -15,6 +15,7 @@ return [
     'Billing',
     'Appointments',
     'Prescriptions',
+    'Portal',
     'Desktop',
     'Reviews',
     'Blogs',

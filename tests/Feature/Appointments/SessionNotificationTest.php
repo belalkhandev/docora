@@ -11,7 +11,6 @@ use App\Modules\Chambers\Database\Factories\ChamberFactory;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Prescriptions\Mail\FollowUpReminderMail;
-use App\Modules\Prescriptions\Models\Patient;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Support\FollowUpDate;
 use App\Modules\Prescriptions\Support\RxDefaults;

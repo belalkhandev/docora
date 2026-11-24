@@ -27,7 +27,7 @@ use Illuminate\Validation\ValidationException;
 
 final readonly class PrescriptionService
 {
-    public function __construct(private PatientService $patients, private PrescriptionComposer $composer) {}
+    public function __construct(private PatientService $patients, private PrescriptionComposer $composer, private PatientNotifier $notifier) {}
 
     public function list(DoctorScope $scope, RxFilterData $filters): LengthAwarePaginator
     {
@@ -284,6 +284,10 @@ final readonly class PrescriptionService
                     ->whereKey($prescription->amends_id)
                     ->get()
                     ->each->update(['status' => RxStatus::Voided->value, 'void_reason' => 'Amended by '.$prescription->number]);
+            }
+
+            if ($firstSave) {
+                $this->notifier->ready($prescription);
             }
 
             if ($firstSave && $prescription->appointment_id) {

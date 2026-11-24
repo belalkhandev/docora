@@ -1,0 +1,93 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Portal\Http\Controllers;
+
+use App\Modules\Portal\Http\Middleware\EnsurePatientSession;
+use App\Modules\Portal\Services\PortalOtpService;
+use App\Modules\Sms\Support\SmsNumbers;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+final class PortalAuthController
+{
+    private const string PENDING = 'portal.pending';
+
+    public function __construct(private readonly PortalOtpService $otp) {}
+
+    public function login(Request $request): Response|RedirectResponse
+    {
+        if ($request->session()->has(EnsurePatientSession::KEY)) {
+            return redirect()->route('portal.home');
+        }
+
+        return Inertia::render('Portal/Login');
+    }
+
+    public function send(Request $request): RedirectResponse
+    {
+        $phone = SmsNumbers::normalize((string) $request->input('phone'));
+
+        if ($phone === null) {
+            throw ValidationException::withMessages(['phone' => 'Enter a valid mobile number, like 01712345678.']);
+        }
+
+        $wait = $this->otp->secondsUntilResend($phone);
+
+        if ($wait > 0 && $request->session()->get(self::PENDING) !== $phone) {
+            throw ValidationException::withMessages(['phone' => "Please wait {$wait} seconds before asking for another code."]);
+        }
+
+        if ($wait === 0) {
+            $this->otp->issue($phone);
+        }
+
+        $request->session()->put(self::PENDING, $phone);
+
+        return redirect()->route('portal.verify');
+    }
+
+    public function verifyForm(Request $request): Response|RedirectResponse
+    {
+        $phone = $request->session()->get(self::PENDING);
+
+        if ($phone === null) {
+            return redirect()->route('portal.login');
+        }
+
+        return Inertia::render('Portal/Verify', ['phone' => $phone, 'resendIn' => $this->otp->secondsUntilResend($phone)]);
+    }
+
+    public function verify(Request $request): RedirectResponse
+    {
+        $phone = $request->session()->get(self::PENDING);
+
+        if ($phone === null) {
+            return redirect()->route('portal.login');
+        }
+
+        $request->validate(['code' => ['required', 'string', 'max:10']]);
+
+        if (! $this->otp->verify($phone, (string) $request->input('code'))) {
+            throw ValidationException::withMessages(['code' => 'That code is not correct or has expired.']);
+        }
+
+        $request->session()->regenerate();
+        $request->session()->forget(self::PENDING);
+        $request->session()->put(EnsurePatientSession::KEY, $phone);
+
+        return redirect()->route('portal.home');
+    }
+
+    public function logout(Request $request): RedirectResponse
+    {
+        $request->session()->forget([EnsurePatientSession::KEY, self::PENDING]);
+        $request->session()->regenerate();
+
+        return redirect()->route('portal.login');
+    }
+}

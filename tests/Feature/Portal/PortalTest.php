@@ -1,0 +1,140 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Appointments\Models\Appointment;
+use App\Modules\Auth\Models\User;
+use App\Modules\Catalog\Database\Seeders\CatalogSeeder;
+use App\Modules\Chambers\Models\Chamber;
+use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Support\DoctorScope;
+use App\Modules\Prescriptions\Models\Prescription;
+use App\Modules\Prescriptions\Services\PrescriptionService;
+use App\Modules\Prescriptions\Support\RxDefaults;
+use App\Modules\Sms\Models\SmsLog;
+use Inertia\Testing\AssertableInertia as Assert;
+
+beforeEach(fn () => $this->seed([CatalogSeeder::class]));
+
+function portalDoctor(): array
+{
+    $user = User::factory()->create();
+    $doctor = Doctor::factory()->create(['user_id' => $user->id]);
+
+    return [$user, $doctor, Chamber::factory()->create(['doctor_id' => $doctor->id])];
+}
+
+function portalRx(Doctor $doctor, int $patientId, string $status = 'finalized'): Prescription
+{
+    return Prescription::query()->create([
+        'doctor_id' => $doctor->id, 'patient_id' => $patientId, 'status' => $status, 'number' => $status === 'finalized' ? 'RX-'.random_int(100000, 999999) : null,
+        'revision' => 1, 'lock_version' => 1, 'date' => now()->toDateString(), 'finalized_at' => $status === 'finalized' ? now() : null,
+        'content' => [...RxDefaults::content(), 'medicines' => [[
+            'name' => 'Tab. Napa 500 mg', 'generic' => 'Paracetamol', 'note' => '', 'custom' => false,
+            'steps' => [['frequency' => '1+1+1', 'instruction' => 'After meal', 'duration' => '5 days']],
+        ]]],
+    ]);
+}
+
+function portalLogin($test, string $phone): void
+{
+    $test->post('/patient/login', ['phone' => $phone])->assertRedirect('/patient/verify');
+    $test->post('/patient/verify', ['code' => '123456'])->assertRedirect('/patient');
+}
+
+it('logs a patient in with a phone number and a code and shows the whole family', function (): void {
+    [, $doctor] = portalDoctor();
+    [, $other] = portalDoctor();
+    $mother = sharedPatient($doctor, ['name' => 'Rahela Khatun', 'phone' => '01711223344', 'gender' => 'female']);
+    $son = sharedPatient($other, ['name' => 'Rafi Khatun', 'phone' => '01711223344']);
+    $stranger = sharedPatient($doctor, ['name' => 'Stranger', 'phone' => '01955555555']);
+
+    portalRx($doctor, $mother->id);
+    portalRx($other, $son->id);
+    portalRx($doctor, $mother->id, 'draft');
+    portalRx($doctor, $stranger->id);
+
+    portalLogin($this, '+880 1711-223344');
+
+    $this->get('/patient')->assertInertia(fn (Assert $page) => $page
+        ->component('Portal/Home')
+        ->has('people', 2)
+        ->where('people.0.name', 'Rahela Khatun')
+        ->where('people.0.is_child', false)
+        ->where('people.1.name', 'Rafi Khatun')
+        ->where('people.1.is_child', true)
+        ->has('prescriptions', 2)
+        ->where('prescriptions.0.doctor', fn ($name) => is_string($name)));
+});
+
+it('rejects a wrong code, an unknown number and anonymous visitors', function (): void {
+    [, $doctor] = portalDoctor();
+    sharedPatient($doctor, ['name' => 'Karim', 'phone' => '01811223344']);
+
+    $this->get('/patient')->assertRedirect('/patient/login');
+
+    $this->post('/patient/login', ['phone' => '123'])->assertSessionHasErrors('phone');
+
+    $this->post('/patient/login', ['phone' => '01811223344'])->assertRedirect('/patient/verify');
+    $this->post('/patient/verify', ['code' => '000000'])->assertSessionHasErrors('code');
+    $this->get('/patient')->assertRedirect('/patient/login');
+
+    $this->flushSession();
+    $this->post('/patient/login', ['phone' => '01999999999'])->assertRedirect('/patient/verify');
+    $this->post('/patient/verify', ['code' => '123456'])->assertSessionHasErrors('code');
+    $this->get('/patient')->assertRedirect('/patient/login');
+});
+
+it('locks the code after too many wrong attempts', function (): void {
+    [, $doctor] = portalDoctor();
+    sharedPatient($doctor, ['name' => 'Karim', 'phone' => '01811223344']);
+
+    $this->post('/patient/login', ['phone' => '01811223344']);
+
+    foreach (range(1, 5) as $attempt) {
+        $this->post('/patient/verify', ['code' => '00000'.$attempt])->assertSessionHasErrors('code');
+    }
+
+    $this->post('/patient/verify', ['code' => '123456'])->assertSessionHasErrors('code');
+});
+
+it('lists appointments by phone and opens only the family prescriptions', function (): void {
+    [, $doctor, $chamber] = portalDoctor();
+    $patient = sharedPatient($doctor, ['name' => 'Rahela Khatun', 'phone' => '01711223344']);
+    $stranger = sharedPatient($doctor, ['name' => 'Stranger', 'phone' => '01955555555']);
+    Appointment::factory()->create(['chamber_id' => $chamber->id, 'doctor_id' => $doctor->id, 'patient_name' => 'Rahela Khatun', 'patient_phone' => '01711223344']);
+    Appointment::factory()->create(['chamber_id' => $chamber->id, 'doctor_id' => $doctor->id, 'patient_name' => 'Stranger', 'patient_phone' => '01955555555']);
+    $mine = portalRx($doctor, $patient->id);
+    $theirs = portalRx($doctor, $stranger->id);
+
+    portalLogin($this, '01711223344');
+
+    $this->get('/patient')->assertInertia(fn (Assert $page) => $page->has('appointments', 1)->where('appointments.0.patient', 'Rahela Khatun'));
+
+    $this->get("/patient/prescriptions/{$mine->id}")->assertInertia(fn (Assert $page) => $page
+        ->component('Portal/Prescription')
+        ->where('prescription.medicines.0.name', 'Tab. Napa 500 mg'));
+
+    $this->get("/patient/prescriptions/{$theirs->id}")->assertNotFound();
+});
+
+it('sends the patient an sms when a prescription is completed', function (): void {
+    [, $doctor] = portalDoctor();
+    $patient = sharedPatient($doctor, ['name' => 'Rahela Khatun', 'phone' => '01711223344']);
+    $draft = portalRx($doctor, $patient->id, 'draft');
+
+    app(PrescriptionService::class)->finalize(new DoctorScope($doctor->id), $draft->id);
+
+    $log = SmsLog::query()->where('kind', 'prescription')->first();
+
+    expect($log)->not->toBeNull()->and($log->recipient)->toBe('01711223344')->and($log->body)->toContain('/patient/login');
+});
+
+it('does not send a prescription sms when the patient has no phone', function (): void {
+    [, $doctor] = portalDoctor();
+    $patient = sharedPatient($doctor, ['name' => 'No Phone']);
+
+    app(PrescriptionService::class)->finalize(new DoctorScope($doctor->id), portalRx($doctor, $patient->id, 'draft')->id);
+
+    expect(SmsLog::query()->where('kind', 'prescription')->count())->toBe(0);
+});
