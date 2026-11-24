@@ -38,7 +38,7 @@ final class PrescriptionData extends Data
             status: $prescription->status,
             revision: $prescription->revision,
             lock_version: $prescription->lock_version,
-            patient: PatientData::fromModel($prescription->patient),
+            patient: PatientData::fromModel($prescription->patientRecord()),
             appointment_id: $prescription->appointment_id,
             chamber_id: $prescription->chamber_id,
             date: $prescription->date->toDateString(),

@@ -10,6 +10,7 @@ use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Prescriptions\Models\Catalog\Investigation;
 use App\Modules\Prescriptions\Models\Drug;
+use App\Modules\Prescriptions\Models\DoctorPatient;
 use App\Modules\Prescriptions\Models\Patient;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\RxTemplate;
@@ -97,7 +98,7 @@ it('keeps the extended patient profile and seeds new prescriptions from it', fun
         ->assertJsonPath('data.height', '158')
         ->json('data');
 
-    expect(Patient::query()->find($patient['id'])->guardian_phone)->toBe('01700112233');
+    expect(DoctorPatient::query()->where('patient_id', $patient['id'])->value('guardian_phone'))->toBe('01700112233');
 
     $draft = $this->postJson('/dashboard/rx-api/prescriptions', ['patient_id' => $patient['id']])->assertCreated()->json('data');
 
@@ -129,7 +130,7 @@ it('edits a patient in place and never touches another doctor\'s patient', funct
         ->assertJsonPath('data.id', $patient['id'])
         ->assertJsonPath('data.code', $patient['code'])
         ->assertJsonPath('data.name', 'Rahela K. Begum')
-        ->assertJsonPath('data.phone', '8801711223355')
+        ->assertJsonPath('data.phone', '01711223355')
         ->assertJsonPath('data.age', '46y');
 
     expect(Patient::query()->count())->toBe(2)
@@ -673,12 +674,11 @@ it('lists unique patients with the most recently seen first and isolates doctors
     [, $other] = rxDoctor();
     $this->actingAs($user);
 
-    $patient = fn (string $name, ?string $phone, ?int $doctorId = null, string $at = '2026-10-01 09:00:00') => Patient::query()->create([
-        'doctor_id' => $doctorId ?? $doctor->id, 'code' => 'PT-'.Str::random(6), 'name' => $name, 'phone' => $phone, 'gender' => 'female',
-        'created_at' => $at, 'updated_at' => $at,
+    $patient = fn (string $name, ?string $phone, ?int $doctorId = null, string $at = '2026-10-01 09:00:00') => sharedPatient($doctorId ?? $doctor->id, [
+        'code' => 'PT-'.Str::random(6), 'name' => $name, 'phone' => $phone, 'gender' => 'female', 'created_at' => $at,
     ]);
     $rx = fn (Patient $owner, string $date, string $at, string $status = 'finalized') => Prescription::query()->create([
-        'doctor_id' => $owner->doctor_id, 'patient_id' => $owner->id, 'status' => $status, 'date' => $date,
+        'doctor_id' => $doctor->id, 'patient_id' => $owner->id, 'status' => $status, 'date' => $date,
         'content' => [], 'created_at' => $at, 'updated_at' => $at,
     ]);
 
@@ -700,7 +700,7 @@ it('lists unique patients with the most recently seen first and isolates doctors
         ->where('patients.data.0.name', 'Rafi Khatun')
         ->where('patients.data.0.visits', 0)
         ->where('patients.data.1.name', 'Karim Uddin')
-        ->where('patients.data.2.id', $rahelaAgain->id)
+        ->where('patients.data.2.id', $rahela->id)
         ->where('patients.data.2.visits', 2)
         ->where('patients.data.2.last_visit', '2026-11-12'));
 

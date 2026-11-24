@@ -40,7 +40,7 @@ function smsPatient(Doctor $doctor, string $name, ?string $phone): Patient
 {
     static $code = 0;
 
-    return Patient::query()->create(['doctor_id' => $doctor->id, 'code' => 'P'.(++$code), 'name' => $name, 'phone' => $phone, 'gender' => 'male']);
+    return sharedPatient($doctor, ['code' => 'P'.(++$code), 'name' => $name, 'phone' => $phone, 'gender' => 'male']);
 }
 
 function smsBalance(Doctor $doctor): float

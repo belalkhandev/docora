@@ -13,6 +13,7 @@ use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Support\DoctorScope;
 use App\Modules\Prescriptions\Enums\RxStatus;
+use App\Modules\Prescriptions\Models\DoctorPatient;
 use App\Modules\Prescriptions\Models\Patient;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Reviews\Services\ReviewService;
@@ -99,7 +100,7 @@ final readonly class OverviewService
     private function patientMetric(DoctorScope $scope): array
     {
         $month = CarbonImmutable::now()->startOfMonth();
-        $query = fn () => Patient::query()->where('doctor_id', $scope->doctorId);
+        $query = fn () => DoctorPatient::query()->where('doctor_id', $scope->doctorId);
 
         return $this->metric(
             $query()->count(),
@@ -145,7 +146,7 @@ final readonly class OverviewService
             ];
         };
 
-        Patient::query()->where('doctor_id', $scope->doctorId)
+        Patient::query()->whereHas('links', fn ($link) => $link->where('doctor_id', $scope->doctorId))
             ->get(['name', 'phone', 'gender', 'age', 'date_of_birth'])
             ->each(function (Patient $patient) use ($add, $today): void {
                 $years = $patient->date_of_birth !== null

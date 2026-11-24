@@ -212,6 +212,11 @@ class Prescription extends Model
         return $this->belongsTo(Patient::class);
     }
 
+    public function patientRecord(): Patient
+    {
+        return $this->patient->forDoctor($this->doctor_id);
+    }
+
     public function chamber(): BelongsTo
     {
         return $this->belongsTo(Chamber::class);

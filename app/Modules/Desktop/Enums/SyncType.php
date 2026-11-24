@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Desktop\Enums;
 
 use App\Modules\Appointments\Models\Appointment;
-use App\Modules\Prescriptions\Models\Patient;
+use App\Modules\Prescriptions\Models\DoctorPatient;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\RxSetting;
 use App\Modules\Prescriptions\Models\RxTemplate;
@@ -22,7 +22,7 @@ enum SyncType: string
     public function model(): string
     {
         return match ($this) {
-            self::Patient => Patient::class,
+            self::Patient => DoctorPatient::class,
             self::Appointment => Appointment::class,
             self::Prescription => Prescription::class,
             self::RxTemplate => RxTemplate::class,

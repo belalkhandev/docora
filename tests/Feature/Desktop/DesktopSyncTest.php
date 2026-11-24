@@ -11,7 +11,7 @@ use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Desktop\Models\Device;
 use App\Modules\Desktop\Models\SyncChange;
 use App\Modules\Doctors\Models\Doctor;
-use App\Modules\Prescriptions\Models\Patient;
+use App\Modules\Prescriptions\Models\DoctorPatient;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\RxTemplate;
 use App\Modules\Prescriptions\Support\RxDefaults;
@@ -155,7 +155,7 @@ it('paginates pull and reports remaining changes', function (): void {
     [$user, $doctor] = desktopDoctor();
     $token = desktopLogin($this, $user)->json('data.token');
     foreach (range(1, 5) as $i) {
-        Patient::query()->create(['doctor_id' => $doctor->id, 'code' => "PT-{$i}", 'name' => "Patient {$i}", 'gender' => 'male']);
+        sharedPatient($doctor, ['code' => "PT-{$i}", 'name' => "Patient {$i}", 'gender' => 'male']);
     }
 
     $page = $this->getJson('/api/v1/desktop/sync/pull?cursor=0&limit=2', desktopHeaders($token))->assertOk();
@@ -187,7 +187,7 @@ it('applies pushed patients, appointments and prescriptions in dependency order'
     $saved = Prescription::query()->where('uuid', $prescription)->firstOrFail();
 
     expect($saved->number)->toBe('RX-ABCD-000001')
-        ->and($saved->patient->uuid)->toBe($patient)
+        ->and(DoctorPatient::query()->where('patient_id', $saved->patient_id)->value('uuid'))->toBe($patient)
         ->and($saved->appointment->uuid)->toBe($appointment)
         ->and(Appointment::query()->where('uuid', $appointment)->value('doctor_id'))->toBe($doctor->id);
 
@@ -239,7 +239,8 @@ it('lets the server win when the device edits a stale copy', function (): void {
 
     $applied = $this->postJson('/api/v1/desktop/sync/push', ['changes' => [patientChange($patientUuid)]], $headers)->json('data.results.0.record');
 
-    Patient::query()->where('uuid', $patientUuid)->firstOrFail()->update(['name' => 'Renamed Online']);
+    DoctorPatient::query()->where('uuid', $patientUuid)->firstOrFail()->patient->update(['name' => 'Renamed Online']);
+    DoctorPatient::query()->where('uuid', $patientUuid)->firstOrFail()->touch();
     $this->travel(2)->minutes();
 
     $result = $this->postJson('/api/v1/desktop/sync/push', ['changes' => [
@@ -253,13 +254,13 @@ it('lets the server win when the device edits a stale copy', function (): void {
         [...patientChange($patientUuid, ['name' => 'Renamed Offline']), 'base_updated_at' => now()->addMinute()->toIso8601String()],
     ]], $headers)->json('data.results.0');
 
-    expect($accepted['status'])->toBe('applied')->and(Patient::query()->where('uuid', $patientUuid)->value('name'))->toBe('Renamed Offline');
+    expect($accepted['status'])->toBe('applied')->and(DoctorPatient::query()->where('uuid', $patientUuid)->firstOrFail()->patient->name)->toBe('Renamed Offline');
 });
 
 it('never lets a device reopen a prescription that is final on the server', function (): void {
     [$user, $doctor] = desktopDoctor();
     $token = desktopLogin($this, $user)->json('data.token');
-    $patient = Patient::query()->create(['doctor_id' => $doctor->id, 'code' => 'PT-1', 'name' => 'Old Patient', 'gender' => 'male']);
+    $patient = sharedPatient($doctor, ['uuid' => (string) Str::uuid(), 'code' => 'PT-1', 'name' => 'Old Patient', 'gender' => 'male']);
     $rx = Prescription::query()->create([
         'doctor_id' => $doctor->id, 'patient_id' => $patient->id, 'status' => 'finalized', 'number' => 'RX-000001', 'revision' => 1,
         'lock_version' => 3, 'date' => now()->toDateString(), 'content' => RxDefaults::content(), 'finalized_at' => now(),
@@ -267,7 +268,7 @@ it('never lets a device reopen a prescription that is final on the server', func
 
     $result = $this->postJson('/api/v1/desktop/sync/push', ['changes' => [
         ['type' => 'prescription', 'uuid' => $rx->uuid, 'operation' => 'upsert', 'base_updated_at' => $rx->updated_at->subDay()->toIso8601String(), 'data' => [
-            'patient_uuid' => $patient->uuid, 'status' => 'draft', 'revision' => 1, 'lock_version' => 2, 'date' => now()->toDateString(), 'content' => RxDefaults::content(),
+            'patient_uuid' => DoctorPatient::query()->where('patient_id', $patient->id)->value('uuid'), 'status' => 'draft', 'revision' => 1, 'lock_version' => 2, 'date' => now()->toDateString(), 'content' => RxDefaults::content(),
         ]],
     ]], desktopHeaders($token))->json('data.results.0');
 
@@ -324,7 +325,7 @@ it('only allows deleting templates', function (): void {
 it('records device status so the online dashboard can show what is unsynced', function (): void {
     [$user, $doctor] = desktopDoctor();
     $login = desktopLogin($this, $user)->json('data');
-    Patient::query()->create(['doctor_id' => $doctor->id, 'code' => 'PT-9', 'name' => 'Online Patient', 'gender' => 'female']);
+    sharedPatient($doctor, ['code' => 'PT-9', 'name' => 'Online Patient', 'gender' => 'female']);
 
     $this->postJson('/api/v1/desktop/sync/status', ['pending' => ['appointment' => 3, 'prescription' => 1], 'failed' => 2, 'app_version' => '0.1.0'], desktopHeaders($login['token']))
         ->assertOk()->assertJsonPath('data.pending_pull', 1);

@@ -23,7 +23,7 @@ function suggestionDoctor(): array
 
 function suggestionPrescription(Doctor $doctor, array $medicines): Prescription
 {
-    $patient = Patient::query()->create(['doctor_id' => $doctor->id, 'code' => 'PT-'.Str::random(6), 'name' => 'Rahela Khatun', 'gender' => 'female']);
+    $patient = sharedPatient($doctor, ['code' => 'PT-'.Str::random(6), 'name' => 'Rahela Khatun', 'gender' => 'female']);
 
     return Prescription::query()->create([
         'doctor_id' => $doctor->id,

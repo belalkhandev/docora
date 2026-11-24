@@ -194,7 +194,7 @@ it('sends follow-up reminders once, on the configured day', function (): void {
     Mail::fake();
     $doctor = Doctor::factory()->create(['notification_settings' => ['follow_up_sms' => true, 'follow_up_email' => true, 'follow_up_days_before' => 1]]);
     $chamber = Chamber::factory()->create(['doctor_id' => $doctor->id]);
-    $patient = Patient::query()->create(['doctor_id' => $doctor->id, 'code' => 'P-1', 'name' => 'Karim', 'phone' => '01712345678', 'gender' => 'male']);
+    $patient = sharedPatient($doctor, ['code' => 'P-1', 'name' => 'Karim', 'phone' => '01712345678', 'gender' => 'male']);
     $appointment = Appointment::factory()->create(['doctor_id' => $doctor->id, 'chamber_id' => $chamber->id, 'patient_email' => 'karim@example.com']);
     $today = CarbonImmutable::now()->startOfDay();
 

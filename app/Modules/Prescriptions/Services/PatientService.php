@@ -11,9 +11,11 @@ use App\Modules\Prescriptions\Data\PatientData;
 use App\Modules\Prescriptions\Data\PatientFilterData;
 use App\Modules\Prescriptions\Data\PatientInputData;
 use App\Modules\Prescriptions\Enums\RxStatus;
+use App\Modules\Prescriptions\Models\DoctorPatient;
 use App\Modules\Prescriptions\Models\Patient;
-use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 final class PatientService
@@ -22,105 +24,157 @@ final class PatientService
     {
         $term = trim((string) $term);
 
-        return Patient::query()
-            ->where('doctor_id', $scope->doctorId)
+        $ids = DB::table('doctor_patient')
+            ->join('patients', 'patients.id', '=', 'doctor_patient.patient_id')
+            ->where('doctor_patient.doctor_id', $scope->doctorId)
             ->when($term !== '', fn ($query) => $query->where(fn ($inner) => $inner
-                ->where('name', 'like', "%{$term}%")
-                ->orWhere('phone', 'like', "{$term}%")
-                ->orWhere('code', 'like', "{$term}%")))
-            ->orderByDesc('id')
+                ->where('patients.name', 'like', "%{$term}%")
+                ->orWhere('patients.phone', 'like', "{$term}%")
+                ->orWhere('doctor_patient.code', 'like', "{$term}%")))
+            ->orderByDesc('doctor_patient.id')
             ->limit($limit)
-            ->get()
+            ->pluck('patients.id')
+            ->all();
+
+        return $this->hydrate($scope->doctorId, $ids)
             ->map(PatientData::fromModel(...))
+            ->values()
             ->all();
     }
 
-    /**
-     * One row per person (same name and phone), most recently seen first.
-     */
     public function list(DoctorScope $scope, PatientFilterData $filters): LengthAwarePaginator
     {
         $term = trim((string) $filters->search);
 
-        $people = DB::table('patients')
+        $page = DB::table('doctor_patient')
+            ->join('patients', 'patients.id', '=', 'doctor_patient.patient_id')
             ->leftJoin('prescriptions', fn ($join) => $join
-                ->on('prescriptions.patient_id', '=', 'patients.id')
+                ->on('prescriptions.patient_id', '=', 'doctor_patient.patient_id')
+                ->on('prescriptions.doctor_id', '=', 'doctor_patient.doctor_id')
                 ->where('prescriptions.status', '!=', RxStatus::Voided->value))
-            ->where('patients.doctor_id', $scope->doctorId)
-            ->when($term !== '', fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
+            ->where('doctor_patient.doctor_id', $scope->doctorId)
+            ->when($term !== '', fn ($query) => $query->where(fn ($inner) => $inner
                 ->where('patients.name', 'like', "%{$term}%")
                 ->orWhere('patients.phone', 'like', "{$term}%")
-                ->orWhere('patients.code', 'like', "{$term}%")))
-            ->groupByRaw("LOWER(TRIM(patients.name)), COALESCE(patients.phone, '')")
-            ->selectRaw('MAX(patients.id) AS latest_id')
+                ->orWhere('doctor_patient.code', 'like', "{$term}%")))
+            ->groupBy('doctor_patient.id')
+            ->selectRaw('MAX(doctor_patient.patient_id) AS patient_id')
             ->selectRaw('COUNT(prescriptions.id) AS visits')
             ->selectRaw('MAX(prescriptions.date) AS last_visit')
-            ->selectRaw('MAX(COALESCE(prescriptions.created_at, patients.created_at)) AS last_seen');
+            ->selectRaw('MAX(COALESCE(prescriptions.created_at, doctor_patient.created_at)) AS last_seen')
+            ->orderByDesc('last_seen')
+            ->orderByDesc('patient_id')
+            ->paginate($filters->per_page, page: $filters->page);
 
-        return Patient::query()
-            ->joinSub($people, 'people', 'people.latest_id', '=', 'patients.id')
-            ->orderByDesc('people.last_seen')
-            ->orderByDesc('patients.id')
-            ->select(['patients.*', 'people.visits', 'people.last_visit'])
-            ->paginate($filters->per_page, page: $filters->page)
-            ->through(fn (Patient $patient): array => [
-                ...PatientData::fromModel($patient)->toArray(),
-                'visits' => (int) $patient->getAttribute('visits'),
-                'last_visit' => $patient->getAttribute('last_visit'),
-            ]);
+        $patients = $this->hydrate($scope->doctorId, $page->pluck('patient_id')->all())->keyBy('id');
+
+        return $page->through(fn (object $row): array => [
+            ...PatientData::fromModel($patients[$row->patient_id])->toArray(),
+            'visits' => (int) $row->visits,
+            'last_visit' => $row->last_visit,
+        ]);
     }
 
     public function find(DoctorScope $scope, int $id): Patient
     {
-        return Patient::query()->where('doctor_id', $scope->doctorId)->findOrFail($id);
+        return Patient::query()
+            ->whereHas('links', fn (Builder $query) => $query->where('doctor_id', $scope->doctorId))
+            ->with(['links' => fn ($query) => $query->where('doctor_id', $scope->doctorId)])
+            ->findOrFail($id)
+            ->forDoctor($scope->doctorId);
     }
 
     public function sameRecordIds(DoctorScope $scope, Patient $patient): array
     {
-        return Patient::query()
-            ->where('doctor_id', $scope->doctorId)
-            ->whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower(trim($patient->name))])
-            ->where(fn ($query) => $patient->phone === null
-                ? $query->whereNull('phone')
-                : $query->where('phone', $patient->phone))
-            ->pluck('id')
-            ->all();
+        return [$patient->id];
     }
 
     public function create(DoctorScope $scope, PatientInputData $data): Patient
     {
-        return DB::transaction(function () use ($scope, $data): Patient {
-            Doctor::query()->whereKey($scope->doctorId)->lockForUpdate()->value('id');
+        return $this->attach($scope->doctorId, $data->name, $data->shared(), $data->personal());
+    }
 
-            $next = (int) Patient::query()->where('doctor_id', $scope->doctorId)->max('id') + 1;
+    /**
+     * Find or create the shared person for a phone and name, then link them to the doctor.
+     * The first name seen on a phone is the account holder; any other name on it becomes a child.
+     */
+    public function attach(int $doctorId, string $name, array $shared, array $personal, ?string $uuid = null, ?string $code = null): Patient
+    {
+        return DB::transaction(function () use ($doctorId, $name, $shared, $personal, $uuid, $code): Patient {
+            Doctor::query()->whereKey($doctorId)->lockForUpdate()->value('id');
 
-            return Patient::query()->create([
-                'doctor_id' => $scope->doctorId,
-                'code' => sprintf('PT-%05d', $next),
-                'name' => $data->name,
-                ...$data->columns(),
-            ]);
+            $patient = $this->resolve($name, $shared);
+            $link = DoctorPatient::query()->where('doctor_id', $doctorId)->where('patient_id', $patient->id)->first();
+
+            if ($link === null) {
+                $next = (int) DoctorPatient::query()->where('doctor_id', $doctorId)->max('id') + 1;
+
+                DoctorPatient::query()->create([
+                    ...array_filter(['uuid' => $uuid]),
+                    ...$personal,
+                    'doctor_id' => $doctorId,
+                    'patient_id' => $patient->id,
+                    'code' => $code ?? sprintf('PT-%05d', $next),
+                ]);
+            }
+
+            return Patient::query()
+                ->with(['links' => fn ($query) => $query->where('doctor_id', $doctorId)])
+                ->findOrFail($patient->id)
+                ->forDoctor($doctorId);
         });
+    }
+
+    public function resolve(string $name, array $shared): Patient
+    {
+        $phone = $shared['phone'] ?? null;
+        $key = mb_strtolower(trim($name));
+
+        if ($phone === null || $phone === '') {
+            return Patient::query()->create(['name' => $name, ...$shared]);
+        }
+
+        $family = Patient::query()->where('phone', $phone)->lockForUpdate()->orderBy('id')->get();
+
+        $match = $family->first(fn (Patient $member): bool => mb_strtolower(trim($member->name)) === $key);
+
+        if ($match !== null) {
+            return $match;
+        }
+
+        $root = $family->firstWhere('parent_id', null) ?? $family->first();
+
+        return Patient::query()->create(['name' => $name, ...$shared, 'parent_id' => $root?->id]);
     }
 
     public function update(DoctorScope $scope, int $id, PatientInputData $data): Patient
     {
-        $patient = Patient::query()->where('doctor_id', $scope->doctorId)->findOrFail($id);
+        $patient = $this->find($scope, $id);
+        $link = $patient->links->firstWhere('doctor_id', $scope->doctorId);
+        $sole = ! DoctorPatient::query()->where('patient_id', $patient->id)->where('doctor_id', '!=', $scope->doctorId)->exists();
 
-        $patient->update(['name' => $data->name, ...$data->columns()]);
+        DB::transaction(function () use ($patient, $link, $sole, $data): void {
+            if ($sole) {
+                $shared = $data->shared();
 
-        return $patient;
+                if ($patient->parent_id !== null || $patient->children()->exists()) {
+                    unset($shared['phone']);
+                }
+
+                $patient->update(['name' => $data->name, ...$shared]);
+            }
+
+            $link->fill($data->personal());
+            $link->save();
+            $link->touch();
+        });
+
+        return $this->find($scope, $id);
     }
 
     public function fromAppointment(DoctorScope $scope, Appointment $appointment): Patient
     {
-        $existing = Patient::query()
-            ->where('doctor_id', $scope->doctorId)
-            ->where('phone', $appointment->patient_phone)
-            ->where('name', $appointment->patient_name)
-            ->first();
-
-        return $existing ?? $this->create($scope, new PatientInputData(
+        $input = new PatientInputData(
             name: $appointment->patient_name,
             gender: $appointment->patient_gender,
             phone: $appointment->patient_phone,
@@ -129,7 +183,25 @@ final class PatientService
             blood_group: $appointment->patient_blood_group,
             date_of_birth: $appointment->patient_dob?->toDateString(),
             height: $appointment->patient_height ? (string) $appointment->patient_height : null,
-        ));
+        );
+
+        return $this->attach($scope->doctorId, $input->name, $input->shared(), $input->personal());
+    }
+
+    private function hydrate(int $doctorId, array $ids): Collection
+    {
+        if ($ids === []) {
+            return new Collection;
+        }
+
+        $patients = Patient::query()
+            ->whereIn('id', $ids)
+            ->with(['links' => fn ($query) => $query->where('doctor_id', $doctorId)])
+            ->get()
+            ->each(fn (Patient $patient) => $patient->forDoctor($doctorId))
+            ->keyBy('id');
+
+        return (new Collection($ids))->map(fn (int $id): Patient => $patients[$id]);
     }
 
     private function ageLabel(Appointment $appointment): string

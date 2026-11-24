@@ -36,7 +36,7 @@ final class PrescriptionSummaryData extends Data
             revision: $prescription->revision,
             patient: [
                 'name' => $prescription->patient->name,
-                'code' => $prescription->patient->code,
+                'code' => $prescription->patientRecord()->code,
                 'phone' => $prescription->patient->phone,
                 'age' => $prescription->patient->age,
                 'gender' => $prescription->patient->gender,

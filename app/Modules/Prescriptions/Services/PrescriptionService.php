@@ -36,7 +36,7 @@ final readonly class PrescriptionService
 
         $page = Prescription::query()
             ->where('doctor_id', $scope->doctorId)
-            ->with(['patient:id,code,name,phone,age,gender', 'chamber:id,name', 'followUpOf:id,number', 'diagnoses.diagnosis'])
+            ->with(['patient:id,name,phone,age,gender', 'patient.links', 'chamber:id,name', 'followUpOf:id,number', 'diagnoses.diagnosis'])
             ->when($filters->status, fn (Builder $query, RxStatus $status) => $query->where('status', $status->value))
             ->when($filters->from, fn (Builder $query, string $from) => $query->where('date', '>=', $from))
             ->when($filters->to, fn (Builder $query, string $to) => $query->where('date', '<=', $to))
@@ -44,10 +44,12 @@ final readonly class PrescriptionService
                 ->where('number', 'like', "{$term}%")
                 ->orWhereHas('patient', fn (Builder $patient) => $patient
                     ->where('name', 'like', "%{$term}%")
-                    ->orWhere('code', 'like', "{$term}%")
-                    ->orWhere('phone', 'like', "{$term}%"))))
+                    ->orWhere('phone', 'like', "{$term}%"))
+                ->orWhereHas('patient.links', fn (Builder $link) => $link
+                    ->where('doctor_id', $scope->doctorId)
+                    ->where('code', 'like', "{$term}%"))))
             ->orderByDesc('id')
-            ->paginate($filters->per_page, ['id', 'patient_id', 'number', 'status', 'revision', 'chamber_id', 'date', 'created_at', 'finalized_at', 'follow_up_date', 'follow_up_of_id'], page: $filters->page);
+            ->paginate($filters->per_page, ['id', 'doctor_id', 'patient_id', 'number', 'status', 'revision', 'chamber_id', 'date', 'created_at', 'finalized_at', 'follow_up_date', 'follow_up_of_id'], page: $filters->page);
 
         return $this->summarise($page, $scope, $withChamber);
     }
@@ -57,10 +59,10 @@ final readonly class PrescriptionService
         $rows = Prescription::query()
             ->where('doctor_id', $scope->doctorId)
             ->whereIn('patient_id', $patientIds)
-            ->with(['patient:id,code,name,phone,age,gender', 'chamber:id,name', 'followUpOf:id,number', 'diagnoses.diagnosis'])
+            ->with(['patient:id,name,phone,age,gender', 'patient.links', 'chamber:id,name', 'followUpOf:id,number', 'diagnoses.diagnosis'])
             ->orderByDesc('id')
             ->limit(100)
-            ->get(['id', 'patient_id', 'number', 'status', 'revision', 'chamber_id', 'date', 'created_at', 'finalized_at', 'follow_up_date', 'follow_up_of_id']);
+            ->get(['id', 'doctor_id', 'patient_id', 'number', 'status', 'revision', 'chamber_id', 'date', 'created_at', 'finalized_at', 'follow_up_date', 'follow_up_of_id']);
 
         $children = $this->followUpChildren($scope, $rows->pluck('id')->all());
 
@@ -160,7 +162,7 @@ final readonly class PrescriptionService
 
             $patient = $appointment
                 ? $this->patients->fromAppointment($scope, $appointment)
-                : Patient::query()->where('doctor_id', $scope->doctorId)->findOrFail($data->patient_id);
+                : $this->patients->find($scope, $data->patient_id);
 
             $existing = Prescription::query()
                 ->where('doctor_id', $scope->doctorId)
@@ -394,7 +396,7 @@ final readonly class PrescriptionService
 
     public function patientFor(Prescription $prescription): PatientData
     {
-        return PatientData::fromModel($prescription->patient);
+        return PatientData::fromModel($prescription->patientRecord());
     }
 
     private function owned(DoctorScope $scope, int $id, bool $lock = false): Prescription

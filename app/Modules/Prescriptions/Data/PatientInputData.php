@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Prescriptions\Data;
 
 use App\Modules\Prescriptions\Support\AgeLabel;
+use App\Modules\Sms\Support\SmsNumbers;
 use Carbon\CarbonImmutable;
 use Spatie\LaravelData\Data;
 
@@ -29,15 +30,21 @@ final class PatientInputData extends Data
         public ?string $notes = null,
     ) {}
 
-    public function columns(): array
+    public function shared(): array
     {
         return [
-            'phone' => $this->phone ? preg_replace('/\D/', '', $this->phone) : null,
+            'phone' => $this->phone ? SmsNumbers::normalize($this->phone) ?? (preg_replace('/\D/', '', $this->phone) ?: null) : null,
             'age' => $this->date_of_birth ? AgeLabel::from(CarbonImmutable::parse($this->date_of_birth)) : $this->age,
             'gender' => $this->gender,
-            'weight' => $this->weight,
             'blood_group' => $this->blood_group,
             'date_of_birth' => $this->date_of_birth,
+        ];
+    }
+
+    public function personal(): array
+    {
+        return [
+            'weight' => $this->weight,
             'height' => $this->height,
             'allergies' => $this->list($this->allergies),
             'conditions' => $this->list($this->conditions),

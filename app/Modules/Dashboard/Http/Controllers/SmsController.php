@@ -61,12 +61,13 @@ final class SmsController extends Controller
         return Inertia::render('Dashboard/Sms/Send', [
             'account' => $this->account($scope->doctorId),
             'patients' => Patient::query()
-                ->where('doctor_id', $scope->doctorId)
-                ->whereNotNull('phone')
-                ->where('phone', '!=', '')
-                ->orderByDesc('id')
+                ->join('doctor_patient', 'doctor_patient.patient_id', '=', 'patients.id')
+                ->where('doctor_patient.doctor_id', $scope->doctorId)
+                ->whereNotNull('patients.phone')
+                ->where('patients.phone', '!=', '')
+                ->orderByDesc('doctor_patient.id')
                 ->limit(1000)
-                ->get(['id', 'name', 'phone', 'code'])
+                ->get(['patients.id', 'patients.name', 'patients.phone', 'doctor_patient.code'])
                 ->map(fn (Patient $patient): array => ['id' => $patient->id, 'name' => $patient->name, 'phone' => $patient->phone, 'code' => $patient->code])
                 ->all(),
             'templates' => $templates->custom($scope->doctorId),
@@ -103,7 +104,7 @@ final class SmsController extends Controller
 
         if (($data['patient_ids'] ?? []) !== []) {
             Patient::query()
-                ->where('doctor_id', $scope->doctorId)
+                ->whereHas('links', fn ($link) => $link->where('doctor_id', $scope->doctorId))
                 ->whereIn('id', $data['patient_ids'])
                 ->whereNotNull('phone')
                 ->where('phone', '!=', '')
@@ -119,7 +120,7 @@ final class SmsController extends Controller
 
         if ($extra !== []) {
             $names = Patient::query()
-                ->where('doctor_id', $scope->doctorId)
+                ->whereHas('links', fn ($link) => $link->where('doctor_id', $scope->doctorId))
                 ->whereIn('phone', $extra)
                 ->orderByDesc('id')
                 ->pluck('name', 'phone');

@@ -8,7 +8,7 @@ use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Desktop\Enums\SyncType;
 use App\Modules\Prescriptions\Enums\RxStatus;
-use App\Modules\Prescriptions\Models\Patient;
+use App\Modules\Prescriptions\Models\DoctorPatient;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Support\RxDefaults;
 use Illuminate\Database\Eloquent\Model;
@@ -24,10 +24,10 @@ final class PrescriptionSyncer extends BaseSyncer
 
     public function export(Model $model): array
     {
-        $model->loadMissing('patient:id,uuid', 'appointment:id,uuid');
+        $model->loadMissing('appointment:id,uuid');
 
         return $this->envelope($model, [
-            'patient_uuid' => $model->patient?->uuid,
+            'patient_uuid' => DoctorPatient::query()->where('doctor_id', $model->doctor_id)->where('patient_id', $model->patient_id)->value('uuid'),
             'appointment_uuid' => $model->appointment?->uuid,
             'chamber_id' => $model->chamber_id,
             'amends_uuid' => $model->amends_id ? Prescription::query()->whereKey($model->amends_id)->value('uuid') : null,
@@ -64,7 +64,7 @@ final class PrescriptionSyncer extends BaseSyncer
 
     public function store(int $doctorId, ?Model $existing, string $uuid, array $data): Model
     {
-        $patient = Patient::query()->where('doctor_id', $doctorId)->where('uuid', $data['patient_uuid'])->first()
+        $patient = DoctorPatient::query()->where('doctor_id', $doctorId)->where('uuid', $data['patient_uuid'])->first()
             ?? throw ValidationException::withMessages(['patient_uuid' => 'Patient has not been synced yet.']);
 
         $appointment = $this->dependency(Appointment::class, $doctorId, $data['appointment_uuid'] ?? null, 'appointment_uuid');
@@ -83,7 +83,7 @@ final class PrescriptionSyncer extends BaseSyncer
         $prescription = $existing ?? new Prescription(['doctor_id' => $doctorId, 'uuid' => $uuid]);
 
         return $this->save($prescription, [
-            'patient_id' => $patient->id,
+            'patient_id' => $patient->patient_id,
             'appointment_id' => $appointment?->id,
             'chamber_id' => $chamber,
             'amends_id' => $amends?->id,

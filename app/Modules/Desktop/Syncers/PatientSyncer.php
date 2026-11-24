@@ -5,16 +5,15 @@ declare(strict_types=1);
 namespace App\Modules\Desktop\Syncers;
 
 use App\Modules\Desktop\Enums\SyncType;
+use App\Modules\Doctors\Support\DoctorScope;
+use App\Modules\Prescriptions\Data\PatientInputData;
+use App\Modules\Prescriptions\Models\DoctorPatient;
 use App\Modules\Prescriptions\Models\Patient;
+use App\Modules\Prescriptions\Services\PatientService;
 use Illuminate\Database\Eloquent\Model;
 
 final class PatientSyncer extends BaseSyncer
 {
-    private const array FIELDS = [
-        'code', 'name', 'phone', 'age', 'date_of_birth', 'gender', 'weight', 'height', 'blood_group',
-        'allergies', 'conditions', 'email', 'city', 'address', 'guardian_name', 'guardian_phone', 'notes',
-    ];
-
     public function type(): SyncType
     {
         return SyncType::Patient;
@@ -22,7 +21,12 @@ final class PatientSyncer extends BaseSyncer
 
     public function export(Model $model): array
     {
-        return $this->envelope($model, $model->only(self::FIELDS));
+        $model->loadMissing('patient');
+
+        return $this->envelope($model, [
+            ...$model->patient->only(Patient::SHARED),
+            ...$model->only(DoctorPatient::PERSONAL),
+        ]);
     }
 
     public function rules(): array
@@ -52,8 +56,35 @@ final class PatientSyncer extends BaseSyncer
 
     public function store(int $doctorId, ?Model $existing, string $uuid, array $data): Model
     {
-        $patient = $existing ?? new Patient(['doctor_id' => $doctorId, 'uuid' => $uuid]);
+        $input = new PatientInputData(
+            name: $data['name'],
+            gender: $data['gender'],
+            phone: $data['phone'] ?? null,
+            age: $data['age'] ?? null,
+            weight: $data['weight'] ?? null,
+            blood_group: $data['blood_group'] ?? null,
+            date_of_birth: $data['date_of_birth'] ?? null,
+            height: $data['height'] ?? null,
+            allergies: $data['allergies'] ?? null,
+            conditions: $data['conditions'] ?? null,
+            email: $data['email'] ?? null,
+            city: $data['city'] ?? null,
+            address: $data['address'] ?? null,
+            guardian_name: $data['guardian_name'] ?? null,
+            guardian_phone: $data['guardian_phone'] ?? null,
+            notes: $data['notes'] ?? null,
+        );
 
-        return $this->save($patient, $data);
+        $patients = app(PatientService::class);
+
+        if ($existing instanceof DoctorPatient) {
+            $patients->update(new DoctorScope($doctorId), $existing->patient_id, $input);
+
+            return $existing->refresh();
+        }
+
+        $patient = $patients->attach($doctorId, $input->name, $input->shared(), $input->personal(), $uuid, $data['code']);
+
+        return DoctorPatient::query()->where('doctor_id', $doctorId)->where('patient_id', $patient->id)->firstOrFail();
     }
 }
