@@ -57,6 +57,8 @@ export function assistantWidget(config) {
         voiceState: 'idle',
         level: 0,
         voice: null,
+        config,
+        locked: !config.authenticated,
         textOn: config.text,
         voiceOn: config.voice,
         statusText: text.online,
@@ -84,7 +86,7 @@ export function assistantWidget(config) {
                 this.scroll();
                 this.$refs.input?.focus();
 
-                if (withVoice && this.voiceOn) {
+                if (withVoice && this.voiceOn && !this.locked) {
                     this.startVoice();
                 }
             });
@@ -183,6 +185,12 @@ export function assistantWidget(config) {
                 this.push('assistant', data.reply, { cards: data.cards });
                 this.handleActions(data.actions ?? []);
             } catch (error) {
+                if (error.status === 401) {
+                    this.locked = true;
+
+                    return;
+                }
+
                 this.push('assistant', error.status === 429 ? text.error : (error.message || text.error), { error: true });
             } finally {
                 this.busy = false;
@@ -248,8 +256,13 @@ export function assistantWidget(config) {
                 });
 
                 await this.voice.start();
-            } catch {
-                this.push('assistant', text.voiceFailed, { error: true });
+            } catch (error) {
+                if (error?.status === 401) {
+                    this.locked = true;
+                } else {
+                    this.push('assistant', text.voiceFailed, { error: true });
+                }
+
                 this.stopVoice();
             }
         },

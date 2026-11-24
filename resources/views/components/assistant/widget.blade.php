@@ -13,6 +13,8 @@
                 'live' => url('/api/v1/assistant/live-token'),
             ],
             'text_ui' => ui('assistant'),
+            'authenticated' => \App\Modules\Ai\Http\Middleware\RequireAssistantLogin::allows(request()),
+            'login' => ['patient' => url('/patient/login'), 'doctor' => locale_route('login')],
         ];
     @endphp
 
@@ -81,7 +83,7 @@
                     <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400"></span>
                 </div>
 
-                <div x-show="messages.length <= 1 && !busy && textOn" class="flex flex-wrap gap-2 pt-1">
+                <div x-show="messages.length <= 1 && !busy && textOn && !locked" class="flex flex-wrap gap-2 pt-1">
                     @foreach (ui('assistant.suggestions') as $suggestion)
                         <button type="button" @click="send(@js($suggestion))" class="rounded-full border border-brand-200 bg-white px-3 py-1.5 text-left text-xs font-medium text-brand-700 transition-colors hover:border-brand-600 hover:bg-brand-50">{{ $suggestion }}</button>
                     @endforeach
@@ -99,7 +101,17 @@
                 <p class="text-xs text-slate-500">{{ ui('assistant.tapToStop') }}</p>
             </div>
 
-            <form x-show="voiceState === 'idle'" @submit.prevent="send()" class="border-t border-slate-200 bg-white p-3">
+            <div x-show="locked" x-cloak class="border-t border-slate-200 bg-white p-5 text-center">
+                <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-brand-50 text-brand-700"><x-lucide-lock class="h-5 w-5" /></span>
+                <p class="mt-3 font-display text-base font-bold text-slate-900">{{ ui('assistant.loginTitle') }}</p>
+                <p class="mt-1.5 text-sm leading-6 text-slate-600">{{ ui('assistant.loginText') }}</p>
+                <div class="mt-4 flex flex-col gap-2 sm:flex-row">
+                    <a :href="config.login.patient" class="flex h-11 flex-1 items-center justify-center rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-700">{{ ui('assistant.patientLogin') }}</a>
+                    <a :href="config.login.doctor" class="flex h-11 flex-1 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 transition-colors hover:border-brand-600 hover:text-brand-700">{{ ui('assistant.doctorLogin') }}</a>
+                </div>
+            </div>
+
+            <form x-show="voiceState === 'idle' && !locked" @submit.prevent="send()" class="border-t border-slate-200 bg-white p-3">
                 <div class="flex items-end gap-2">
                     <textarea x-model="draft" x-ref="input" x-show="textOn" @keydown.enter="if (!$event.shiftKey) { $event.preventDefault(); send(); }" @input="grow($event.target)" rows="1" maxlength="2000" placeholder="{{ ui('assistant.placeholder') }}" class="max-h-28 min-h-[2.75rem] flex-1 resize-none rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm leading-6 text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20"></textarea>
                     <button type="button" x-show="voiceOn" @click="startVoice()" :class="textOn ? 'h-11 w-11 shrink-0 rounded-xl' : 'h-12 flex-1 rounded-xl gap-2'" class="flex items-center justify-center border border-brand-200 bg-brand-50 font-semibold text-brand-700 transition-colors hover:border-brand-600 hover:bg-brand-100" title="{{ ui('assistant.speak') }}" aria-label="{{ ui('assistant.speak') }}">

@@ -41,6 +41,12 @@
                     <span class="hidden md:inline">{{ ui('header.areYouDoctor') }}</span>
                     <a href="{{ locale_route('join') }}" class="hidden font-semibold text-white hover:underline md:inline">{{ ui('header.listPractice') }}</a>
                     <span class="hidden text-brand-300 md:inline" aria-hidden="true">|</span>
+                    @if (session()->has(\App\Modules\Portal\Http\Middleware\EnsurePatientSession::KEY))
+                        <a href="{{ url('/patient') }}" class="font-semibold text-white hover:underline">{{ ui('header.myHealth') }}</a>
+                    @else
+                        <a href="{{ url('/patient/login') }}" class="font-semibold text-white hover:underline">{{ ui('header.loginAsPatient') }}</a>
+                    @endif
+                    <span class="text-brand-300" aria-hidden="true">|</span>
                     @auth
                         <a href="{{ auth()->user()->role->homePath() }}" class="font-semibold text-white hover:underline">{{ auth()->user()->name }}</a>
                     @else
@@ -119,6 +125,7 @@
                     [locale_route('specialties.index'), ui('footer.browseSpecialties')],
                     ["{$home}#areas", ui('footer.browseAreas')],
                     [locale_route('ai.assistant'), ui('footer.aiAssistant')],
+                    [url('/patient/login'), ui('footer.patientLogin')],
                 ]],
                 [ui('footer.doctors'), [
                     [locale_route('join'), ui('footer.listPractice')],

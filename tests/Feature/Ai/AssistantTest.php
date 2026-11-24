@@ -43,6 +43,7 @@ beforeEach(function (): void {
     $this->seed(CatalogSeeder::class);
     Cache::flush();
     config(['docora.ai.gemini.key' => 'test-key']);
+    $this->actingAs(User::factory()->create());
 });
 
 it('exposes the tools with valid descriptors and gemini declarations', function (): void {
