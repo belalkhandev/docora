@@ -482,6 +482,7 @@ export function PrescriptionWriter({
   const locked = !templateMode && !!doc?.locked;
   const editable = templateMode || doc?.status === "draft" || (doc?.status === "finalized" && !locked);
   const patient = doc?.patient ?? (templateMode ? TEMPLATE_PATIENT : null);
+  const visiblePacks = patient && !templateMode && patient.gender === "male" ? packs.filter((pack) => pack !== "gynecology") : packs;
   const date = doc?.date ?? new Date().toISOString().slice(0, 10);
   const defaultChamber =
     chambers.find((item) => String(item.id) === storedChamber)?.id ?? chambers[0]?.id ?? null;
@@ -772,7 +773,7 @@ export function PrescriptionWriter({
           <HistoryPanel
             history={content.history}
             gynaeHistory={content.gynaeHistory}
-            packs={packs}
+            packs={visiblePacks}
             focus={focusFor(section.key)}
             onChange={(history) => change((c) => ({ ...c, history }))}
             onGynaeChange={(gynaeHistory) => change((c) => ({ ...c, gynaeHistory }))}
@@ -787,7 +788,7 @@ export function PrescriptionWriter({
             bodyMetrics={content.bodyMetrics}
             gynaeExam={content.gynaeExam}
             breastExam={content.breastExam}
-            packs={packs}
+            packs={visiblePacks}
             findings={findings}
             focus={focusFor(section.key)}
             profile={{ gender: patient?.gender ?? "male", ageYears: patient ? ageYearsOf(patient.age, patient.dateOfBirth) : null }}
