@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { useDocumentTheme } from "@/lib/use-document-theme";
 import { useStoredState } from "@/lib/use-stored-state";
 import { useResumePath } from "@/lib/prescription/resume";
-import { AccountMenu, type PanelAccount } from "./account-menu";
+import { AccountMenu, type PanelAccount, type PanelTheme } from "./account-menu";
 import { Brand } from "./brand";
 import { ImpersonationBanner, type Impersonating } from "./impersonation-banner";
 import { Tooltip } from "./tooltip";
@@ -38,6 +38,8 @@ interface PanelShellProps {
 const itemBase =
   "flex items-center rounded-lg text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600";
 const itemIdle = "text-slate-600 hover:bg-slate-100 hover:text-slate-900";
+const itemIdleDark = "text-[#cbd5e1] hover:bg-[rgba(255,255,255,0.1)] hover:text-white";
+const itemActiveDark = "bg-[rgba(255,255,255,0.15)] text-white";
 const itemActive = "bg-brand-50 text-brand-700 [.theme-dark_&]:bg-slate-50 [.theme-dark_&]:text-brand-500";
 const iconButton =
   "flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900";
@@ -46,7 +48,9 @@ function isActive(pathname: string, href: string, exact = false) {
   return exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-function NavGroup({ item, collapsed }: { item: PanelNavItem; collapsed: boolean }) {
+function NavGroup({ item, collapsed, dark }: { item: PanelNavItem; collapsed: boolean; dark: boolean }) {
+  const idle = dark ? itemIdleDark : itemIdle;
+  const on = dark ? itemActiveDark : itemActive;
   const pathname = usePathname();
   const children = item.children ?? [];
   const active = children.some((child) => isActive(pathname, child.href, child.exact));
@@ -58,7 +62,7 @@ function NavGroup({ item, collapsed }: { item: PanelNavItem; collapsed: boolean 
         <Link
           href={children[0].href}
           aria-label={item.label}
-          className={cn(itemBase, "h-12 w-12 justify-center", active ? itemActive : itemIdle)}
+          className={cn(itemBase, "h-12 w-12 justify-center", active ? on : idle)}
         >
           {item.icon}
         </Link>
@@ -72,14 +76,14 @@ function NavGroup({ item, collapsed }: { item: PanelNavItem; collapsed: boolean 
         type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        className={cn(itemBase, "w-full gap-3 px-3 py-2.5", active ? "text-brand-700" : itemIdle)}
+        className={cn(itemBase, "w-full gap-3 px-3 py-2.5", active ? (dark ? "text-white" : "text-brand-700") : idle)}
       >
         {item.icon}
         <span className="flex-1 text-left">{item.label}</span>
         <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
       </button>
       {open ? (
-        <div className="ml-5 mt-1 space-y-1 border-l border-slate-200 pl-3">
+        <div className={cn("ml-5 mt-1 space-y-1 border-l pl-3", dark ? "border-[rgba(255,255,255,0.15)]" : "border-slate-200")}>
           {children.map((child) => (
             <Link
               key={child.href}
@@ -88,7 +92,7 @@ function NavGroup({ item, collapsed }: { item: PanelNavItem; collapsed: boolean 
               className={cn(
                 itemBase,
                 "px-3 py-2",
-                isActive(pathname, child.href, child.exact) ? itemActive : itemIdle,
+                isActive(pathname, child.href, child.exact) ? on : idle,
               )}
             >
               {child.label}
@@ -100,13 +104,14 @@ function NavGroup({ item, collapsed }: { item: PanelNavItem; collapsed: boolean 
   );
 }
 
-function NavSection({ label, first, collapsed }: { label: string; first: boolean; collapsed: boolean }) {
-  if (collapsed) return first ? null : <div role="separator" className="mx-3 my-2 border-t border-slate-200" />;
+function NavSection({ label, first, collapsed, dark }: { label: string; first: boolean; collapsed: boolean; dark: boolean }) {
+  if (collapsed) return first ? null : <div role="separator" className={cn("mx-3 my-2 border-t", dark ? "border-[rgba(255,255,255,0.15)]" : "border-slate-200")} />;
 
   return (
     <p
       className={cn(
-        "px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500",
+        "px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider",
+        dark ? "text-[#94a3b8]" : "text-slate-500",
         first ? "pt-0" : "pt-4",
       )}
     >
@@ -115,20 +120,20 @@ function NavSection({ label, first, collapsed }: { label: string; first: boolean
   );
 }
 
-function NavItems({ items, collapsed }: { items: PanelNavItem[]; collapsed: boolean }) {
+function NavItems({ items, collapsed, dark = false }: { items: PanelNavItem[]; collapsed: boolean; dark?: boolean }) {
   const pathname = usePathname();
 
   return (
     <nav className={cn("flex flex-col gap-1", collapsed ? "px-0" : "px-3")}>
       {items.map((item, index) => {
         const heading = item.section && item.section !== items[index - 1]?.section ? item.section : null;
-        const section = heading ? <NavSection label={heading} first={index === 0} collapsed={collapsed} /> : null;
+        const section = heading ? <NavSection label={heading} first={index === 0} collapsed={collapsed} dark={dark} /> : null;
 
         if (item.children?.length) {
           return (
             <Fragment key={item.label}>
               {section}
-              <NavGroup item={item} collapsed={collapsed} />
+              <NavGroup item={item} collapsed={collapsed} dark={dark} />
             </Fragment>
           );
         }
@@ -147,7 +152,7 @@ function NavItems({ items, collapsed }: { items: PanelNavItem[]; collapsed: bool
                 className={cn(
                   itemBase,
                   collapsed ? "h-12 w-12 justify-center" : "gap-3 px-3 py-2.5",
-                  active ? itemActive : itemIdle,
+                  active ? (dark ? itemActiveDark : itemActive) : dark ? itemIdleDark : itemIdle,
                 )}
               >
                 {item.icon}
@@ -163,36 +168,39 @@ function NavItems({ items, collapsed }: { items: PanelNavItem[]; collapsed: bool
 
 export function PanelShell({ homeHref, navItems, account, children }: PanelShellProps) {
   const [sidebar, setSidebar] = useStoredState<"open" | "collapsed">("panel-sidebar", "open");
-  const [theme, setTheme] = useStoredState<"light" | "dark">("panel-theme", "light");
+  const [theme, setTheme] = useStoredState<PanelTheme>("panel-theme", "light");
   const [mobileOpen, setMobileOpen] = useState(false);
   const collapsed = sidebar === "collapsed";
-  const dark = theme === "dark";
+  const mono = theme === "mono";
+  const dark = theme === "dark" || mono;
+  const darkSidebar = theme === "split" || dark;
   const pathname = usePathname();
   const resume = useResumePath();
   const resumeHere = resume !== null && pathname.replace(/\/$/, "") === resume;
   const impersonating = usePage<{ impersonating?: Impersonating | null }>().props.impersonating ?? null;
 
-  useDocumentTheme(dark);
+  useDocumentTheme(dark, mono);
 
   return (
     <MotionConfig reducedMotion="user">
     <div
-      className={cn("min-h-screen bg-slate-50 text-slate-900", dark && "theme-dark")}
+      className={cn("min-h-screen bg-slate-50 text-slate-900", dark && "theme-dark", mono && "theme-mono")}
       style={{ "--panel-left": collapsed ? "100px" : "16rem" } as CSSProperties}
     >
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-slate-200 bg-white transition-[width] duration-200 lg:flex",
+          "fixed inset-y-0 left-0 z-40 hidden flex-col border-r transition-[width] duration-200 lg:flex",
+          darkSidebar ? "border-[#1e293b] bg-[#0f172a]" : "border-slate-200 bg-white",
           collapsed ? "w-[100px]" : "w-64",
         )}
       >
         <div className={cn("flex h-16 shrink-0 items-center", collapsed ? "justify-center" : "px-5")}>
-          <Brand href={homeHref} compact={collapsed} />
+          <Brand href={homeHref} compact={collapsed} tone={darkSidebar ? "light" : "dark"} />
         </div>
         <div className="flex-1 overflow-y-auto pb-6 pt-5">
-          <NavItems items={navItems} collapsed={collapsed} />
+          <NavItems items={navItems} collapsed={collapsed} dark={darkSidebar} />
         </div>
-        <div className="border-t border-slate-200 px-3 pt-3">
+        <div className={cn("border-t px-3 pt-3", darkSidebar ? "border-[rgba(255,255,255,0.15)]" : "border-slate-200")}>
           <Tooltip label="Expand sidebar" enabled={collapsed}>
           <button
             type="button"
@@ -200,7 +208,8 @@ export function PanelShell({ homeHref, navItems, account, children }: PanelShell
             aria-pressed={collapsed}
             onClick={() => setSidebar(collapsed ? "open" : "collapsed")}
             className={cn(
-              "flex items-center rounded-lg text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900",
+              "flex items-center rounded-lg text-sm font-medium transition-colors",
+              darkSidebar ? itemIdleDark : itemIdle,
               collapsed ? "h-10 w-10 justify-center" : "w-full gap-3 px-3 py-2.5",
             )}
           >
@@ -215,7 +224,7 @@ export function PanelShell({ homeHref, navItems, account, children }: PanelShell
           </button>
           </Tooltip>
         </div>
-        <AccountMenu account={account} collapsed={collapsed} theme={theme} onThemeChange={setTheme} />
+        <AccountMenu account={account} collapsed={collapsed} theme={theme} onThemeChange={setTheme} dark={darkSidebar} />
       </aside>
 
       <AnimatePresence>

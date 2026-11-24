@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { calculateBodyMetrics, type BodyProfile } from "@/lib/prescription/body-metrics";
 import { RX_ACTIVITY_LEVELS, type RxBodyMetrics, type RxVitals } from "@/types/prescription";
-import { fieldClass } from "./ui";
+import { fieldClass, unitClass } from "./ui";
 
 const ACTIVITY_LABELS: Record<string, string> = {
   sedentary: "Sedentary",
@@ -14,19 +14,21 @@ const ACTIVITY_LABELS: Record<string, string> = {
   extra: "Extra active",
 };
 
-const selectClass = cn(fieldClass, "w-auto shrink-0 px-2");
+const selectClass = unitClass;
+
+export const gridClass = "grid grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] gap-3";
 
 export function Field({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   return (
-    <label className={cn("block text-xs font-medium text-slate-600", className)}>
-      {label}
+    <div className={cn("min-w-0 text-xs font-medium text-slate-600", className)}>
+      <span className="block">{label}</span>
       <div className="mt-1 flex items-center gap-1.5">{children}</div>
-    </label>
+    </div>
   );
 }
 
 export function Suffix({ children }: { children: ReactNode }) {
-  return <span className="shrink-0 text-[11px] text-slate-400">{children}</span>;
+  return <span className="shrink-0 whitespace-nowrap text-[11px] text-slate-400">{children}</span>;
 }
 
 function Tile({ label, value, unit, hint }: { label: string; value: string; unit?: string; hint?: string }) {
@@ -72,14 +74,15 @@ export function VitalsEditor({
       value={vitals[key]}
       onChange={(event) => setVital(key, event.target.value)}
       placeholder={placeholder}
+      aria-label={String(key)}
       inputMode="decimal"
       className={cn(fieldClass, "min-w-0")}
     />
   );
 
   return (
-    <div className="mb-3 space-y-3 rounded bg-white p-3 ring-1 ring-slate-100">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <div className="mb-3 space-y-4 rounded-lg bg-white p-4 ring-1 ring-slate-200">
+      <div className={gridClass}>
         <Field label="Blood pressure">
           <input
             value={systolic}
@@ -138,8 +141,8 @@ export function VitalsEditor({
         </Field>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 border-t border-slate-100 pt-3 sm:grid-cols-4">
-        <Field label="Activity level" className="col-span-2">
+      <div className={cn(gridClass, "border-t border-slate-100 pt-3")}>
+        <Field label="Activity level">
           <select
             value={metrics.activity_level}
             onChange={(event) => commit(vitals, { ...metrics, activity_level: event.target.value })}
@@ -177,7 +180,7 @@ export function VitalsEditor({
         </Field>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-2">
         <Tile label="BMI" value={metrics.bmi} hint={metrics.bmi_category} />
         <Tile label="BSA" value={metrics.bsa} unit="m²" />
         <Tile label="BMR" value={metrics.bmr} unit="kcal" />

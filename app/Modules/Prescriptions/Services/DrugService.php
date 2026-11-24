@@ -38,16 +38,36 @@ final class DrugService
     public function search(?string $term, int $limit = 8, ?int $doctorId = null): array
     {
         $term = trim((string) $term);
-        $escaped = addcslashes($term, '%_\\');
+        $tokens = $this->tokens($term);
 
-        $results = Drug::query()
-            ->when($term !== '', fn ($query) => $query->where(fn ($inner) => $inner
-                ->where('brand', 'like', "{$escaped}%")
-                ->orWhere('generic', 'like', "{$escaped}%")
-                ->orWhere('brand', 'like', "%{$escaped}%")
-                ->orWhere('generic', 'like', "%{$escaped}%"))
-                ->orderByRaw('(brand LIKE ?) DESC, (generic LIKE ?) DESC', ["{$escaped}%", "{$escaped}%"]))
+        $query = Drug::query();
+
+        if ($tokens !== []) {
+            foreach ($tokens as $token) {
+                $like = '%'.addcslashes($token, '%_\\').'%';
+                $query->where(fn ($inner) => $inner
+                    ->where('brand', 'like', $like)
+                    ->orWhere('strength', 'like', $like)
+                    ->orWhere('generic', 'like', $like)
+                    ->orWhere('form', 'like', $like));
+            }
+
+            $prefix = fn (string $value): string => addcslashes($value, '%_\\').'%';
+            $first = $tokens[0];
+            $score = ["(CONCAT(brand, ' ', strength) LIKE ?) * 1000", "(brand = ?) * 300", "(brand LIKE ?) * 100"];
+            $bindings = [$prefix(implode(' ', $tokens)), $first, $prefix($first)];
+
+            foreach ($tokens as $token) {
+                array_push($score, '(strength LIKE ?) * 60', '(brand LIKE ?) * 30', '(generic LIKE ?) * 15', '(form LIKE ?) * 10');
+                array_push($bindings, $prefix($token), $prefix($token), $prefix($token), $prefix($token));
+            }
+
+            $query->orderByRaw('('.implode(' + ', $score).') DESC', $bindings);
+        }
+
+        $results = $query
             ->orderBy('brand')
+            ->orderByRaw('CHAR_LENGTH(strength)')
             ->limit($limit)
             ->get(['brand', 'generic', 'form', 'strength', 'classes'])
             ->map(fn (Drug $drug): array => $drug->only(['brand', 'generic', 'form', 'strength', 'classes']))
@@ -64,6 +84,13 @@ final class DrugService
 
             return $drug;
         }, $results);
+    }
+
+    private function tokens(string $term): array
+    {
+        $spaced = preg_replace('/(?<=\p{L})(?=\d)|(?<=\d)(?=\p{L})/u', ' ', mb_strtolower($term)) ?? $term;
+
+        return array_slice(preg_split('/[\s,]+/u', trim($spaced), -1, PREG_SPLIT_NO_EMPTY) ?: [], 0, 5);
     }
 
     public function terms(string $type, ?string $term, int $doctorId, int $limit = 12): array

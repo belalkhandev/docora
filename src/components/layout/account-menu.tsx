@@ -4,12 +4,37 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
-import { Check, ChevronsUpDown, LogOut, MapPin, Moon, Sun, X } from "lucide-react";
+import { Check, ChevronRight, ChevronsUpDown, LogOut, MapPin, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useStoredState } from "@/lib/use-stored-state";
 import { Tooltip } from "./tooltip";
 
 export const CHAMBER_STORAGE_KEY = "panel-chamber";
+
+export type PanelTheme = "light" | "split" | "dark" | "mono";
+
+const THEME_OPTIONS = [
+  { value: "light", short: "Light", label: "Light", side: "bg-slate-200", page: "bg-slate-50", bar: "bg-slate-300", card: "bg-white" },
+  { value: "split", short: "Sidebar", label: "Dark sidebar, light content", side: "bg-slate-800", page: "bg-slate-50", bar: "bg-slate-500", card: "bg-white" },
+  { value: "mono", short: "B & W", label: "Black & white", side: "bg-neutral-900", page: "bg-black", bar: "bg-neutral-500", card: "bg-neutral-800" },
+  { value: "dark", short: "Dark", label: "Dark", side: "bg-slate-800", page: "bg-slate-950", bar: "bg-slate-500", card: "bg-slate-900" },
+] as const;
+
+function ThemeThumb({ option }: { option: (typeof THEME_OPTIONS)[number] }) {
+  return (
+    <span aria-hidden className="flex h-full w-full overflow-hidden rounded-[5px]">
+      <span className={cn("flex w-[30%] flex-col gap-[3px] p-[3px]", option.side)}>
+        <span className={cn("h-[3px] rounded-full", option.bar)} />
+        <span className={cn("h-[3px] w-3/4 rounded-full", option.bar)} />
+        <span className={cn("h-[3px] w-3/4 rounded-full", option.bar)} />
+      </span>
+      <span className={cn("flex flex-1 flex-col gap-[3px] p-[3px]", option.page)}>
+        <span className={cn("h-[3px] w-1/2 rounded-full", option.bar)} />
+        <span className={cn("flex-1 rounded-[2px]", option.card)} />
+      </span>
+    </span>
+  );
+}
 
 export interface PanelAccount {
   name: string;
@@ -26,8 +51,9 @@ export interface PanelAccount {
 interface AccountMenuProps {
   account: PanelAccount;
   collapsed: boolean;
-  theme: "light" | "dark";
-  onThemeChange: (theme: "light" | "dark") => void;
+  theme: PanelTheme;
+  onThemeChange: (theme: PanelTheme) => void;
+  dark?: boolean;
 }
 
 const sectionLabel = "text-[0.68rem] font-semibold uppercase tracking-wider text-slate-400";
@@ -38,7 +64,7 @@ const badgeTones = {
   neutral: "bg-slate-100 text-slate-600",
 };
 
-export function AccountMenu({ account, collapsed, theme, onThemeChange }: AccountMenuProps) {
+export function AccountMenu({ account, collapsed, theme, onThemeChange, dark = false }: AccountMenuProps) {
   const [open, setOpen] = useState(false);
   const [chooserOpen, setChooserOpen] = useState(false);
   const [storedChamber, setStoredChamber] = useStoredState<string>(CHAMBER_STORAGE_KEY, "");
@@ -80,19 +106,20 @@ export function AccountMenu({ account, collapsed, theme, onThemeChange }: Accoun
           aria-expanded={open}
           aria-label={collapsed ? `Account: ${account.name}` : undefined}
           className={cn(
-            "flex w-full items-center rounded-lg text-left transition-colors hover:bg-slate-100",
+            "flex w-full items-center rounded-lg text-left transition-colors",
+            dark ? "hover:bg-[rgba(255,255,255,0.1)]" : "hover:bg-slate-100",
             collapsed ? "justify-center py-2" : "gap-3 px-2 py-2",
-            open && "bg-slate-100",
+            open && (dark ? "bg-[rgba(255,255,255,0.1)]" : "bg-slate-100"),
           )}
         >
           {account.avatar}
           {collapsed ? null : (
             <>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold text-slate-900">
+                <span className={cn("block truncate text-sm font-semibold", dark ? "text-white" : "text-slate-900")}>
                   {account.name}
                 </span>
-                <span className="block truncate text-xs text-slate-500">
+                <span className={cn("block truncate text-xs", dark ? "text-[#94a3b8]" : "text-slate-500")}>
                   {currentChamber?.name ?? account.caption}
                 </span>
               </span>
@@ -120,75 +147,56 @@ export function AccountMenu({ account, collapsed, theme, onThemeChange }: Accoun
               transition={{ duration: 0.16, ease: "easeOut" }}
               style={{ transformOrigin: "bottom left" }}
               className={cn(
-                "absolute z-50 flex max-h-[calc(100vh-1.5rem)] w-[22rem] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl",
+                "absolute z-50 flex max-h-[calc(100vh-1.5rem)] w-[22rem] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl",
                 collapsed
                   ? "bottom-3 left-full ml-3"
                   : "bottom-3 left-full ml-3 lg:bottom-full lg:left-3 lg:ml-0 lg:mb-2",
               )}
             >
               <div className="overflow-y-auto">
-                <div className="flex items-start gap-4 bg-slate-50 p-5">
-                  <div className="shrink-0 [&>*]:h-14 [&>*]:w-14 [&>*]:text-lg">
-                    {account.avatar}
-                  </div>
+                <div className="flex items-center gap-3.5 px-5 pb-4 pt-5">
+                  <div className="shrink-0 [&>*]:h-12 [&>*]:w-12 [&>*]:text-base">{account.avatar}</div>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-base font-bold text-slate-900">{account.name}</p>
+                    <div className="flex items-center gap-2">
+                      <p className="truncate text-[0.95rem] font-bold text-slate-900">{account.name}</p>
+                      {account.badge ? (
+                        <span
+                          className={cn(
+                            "shrink-0 rounded-full px-2 py-0.5 text-[0.62rem] font-semibold uppercase tracking-wide",
+                            badgeTones[account.badge.tone],
+                          )}
+                        >
+                          {account.badge.label}
+                        </span>
+                      ) : null}
+                    </div>
                     <p className="truncate text-sm text-slate-500">{account.caption}</p>
-                    {account.email ? (
-                      <p className="mt-1 truncate text-xs text-slate-500">{account.email}</p>
-                    ) : null}
-                    {account.badge ? (
-                      <span
-                        className={cn(
-                          "mt-2 inline-block rounded px-2 py-0.5 text-[0.68rem] font-semibold uppercase tracking-wide",
-                          badgeTones[account.badge.tone],
-                        )}
-                      >
-                        {account.badge.label}
-                      </span>
-                    ) : null}
+                    {account.email ? <p className="truncate text-xs text-slate-400">{account.email}</p> : null}
                   </div>
                 </div>
 
                 {currentChamber ? (
-                  <div className="border-t border-slate-100 p-4">
-                    <p className={sectionLabel}>Working at</p>
-                    <div className="mt-2 flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-2.5">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-brand-50 text-brand-700">
+                  <div className="mx-5 mb-4">
+                    <p className={cn(sectionLabel, "mb-1.5")}>Working at</p>
+                    <div className="flex items-center gap-3 rounded-lg border border-slate-200 p-2.5">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
                         <MapPin className="h-4 w-4" />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold text-slate-900">
-                          {currentChamber.name}
-                        </span>
-                        <span className="block truncate text-xs text-slate-500">
-                          {currentChamber.area}
-                        </span>
+                        <span className="block truncate text-sm font-semibold text-slate-900">{currentChamber.name}</span>
+                        <span className="block truncate text-xs text-slate-500">{currentChamber.area}</span>
                       </span>
                       {chambers.length > 1 ? (
                         <button
                           type="button"
                           onClick={openChooser}
-                          className="shrink-0 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-brand-600 hover:text-brand-700"
+                          className="shrink-0 rounded-md px-2.5 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-50"
                         >
                           Change
                         </button>
                       ) : null}
                     </div>
                   </div>
-                ) : null}
-
-                {account.details.length > 0 ? (
-                  <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-slate-100 p-4">
-                    {account.details.map((detail) => (
-                      <div key={detail.label} className="min-w-0">
-                        <dt className={sectionLabel}>{detail.label}</dt>
-                        <dd className="mt-0.5 truncate text-sm font-medium text-slate-800">
-                          {detail.value}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
                 ) : null}
 
                 {links.length > 0 ? (
@@ -199,50 +207,63 @@ export function AccountMenu({ account, collapsed, theme, onThemeChange }: Accoun
                           href={link.href}
                           target={link.external ? "_blank" : undefined}
                           onClick={() => setOpen(false)}
-                          className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 [&_svg]:h-4 [&_svg]:w-4 [&_svg]:text-slate-400"
+                          className="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900"
                         >
-                          {link.icon}
-                          {link.label}
+                          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-500 group-hover:bg-white [&_svg]:h-4 [&_svg]:w-4">
+                            {link.icon}
+                          </span>
+                          <span className="flex-1">{link.label}</span>
+                          <ChevronRight className="h-4 w-4 text-slate-300 group-hover:text-slate-500" />
                         </Link>
                       </li>
                     ))}
                   </ul>
                 ) : null}
 
-                <div className="flex items-center justify-between gap-3 border-t border-slate-100 p-4">
-                  <p className={sectionLabel}>Appearance</p>
-                  <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
-                    {(["light", "dark"] as const).map((option) => (
-                      <button
-                        key={option}
-                        type="button"
-                        onClick={() => onThemeChange(option)}
-                        aria-pressed={theme === option}
-                        aria-label={`${option} mode`}
-                        className={cn(
-                          "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold capitalize transition-colors",
-                          theme === option
-                            ? "bg-white text-slate-900 shadow-sm"
-                            : "text-slate-500 hover:text-slate-900",
-                        )}
-                      >
-                        {option === "light" ? (
-                          <Sun className="h-3.5 w-3.5" />
-                        ) : (
-                          <Moon className="h-3.5 w-3.5" />
-                        )}
-                        {option}
-                      </button>
-                    ))}
+                <div className="border-t border-slate-100 px-5 py-4">
+                  <p className={cn(sectionLabel, "mb-2")}>Appearance</p>
+                  <div className="grid grid-cols-4 gap-2">
+                    {THEME_OPTIONS.map((option) => {
+                      const selected = theme === option.value;
+
+                      return (
+                        <button
+                          key={option.value}
+                          type="button"
+                          onClick={() => onThemeChange(option.value)}
+                          aria-pressed={selected}
+                          aria-label={option.label}
+                          title={option.label}
+                          className="group flex flex-col items-center gap-1.5 outline-none"
+                        >
+                          <span
+                            className={cn(
+                              "relative block h-11 w-full rounded-lg p-1 ring-1 transition group-focus-visible:ring-2 group-focus-visible:ring-brand-600",
+                              selected ? "ring-2 ring-brand-600" : "ring-slate-200 group-hover:ring-slate-400",
+                            )}
+                          >
+                            <ThemeThumb option={option} />
+                            {selected ? (
+                              <span className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-brand-600 text-white">
+                                <Check className="h-2.5 w-2.5" strokeWidth={3} />
+                              </span>
+                            ) : null}
+                          </span>
+                          <span className={cn("text-[0.68rem] font-medium", selected ? "text-slate-900" : "text-slate-500")}>
+                            {option.short}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </div>
 
               {account.logout ? (
-                <form action={account.logout} className="border-t border-slate-100 bg-slate-50 p-3">
+                <form action={account.logout} className="border-t border-slate-100 p-2">
                   <button
                     type="submit"
-                    className="flex h-10 w-full items-center justify-center gap-2 rounded-md border border-rose-200 bg-white text-sm font-semibold text-rose-600 hover:bg-rose-50"
+                    className="flex h-10 w-full items-center gap-3 rounded-lg px-3 text-sm font-semibold text-rose-600 hover:bg-rose-50"
                   >
                     <LogOut className="h-4 w-4" />
                     Log out

@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { LoaderCircle, Search, UsersRound, X } from "lucide-react";
+import { LoaderCircle, Search, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { searchPatients, startPrescription } from "@/actions/prescriptions";
 import { routes } from "@/config/site";
 import { cn } from "@/lib/utils";
 import type { RxPatient } from "@/types/prescription";
+import { PatientModal } from "./patient-modal";
 import { useDropdownPosition, useOutside } from "./editor/ui";
 
 function MatchText({ text, term }: { text: string; term: string }) {
@@ -34,7 +34,7 @@ function GenderAvatar({ gender }: { gender?: string | null }) {
     <svg
       viewBox="0 0 40 40"
       aria-hidden="true"
-      className="h-9 w-9 shrink-0 overflow-hidden rounded-full ring-1 ring-black/5"
+      className="gender-avatar h-9 w-9 shrink-0 overflow-hidden rounded-full ring-1 ring-black/5"
     >
       <rect width="40" height="40" fill={female ? "#FCE7F3" : male ? "#DBEAFE" : "#E2E8F0"} />
       {female ? <path d="M9 24c0-9 4-15 11-15s11 6 11 15c0 4-1 7-3 9H12c-2-2-3-5-3-9Z" fill="#7C3F58" /> : null}
@@ -61,6 +61,7 @@ export function PatientPicker({ chamberId }: PatientPickerProps) {
   const [list, setList] = useState<RxPatient[]>([]);
   const [searched, setSearched] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
+  const [adding, setAdding] = useState(false);
   const mounted = useSyncExternalStore(
     () => () => undefined,
     () => true,
@@ -71,8 +72,9 @@ export function PatientPicker({ chamberId }: PatientPickerProps) {
   useOutside(box, () => setOpen(false), open);
 
   const term = query.trim().toLowerCase();
+  const isPhone = /^\+?\d[\d\s-]*$/.test(query.trim());
   const loading = searched !== term;
-  const empty = !loading && term !== "" && list.length === 0;
+  const canCreate = !loading && term !== "" && list.length === 0;
 
   useEffect(() => {
     if (!open) return;
@@ -135,6 +137,11 @@ export function PatientPicker({ chamberId }: PatientPickerProps) {
                 event.preventDefault();
                 void choose(list[highlight]);
               }
+              if (event.key === "Enter" && open && canCreate) {
+                event.preventDefault();
+                setOpen(false);
+                setAdding(true);
+              }
             }}
             placeholder={starting ? "Starting the prescription…" : "Search Patient by phone/name or patient id"}
             aria-label="Search patient"
@@ -155,13 +162,18 @@ export function PatientPicker({ chamberId }: PatientPickerProps) {
             </button>
           ) : null}
         </div>
-        <Link
-          href={routes.rxPatients}
-          className="mr-2 inline-flex shrink-0 items-center gap-1 rounded px-2 py-1 text-sm font-semibold text-[#136AFB] hover:bg-blue-50 hover:text-[#0f57d1]"
+        <button
+          type="button"
+          disabled={starting}
+          onClick={() => {
+            setOpen(false);
+            setAdding(true);
+          }}
+          className="mr-2 inline-flex shrink-0 items-center gap-1 rounded px-2 py-1 text-sm font-semibold text-[#136AFB] hover:bg-blue-50 hover:text-[#0f57d1] disabled:opacity-50"
         >
-          <UsersRound className="h-3.5 w-3.5" strokeWidth={1.75} />
-          Patients
-        </Link>
+          <UserPlus className="h-3.5 w-3.5" strokeWidth={1.75} />
+          Add new patient
+        </button>
       </div>
 
       {open && mounted
@@ -212,20 +224,38 @@ export function PatientPicker({ chamberId }: PatientPickerProps) {
                   </button>
                 ))}
               </div>
-              {empty ? (
-                <div className="px-4 py-6 text-center">
-                  <p className="text-sm font-medium text-slate-700">No patient found for &quot;{query.trim()}&quot;</p>
-                  <Link href={routes.rxPatients} className="mt-1 inline-block text-sm font-semibold text-[#136AFB] hover:underline">
-                    Add the patient from the Patients page
-                  </Link>
-                </div>
+              {canCreate ? (
+                <button
+                  type="button"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => {
+                    setOpen(false);
+                    setAdding(true);
+                  }}
+                  className={cn(
+                    "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition hover:bg-blue-50",
+                    list.length > 0 && "mt-1 border-t border-slate-100 pt-3",
+                  )}
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-600">
+                    <UserPlus className="h-4 w-4" strokeWidth={2} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold text-blue-700">
+                      Create patient &quot;{query.trim()}&quot;
+                    </span>
+                    <span className="block text-xs text-slate-500">
+                      No match found - add as a new {isPhone ? "phone number" : "name"}
+                    </span>
+                  </span>
+                </button>
               ) : null}
               {loading && list.length === 0 ? (
                 <div className="flex items-center justify-center gap-2 px-3 py-8 text-sm text-slate-400">
                   <LoaderCircle className="h-[15px] w-[15px] animate-spin" /> Searching…
                 </div>
               ) : null}
-              {!loading && list.length === 0 && term === "" ? (
+              {!loading && !canCreate && list.length === 0 && term === "" ? (
                 <p className="px-3 py-8 text-center text-sm text-slate-400">Start typing a name, phone or patient id</p>
               ) : null}
             </div>,
@@ -233,6 +263,17 @@ export function PatientPicker({ chamberId }: PatientPickerProps) {
           )
         : null}
 
+      <PatientModal
+        key={adding ? term : "closed"}
+        open={adding}
+        initialName={isPhone ? "" : query.trim()}
+        initialPhone={isPhone ? query.trim() : ""}
+        onClose={() => setAdding(false)}
+        onSaved={(patient) => {
+          setAdding(false);
+          void choose(patient);
+        }}
+      />
     </section>
   );
 }

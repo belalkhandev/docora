@@ -4,8 +4,8 @@ import type { ReactNode } from "react";
 import { DatePicker } from "@/components/ui/date-picker";
 import { cn } from "@/lib/utils";
 import type { RxBreastSide, RxFindings, RxGynaeExam, RxGynaeHistory } from "@/types/prescription";
-import { SuggestInput, fieldClass } from "./ui";
-import { Field, Suffix } from "./vitals-editor";
+import { SuggestInput, fieldClass, unitClass } from "./ui";
+import { Field, Suffix, gridClass } from "./vitals-editor";
 
 const selectClass = cn(fieldClass, "min-w-0");
 
@@ -25,9 +25,9 @@ type Options = string[][];
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="rounded bg-white p-3 ring-1 ring-slate-100">
-      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</h3>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{children}</div>
+    <section className="rounded-lg bg-white p-4 ring-1 ring-slate-200">
+      <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">{title}</h3>
+      <div className={gridClass}>{children}</div>
     </section>
   );
 }
@@ -123,19 +123,18 @@ export function GynaeHistoryForm({ value, onChange }: { value: RxGynaeHistory; o
         <Choice label="Marital status" value={value.marital_status} onChange={(next) => set("marital_status", next)} options={MARITAL} />
         {digits("married_years", "Married for", "years")}
         {digits("married_months", "Months", "months")}
-        <div />
         {digits("gravida", "Gravida (G)")}
         {digits("para_term", "Para term (P)")}
         {digits("para_preterm", "Para preterm")}
         {digits("abortions", "Abortion (A)")}
         {digits("living_children", "Living children (L)")}
         <Text label="Age of last child" value={value.last_child_age} onChange={(next) => set("last_child_age", next)} placeholder="e.g. 3 years" />
-        <Text label="Note" value={value.obstetric_note} onChange={(next) => set("obstetric_note", next)} placeholder="Note" className="col-span-2" />
+        <Text label="Note" value={value.obstetric_note} onChange={(next) => set("obstetric_note", next)} placeholder="Note" className="col-span-full" />
         {summary ? <p className="col-span-full text-sm font-semibold text-slate-800">{summary}</p> : null}
       </Card>
       <Card title="Contraception">
-        <Choice label="Method" value={value.contraception_method} onChange={(next) => set("contraception_method", next)} options={CONTRACEPTION} className="col-span-2" />
-        <Text label="Note" value={value.contraception_note} onChange={(next) => set("contraception_note", next)} placeholder="Note" className="col-span-2" />
+        <Choice label="Method" value={value.contraception_method} onChange={(next) => set("contraception_method", next)} options={CONTRACEPTION} className="col-span-full" />
+        <Text label="Note" value={value.contraception_note} onChange={(next) => set("contraception_note", next)} placeholder="Note" className="col-span-full" />
       </Card>
     </div>
   );
@@ -148,8 +147,22 @@ export function GynaeExamForm({ value, onChange, findings }: { value: RxGynaeExa
   );
   const choice = (key: keyof RxGynaeExam, label: string, options: Options) => <Choice label={label} value={value[key]} onChange={(next) => set(key, next)} options={options} />;
   const finding = (key: keyof RxGynaeExam, label: string, kind: string) => <Finding label={label} value={value[key]} onChange={(next) => set(key, next)} options={findings[kind] ?? []} />;
-  const unit = (key: keyof RxGynaeExam) => (
-    <Choice label="Unit" value={value[key]} onChange={(next) => set(key, next)} options={[["week", "Weeks"], ["cm", "cm"]]} />
+  const sizeUnit = (sizeKey: keyof RxGynaeExam, unitKey: keyof RxGynaeExam, label: string) => (
+    <Field label={label}>
+      <input
+        value={value[sizeKey]}
+        onChange={(event) => set(sizeKey, event.target.value.replace(/[^\d.]/g, ""))}
+        placeholder="-"
+        inputMode="decimal"
+        aria-label={label}
+        className={cn(fieldClass, "min-w-0")}
+      />
+      <select value={value[unitKey]} onChange={(event) => set(unitKey, event.target.value)} aria-label={`${label} unit`} className={unitClass}>
+        <option value="">-</option>
+        <option value="week">Wks</option>
+        <option value="cm">cm</option>
+      </select>
+    </Field>
   );
 
   return (
@@ -170,18 +183,16 @@ export function GynaeExamForm({ value, onChange, findings }: { value: RxGynaeExa
       </Card>
       <Card title="Gynae · per abdomen">
         {choice("abdomen_status", "Abdomen", NAD)}
-        {text("abdomen_uterus_size", "Uterus size", { numeric: true })}
-        {unit("abdomen_uterus_unit")}
+        {sizeUnit("abdomen_uterus_size", "abdomen_uterus_unit", "Uterus size")}
         {text("abdomen_uterus_note", "Uterus note", { placeholder: "Note" })}
-        {text("abdomen_lump", "Lump", { placeholder: "Describe lump", className: "col-span-2" })}
+        {text("abdomen_lump", "Lump", { placeholder: "Describe lump", className: "col-span-full" })}
       </Card>
       <Card title="Gynae · per vaginal & speculum">
         {choice("pv_inspection", "PV inspection", NORMAL)}
         {finding("speculum_cervix", "Speculum cervix", "cervix")}
       </Card>
       <Card title="Bimanual examination">
-        {text("bimanual_uterus_size", "Uterus size", { numeric: true })}
-        {unit("bimanual_uterus_unit")}
+        {sizeUnit("bimanual_uterus_size", "bimanual_uterus_unit", "Uterus size")}
         {text("bimanual_uterus_note", "Uterus note", { placeholder: "Note" })}
         {finding("fornices", "Fornices", "fornices")}
         {choice("cmt", "CMT", POS_NEG)}
@@ -189,7 +200,7 @@ export function GynaeExamForm({ value, onChange, findings }: { value: RxGynaeExa
       </Card>
       <Card title="Abdominal wound">
         {choice("wound_status", "Wound", WOUND)}
-        {text("wound_note", "Note", { placeholder: "Note", className: "col-span-2" })}
+        {text("wound_note", "Note", { placeholder: "Note", className: "col-span-full" })}
       </Card>
     </div>
   );
@@ -201,7 +212,7 @@ function BreastSideForm({ title, value, onChange, findings }: { title: string; v
   const size = (key: "lump_size" | "node_size", unitKey: "lump_size_unit" | "node_size_unit", label: string) => (
     <Field label={label}>
       <input value={value[key]} onChange={(event) => set(key, event.target.value.replace(/[^\d.]/g, ""))} placeholder="-" inputMode="decimal" aria-label={label} className={cn(fieldClass, "min-w-0")} />
-      <select value={value[unitKey]} onChange={(event) => set(unitKey, event.target.value)} aria-label={`${label} unit`} className={cn(fieldClass, "w-auto shrink-0 px-2")}>
+      <select value={value[unitKey]} onChange={(event) => set(unitKey, event.target.value)} aria-label={`${label} unit`} className={unitClass}>
         <option value="">-</option>
         <option value="mm">mm</option>
         <option value="cm">cm</option>
@@ -213,7 +224,7 @@ function BreastSideForm({ title, value, onChange, findings }: { title: string; v
   );
 
   return (
-    <section className="space-y-3 rounded bg-white p-3 ring-1 ring-slate-100">
+    <section className="min-w-0 space-y-3 rounded-lg bg-white p-4 ring-1 ring-slate-200">
       <h3 className="text-sm font-semibold text-slate-800">{title}</h3>
       {check("lump", "Lump present")}
       {value.lump ? (
@@ -227,7 +238,7 @@ function BreastSideForm({ title, value, onChange, findings }: { title: string; v
               {check("lump_liq", "LIQ")}
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className={gridClass}>
             {size("lump_size", "lump_size_unit", "Size")}
             {finding("margin", "Margin", "lump_margin")}
             {finding("temperature", "Local temperature", "lump_temperature")}
@@ -255,12 +266,12 @@ function BreastSideForm({ title, value, onChange, findings }: { title: string; v
           {check("node_lateral", "Lateral")}
           {check("node_apical", "Apical")}
         </div>
-        <div className="mt-2 grid grid-cols-2 gap-3">
+        <div className={cn("mt-2", gridClass)}>
           <Field label="Number">
             <input value={value.node_count} onChange={(event) => set("node_count", event.target.value.replace(/\D/g, ""))} placeholder="-" inputMode="numeric" aria-label="Number of nodes" className={cn(fieldClass, "min-w-0")} />
           </Field>
           {size("node_size", "node_size_unit", "Size")}
-          <div className="col-span-2">{finding("lymph_other", "Others", "lymph")}</div>
+          <div className="col-span-full">{finding("lymph_other", "Others", "lymph")}</div>
         </div>
       </div>
       <Field label="Note">
@@ -272,7 +283,7 @@ function BreastSideForm({ title, value, onChange, findings }: { title: string; v
 
 export function BreastExamForm({ value, onChange, findings }: { value: { left: RxBreastSide; right: RxBreastSide }; onChange: (value: { left: RxBreastSide; right: RxBreastSide }) => void; findings: RxFindings }) {
   return (
-    <div className="grid gap-3 md:grid-cols-2">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-3">
       <BreastSideForm title="Left breast" value={value.left} onChange={(left) => onChange({ ...value, left })} findings={findings} />
       <BreastSideForm title="Right breast" value={value.right} onChange={(right) => onChange({ ...value, right })} findings={findings} />
     </div>

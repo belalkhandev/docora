@@ -36,6 +36,7 @@ import {
   bodyMetricLines,
   breastExamLines,
   contentItemCount,
+  completeContent,
   emptyContent,
   followUpText,
   gynaeExamLines,
@@ -460,7 +461,7 @@ export function PrescriptionWriter({
   const router = useRouter();
   const [storedChamber] = useStoredState<string>(CHAMBER_STORAGE_KEY, "");
   const [doc, setDoc] = useState(initial);
-  const [content, setContent] = useState<RxContent>(() => (initial ? normalizeContent(initial.content) : emptyContent()));
+  const [content, setContent] = useState<RxContent>(() => (initial ? normalizeContent(completeContent(initial.content)) : emptyContent()));
   const [open, setOpen] = useState<RxSectionKey | null>(null);
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("idle");

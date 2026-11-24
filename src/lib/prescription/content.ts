@@ -77,6 +77,23 @@ export function emptyBreastSide(): RxBreastSide {
 
 export const emptyBreastExam = (): RxBreastExam => ({ left: emptyBreastSide(), right: emptyBreastSide() });
 
+export function completeContent(content: RxContent): RxContent {
+  const base = emptyContent();
+  const fill = <T extends object>(blank: T, value: Partial<T> | null | undefined): T => ({ ...blank, ...(value && !Array.isArray(value) ? value : {}) });
+
+  return {
+    ...content,
+    vitals: fill(base.vitals, content.vitals),
+    bodyMetrics: fill(base.bodyMetrics, content.bodyMetrics),
+    gynaeHistory: fill(base.gynaeHistory, content.gynaeHistory),
+    gynaeExam: fill(base.gynaeExam, content.gynaeExam),
+    breastExam: {
+      left: fill(base.breastExam.left, content.breastExam?.left),
+      right: fill(base.breastExam.right, content.breastExam?.right),
+    },
+  };
+}
+
 export function emptyFollowUp(): RxFollowUp {
   return { mode: "none", value: "", unit: "week", date: "", advices: [] };
 }

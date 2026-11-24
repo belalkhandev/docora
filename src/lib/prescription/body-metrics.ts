@@ -26,7 +26,7 @@ function text(value: number | null, digits = 0) {
   return value === null ? "" : value.toFixed(digits);
 }
 
-export function ageYearsOf(age: string, dateOfBirth: string | null) {
+export function ageYearsOf(age: string | null | undefined, dateOfBirth: string | null) {
   if (dateOfBirth) {
     const birth = new Date(`${dateOfBirth}T00:00:00`);
     const now = new Date();
@@ -34,9 +34,10 @@ export function ageYearsOf(age: string, dateOfBirth: string | null) {
     if (now.getMonth() < birth.getMonth() || (now.getMonth() === birth.getMonth() && now.getDate() < birth.getDate())) years -= 1;
     return Math.max(0, years);
   }
-  const match = age.match(/^(\d+)\s*y/i);
+  const value = age ?? "";
+  const match = value.match(/^(\d+)\s*y/i);
   if (match) return Number(match[1]);
-  return age.trim() ? 0 : null;
+  return value.trim() ? 0 : null;
 }
 
 export function calculateBodyMetrics(vitals: RxVitals, inputs: RxBodyMetrics, profile: BodyProfile): RxBodyMetrics {

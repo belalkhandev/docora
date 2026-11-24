@@ -210,9 +210,9 @@ export function BookingsChart({ trend }: { trend: OverviewData["trend"] }) {
 }
 
 const GENDERS = [
-  { key: "male", label: "Male", color: "#0080f6", swatch: "bg-brand-600" },
-  { key: "female", label: "Female", color: "#ec4899", swatch: "bg-pink-500" },
-  { key: "other", label: "Other", color: "#94a3b8", swatch: "bg-slate-400" },
+  { key: "male", label: "Male", color: "var(--chart-male, #0080f6)" },
+  { key: "female", label: "Female", color: "var(--chart-female, #ec4899)" },
+  { key: "other", label: "Other", color: "var(--chart-other, #94a3b8)" },
 ] as const;
 
 export function GenderChart({ demographics }: { demographics: Demographics }) {
@@ -246,7 +246,7 @@ export function GenderChart({ demographics }: { demographics: Demographics }) {
             {GENDERS.map((item) => (
               <li key={item.key} className="flex items-center justify-between gap-3 text-sm">
                 <span className="flex items-center gap-2 text-slate-600">
-                  <span className={cn("h-2.5 w-2.5 rounded-full", item.swatch)} />
+                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: item.color }} />
                   {item.label}
                 </span>
                 <span className="font-semibold text-slate-900">
@@ -275,7 +275,7 @@ export function AgeChart({ demographics }: { demographics: Demographics }) {
             <div key={band.label} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end" title={`${band.label}: ${band.male} male, ${band.female} female, ${band.other} other`}>
               <span className="mb-1 text-xs font-semibold text-slate-700">{totals[index]}</span>
               <div className="flex w-full flex-col-reverse overflow-hidden rounded-t-md" style={{ height: `${(totals[index] / peak) * 80}%`, minHeight: totals[index] > 0 ? 6 : 2 }}>
-                {GENDERS.map((item) => (band[item.key] > 0 ? <div key={item.key} className={item.swatch} style={{ height: `${(band[item.key] / totals[index]) * 100}%` }} /> : null))}
+                {GENDERS.map((item) => (band[item.key] > 0 ? <div key={item.key} style={{ background: item.color, height: `${(band[item.key] / totals[index]) * 100}%` }} /> : null))}
               </div>
             </div>
           ))}
@@ -290,7 +290,7 @@ export function AgeChart({ demographics }: { demographics: Demographics }) {
         <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-500">
           {GENDERS.map((item) => (
             <li key={item.key} className="flex items-center gap-1.5">
-              <span className={cn("h-2 w-2 rounded-full", item.swatch)} />
+              <span className="h-2 w-2 rounded-full" style={{ background: item.color }} />
               {item.label}
             </li>
           ))}

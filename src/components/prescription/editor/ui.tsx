@@ -21,6 +21,8 @@ export const BRAND = "#136AFB";
 export const fieldClass =
   "h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-sm placeholder:text-slate-400 focus:border-[#136AFB] focus:outline-none focus:ring-1 focus:ring-inset focus:ring-[#136AFB] disabled:bg-slate-50 disabled:text-slate-400";
 
+export const unitClass = fieldClass.replace("w-full", "w-[4.75rem] shrink-0").replace("px-3", "px-2");
+
 export function useOutside(ref: RefObject<HTMLElement | null>, onOutside: () => void, active = true) {
   useEffect(() => {
     if (!active) return;
@@ -206,9 +208,9 @@ export function FloatingPanel({ title, onClose, children, headerExtra, offset, f
       role="dialog"
       aria-label={title}
       style={style}
-      className="z-40 max-h-[calc(100vh-1.5rem)] w-[890px] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-md border border-slate-200 bg-white shadow-[0_12px_32px_rgba(15,23,42,0.14)] print:hidden"
+      className="z-40 flex max-h-[calc(100vh-1.5rem)] w-[890px] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-md border border-slate-200 bg-white shadow-[0_12px_32px_rgba(15,23,42,0.14)] print:hidden"
     >
-      <div className="flex items-start justify-between gap-4 border-b border-slate-200 bg-slate-50 px-4 py-2.5">
+      <div className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-200 bg-slate-50 px-4 py-2.5">
         <div className="min-w-0 flex-1">
           <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">{title}</h2>
           {headerExtra ? <div className="mt-2">{headerExtra}</div> : null}
@@ -223,7 +225,7 @@ export function FloatingPanel({ title, onClose, children, headerExtra, offset, f
           <X className="h-[15px] w-[15px]" />
         </button>
       </div>
-      <div className="px-4 py-3">{children}</div>
+      <div className="thin-scrollbar min-h-0 flex-1 overflow-y-auto px-4 py-3">{children}</div>
     </div>
   );
 }
@@ -240,7 +242,7 @@ export function PanelTabs<K extends string>({
   label: string;
 }) {
   return (
-    <div role="tablist" aria-label={label} className="thin-scrollbar mb-3 flex gap-6 overflow-x-auto border-b border-slate-200 px-1">
+    <div role="tablist" aria-label={label} className="mb-4 flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1">
       {tabs.map((item) => (
         <button
           key={item.key}
@@ -249,10 +251,10 @@ export function PanelTabs<K extends string>({
           aria-selected={item.key === active}
           onClick={() => onChange(item.key)}
           className={cn(
-            "-mb-px shrink-0 whitespace-nowrap border-b-2 px-0.5 pb-2.5 pt-1.5 text-sm font-medium transition-colors",
+            "whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
             item.key === active
-              ? "border-[#136AFB] text-[#136AFB]"
-              : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800",
+              ? "bg-white text-[#136AFB] shadow-sm ring-1 ring-slate-200"
+              : "text-slate-600 hover:bg-white/60 hover:text-slate-900",
           )}
         >
           {item.label}
@@ -376,7 +378,7 @@ export function SuggestInput({
     previous.current = value;
   }, [value, autoFocus]);
 
-  const term = value.trim().toLowerCase();
+  const term = (value ?? "").trim().toLowerCase();
   const [remote, setRemote] = useState<string[]>([]);
 
   useEffect(() => {
