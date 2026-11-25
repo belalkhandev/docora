@@ -302,42 +302,44 @@ export function PrescriptionPad({
       <table style={{ width: "100%", height: `${paper.height}mm`, borderCollapse: "collapse" }}>
         <thead>
           <tr>
-            <td style={{ padding: `${margins.top}mm 0 0` }}>{header}</td>
+            <td style={{ padding: `${margins.top}mm 0 0` }}>
+              {header}
+              <div
+                style={{
+                  borderTop: `1px solid ${MUTED}`,
+                  borderBottom: `1px solid ${MUTED}`,
+                  ...(print.patientSpaceTop !== undefined ? { marginTop: `${print.patientSpaceTop}in` } : {}),
+                }}
+                className="mt-[0.8em] px-[0.5em] py-[0.5em]"
+              >
+                {patient ? (
+                  <div className="flex flex-wrap" style={{ columnGap: `${patientGapOf(print)}in`, rowGap: `${patientGapOf(print) / 2}in` }}>
+                    {patientFieldsOf(print).map((field) => {
+                      const cell = patientCellStyle(print, field);
+
+                      return (
+                        <div key={field} style={cell.slot} className="min-w-0">
+                          <div style={cell.box} className={cell.fixed ? "break-words" : "whitespace-nowrap"}>
+                            <b>{patientLabelOf(print, field)}:</b> {patientValue(field, patient, date, number, print) || "—"}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : null}
+              </div>
+              <div
+                aria-hidden="true"
+                style={{ height: print.patientSpaceBottom !== undefined ? `${print.patientSpaceBottom}in` : "1em" }}
+              />
+            </td>
           </tr>
         </thead>
         <tbody>
           <tr style={{ height: "100%" }}>
             <td style={{ padding: 0, verticalAlign: "top" }}>
               <div className="flex flex-col" style={{ height: "100%", minHeight: "100%" }}>
-                <div
-                  style={{
-                    borderTop: `1px solid ${MUTED}`,
-                    borderBottom: `1px solid ${MUTED}`,
-                    ...(print.patientSpaceTop !== undefined ? { marginTop: `${print.patientSpaceTop}in` } : {}),
-                  }}
-                  className="mt-[0.8em] px-[0.5em] py-[0.5em]"
-                >
-                  {patient ? (
-                    <div className="flex flex-wrap" style={{ columnGap: `${patientGapOf(print)}in`, rowGap: `${patientGapOf(print) / 2}in` }}>
-                      {patientFieldsOf(print).map((field) => {
-                        const cell = patientCellStyle(print, field);
-
-                        return (
-                          <div key={field} style={cell.slot} className="min-w-0">
-                            <div style={cell.box} className={cell.fixed ? "break-words" : "whitespace-nowrap"}>
-                              <b>{patientLabelOf(print, field)}:</b> {patientValue(field, patient, date, number, print) || "—"}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : null}
-                </div>
-
-                <div
-                  className="flex flex-1 pt-[1em]"
-                  style={print.patientSpaceBottom !== undefined ? { paddingTop: `${print.patientSpaceBottom}in` } : undefined}
-                >
+                <div className="flex flex-1">
                   <div style={{ width: single ? "100%" : `${layout.leftWidth}%` }} className={single ? "" : "pr-[1.2em]"}>
                     {left.map((section) => (
                       <PadSection key={section.key} section={section} content={content} />

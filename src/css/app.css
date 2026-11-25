@@ -295,6 +295,10 @@ html:lang(bn) * {
   pointer-events: none;
 }
 
+.rx-pad tbody > * {
+  animation: none !important;
+}
+
 .rx-foot-spacer {
   display: none;
 }
@@ -314,6 +318,10 @@ html:lang(bn) * {
     opacity: 0;
   }
 
+  body {
+    background: #fff !important;
+  }
+
   body * {
     visibility: hidden;
   }
@@ -321,6 +329,7 @@ html:lang(bn) * {
   .rx-print,
   .rx-print * {
     visibility: visible;
+    animation: none !important;
   }
 
   .rx-no-print {
