@@ -137,7 +137,7 @@ function Setup({ prices, methods, accounts }: Pick<Props, "prices" | "methods" |
                   )}
                 >
                   {!included && offLabel(prices.original[offer.key], prices[offer.key]) ? (
-                    <span className="absolute -right-10 top-4 w-36 rotate-45 bg-[#E11D48] py-1 text-center text-xs font-extrabold uppercase tracking-wide text-white shadow">
+                    <span className="absolute -right-11 top-5 w-40 rotate-45 bg-[#E11D48] py-1.5 text-center text-sm font-extrabold uppercase tracking-wide text-white shadow">
                       {offLabel(prices.original[offer.key], prices[offer.key])}
                     </span>
                   ) : null}
