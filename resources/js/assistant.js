@@ -59,6 +59,13 @@ export function assistantWidget(config) {
         voice: null,
         config,
         locked: !config.authenticated,
+        step: 'phone',
+        phone: '',
+        code: '',
+        loginBusy: false,
+        loginError: '',
+        resendIn: 0,
+        timer: null,
         textOn: config.text,
         voiceOn: config.voice,
         statusText: text.online,
@@ -156,6 +163,71 @@ export function assistantWidget(config) {
         go(url) {
             this.persist();
             window.location.assign(url);
+        },
+
+        async sendCode() {
+            if (this.loginBusy || this.phone.trim() === '') {
+                return;
+            }
+
+            this.loginBusy = true;
+            this.loginError = '';
+
+            try {
+                const data = await post(config.endpoints.loginSend, { phone: this.phone });
+
+                this.step = 'code';
+                this.code = '';
+                this.countdown(data.resend_in);
+                this.$nextTick(() => this.$refs.codeInput?.focus());
+            } catch (error) {
+                this.loginError = error.message || text.error;
+            } finally {
+                this.loginBusy = false;
+            }
+        },
+
+        async verifyCode() {
+            if (this.loginBusy || this.code.trim() === '') {
+                return;
+            }
+
+            this.loginBusy = true;
+            this.loginError = '';
+
+            try {
+                await post(config.endpoints.loginVerify, { code: this.code });
+
+                clearInterval(this.timer);
+                this.locked = false;
+                this.step = 'phone';
+                this.code = '';
+                this.$nextTick(() => this.$refs.input?.focus());
+            } catch (error) {
+                this.loginError = error.message || text.error;
+            } finally {
+                this.loginBusy = false;
+            }
+        },
+
+        changeNumber() {
+            clearInterval(this.timer);
+            this.step = 'phone';
+            this.code = '';
+            this.loginError = '';
+            this.resendIn = 0;
+        },
+
+        countdown(seconds) {
+            clearInterval(this.timer);
+            this.resendIn = seconds;
+            this.timer = setInterval(() => {
+                this.resendIn = Math.max(0, this.resendIn - 1);
+
+                if (this.resendIn === 0) {
+                    clearInterval(this.timer);
+                }
+            }, 1000);
         },
 
         async send(preset = null) {

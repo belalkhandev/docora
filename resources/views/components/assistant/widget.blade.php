@@ -11,10 +11,12 @@
                 'chat' => url('/api/v1/assistant/chat'),
                 'tool' => url('/api/v1/assistant/tools/call'),
                 'live' => url('/api/v1/assistant/live-token'),
+                'loginSend' => url('/api/v1/assistant/login/send'),
+                'loginVerify' => url('/api/v1/assistant/login/verify'),
             ],
             'text_ui' => ui('assistant'),
             'authenticated' => \App\Modules\Ai\Http\Middleware\RequireAssistantLogin::allows(request()),
-            'login' => ['patient' => url('/patient/login'), 'doctor' => locale_route('login')],
+            'login' => ['doctor' => locale_route('login')],
         ];
     @endphp
 
@@ -101,14 +103,30 @@
                 <p class="text-xs text-slate-500">{{ ui('assistant.tapToStop') }}</p>
             </div>
 
-            <div x-show="locked" x-cloak class="border-t border-slate-200 bg-white p-5 text-center">
-                <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-brand-50 text-brand-700"><x-lucide-lock class="h-5 w-5" /></span>
-                <p class="mt-3 font-display text-base font-bold text-slate-900">{{ ui('assistant.loginTitle') }}</p>
-                <p class="mt-1.5 text-sm leading-6 text-slate-600">{{ ui('assistant.loginText') }}</p>
-                <div class="mt-4 flex flex-col gap-2 sm:flex-row">
-                    <a :href="config.login.patient" class="flex h-11 flex-1 items-center justify-center rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-700">{{ ui('assistant.patientLogin') }}</a>
-                    <a :href="config.login.doctor" class="flex h-11 flex-1 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 transition-colors hover:border-brand-600 hover:text-brand-700">{{ ui('assistant.doctorLogin') }}</a>
+            <div x-show="locked" x-cloak class="border-t border-slate-200 bg-white p-5">
+                <div class="text-center">
+                    <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-brand-50 text-brand-700"><x-lucide-lock class="h-5 w-5" /></span>
+                    <p class="mt-3 font-display text-base font-bold text-slate-900">{{ ui('assistant.loginTitle') }}</p>
+                    <p class="mt-1.5 text-sm leading-6 text-slate-600" x-text="step === 'phone' ? @js(ui('assistant.loginText')) : @js(ui('assistant.codeText')) + ' ' + phone"></p>
                 </div>
+
+                <form x-show="step === 'phone'" @submit.prevent="sendCode()" class="mt-4 space-y-3">
+                    <input x-model="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="{{ ui('assistant.phonePlaceholder') }}" aria-label="{{ ui('assistant.phoneLabel') }}" class="h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20">
+                    <button type="submit" :disabled="loginBusy || phone.trim() === ''" class="flex h-11 w-full items-center justify-center rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50">{{ ui('assistant.sendCode') }}</button>
+                </form>
+
+                <form x-show="step === 'code'" @submit.prevent="verifyCode()" class="mt-4 space-y-3">
+                    <input x-ref="codeInput" x-model="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="{{ ui('assistant.codePlaceholder') }}" aria-label="{{ ui('assistant.codeLabel') }}" class="h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-center text-lg font-semibold tracking-[0.4em] text-slate-900 placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20">
+                    <button type="submit" :disabled="loginBusy || code.trim() === ''" class="flex h-11 w-full items-center justify-center rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50">{{ ui('assistant.verify') }}</button>
+                    <div class="flex items-center justify-between text-xs">
+                        <button type="button" @click="changeNumber()" class="font-semibold text-brand-700 hover:underline">{{ ui('assistant.changeNumber') }}</button>
+                        <button type="button" @click="sendCode()" :disabled="resendIn > 0 || loginBusy" class="font-semibold text-brand-700 hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline"><span x-show="resendIn === 0">{{ ui('assistant.resend') }}</span><span x-show="resendIn > 0" x-text="@js(ui('assistant.resendIn')) + ' ' + resendIn + 's'"></span></button>
+                    </div>
+                </form>
+
+                <p x-show="loginError" x-text="loginError" class="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs leading-5 text-rose-700" role="alert"></p>
+
+                <p class="mt-4 text-center text-xs text-slate-500">{{ ui('assistant.areDoctor') }} <a :href="config.login.doctor" class="font-semibold text-brand-700 hover:underline">{{ ui('assistant.doctorLogin') }}</a></p>
             </div>
 
             <form x-show="voiceState === 'idle' && !locked" @submit.prevent="send()" class="border-t border-slate-200 bg-white p-3">
