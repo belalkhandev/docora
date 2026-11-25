@@ -4,18 +4,20 @@ declare(strict_types=1);
 
 namespace App\Modules\Site\Http\Controllers;
 
+use App\Modules\Billing\Enums\Product;
+use App\Modules\Billing\Services\PricingService;
 use App\Modules\Seo\Services\SeoBuilder;
 use Illuminate\Routing\Controller;
 use Illuminate\View\View;
 
 final class JoinController extends Controller
 {
-    public function __invoke(SeoBuilder $seo): View
+    public function __invoke(SeoBuilder $seo, PricingService $pricing): View
     {
         $copy = trans('site::join', [
-            'profile' => $this->money(config('billing.profile_fee')),
-            'appointments' => $this->money(config('billing.appointments_monthly')),
-            'prescriptions' => $this->money(config('billing.prescriptions_monthly')),
+            'profile' => $this->money($pricing->quote(Product::Profile)->final),
+            'appointments' => $this->money($pricing->quote(Product::Appointments)->final),
+            'prescriptions' => $this->money($pricing->quote(Product::Prescriptions)->final),
         ]);
 
         $seo->title($copy['seo']['title'])

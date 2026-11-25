@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Auth\Enums\UserRole;
 use App\Modules\Auth\Models\User;
+use App\Modules\Billing\Models\BillingPrice;
 use App\Modules\Billing\Models\DoctorInvoice;
 use App\Modules\Billing\Services\DoctorBillingService;
 use App\Modules\Catalog\Database\Seeders\CatalogSeeder;
@@ -213,4 +214,18 @@ it('gives appointments free with prescriptions and opens both after approval', f
     expect($doctor->prescriptions_until?->isFuture())->toBeTrue()
         ->and($doctor->appointments_until?->isFuture())->toBeTrue()
         ->and($doctor->accepts_appointments)->toBeTrue();
+});
+
+it('bills the prices set in the admin pricing, discounts included', function (): void {
+    [$user, $doctor] = onboardingDoctor();
+
+    BillingPrice::query()->where('product', 'profile')->update(['amount' => 1200]);
+    BillingPrice::query()->where('product', 'prescriptions')->update(['amount' => 900, 'discount_type' => 'percent', 'discount_value' => 50]);
+
+    $this->actingAs($user)->post('/dashboard/billing', [
+        'features' => ['prescriptions'], 'months' => 2, 'method' => 'bkash', 'transaction_ref' => 'TX77777',
+    ])->assertRedirect();
+
+    expect(DoctorInvoice::query()->firstOrFail()->total)->toBe(1200.0 + 450 * 2);
+    $this->withUnencryptedCookie('locale', 'en')->get('/join-as-doctor')->assertSee('৳1,200')->assertSee('৳450');
 });

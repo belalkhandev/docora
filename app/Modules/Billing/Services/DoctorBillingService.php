@@ -6,6 +6,7 @@ namespace App\Modules\Billing\Services;
 
 use App\Modules\Billing\Enums\Feature;
 use App\Modules\Billing\Enums\InvoiceStatus;
+use App\Modules\Billing\Enums\Product;
 use App\Modules\Billing\Models\DoctorInvoice;
 use App\Modules\Doctors\Models\Doctor;
 use Carbon\Carbon;
@@ -17,14 +18,14 @@ use Illuminate\Validation\ValidationException;
 
 final readonly class DoctorBillingService
 {
-    public function __construct(private DoctorAccess $access) {}
+    public function __construct(private DoctorAccess $access, private PricingService $pricing) {}
 
     public function prices(): array
     {
         return [
-            'profile' => (float) config('billing.profile_fee'),
-            'appointments' => Feature::Appointments->monthly(),
-            'prescriptions' => Feature::Prescriptions->monthly(),
+            'profile' => $this->pricing->quote(Product::Profile)->final,
+            'appointments' => $this->pricing->quote(Product::Appointments)->final,
+            'prescriptions' => $this->pricing->quote(Product::Prescriptions)->final,
             'maxMonths' => (int) config('billing.max_months'),
         ];
     }
@@ -36,7 +37,7 @@ final readonly class DoctorBillingService
         $items = [];
 
         if ($doctor->profile_paid_at === null) {
-            $items[] = ['key' => 'profile', 'label' => 'Doctor profile (one time)', 'months' => null, 'amount' => (float) config('billing.profile_fee')];
+            $items[] = ['key' => 'profile', 'label' => 'Doctor profile (one time)', 'months' => null, 'amount' => $this->pricing->quote(Product::Profile)->final];
         }
 
         foreach (Feature::cases() as $feature) {
@@ -45,7 +46,7 @@ final readonly class DoctorBillingService
                     'key' => $feature->value,
                     'label' => $feature === Feature::Prescriptions ? 'Prescriptions + Appointments' : $feature->label(),
                     'months' => $months,
-                    'amount' => round($feature->monthly() * $months, 2),
+                    'amount' => round($this->pricing->quote(Product::from($feature->value))->final * $months, 2),
                 ];
             }
         }

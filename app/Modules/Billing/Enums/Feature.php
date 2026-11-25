@@ -21,9 +21,4 @@ enum Feature: string
     {
         return $this->value.'_until';
     }
-
-    public function monthly(): float
-    {
-        return (float) config("billing.{$this->value}_monthly");
-    }
 }
