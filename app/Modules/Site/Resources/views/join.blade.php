@@ -175,10 +175,18 @@
             @foreach ($copy['plans']['items'] as $plan)
                 @php($featured = $loop->last)
                 <article data-stagger-item @class(['flex flex-col rounded-2xl bg-white p-7', 'border-2 border-brand-600 shadow-xl shadow-brand-600/10' => $featured, 'border border-slate-200' => ! $featured])>
-                    <span class="text-sm font-bold text-brand-700">{{ $plan['tag'] }}</span>
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="text-sm font-bold text-brand-700">{{ $plan['tag'] }}</span>
+                        @isset($plan['off'])
+                            <span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">{{ $plan['off'] }}</span>
+                        @endisset
+                    </div>
                     <h3 class="mt-3 font-display text-2xl font-bold leading-snug text-slate-900">{{ $plan['name'] }}</h3>
                     <p class="mt-2 min-h-[4.5rem] text-sm leading-6 text-slate-600">{{ $plan['description'] }}</p>
-                    <p class="mt-5 flex flex-wrap items-baseline gap-1.5">
+                    <p class="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-0">
+                        @isset($plan['was'])
+                            <span class="w-full text-lg font-semibold text-slate-400 line-through decoration-2" aria-label="{{ $plan['was'] }}">{{ $plan['was'] }}</span>
+                        @endisset
                         <span class="font-display text-5xl font-bold tracking-tight text-slate-900">{{ $plan['price'] }}</span>
                         <span class="text-lg font-semibold text-slate-500">{{ $plan['period'] }}</span>
                     </p>

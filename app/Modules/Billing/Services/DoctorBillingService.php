@@ -27,7 +27,11 @@ final readonly class DoctorBillingService
             'appointments' => $this->pricing->quote(Product::Appointments)->final,
             'prescriptions' => $this->pricing->quote(Product::Prescriptions)->final,
             'profileTerm' => $this->profileTerm(),
-            'maxMonths' => (int) config('billing.max_months'),
+            'original' => [
+                'profile' => $this->pricing->quote(Product::Profile)->base,
+                'appointments' => $this->pricing->quote(Product::Appointments)->base,
+                'prescriptions' => $this->pricing->quote(Product::Prescriptions)->base,
+            ],            'maxMonths' => (int) config('billing.max_months'),
         ];
     }
 

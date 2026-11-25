@@ -26,6 +26,17 @@ final class JoinController extends Controller
 
         $copy['plans']['items'][0]['period'] = $copy['terms'][$term]['period'];
 
+        foreach ([Product::Profile, Product::Appointments, Product::Prescriptions] as $index => $product) {
+            $quote = $pricing->quote($product);
+
+            if ($quote->saved > 0) {
+                $copy['plans']['items'][$index]['was'] = $this->money($quote->base);
+                $copy['plans']['items'][$index]['off'] = $quote->isFree
+                    ? $copy['plans']['free']
+                    : str_replace(':percent', ui_number((int) round($quote->saved / $quote->base * 100), 0), $copy['plans']['off']);
+            }
+        }
+
         $seo->title($copy['seo']['title'])
             ->description($copy['seo']['description'])
             ->breadcrumbs([

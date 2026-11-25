@@ -242,3 +242,15 @@ it('labels the profile fee as yearly when the admin sets a yearly term', functio
     expect(DoctorInvoice::query()->firstOrFail()->items[0]['label'])->toBe('Doctor profile (yearly)');
     $this->withUnencryptedCookie('locale', 'en')->get('/join-as-doctor')->assertSee('/year')->assertDontSee('/lifetime')->assertSee('a year');
 });
+
+it('shows the original price struck through with a percent badge during a discount', function (): void {
+    BillingPrice::query()->where('product', 'appointments')->update(['discount_type' => 'percent', 'discount_value' => 20]);
+    BillingPrice::query()->where('product', 'profile')->update(['discount_type' => 'free']);
+
+    $this->withUnencryptedCookie('locale', 'en')->get('/join-as-doctor')
+        ->assertSee('line-through', false)
+        ->assertSee('৳500')
+        ->assertSee('৳400')
+        ->assertSee('20% off')
+        ->assertSee('Free');
+});

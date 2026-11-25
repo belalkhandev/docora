@@ -38,3 +38,10 @@ export function paymentReady(form: import("@/types/billing").PaymentForm) {
 
   return true;
 }
+
+export function offLabel(original: number, price: number): string | null {
+  if (price >= original) return null;
+  if (price <= 0) return "Free";
+
+  return `${Math.round(((original - price) / original) * 100)}% off`;
+}

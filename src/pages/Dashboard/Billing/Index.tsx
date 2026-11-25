@@ -12,7 +12,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { buttonStyles } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { routes } from "@/config/site";
-import { formatTaka, monthsLabel, newPayment, paymentReady } from "@/lib/billing";
+import { formatTaka, monthsLabel, newPayment, offLabel, paymentReady } from "@/lib/billing";
 import { toastAction } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { ActionResult } from "@/types/api";
@@ -108,6 +108,12 @@ function Setup({ prices, methods, accounts }: Pick<Props, "prices" | "methods" |
               <p className="mt-0.5 text-sm text-slate-500">Public page, search listing, chambers and patient reviews. {prices.profileTerm === "yearly" ? "Renewed every year." : "Yours for life."}</p>
             </div>
             <div className="text-right">
+              {offLabel(prices.original.profile, prices.profile) ? (
+                <p className="text-xs">
+                  <span className="mr-1.5 text-slate-400 line-through">{formatTaka(prices.original.profile)}</span>
+                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-bold text-emerald-800">{offLabel(prices.original.profile, prices.profile)}</span>
+                </p>
+              ) : null}
               <p className="text-lg font-extrabold text-slate-900">{formatTaka(prices.profile)}</p>
               <p className="text-xs text-slate-500">{prices.profileTerm === "yearly" ? "per year" : "one time"}</p>
             </div>
@@ -140,6 +146,12 @@ function Setup({ prices, methods, accounts }: Pick<Props, "prices" | "methods" |
                     </span>
                   </span>
                   <span className="mt-4 flex items-baseline gap-1">
+                    {!included && offLabel(prices.original[offer.key], prices[offer.key]) ? (
+                      <>
+                        <span className="text-base text-slate-400 line-through">{formatTaka(prices.original[offer.key])}</span>
+                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">{offLabel(prices.original[offer.key], prices[offer.key])}</span>
+                      </>
+                    ) : null}
                     <span className="text-[26px] font-extrabold text-slate-900">{included ? "Included" : formatTaka(prices[offer.key])}</span>
                     <span className="text-sm text-slate-500">{included ? "with Prescriptions" : "per month"}</span>
                   </span>

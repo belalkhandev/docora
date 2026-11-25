@@ -113,6 +113,8 @@ return [
         ],
     ],
     'plans' => [
+        'free' => 'Free',
+        'off' => ':percent% off',
         'eyebrow' => 'Plans and pricing',
         'title' => 'Pay only for what you need',
         'description' => 'Start with the profile, then add the tools you need. All prices are in Bangladeshi taka.',

@@ -23,6 +23,7 @@ export interface BillingAccess {
 export interface BillingPrices {
   profile: number;
   profileTerm: "lifetime" | "yearly";
+  original: { profile: number; appointments: number; prescriptions: number };
   appointments: number;
   prescriptions: number;
   maxMonths: number;
