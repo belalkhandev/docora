@@ -23,7 +23,7 @@ interface RenewModalProps {
   accounts: Record<string, string>;
 }
 
-const names: Record<BillingFeatureKey, string> = { appointments: "Appointments", prescriptions: "Prescription writing" };
+const names: Record<BillingFeatureKey, string> = { appointments: "Appointments", prescriptions: "Prescriptions + Appointments" };
 const order: BillingFeatureKey[] = ["appointments", "prescriptions"];
 
 function statusText(access: BillingAccess, key: BillingFeatureKey) {
@@ -53,9 +53,10 @@ export function RenewModal({ open, initial, onClose, access, prices, methods, ac
     setResult(null);
   }, [open, initial, access, methods]);
 
-  const monthly = picked.reduce((sum, key) => sum + prices[key], 0);
+  const billed = picked.includes("prescriptions") ? picked.filter((key) => key !== "appointments") : picked;
+  const monthly = billed.reduce((sum, key) => sum + prices[key], 0);
   const total = monthly * months;
-  const summary = picked.map((key) => `${names[key]} × ${monthsLabel(months)}`).join(", ");
+  const summary = billed.map((key) => `${names[key]} × ${monthsLabel(months)}`).join(", ");
   const ready = picked.length > 0 && paymentReady(form);
 
   function toggle(key: BillingFeatureKey) {
@@ -64,7 +65,7 @@ export function RenewModal({ open, initial, onClose, access, prices, methods, ac
 
   function send() {
     startTransition(async () => {
-      const response = await toastAction(submitPayment(picked, months, form), "Sending payment…");
+      const response = await toastAction(submitPayment(billed, months, form), "Sending payment…");
       setResult(response);
       if (response.ok) onClose();
     });
@@ -99,14 +100,15 @@ export function RenewModal({ open, initial, onClose, access, prices, methods, ac
             <h3 className="text-[15px] font-bold text-slate-900">Which plans?</h3>
             {order.map((key) => {
               const feature = access.features[key];
-              const on = picked.includes(key);
-              const locked = !feature.renewable;
+              const included = key === "appointments" && picked.includes("prescriptions");
+              const on = picked.includes(key) || included;
+              const locked = !feature.renewable && !included;
 
               return (
                 <button
                   key={key}
                   type="button"
-                  disabled={locked}
+                  disabled={locked || included}
                   aria-pressed={on}
                   onClick={() => toggle(key)}
                   className={cn(
@@ -122,8 +124,8 @@ export function RenewModal({ open, initial, onClose, access, prices, methods, ac
                     <span className="block text-sm text-slate-500">{statusText(access, key)}</span>
                   </span>
                   <span className="shrink-0 text-[15px] font-bold text-slate-900">
-                    {formatTaka(prices[key])}
-                    <span className="text-xs font-medium text-slate-500"> / month</span>
+                    {included ? "Included" : formatTaka(prices[key])}
+                    {included ? null : <span className="text-xs font-medium text-slate-500"> / month</span>}
                   </span>
                 </button>
               );

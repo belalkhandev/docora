@@ -3,7 +3,7 @@ import type { BillingProduct, DiscountKind, PriceQuote } from "@/types/admin";
 export const productLabels: Record<BillingProduct, string> = {
   profile: "Doctor profile",
   appointments: "Appointments",
-  prescriptions: "Prescription writing",
+  prescriptions: "Prescriptions + Appointments",
 };
 
 export const termLabels: Record<string, string> = {

@@ -171,7 +171,7 @@
     </x-landing.section>
 
     <x-landing.section id="pricing" :eyebrow="$copy['plans']['eyebrow']" :title="$copy['plans']['title']" :description="$copy['plans']['description']" class="border-t border-slate-200 bg-paper">
-        <div data-stagger class="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+        <div data-stagger class="grid gap-6 md:grid-cols-3">
             @foreach ($copy['plans']['items'] as $plan)
                 @php($featured = $loop->last)
                 <article data-stagger-item @class(['flex flex-col rounded-2xl bg-white p-7', 'border-2 border-brand-600 shadow-xl shadow-brand-600/10' => $featured, 'border border-slate-200' => ! $featured])>

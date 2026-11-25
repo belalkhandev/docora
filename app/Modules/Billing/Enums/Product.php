@@ -15,7 +15,7 @@ enum Product: string
         return match ($this) {
             self::Profile => 'Doctor profile',
             self::Appointments => 'Appointments',
-            self::Prescriptions => 'Prescription writing',
+            self::Prescriptions => 'Prescriptions + Appointments',
         };
     }
 

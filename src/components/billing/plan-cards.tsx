@@ -14,7 +14,7 @@ interface PlanCardsProps {
 
 const plans: { key: BillingFeatureKey; name: string; icon: typeof CalendarDays; safe: string }[] = [
   { key: "appointments", name: "Appointments", icon: CalendarDays, safe: "Your appointments and patients are safe. Renew to take bookings again." },
-  { key: "prescriptions", name: "Prescription writing", icon: FileText, safe: "Your prescriptions and templates are safe. Renew to write again." },
+  { key: "prescriptions", name: "Prescriptions + Appointments", icon: FileText, safe: "Your prescriptions and templates are safe. Renew to write again." },
 ];
 
 const badge: Record<BillingFeaturePhase, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {

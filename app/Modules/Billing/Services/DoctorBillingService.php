@@ -32,6 +32,7 @@ final readonly class DoctorBillingService
     /** @param list<string> $features */
     public function quote(Doctor $doctor, array $features, int $months): array
     {
+        $features = $this->normalize($features);
         $items = [];
 
         if ($doctor->profile_paid_at === null) {
@@ -42,7 +43,7 @@ final readonly class DoctorBillingService
             if (in_array($feature->value, $features, true)) {
                 $items[] = [
                     'key' => $feature->value,
-                    'label' => $feature->label(),
+                    'label' => $feature === Feature::Prescriptions ? 'Prescriptions + Appointments' : $feature->label(),
                     'months' => $months,
                     'amount' => round($feature->monthly() * $months, 2),
                 ];
@@ -52,6 +53,19 @@ final readonly class DoctorBillingService
         return $items;
     }
 
+    /**
+     * Appointments come free with prescriptions, so they are never billed on their own alongside it.
+     *
+     * @param  list<string>  $features
+     * @return list<string>
+     */
+    private function normalize(array $features): array
+    {
+        return in_array(Feature::Prescriptions->value, $features, true)
+            ? array_values(array_diff($features, [Feature::Appointments->value]))
+            : $features;
+    }
+
     /** @param list<string> $features */
     public function submit(Doctor $doctor, array $features, int $months, string $method, string $reference, array $details = [], ?UploadedFile $attachment = null): DoctorInvoice
     {
@@ -59,6 +73,7 @@ final readonly class DoctorBillingService
             throw ValidationException::withMessages(['transaction_ref' => 'You already have a payment waiting for review.']);
         }
 
+        $features = $this->normalize($features);
         $first = $doctor->profile_paid_at === null;
 
         if ($first && $this->access->gaps($doctor) !== []) {
@@ -192,12 +207,16 @@ final readonly class DoctorBillingService
                 continue;
             }
 
-            $current = $doctor->getAttribute($feature->column());
-            $base = $current !== null && $current->isFuture() ? $current : now();
-            $changes[$feature->column()] = $base->copy()->addMonths((int) $item['months']);
+            $covered = $feature === Feature::Prescriptions ? [Feature::Prescriptions, Feature::Appointments] : [$feature];
 
-            if ($feature === Feature::Appointments) {
-                $changes['accepts_appointments'] = true;
+            foreach ($covered as $granted) {
+                $current = $doctor->getAttribute($granted->column());
+                $base = $current !== null && $current->isFuture() ? $current : now();
+                $changes[$granted->column()] = $base->copy()->addMonths((int) $item['months']);
+
+                if ($granted === Feature::Appointments) {
+                    $changes['accepts_appointments'] = true;
+                }
             }
         }
 

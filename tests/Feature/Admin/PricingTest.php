@@ -17,7 +17,7 @@ function priceBody(array $overrides = []): array
     $row = ['discount_type' => null, 'discount_value' => null, 'discount_starts_at' => null, 'discount_ends_at' => null];
 
     return ['prices' => array_replace_recursive([
-        'profile' => ['amount' => 2000, 'term' => 'lifetime', ...$row],
+        'profile' => ['amount' => 1000, 'term' => 'lifetime', ...$row],
         'appointments' => ['amount' => 500, 'term' => 'monthly', ...$row],
         'prescriptions' => ['amount' => 1000, 'term' => 'monthly', ...$row],
     ], $overrides)];
@@ -55,7 +55,7 @@ it('shows the seeded prices on the pricing page', function (): void {
         ->component('Admin/Pricing/Index')
         ->has('prices', 3)
         ->where('prices.0.product', 'profile')
-        ->where('prices.0.amount', 2000)
+        ->where('prices.0.amount', 1000)
         ->where('prices.0.terms', ['lifetime', 'yearly'])
         ->where('quotes.appointments.final', 500));
 });
@@ -119,7 +119,7 @@ it('lists campaigns with their status and live quotes', function (): void {
         ->has('campaigns', 1)
         ->where('campaigns.0.status', 'running')
         ->where('campaigns.0.items.0.product', 'profile')
-        ->where('quotes.profile.final', 1000)
+        ->where('quotes.profile.final', 500)
         ->where('quotes.profile.source', 'campaign'));
 });
 

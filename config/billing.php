@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 return [
-    'profile_fee' => 2000,
+    'profile_fee' => 1000,
     'appointments_monthly' => 500,
     'prescriptions_monthly' => 1000,
     'max_months' => 12,

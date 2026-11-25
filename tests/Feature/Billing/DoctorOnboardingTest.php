@@ -54,7 +54,7 @@ it('creates a pending invoice with the profile fee and the chosen monthly featur
 
     $invoice = DoctorInvoice::query()->where('doctor_id', $doctor->id)->firstOrFail();
 
-    expect($invoice->total)->toBe(2000.0 + 500 * 3 + 1000 * 3)
+    expect($invoice->total)->toBe(1000.0 + 1000 * 3)
         ->and($invoice->kind)->toBe('onboarding')
         ->and($invoice->status->value)->toBe('pending');
 
@@ -193,4 +193,24 @@ it('stores the bank details of a bank payment', function (): void {
 
     $invoice = DoctorInvoice::query()->where('doctor_id', $doctor->id)->firstOrFail();
     expect($invoice->bank_name)->toBe('City Bank')->and($invoice->account_name)->toBe('Nadia Karim')->and($invoice->account_no)->toBe('1234567890')->and($invoice->sender_phone)->toBeNull();
+});
+
+it('gives appointments free with prescriptions and opens both after approval', function (): void {
+    [$user, $doctor] = onboardingDoctor();
+    $admin = User::factory()->create(['role' => UserRole::Admin]);
+
+    $this->actingAs($user)->post('/dashboard/billing', [
+        'features' => ['prescriptions'], 'months' => 2, 'method' => 'nagad', 'transaction_ref' => 'TX55555',
+    ])->assertRedirect();
+
+    $invoice = DoctorInvoice::query()->firstOrFail();
+
+    expect($invoice->total)->toBe(1000.0 + 1000 * 2);
+
+    $this->actingAs($admin)->patch("/admin/invoices/{$invoice->id}", ['action' => 'approve'])->assertRedirect();
+
+    $doctor->refresh();
+    expect($doctor->prescriptions_until?->isFuture())->toBeTrue()
+        ->and($doctor->appointments_until?->isFuture())->toBeTrue()
+        ->and($doctor->accepts_appointments)->toBeTrue();
 });

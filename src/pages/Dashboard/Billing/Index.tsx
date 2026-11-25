@@ -37,9 +37,9 @@ const offers: { key: BillingFeatureKey; name: string; pitch: string; bullets: st
   },
   {
     key: "prescriptions",
-    name: "Prescription writing",
-    pitch: "Write and print on web or desktop.",
-    bullets: ["Templates and your own print layout", "Desktop app that works offline", "Patient history and follow-ups"],
+    name: "Prescriptions + Appointments",
+    pitch: "Write and print on web or desktop, and take bookings too.",
+    bullets: ["Appointments included, no extra charge", "Templates and your own print layout", "Desktop app that works offline", "Patient history and follow-ups"],
   },
 ];
 
@@ -67,13 +67,14 @@ function Setup({ prices, methods, accounts }: Pick<Props, "prices" | "methods" |
   const [isPending, startTransition] = useTransition();
   const errors = result && !result.ok ? result.fieldErrors : {};
 
-  const monthly = features.reduce((sum, key) => sum + prices[key], 0);
+  const billed = features.includes("prescriptions") ? features.filter((key) => key !== "appointments") : features;
+  const monthly = billed.reduce((sum, key) => sum + prices[key], 0);
   const lines = useMemo<PaymentLine[]>(
     () => [
       { label: "Doctor profile", amount: prices.profile },
-      ...offers.filter((offer) => features.includes(offer.key)).map((offer) => ({ label: `${offer.name} × ${monthsLabel(months)}`, amount: prices[offer.key] * months })),
+      ...offers.filter((offer) => billed.includes(offer.key)).map((offer) => ({ label: `${offer.name} × ${monthsLabel(months)}`, amount: prices[offer.key] * months })),
     ],
-    [features, months, prices],
+    [billed, months, prices],
   );
   const total = lines.reduce((sum, line) => sum + line.amount, 0);
 
@@ -83,7 +84,7 @@ function Setup({ prices, methods, accounts }: Pick<Props, "prices" | "methods" |
 
   function send() {
     startTransition(async () => {
-      setResult(await toastAction(submitPayment(features, months, form), "Sending payment…"));
+      setResult(await toastAction(submitPayment(billed, months, form), "Sending payment…"));
     });
   }
 
@@ -114,13 +115,15 @@ function Setup({ prices, methods, accounts }: Pick<Props, "prices" | "methods" |
 
           <div className="grid gap-4 md:grid-cols-2">
             {offers.map((offer) => {
-              const on = features.includes(offer.key);
+              const included = offer.key === "appointments" && features.includes("prescriptions");
+              const on = features.includes(offer.key) || included;
 
               return (
                 <button
                   key={offer.key}
                   type="button"
                   aria-pressed={on}
+                  disabled={included}
                   onClick={() => toggle(offer.key)}
                   className={cn(
                     "flex flex-col rounded-xl border-2 p-5 text-left transition-colors",
@@ -137,8 +140,8 @@ function Setup({ prices, methods, accounts }: Pick<Props, "prices" | "methods" |
                     </span>
                   </span>
                   <span className="mt-4 flex items-baseline gap-1">
-                    <span className="text-[26px] font-extrabold text-slate-900">{formatTaka(prices[offer.key])}</span>
-                    <span className="text-sm text-slate-500">per month</span>
+                    <span className="text-[26px] font-extrabold text-slate-900">{included ? "Included" : formatTaka(prices[offer.key])}</span>
+                    <span className="text-sm text-slate-500">{included ? "with Prescriptions" : "per month"}</span>
                   </span>
                   <span className="mt-3.5 space-y-2">
                     {offer.bullets.map((bullet) => (

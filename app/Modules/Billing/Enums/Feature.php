@@ -13,7 +13,7 @@ enum Feature: string
     {
         return match ($this) {
             self::Appointments => 'Appointments',
-            self::Prescriptions => 'Prescription writing',
+            self::Prescriptions => 'Prescriptions + Appointments',
         };
     }
 
