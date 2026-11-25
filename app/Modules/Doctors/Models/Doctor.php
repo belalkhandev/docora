@@ -9,10 +9,12 @@ use App\Modules\Catalog\Models\Specialty;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Database\Factories\DoctorFactory;
 use App\Modules\Doctors\Enums\DoctorStatus;
+use App\Modules\Doctors\Services\DoctorDegrees;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Doctor extends Model
@@ -43,6 +45,15 @@ class Doctor extends Model
         'prescriptions_until' => 'datetime',
     ];
 
+    protected static function booted(): void
+    {
+        static::saved(function (Doctor $doctor): void {
+            if ($doctor->wasRecentlyCreated || $doctor->wasChanged('degrees')) {
+                app(DoctorDegrees::class)->sync($doctor);
+            }
+        });
+    }
+
     protected static function newFactory(): DoctorFactory
     {
         return DoctorFactory::new();
@@ -61,6 +72,11 @@ class Doctor extends Model
     public function specialty(): BelongsTo
     {
         return $this->belongsTo(Specialty::class)->withDefault(['slug' => '', 'name' => '', 'name_bn' => '']);
+    }
+
+    public function degreeList(): BelongsToMany
+    {
+        return $this->belongsToMany(Degree::class, 'doctor_degree')->withPivot('position')->orderByPivot('position');
     }
 
     public function chambers(): HasMany
