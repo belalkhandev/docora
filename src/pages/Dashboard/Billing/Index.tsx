@@ -111,7 +111,7 @@ function Setup({ prices, methods, accounts }: Pick<Props, "prices" | "methods" |
               {offLabel(prices.original.profile, prices.profile) ? (
                 <p className="text-xs">
                   <span className="mr-1.5 text-slate-400 line-through">{formatTaka(prices.original.profile)}</span>
-                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-bold text-emerald-800">{offLabel(prices.original.profile, prices.profile)}</span>
+                  <span className="rounded-full bg-[#E11D48] px-2.5 py-1 text-xs font-extrabold text-white shadow-sm">{offLabel(prices.original.profile, prices.profile)}</span>
                 </p>
               ) : null}
               <p className="text-lg font-extrabold text-slate-900">{formatTaka(prices.profile)}</p>
@@ -149,7 +149,7 @@ function Setup({ prices, methods, accounts }: Pick<Props, "prices" | "methods" |
                     {!included && offLabel(prices.original[offer.key], prices[offer.key]) ? (
                       <>
                         <span className="text-base text-slate-400 line-through">{formatTaka(prices.original[offer.key])}</span>
-                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">{offLabel(prices.original[offer.key], prices[offer.key])}</span>
+                        <span className="rounded-full bg-[#E11D48] px-2.5 py-1 text-xs font-extrabold text-white shadow-sm">{offLabel(prices.original[offer.key], prices[offer.key])}</span>
                       </>
                     ) : null}
                     <span className="text-[26px] font-extrabold text-slate-900">{included ? "Included" : formatTaka(prices[offer.key])}</span>

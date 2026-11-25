@@ -178,7 +178,7 @@
                     <div class="flex items-center justify-between gap-3">
                         <span class="text-sm font-bold text-brand-700">{{ $plan['tag'] }}</span>
                         @isset($plan['off'])
-                            <span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">{{ $plan['off'] }}</span>
+                            <span class="inline-flex items-center gap-1 rounded-full bg-[#E11D48] px-3.5 py-1.5 text-sm font-extrabold tracking-wide text-white shadow-md shadow-[#E11D48]/30">{{ $plan['off'] }}</span>
                         @endisset
                     </div>
                     <h3 class="mt-3 font-display text-2xl font-bold leading-snug text-slate-900">{{ $plan['name'] }}</h3>
