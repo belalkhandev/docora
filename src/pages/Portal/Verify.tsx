@@ -1,9 +1,9 @@
 import { Link, useForm } from "@inertiajs/react";
+import { ArrowLeft } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
-import { PortalLayout } from "@/components/portal/portal-layout";
+import { AuthShell } from "@/components/portal/auth-shell";
+import { OtpInput } from "@/components/portal/otp-input";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Field, Input } from "@/components/ui/field";
 
 export default function Verify({ phone, resendIn }: { phone: string; resendIn: number }) {
   const form = useForm({ code: "" });
@@ -17,10 +17,15 @@ export default function Verify({ phone, resendIn }: { phone: string; resendIn: n
     return () => window.clearTimeout(timer);
   }, [wait]);
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  const submit = (event?: FormEvent) => {
+    event?.preventDefault();
     form.post("/patient/verify");
   };
+
+  useEffect(() => {
+    if (form.data.code.length === 6 && !form.processing && !form.errors.code) form.post("/patient/verify");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.data.code]);
 
   const sendAgain = () =>
     resend.post("/patient/login", {
@@ -29,45 +34,41 @@ export default function Verify({ phone, resendIn }: { phone: string; resendIn: n
     });
 
   return (
-    <PortalLayout title="Enter code">
-      <Card className="mx-auto max-w-md p-6 sm:p-8">
-        <h1 className="text-xl font-semibold">Enter your code</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          We sent a 6 digit code to <span className="font-medium text-slate-700">{phone}</span>.
-        </p>
-        <form onSubmit={submit} className="mt-6 space-y-4">
-          <Field label="Code" htmlFor="code" error={form.errors.code}>
-            <Input
-              id="code"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              autoFocus
-              maxLength={6}
-              className="text-center text-lg tracking-[0.4em]"
-              value={form.data.code}
-              onChange={(event) => form.setData("code", event.target.value.replace(/\D/g, ""))}
-              aria-invalid={Boolean(form.errors.code)}
-            />
-          </Field>
-          <Button type="submit" className="w-full" disabled={form.processing || form.data.code.length < 6}>
-            Log in
-          </Button>
-        </form>
-        <div className="mt-5 flex items-center justify-between text-sm">
-          <Link href="/patient/login" className="text-slate-500 hover:text-slate-800">
-            Use a different number
-          </Link>
-          <button
-            type="button"
-            onClick={sendAgain}
-            disabled={wait > 0 || resend.processing}
-            className="font-medium text-brand-700 hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline"
-          >
-            {wait > 0 ? `Send again in ${wait}s` : "Send again"}
-          </button>
-        </div>
-      </Card>
-    </PortalLayout>
+    <AuthShell title="Enter code">
+      <Link href="/patient/login" className="mb-6 inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-slate-800">
+        <ArrowLeft className="h-4 w-4" aria-hidden /> Use a different number
+      </Link>
+      <h1 className="text-3xl font-extrabold tracking-tight">Enter your code</h1>
+      <p className="mt-2 text-base leading-6 text-slate-600">
+        We sent a 6 digit code to <span className="font-semibold text-slate-900">{phone}</span>.
+      </p>
+
+      <form onSubmit={submit} className="mt-8 space-y-5">
+        <OtpInput
+          value={form.data.code}
+          onChange={(code) => {
+            form.clearErrors("code");
+            form.setData("code", code);
+          }}
+          invalid={Boolean(form.errors.code)}
+        />
+        {form.errors.code ? <p className="text-center text-sm text-rose-600">{form.errors.code}</p> : null}
+        <Button type="submit" className="h-12 w-full text-base" disabled={form.processing || form.data.code.length < 6}>
+          Log in
+        </Button>
+      </form>
+
+      <div className="mt-6 text-center text-sm">
+        <button
+          type="button"
+          onClick={sendAgain}
+          disabled={wait > 0 || resend.processing}
+          className="font-semibold text-[#0A5BD3] hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline"
+        >
+          {wait > 0 ? `Send again in ${wait}s` : "Send again"}
+        </button>
+      </div>
+    </AuthShell>
   );
 }
 

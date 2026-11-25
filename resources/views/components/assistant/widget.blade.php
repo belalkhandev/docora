@@ -36,14 +36,14 @@
                     <p class="truncate font-display text-base font-bold leading-tight">{{ $public['name'] }}</p>
                     <p class="flex items-center gap-1.5 truncate text-xs text-brand-100">
                         <span class="h-1.5 w-1.5 shrink-0 rounded-full" :class="voiceState === 'idle' ? 'bg-emerald-400' : 'animate-pulse bg-amber-300'"></span>
-                        <span x-text="statusText"></span>
+                        <span x-text="locked ? @js(ui('assistant.loginTitle')) : statusText"></span>
                     </p>
                 </div>
-                <button type="button" @click="reset()" title="{{ ui('assistant.newChat') }}" aria-label="{{ ui('assistant.newChat') }}" class="flex h-9 w-9 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white"><x-lucide-rotate-ccw class="h-4 w-4" /></button>
+                <button type="button" x-show="!locked" @click="reset()" title="{{ ui('assistant.newChat') }}" aria-label="{{ ui('assistant.newChat') }}" class="flex h-9 w-9 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white"><x-lucide-rotate-ccw class="h-4 w-4" /></button>
                 <button type="button" @click="close()" title="{{ ui('assistant.close') }}" aria-label="{{ ui('assistant.close') }}" class="flex h-9 w-9 items-center justify-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white"><x-lucide-x class="h-5 w-5" /></button>
             </header>
 
-            <div x-ref="scroller" data-lenis-prevent class="thin-scroll flex-1 space-y-4 overflow-y-auto bg-slate-50 px-4 py-4" aria-live="polite">
+            <div x-ref="scroller" x-show="!locked" data-lenis-prevent class="thin-scroll flex-1 space-y-4 overflow-y-auto bg-slate-50 px-4 py-4" aria-live="polite">
                 <template x-for="message in messages" :key="message.id">
                     <div :class="message.role === 'user' ? 'flex justify-end' : 'flex flex-col items-start gap-2'">
                         <div x-text="message.text" class="max-w-[88%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-sm leading-6" :class="message.role === 'user' ? 'rounded-br-md bg-brand-600 text-white' : (message.error ? 'rounded-bl-md bg-rose-50 text-rose-700' : 'rounded-bl-md border border-slate-200 bg-white text-slate-800')"></div>
@@ -103,7 +103,7 @@
                 <p class="text-xs text-slate-500">{{ ui('assistant.tapToStop') }}</p>
             </div>
 
-            <div x-show="locked" x-cloak class="border-t border-slate-200 bg-white p-5">
+            <div x-show="locked" x-cloak class="flex flex-1 flex-col justify-center overflow-y-auto bg-white px-6 py-8">
                 <div class="text-center">
                     <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-brand-50 text-brand-700"><x-lucide-lock class="h-5 w-5" /></span>
                     <p class="mt-3 font-display text-base font-bold text-slate-900">{{ ui('assistant.loginTitle') }}</p>
