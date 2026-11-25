@@ -116,8 +116,15 @@
                 </form>
 
                 <form x-show="step === 'code'" @submit.prevent="verifyCode()" class="mt-4 space-y-3">
-                    <input x-ref="codeInput" x-model="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="{{ ui('assistant.codePlaceholder') }}" aria-label="{{ ui('assistant.codeLabel') }}" class="h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-center text-lg font-semibold tracking-[0.4em] text-slate-900 placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20">
-                    <button type="submit" :disabled="loginBusy || code.trim() === ''" class="flex h-11 w-full items-center justify-center rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50">{{ ui('assistant.verify') }}</button>
+                    <div x-ref="otp" class="flex items-center justify-center gap-1.5" role="group" aria-label="{{ ui('assistant.codeLabel') }}" @paste="boxPaste($event)">
+                        <template x-for="i in 6" :key="i">
+                            <div class="flex items-center gap-1.5">
+                                <input type="text" inputmode="numeric" maxlength="6" :autocomplete="i === 1 ? 'one-time-code' : 'off'" :value="digits[i - 1]" :aria-label="'{{ ui('assistant.codeLabel') }} ' + i" @input="boxInput(i - 1, $event)" @keydown="boxKey(i - 1, $event)" @focus="$event.target.select()" class="h-12 w-10 rounded-xl border border-slate-300 bg-white text-center text-lg font-bold text-slate-900 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20">
+                                <span x-show="i % 2 === 0 && i < 6" class="h-1.5 w-1.5 rounded-full bg-slate-400" aria-hidden="true"></span>
+                            </div>
+                        </template>
+                    </div>
+                    <button type="submit" :disabled="loginBusy || digits.join('').length < 6" class="flex h-11 w-full items-center justify-center rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50">{{ ui('assistant.verify') }}</button>
                     <div class="flex items-center justify-between text-xs">
                         <button type="button" @click="changeNumber()" class="font-semibold text-brand-700 hover:underline">{{ ui('assistant.changeNumber') }}</button>
                         <button type="button" @click="sendCode()" :disabled="resendIn > 0 || loginBusy" class="font-semibold text-brand-700 hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline"><span x-show="resendIn === 0">{{ ui('assistant.resend') }}</span><span x-show="resendIn > 0" x-text="@js(ui('assistant.resendIn')) + ' ' + resendIn + 's'"></span></button>

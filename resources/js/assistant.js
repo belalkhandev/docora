@@ -61,7 +61,7 @@ export function assistantWidget(config) {
         locked: !config.authenticated,
         step: 'phone',
         phone: '',
-        code: '',
+        digits: ['', '', '', '', '', ''],
         loginBusy: false,
         loginError: '',
         resendIn: 0,
@@ -177,9 +177,9 @@ export function assistantWidget(config) {
                 const data = await post(config.endpoints.loginSend, { phone: this.phone });
 
                 this.step = 'code';
-                this.code = '';
+                this.digits = ['', '', '', '', '', ''];
                 this.countdown(data.resend_in);
-                this.$nextTick(() => this.$refs.codeInput?.focus());
+                this.$nextTick(() => this.box(0)?.focus());
             } catch (error) {
                 this.loginError = error.message || text.error;
             } finally {
@@ -188,7 +188,7 @@ export function assistantWidget(config) {
         },
 
         async verifyCode() {
-            if (this.loginBusy || this.code.trim() === '') {
+            if (this.loginBusy || this.digits.join('').length < 6) {
                 return;
             }
 
@@ -196,12 +196,12 @@ export function assistantWidget(config) {
             this.loginError = '';
 
             try {
-                await post(config.endpoints.loginVerify, { code: this.code });
+                await post(config.endpoints.loginVerify, { code: this.digits.join('') });
 
                 clearInterval(this.timer);
                 this.locked = false;
                 this.step = 'phone';
-                this.code = '';
+                this.digits = ['', '', '', '', '', ''];
                 this.$nextTick(() => this.$refs.input?.focus());
             } catch (error) {
                 this.loginError = error.message || text.error;
@@ -210,10 +210,54 @@ export function assistantWidget(config) {
             }
         },
 
+        box(index) {
+            return this.$refs.otp?.querySelectorAll('input')[index];
+        },
+
+        fill(start, value) {
+            const chars = value.replace(/\D/g, '').slice(0, 6 - start).split('');
+
+            chars.forEach((char, offset) => (this.digits[start + offset] = char));
+            this.box(Math.min(start + chars.length, 5))?.focus();
+
+            if (this.digits.join('').length === 6) {
+                this.verifyCode();
+            }
+        },
+
+        boxInput(index, event) {
+            const value = event.target.value.replace(/\D/g, '');
+
+            event.target.value = this.digits[index];
+
+            if (value === '') {
+                return;
+            }
+
+            this.fill(index, value);
+        },
+
+        boxKey(index, event) {
+            if (event.key === 'Backspace' && this.digits[index] === '' && index > 0) {
+                event.preventDefault();
+                this.digits[index - 1] = '';
+                this.box(index - 1)?.focus();
+            } else if (event.key === 'ArrowLeft' && index > 0) {
+                this.box(index - 1)?.focus();
+            } else if (event.key === 'ArrowRight' && index < 5) {
+                this.box(index + 1)?.focus();
+            }
+        },
+
+        boxPaste(event) {
+            event.preventDefault();
+            this.fill(0, event.clipboardData.getData('text'));
+        },
+
         changeNumber() {
             clearInterval(this.timer);
             this.step = 'phone';
-            this.code = '';
+            this.digits = ['', '', '', '', '', ''];
             this.loginError = '';
             this.resendIn = 0;
         },
