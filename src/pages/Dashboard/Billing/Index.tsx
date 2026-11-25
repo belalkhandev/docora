@@ -9,7 +9,7 @@ import { RenewModal } from "@/components/billing/renew-modal";
 import { StatusHero } from "@/components/billing/status-hero";
 import { TermPicker } from "@/components/billing/term-picker";
 import { PageHeader } from "@/components/layout/page-header";
-import { buttonStyles } from "@/components/ui/button";
+import { Button, buttonStyles } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { routes } from "@/config/site";
 import { formatTaka, monthsLabel, newPayment, offLabel, paymentReady } from "@/lib/billing";
@@ -71,7 +71,8 @@ function Banner({ tone, children }: { tone: "brand" | "success"; children: React
 
 function Setup({ prices, methods, accounts }: Pick<Props, "prices" | "methods" | "accounts">) {
   const [features, setFeatures] = useState<BillingFeatureKey[]>(["appointments"]);
-  const [months, setMonths] = useState(3);
+  const [months, setMonths] = useState(1);
+  const [step, setStep] = useState<1 | 2>(1);
   const [form, setForm] = useState<PaymentForm>(() => newPayment(methods[0] ?? "bkash"));
   const [result, setResult] = useState<ActionResult | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -104,6 +105,22 @@ function Setup({ prices, methods, accounts }: Pick<Props, "prices" | "methods" |
         <strong>Your profile is complete.</strong> Pay the profile fee and it goes to our team for review.
       </Banner>
 
+      <ol className="flex items-center gap-3 text-sm font-semibold" aria-label="Steps">
+        {["Choose your plan", "Pay and confirm"].map((label, index) => {
+          const number = index + 1;
+          const reached = step >= number;
+
+          return (
+            <li key={label} className="flex items-center gap-2">
+              <span className={cn("flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold", reached ? "bg-brand-700 text-white" : "bg-slate-200 text-slate-500")}>{number}</span>
+              <span className={reached ? "text-slate-900" : "text-slate-500"}>{label}</span>
+              {number < 2 ? <span className="mx-1 h-px w-8 bg-slate-300" aria-hidden /> : null}
+            </li>
+          );
+        })}
+      </ol>
+
+      {step === 1 ? (
       <Card>
         <CardHeader title="Choose what you need" description="The profile is always included. Tick the monthly tools you want now, or add them later from this page." />
         <div className="space-y-5 px-5 py-6 sm:px-7">
@@ -175,14 +192,30 @@ function Setup({ prices, methods, accounts }: Pick<Props, "prices" | "methods" |
             </div>
             <TermPicker months={months} onChange={setMonths} monthly={monthly} max={prices.maxMonths} />
           </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-5">
+            <div>
+              <p className="text-sm text-slate-500">Total to pay now</p>
+              <p className="text-2xl font-extrabold text-slate-900">{formatTaka(total)}</p>
+            </div>
+            <Button type="button" onClick={() => setStep(2)} className="h-11 px-7 text-[15px] font-bold">
+              Continue to payment
+            </Button>
+          </div>
         </div>
       </Card>
-
+      ) : (
       <Card className="overflow-hidden">
-        <div className="px-5 pt-5 sm:px-7">
-          <h2 className="text-lg font-bold text-slate-900">Pay and confirm</h2>
-          <p className="mt-1 text-sm text-slate-500">Send the money, then enter the transaction ID so we can match your payment.</p>
+        <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 sm:px-7">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">Pay and confirm</h2>
+            <p className="mt-1 text-sm text-slate-500">Send the money, then enter the transaction ID so we can match your payment.</p>
+          </div>
+          <button type="button" onClick={() => setStep(1)} className="text-sm font-semibold text-brand-700 hover:underline">
+            ← Change plan
+          </button>
         </div>
+        {errors.features ? <p className="px-5 pt-3 text-sm text-rose-600 sm:px-7">{errors.features}</p> : null}
         <div className="mt-4">
           <PaymentPanel
             variant="split"
@@ -200,6 +233,7 @@ function Setup({ prices, methods, accounts }: Pick<Props, "prices" | "methods" |
           />
         </div>
       </Card>
+      )}
     </div>
   );
 }
