@@ -174,14 +174,12 @@
         <div data-stagger class="grid gap-6 md:grid-cols-3">
             @foreach ($copy['plans']['items'] as $plan)
                 @php($featured = $loop->last)
-                <article data-stagger-item @class(['flex flex-col rounded-2xl bg-white p-7', 'border-2 border-brand-600 shadow-xl shadow-brand-600/10' => $featured, 'border border-slate-200' => ! $featured])>
-                    <div class="flex items-center justify-between gap-3">
-                        <span class="text-sm font-bold text-brand-700">{{ $plan['tag'] }}</span>
-                        @isset($plan['off'])
-                            <span class="inline-flex items-center gap-1 rounded-full bg-[#E11D48] px-3.5 py-1.5 text-sm font-extrabold tracking-wide text-white shadow-md shadow-[#E11D48]/30">{{ $plan['off'] }}</span>
-                        @endisset
-                    </div>
-                    <h3 class="mt-3 font-display text-2xl font-bold leading-snug text-slate-900">{{ $plan['name'] }}</h3>
+                <article data-stagger-item @class(['relative flex flex-col overflow-hidden rounded-2xl bg-white p-7', 'border-2 border-brand-600 shadow-xl shadow-brand-600/10' => $featured, 'border border-slate-200' => ! $featured])>
+                    @isset($plan['off'])
+                        <span class="absolute -right-12 top-6 w-44 rotate-45 bg-[#E11D48] py-1.5 text-center text-sm font-extrabold uppercase tracking-wide text-white shadow-md shadow-[#E11D48]/30">{{ $plan['off'] }}</span>
+                    @endisset
+                    <span class="text-sm font-bold text-brand-700">{{ $plan['tag'] }}</span>
+                    <h3 @class(['mt-3 font-display text-2xl font-bold leading-snug text-slate-900', 'pr-8' => isset($plan['off'])])>{{ $plan['name'] }}</h3>
                     <p class="mt-2 min-h-[4.5rem] text-sm leading-6 text-slate-600">{{ $plan['description'] }}</p>
                     <p class="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-0">
                         @isset($plan['was'])

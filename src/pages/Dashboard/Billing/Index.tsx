@@ -132,10 +132,15 @@ function Setup({ prices, methods, accounts }: Pick<Props, "prices" | "methods" |
                   disabled={included}
                   onClick={() => toggle(offer.key)}
                   className={cn(
-                    "flex flex-col rounded-xl border-2 p-5 text-left transition-colors",
+                    "relative flex flex-col overflow-hidden rounded-xl border-2 p-5 text-left transition-colors",
                     on ? "border-brand-600 bg-brand-50" : "border-slate-200 bg-white hover:border-slate-300",
                   )}
                 >
+                  {!included && offLabel(prices.original[offer.key], prices[offer.key]) ? (
+                    <span className="absolute -right-10 top-4 w-36 rotate-45 bg-[#E11D48] py-1 text-center text-xs font-extrabold uppercase tracking-wide text-white shadow">
+                      {offLabel(prices.original[offer.key], prices[offer.key])}
+                    </span>
+                  ) : null}
                   <span className="flex items-start justify-between gap-3">
                     <span>
                       <span className="block text-base font-bold text-slate-900">{offer.name}</span>
@@ -146,12 +151,7 @@ function Setup({ prices, methods, accounts }: Pick<Props, "prices" | "methods" |
                     </span>
                   </span>
                   <span className="mt-4 flex items-baseline gap-1">
-                    {!included && offLabel(prices.original[offer.key], prices[offer.key]) ? (
-                      <>
-                        <span className="text-base text-slate-400 line-through">{formatTaka(prices.original[offer.key])}</span>
-                        <span className="rounded-full bg-[#E11D48] px-2.5 py-1 text-xs font-extrabold text-white shadow-sm">{offLabel(prices.original[offer.key], prices[offer.key])}</span>
-                      </>
-                    ) : null}
+                    {!included && offLabel(prices.original[offer.key], prices[offer.key]) ? <span className="text-base text-slate-400 line-through">{formatTaka(prices.original[offer.key])}</span> : null}
                     <span className="text-[26px] font-extrabold text-slate-900">{included ? "Included" : formatTaka(prices[offer.key])}</span>
                     <span className="text-sm text-slate-500">{included ? "with Prescriptions" : "per month"}</span>
                   </span>
