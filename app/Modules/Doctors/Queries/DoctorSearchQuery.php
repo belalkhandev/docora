@@ -67,8 +67,10 @@ final class DoctorSearchQuery
         }
 
         if ($filters->specialty !== null) {
-            $query->whereIn('doctors.specialty_id', fn (QueryBuilder $sub) => $sub
-                ->select('id')->from('specialties')->where('slug', $filters->specialty));
+            $query->whereIn('doctors.id', fn (QueryBuilder $sub) => $sub
+                ->select('doctor_specialty.doctor_id')->from('doctor_specialty')
+                ->join('specialties', 'specialties.id', '=', 'doctor_specialty.specialty_id')
+                ->where('specialties.slug', $filters->specialty));
         }
 
         if ($filters->area !== null || $filters->city !== null || $filters->hospital !== null) {

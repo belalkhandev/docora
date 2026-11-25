@@ -51,6 +51,11 @@ class Doctor extends Model
             if ($doctor->wasRecentlyCreated || $doctor->wasChanged('degrees')) {
                 app(DoctorDegrees::class)->sync($doctor);
             }
+
+            if (($doctor->wasRecentlyCreated || $doctor->wasChanged('specialty_id')) && $doctor->specialty_id !== null) {
+                $doctor->specialties()->newPivotStatement()->where('doctor_id', $doctor->id)->update(['is_primary' => false]);
+                $doctor->specialties()->syncWithoutDetaching([$doctor->specialty_id => ['is_primary' => true, 'position' => 0]]);
+            }
         });
     }
 
@@ -72,6 +77,11 @@ class Doctor extends Model
     public function specialty(): BelongsTo
     {
         return $this->belongsTo(Specialty::class)->withDefault(['slug' => '', 'name' => '', 'name_bn' => '']);
+    }
+
+    public function specialties(): BelongsToMany
+    {
+        return $this->belongsToMany(Specialty::class, 'doctor_specialty')->withPivot('is_primary', 'position')->orderByPivot('position');
     }
 
     public function degreeList(): BelongsToMany

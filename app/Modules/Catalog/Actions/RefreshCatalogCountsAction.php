@@ -14,7 +14,7 @@ final readonly class RefreshCatalogCountsAction
     public function handle(): void
     {
         DB::update(
-            "UPDATE specialties SET doctors_count = (SELECT COUNT(*) FROM doctors WHERE doctors.specialty_id = specialties.id AND doctors.status = 'published')"
+            "UPDATE specialties SET doctors_count = (SELECT COUNT(*) FROM doctor_specialty JOIN doctors ON doctors.id = doctor_specialty.doctor_id WHERE doctor_specialty.specialty_id = specialties.id AND doctors.status = 'published')"
         );
 
         DB::update(
