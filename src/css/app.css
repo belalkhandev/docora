@@ -295,7 +295,25 @@ html:lang(bn) * {
   pointer-events: none;
 }
 
+.rx-foot-spacer {
+  display: none;
+}
+
 @media print {
+  .rx-foot-fixed {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    box-sizing: border-box;
+    width: var(--rx-w);
+    padding: 0 var(--rx-pr) var(--rx-pb) var(--rx-pl);
+  }
+
+  .rx-foot-spacer {
+    display: block;
+    opacity: 0;
+  }
+
   body * {
     visibility: hidden;
   }

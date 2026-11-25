@@ -273,13 +273,25 @@ export function PrescriptionPad({
   const { margins } = print;
   const context: PadContext = { doctor, chamber, number, dated: date };
 
+  const header = hideChrome ? (
+    <div style={{ height: `${print.headerSpace}mm` }} />
+  ) : (
+    <SheetHeader doctor={doctor} chamber={chamber} print={print} context={context} />
+  );
+  const footer = hideChrome ? <FooterSpace print={print} /> : <SheetFooter print={print} context={context} signatureLine={layout.signatureLine} />;
+  const footerVars = {
+    "--rx-w": `${paper.width}mm`,
+    "--rx-pl": `${margins.left}mm`,
+    "--rx-pr": `${margins.right}mm`,
+    "--rx-pb": `${margins.bottom}mm`,
+  } as CSSProperties;
+
   return (
     <div
-      className="rx-print rx-pad flex flex-col"
+      className="rx-print rx-pad"
       style={{
         width: `${paper.width}mm`,
-        minHeight: `${paper.height}mm`,
-        padding: `${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm`,
+        padding: `0 ${margins.right}mm 0 ${margins.left}mm`,
         fontSize: `${print.fontSize}pt`,
         lineHeight: 1.45,
         color: INK,
@@ -287,69 +299,81 @@ export function PrescriptionPad({
         zoom,
       }}
     >
-      {hideChrome ? (
-        <div style={{ height: `${print.headerSpace}mm` }} />
-      ) : (
-        <SheetHeader doctor={doctor} chamber={chamber} print={print} context={context} />
-      )}
+      <table style={{ width: "100%", height: `${paper.height}mm`, borderCollapse: "collapse" }}>
+        <thead>
+          <tr>
+            <td style={{ padding: `${margins.top}mm 0 0` }}>{header}</td>
+          </tr>
+        </thead>
+        <tbody>
+          <tr style={{ height: "100%" }}>
+            <td style={{ padding: 0, verticalAlign: "top" }}>
+              <div className="flex flex-col" style={{ height: "100%", minHeight: "100%" }}>
+                <div
+                  style={{
+                    borderTop: `1px solid ${MUTED}`,
+                    borderBottom: `1px solid ${MUTED}`,
+                    ...(print.patientSpaceTop !== undefined ? { marginTop: `${print.patientSpaceTop}in` } : {}),
+                  }}
+                  className="mt-[0.8em] px-[0.5em] py-[0.5em]"
+                >
+                  {patient ? (
+                    <div className="flex flex-wrap" style={{ columnGap: `${patientGapOf(print)}in`, rowGap: `${patientGapOf(print) / 2}in` }}>
+                      {patientFieldsOf(print).map((field) => {
+                        const cell = patientCellStyle(print, field);
 
-      <div
-        style={{
-          borderTop: `1px solid ${MUTED}`,
-          borderBottom: `1px solid ${MUTED}`,
-          ...(print.patientSpaceTop !== undefined ? { marginTop: `${print.patientSpaceTop}in` } : {}),
-        }}
-        className="mt-[0.8em] px-[0.5em] py-[0.5em]"
-      >
-        {patient ? (
-          <div className="flex flex-wrap" style={{ columnGap: `${patientGapOf(print)}in`, rowGap: `${patientGapOf(print) / 2}in` }}>
-            {patientFieldsOf(print).map((field) => {
-              const cell = patientCellStyle(print, field);
-
-              return (
-                <div key={field} style={cell.slot} className="min-w-0">
-                  <div style={cell.box} className={cell.fixed ? "break-words" : "whitespace-nowrap"}>
-                    <b>{patientLabelOf(print, field)}:</b> {patientValue(field, patient, date, number, print) || "—"}
-                  </div>
+                        return (
+                          <div key={field} style={cell.slot} className="min-w-0">
+                            <div style={cell.box} className={cell.fixed ? "break-words" : "whitespace-nowrap"}>
+                              <b>{patientLabelOf(print, field)}:</b> {patientValue(field, patient, date, number, print) || "—"}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : null}
                 </div>
-              );
-            })}
-          </div>
-        ) : null}
-      </div>
 
-      <div
-        className="flex flex-1 pt-[1em]"
-        style={print.patientSpaceBottom !== undefined ? { paddingTop: `${print.patientSpaceBottom}in` } : undefined}
-      >
-        <div
-          style={{
-            width: single ? "100%" : `${layout.leftWidth}%`,
-          }}
-          className={single ? "" : "pr-[1.2em]"}
-        >
-          {left.map((section) => (
-            <PadSection key={section.key} section={section} content={content} />
-          ))}
-        </div>
-        {!single && layout.divider ? (
-          <div style={{ background: MUTED }} className="mb-[1em] w-px shrink-0 self-stretch" />
-        ) : null}
-        {!single ? (
-          <div className="flex flex-1 flex-col pl-[1.4em]">
-            <div>
-              {right.map((section) => (
-                <PadSection key={section.key} section={section} content={content} />
-              ))}
-            </div>
-            <SheetSignature doctor={doctor} print={print} line={layout.signatureLine} />
-          </div>
-        ) : null}
-      </div>
+                <div
+                  className="flex flex-1 pt-[1em]"
+                  style={print.patientSpaceBottom !== undefined ? { paddingTop: `${print.patientSpaceBottom}in` } : undefined}
+                >
+                  <div style={{ width: single ? "100%" : `${layout.leftWidth}%` }} className={single ? "" : "pr-[1.2em]"}>
+                    {left.map((section) => (
+                      <PadSection key={section.key} section={section} content={content} />
+                    ))}
+                  </div>
+                  {!single && layout.divider ? <div style={{ background: MUTED }} className="mb-[1em] w-px shrink-0 self-stretch" /> : null}
+                  {!single ? (
+                    <div className="flex flex-1 flex-col pl-[1.4em]">
+                      <div>
+                        {right.map((section) => (
+                          <PadSection key={section.key} section={section} content={content} />
+                        ))}
+                      </div>
+                      <SheetSignature doctor={doctor} print={print} line={layout.signatureLine} />
+                    </div>
+                  ) : null}
+                </div>
 
-      {single ? <SheetSignature doctor={doctor} print={print} line={layout.signatureLine} /> : null}
-
-      {hideChrome ? <FooterSpace print={print} /> : <SheetFooter print={print} context={context} signatureLine={layout.signatureLine} />}
+                {single ? <SheetSignature doctor={doctor} print={print} line={layout.signatureLine} /> : null}
+              </div>
+            </td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td style={{ padding: `0 0 ${margins.bottom}mm` }}>
+              <div className="rx-foot-fixed" style={footerVars}>
+                {footer}
+              </div>
+              <div className="rx-foot-spacer" aria-hidden="true">
+                {footer}
+              </div>
+            </td>
+          </tr>
+        </tfoot>
+      </table>
     </div>
   );
 }
