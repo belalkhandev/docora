@@ -14,6 +14,7 @@ use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Hospitals\Models\Hospital;
 use App\Modules\Reviews\Models\Review;
 use App\Modules\Sms\Models\SmsLog;
+use App\Modules\Sms\Services\SmsPurchaseService;
 use Illuminate\Support\Facades\Cache;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -173,4 +174,15 @@ it('deactivates users, revokes tokens and blocks self deactivation', function ()
     SmsLog::query()->create(['recipient' => '01711111111', 'kind' => 'received', 'body' => 'Hello there', 'status' => 'sent']);
     $this->actingAs($this->admin)->get('/admin/sms')->assertInertia(fn (Assert $page) => $page
         ->component('Admin/Sms/Log')->where('logs.data.0.body', 'Hello there'));
+});
+
+it('shows the admin how many SMS purchases are waiting and lists them', function (): void {
+    $doctor = Doctor::factory()->create();
+    app(SmsPurchaseService::class)->request($doctor->id, 500, 'bkash', 'TX123456');
+
+    $this->actingAs($this->admin)->get('/admin/sms/purchases')->assertInertia(fn (Assert $page) => $page
+        ->where('panel.pending.smsPurchases', 1)
+        ->where('panel.pending.invoices', 0)
+        ->has('purchases.data', 1)
+        ->where('purchases.data.0.status', 'pending'));
 });

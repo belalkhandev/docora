@@ -48,6 +48,7 @@ interface Panel {
   kind: "doctor" | "assistant" | "admin";
   doctor: PanelDoctor | null;
   assistant: { name: string; email: string } | null;
+  pending?: { invoices: number; smsPurchases: number };
 }
 
 const icon = "h-5 w-5 shrink-0";
@@ -130,7 +131,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     return (
       <PanelShell
         homeHref={routes.admin}
-        navItems={adminNav}
+        navItems={adminNav.map((item) => ({ ...item, badge: item.href === routes.adminInvoices ? panel.pending?.invoices : item.href === routes.adminSms ? panel.pending?.smsPurchases : undefined }))}
         account={{
           name: "Super Admin",
           caption: "Platform administrator",

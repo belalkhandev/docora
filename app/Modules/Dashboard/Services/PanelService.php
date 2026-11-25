@@ -7,8 +7,11 @@ namespace App\Modules\Dashboard\Services;
 use App\Modules\Assistants\Models\Assistant;
 use App\Modules\Auth\Enums\UserRole;
 use App\Modules\Auth\Models\User;
+use App\Modules\Billing\Enums\InvoiceStatus;
+use App\Modules\Billing\Models\DoctorInvoice;
 use App\Modules\Billing\Services\DoctorAccess;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Sms\Models\SmsPurchase;
 
 final class PanelService
 {
@@ -23,9 +26,18 @@ final class PanelService
         return match ($user->role) {
             UserRole::Doctor => $this->doctorPanel($user),
             UserRole::Assistant => $this->assistantPanel($user),
-            UserRole::Admin => ['kind' => 'admin', 'doctor' => null, 'assistant' => null],
+            UserRole::Admin => ['kind' => 'admin', 'doctor' => null, 'assistant' => null, 'pending' => $this->pending()],
             default => null,
         };
+    }
+
+    /** @return array{invoices: int, smsPurchases: int} */
+    private function pending(): array
+    {
+        return [
+            'invoices' => DoctorInvoice::query()->where('status', InvoiceStatus::Pending->value)->count(),
+            'smsPurchases' => SmsPurchase::query()->where('status', 'pending')->count(),
+        ];
     }
 
     private function doctorPanel(User $user): ?array

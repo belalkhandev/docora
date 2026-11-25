@@ -23,6 +23,7 @@ export interface PanelNavItem {
   exact?: boolean;
   native?: boolean;
   section?: string;
+  badge?: number;
   activePath?: string;
   match?: (pathname: string) => boolean;
   children?: { href: string; label: string; exact?: boolean }[];
@@ -36,7 +37,7 @@ interface PanelShellProps {
 }
 
 const itemBase =
-  "flex items-center rounded-lg text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600";
+  "relative flex items-center rounded-lg text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600";
 const itemIdle = "text-slate-600 hover:bg-slate-100 hover:text-slate-900";
 const itemIdleDark = "text-[#cbd5e1] hover:bg-[rgba(255,255,255,0.1)] hover:text-white";
 const itemActiveDark = "bg-[rgba(255,255,255,0.15)] text-white";
@@ -156,7 +157,18 @@ function NavItems({ items, collapsed, dark = false }: { items: PanelNavItem[]; c
                 )}
               >
                 {item.icon}
-                {collapsed ? null : item.label}
+                {collapsed ? null : <span className="flex-1">{item.label}</span>}
+                {item.badge ? (
+                  <span
+                    className={cn(
+                      "flex items-center justify-center rounded-full bg-[#E11D48] text-xs font-bold text-white",
+                      collapsed ? "absolute right-1 top-1 h-4 min-w-4 px-1 text-[10px]" : "h-5 min-w-5 px-1.5",
+                    )}
+                    aria-label={`${item.badge} pending`}
+                  >
+                    {item.badge}
+                  </span>
+                ) : null}
               </Anchor>
             </Tooltip>
           </Fragment>
