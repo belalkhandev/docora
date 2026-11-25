@@ -165,11 +165,15 @@ return [
             ],
         ],
     ],
+    'terms' => [
+        'lifetime' => ['period' => '/lifetime', 'paid' => 'paid once', 'keep' => 'for life'],
+        'yearly' => ['period' => '/year', 'paid' => 'a year', 'keep' => 'for as long as the yearly fee is paid'],
+    ],
     'faq' => [
         'eyebrow' => 'Questions',
         'title' => 'Before you join',
         'items' => [
-            ['question' => 'What do I get with the profile fee?', 'answer' => 'For :profile paid once, you get a verified public profile with your chambers, visiting hours and fees. It stays listed for life and does not include appointments or prescriptions.'],
+            ['question' => 'What do I get with the profile fee?', 'answer' => 'For :profile :profileTerm, you get a verified public profile with your chambers, visiting hours and fees. It stays listed :profileKeep and does not include appointments or prescriptions.'],
             ['question' => 'Can I add appointments or prescriptions later?', 'answer' => 'Yes. You can start with the profile and add Appointments (:appointments a month) or Prescriptions (:prescriptions a month) at any time. Appointments are included free with Prescriptions, so there is no need to pay for both.'],
             ['question' => 'Who is a premium doctor, and how do I appear in the AI assistant?', 'answer' => 'A doctor profile plus appointments or prescriptions, either one, makes you a premium doctor. With the profile alone you are not shown to patients in the AI assistant.'],
             ['question' => 'Can I write prescriptions without internet?', 'answer' => 'Yes. The desktop app in the Prescriptions and appointments plan works offline and syncs when the connection returns.'],

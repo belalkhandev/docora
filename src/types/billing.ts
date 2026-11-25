@@ -22,6 +22,7 @@ export interface BillingAccess {
 
 export interface BillingPrices {
   profile: number;
+  profileTerm: "lifetime" | "yearly";
   appointments: number;
   prescriptions: number;
   maxMonths: number;

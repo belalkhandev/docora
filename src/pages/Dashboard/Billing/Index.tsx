@@ -71,7 +71,7 @@ function Setup({ prices, methods, accounts }: Pick<Props, "prices" | "methods" |
   const monthly = billed.reduce((sum, key) => sum + prices[key], 0);
   const lines = useMemo<PaymentLine[]>(
     () => [
-      { label: "Doctor profile", amount: prices.profile },
+      { label: prices.profileTerm === "yearly" ? "Doctor profile (yearly)" : "Doctor profile", amount: prices.profile },
       ...offers.filter((offer) => billed.includes(offer.key)).map((offer) => ({ label: `${offer.name} × ${monthsLabel(months)}`, amount: prices[offer.key] * months })),
     ],
     [billed, months, prices],
@@ -105,11 +105,11 @@ function Setup({ prices, methods, accounts }: Pick<Props, "prices" | "methods" |
               <p className="text-[15px] font-bold text-slate-900">
                 Doctor profile <span className="ml-1.5 rounded-md bg-brand-100 px-2 py-0.5 text-xs font-semibold text-brand-800">Required</span>
               </p>
-              <p className="mt-0.5 text-sm text-slate-500">Public page, search listing, chambers and patient reviews. Yours for life.</p>
+              <p className="mt-0.5 text-sm text-slate-500">Public page, search listing, chambers and patient reviews. {prices.profileTerm === "yearly" ? "Renewed every year." : "Yours for life."}</p>
             </div>
             <div className="text-right">
               <p className="text-lg font-extrabold text-slate-900">{formatTaka(prices.profile)}</p>
-              <p className="text-xs text-slate-500">one time</p>
+              <p className="text-xs text-slate-500">{prices.profileTerm === "yearly" ? "per year" : "one time"}</p>
             </div>
           </div>
 

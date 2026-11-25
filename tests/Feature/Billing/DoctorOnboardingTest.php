@@ -229,3 +229,16 @@ it('bills the prices set in the admin pricing, discounts included', function ():
     expect(DoctorInvoice::query()->firstOrFail()->total)->toBe(1200.0 + 450 * 2);
     $this->withUnencryptedCookie('locale', 'en')->get('/join-as-doctor')->assertSee('৳1,200')->assertSee('৳450');
 });
+
+it('labels the profile fee as yearly when the admin sets a yearly term', function (): void {
+    [$user] = onboardingDoctor();
+
+    BillingPrice::query()->where('product', 'profile')->update(['term' => 'yearly']);
+
+    $this->actingAs($user)->post('/dashboard/billing', [
+        'features' => ['appointments'], 'months' => 1, 'method' => 'bkash', 'transaction_ref' => 'TX88888',
+    ])->assertRedirect();
+
+    expect(DoctorInvoice::query()->firstOrFail()->items[0]['label'])->toBe('Doctor profile (yearly)');
+    $this->withUnencryptedCookie('locale', 'en')->get('/join-as-doctor')->assertSee('/year')->assertDontSee('/lifetime')->assertSee('a year');
+});

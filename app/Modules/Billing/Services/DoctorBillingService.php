@@ -26,8 +26,14 @@ final readonly class DoctorBillingService
             'profile' => $this->pricing->quote(Product::Profile)->final,
             'appointments' => $this->pricing->quote(Product::Appointments)->final,
             'prescriptions' => $this->pricing->quote(Product::Prescriptions)->final,
+            'profileTerm' => $this->profileTerm(),
             'maxMonths' => (int) config('billing.max_months'),
         ];
+    }
+
+    public function profileTerm(): string
+    {
+        return $this->pricing->quote(Product::Profile)->term;
     }
 
     /** @param list<string> $features */
@@ -37,7 +43,7 @@ final readonly class DoctorBillingService
         $items = [];
 
         if ($doctor->profile_paid_at === null) {
-            $items[] = ['key' => 'profile', 'label' => 'Doctor profile (one time)', 'months' => null, 'amount' => $this->pricing->quote(Product::Profile)->final];
+            $items[] = ['key' => 'profile', 'label' => $this->profileTerm() === 'yearly' ? 'Doctor profile (yearly)' : 'Doctor profile (one time)', 'months' => null, 'amount' => $this->pricing->quote(Product::Profile)->final];
         }
 
         foreach (Feature::cases() as $feature) {

@@ -14,11 +14,17 @@ final class JoinController extends Controller
 {
     public function __invoke(SeoBuilder $seo, PricingService $pricing): View
     {
+        $term = $pricing->quote(Product::Profile)->term === 'yearly' ? 'yearly' : 'lifetime';
+
         $copy = trans('site::join', [
+            'profileTerm' => trans("site::join.terms.{$term}.paid"),
+            'profileKeep' => trans("site::join.terms.{$term}.keep"),
             'profile' => $this->money($pricing->quote(Product::Profile)->final),
             'appointments' => $this->money($pricing->quote(Product::Appointments)->final),
             'prescriptions' => $this->money($pricing->quote(Product::Prescriptions)->final),
         ]);
+
+        $copy['plans']['items'][0]['period'] = $copy['terms'][$term]['period'];
 
         $seo->title($copy['seo']['title'])
             ->description($copy['seo']['description'])
