@@ -1,4 +1,4 @@
-import { Head, Link } from "@inertiajs/react";
+import { Head } from "@inertiajs/react";
 import { CalendarDays, FileText, ShieldCheck } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -16,7 +16,9 @@ export function AuthShell({ title, children }: { title: string; children: ReactN
       <aside className="relative hidden overflow-hidden bg-gradient-to-br from-[#0A5BD3] to-[#062F73] p-12 text-white lg:flex lg:flex-col lg:justify-between">
         <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/10" />
         <div className="pointer-events-none absolute -bottom-32 -left-20 h-80 w-80 rounded-full bg-white/5" />
-        <img src="/images/logo-white.svg" alt="Docora" width={300} height={82} className="relative h-10 w-auto" />
+        <a href="/" aria-label="Docora home" className="relative w-fit">
+          <img src="/images/logo-white.svg" alt="Docora" width={300} height={82} className="h-10 w-auto" />
+        </a>
         <div className="relative">
           <h2 className="text-4xl font-extrabold leading-tight tracking-tight">Your health records, always with you.</h2>
           <ul className="mt-10 space-y-5">
@@ -35,9 +37,9 @@ export function AuthShell({ title, children }: { title: string; children: ReactN
 
       <main className="flex min-h-screen flex-col px-6 py-8 sm:px-10">
         <div className="lg:hidden">
-          <Link href="/patient/login" aria-label="Docora">
+          <a href="/" aria-label="Docora home" className="inline-block">
             <img src="/images/logo.svg" alt="Docora" width={300} height={82} className="h-9 w-auto" />
-          </Link>
+          </a>
         </div>
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">{children}</div>
         <p className="text-center text-sm text-slate-500">
