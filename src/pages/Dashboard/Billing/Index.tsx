@@ -1,5 +1,5 @@
 import { Head, Link } from "@inertiajs/react";
-import { Check, CircleCheck, ShieldCheck, UserRound } from "lucide-react";
+import { Check, CircleCheck, ShieldCheck } from "lucide-react";
 import { useMemo, useState, useTransition } from "react";
 import { submitPayment } from "@/actions/billing";
 import { InvoicesTable } from "@/components/billing/invoices-table";
@@ -41,6 +41,16 @@ const offers: { key: BillingFeatureKey; name: string; pitch: string; bullets: st
     pitch: "Write and print on web or desktop, and take bookings too.",
     bullets: ["Appointments included, no extra charge", "Templates and your own print layout", "Desktop app that works offline", "Patient history and follow-ups"],
   },
+];
+
+const cards: { key: "profile" | BillingFeatureKey; name: string; pitch: string; bullets: string[] }[] = [
+  {
+    key: "profile",
+    name: "Doctor profile",
+    pitch: "Your public page in the directory.",
+    bullets: ["Public page and search listing", "Chambers, visiting hours and fees", "Patient reviews"],
+  },
+  ...offers,
 ];
 
 function Banner({ tone, children }: { tone: "brand" | "success"; children: React.ReactNode }) {
@@ -95,75 +105,64 @@ function Setup({ prices, methods, accounts }: Pick<Props, "prices" | "methods" |
       </Banner>
 
       <Card>
-        <CardHeader title="Choose what you need" description="The profile fee is always included. Add monthly tools now or later from this page." />
+        <CardHeader title="Choose what you need" description="The profile is always included. Tick the monthly tools you want now, or add them later from this page." />
         <div className="space-y-5 px-5 py-6 sm:px-7">
-          <div className="flex items-center gap-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-4">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brand-100 text-brand-800">
-              <UserRound className="h-[22px] w-[22px]" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-[15px] font-bold text-slate-900">
-                Doctor profile <span className="ml-1.5 rounded-md bg-brand-100 px-2 py-0.5 text-xs font-semibold text-brand-800">Required</span>
-              </p>
-              <p className="mt-0.5 text-sm text-slate-500">Public page, search listing, chambers and patient reviews. {prices.profileTerm === "yearly" ? "Renewed every year." : "Yours for life."}</p>
-            </div>
-            <div className="text-right">
-              {offLabel(prices.original.profile, prices.profile) ? (
-                <p className="text-xs">
-                  <span className="mr-1.5 text-slate-400 line-through">{formatTaka(prices.original.profile)}</span>
-                  <span className="rounded-full bg-[#E11D48] px-2.5 py-1 text-xs font-extrabold text-white shadow-sm">{offLabel(prices.original.profile, prices.profile)}</span>
-                </p>
-              ) : null}
-              <p className="text-lg font-extrabold text-slate-900">{formatTaka(prices.profile)}</p>
-              <p className="text-xs text-slate-500">{prices.profileTerm === "yearly" ? "per year" : "one time"}</p>
-            </div>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            {offers.map((offer) => {
-              const included = offer.key === "appointments" && features.includes("prescriptions");
-              const on = features.includes(offer.key) || included;
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {cards.map((card) => {
+              const required = card.key === "profile";
+              const included = card.key === "appointments" && features.includes("prescriptions");
+              const on = required || included || (card.key !== "profile" && features.includes(card.key));
+              const price = card.key === "profile" ? prices.profile : prices[card.key];
+              const original = card.key === "profile" ? prices.original.profile : prices.original[card.key];
+              const off = !included ? offLabel(original, price) : null;
+              const period = card.key === "profile" ? (prices.profileTerm === "yearly" ? "per year" : "one time") : included ? "with Prescriptions" : "per month";
 
               return (
-                <button
-                  key={offer.key}
-                  type="button"
-                  aria-pressed={on}
-                  disabled={included}
-                  onClick={() => toggle(offer.key)}
+                <label
+                  key={card.key}
                   className={cn(
-                    "relative flex flex-col overflow-hidden rounded-xl border-2 p-5 text-left transition-colors",
+                    "relative flex gap-3.5 overflow-hidden rounded-xl border-2 p-5 transition-colors",
+                    required || included ? "cursor-default" : "cursor-pointer",
                     on ? "border-brand-600 bg-brand-50" : "border-slate-200 bg-white hover:border-slate-300",
                   )}
                 >
-                  {!included && offLabel(prices.original[offer.key], prices[offer.key]) ? (
-                    <span className="absolute -right-11 top-5 w-40 rotate-45 bg-[#E11D48] py-1.5 text-center text-sm font-extrabold uppercase tracking-wide text-white shadow">
-                      {offLabel(prices.original[offer.key], prices[offer.key])}
-                    </span>
+                  {off ? (
+                    <span className="absolute -right-11 top-5 w-40 rotate-45 bg-[#E11D48] py-1.5 text-center text-sm font-extrabold uppercase tracking-wide text-white shadow">{off}</span>
                   ) : null}
-                  <span className="flex items-start justify-between gap-3">
-                    <span>
-                      <span className="block text-base font-bold text-slate-900">{offer.name}</span>
-                      <span className="mt-0.5 block text-sm text-slate-500">{offer.pitch}</span>
+                  <input
+                    type="checkbox"
+                    checked={on}
+                    disabled={required || included}
+                    onChange={() => (card.key === "profile" ? undefined : toggle(card.key))}
+                    className="mt-1 h-5 w-5 shrink-0 rounded border-slate-300 accent-brand-700"
+                  />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="block pr-6 text-base font-bold text-slate-900">
+                      {card.name}
+                      {required ? <span className="ml-2 rounded-md bg-brand-100 px-2 py-0.5 align-middle text-xs font-semibold text-brand-800">Required</span> : null}
                     </span>
-                    <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2", on ? "border-brand-700 bg-brand-700 text-white" : "border-slate-300 bg-white text-white")}>
-                      <Check className="h-3.5 w-3.5" strokeWidth={3.2} />
+                    <span className="mt-0.5 block text-sm text-slate-500">{card.pitch}</span>
+                    <span className="mt-4 flex flex-wrap items-baseline gap-x-1.5">
+                      {off ? <span className="text-base text-slate-400 line-through">{formatTaka(original)}</span> : null}
+                      <span className="text-[26px] font-extrabold text-slate-900">{included ? "Included" : formatTaka(price)}</span>
+                      <span className="text-sm text-slate-500">{period}</span>
+                    </span>
+                    <span className="mt-3.5 space-y-2">
+                      {card.bullets.map((bullet) => (
+                        <span key={bullet} className="flex items-start gap-2 text-sm text-slate-700">
+                          <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" strokeWidth={2.4} />
+                          {bullet}
+                        </span>
+                      ))}
+                      {card.key === "profile" ? (
+                        <span className="flex items-start gap-2 text-sm text-slate-700">
+                          <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" strokeWidth={2.4} />
+                          {prices.profileTerm === "yearly" ? "Renewed every year" : "Yours for life"}
+                        </span>
+                      ) : null}
                     </span>
                   </span>
-                  <span className="mt-4 flex items-baseline gap-1">
-                    {!included && offLabel(prices.original[offer.key], prices[offer.key]) ? <span className="text-base text-slate-400 line-through">{formatTaka(prices.original[offer.key])}</span> : null}
-                    <span className="text-[26px] font-extrabold text-slate-900">{included ? "Included" : formatTaka(prices[offer.key])}</span>
-                    <span className="text-sm text-slate-500">{included ? "with Prescriptions" : "per month"}</span>
-                  </span>
-                  <span className="mt-3.5 space-y-2">
-                    {offer.bullets.map((bullet) => (
-                      <span key={bullet} className="flex items-start gap-2 text-sm text-slate-700">
-                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" strokeWidth={2.4} />
-                        {bullet}
-                      </span>
-                    ))}
-                  </span>
-                </button>
+                </label>
               );
             })}
           </div>
