@@ -449,4 +449,6 @@ export interface CatalogDrug {
   strength: string;
   classes: string[];
   suggestion?: { frequency: string; instruction: string; duration: string } | null;
+  source?: "global" | "mine" | "org";
+  orgName?: string | null;
 }

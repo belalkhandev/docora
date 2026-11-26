@@ -32,6 +32,11 @@ const actionLabels: Record<string, string> = {
   "staff.added": "Staff member added",
   "staff.role": "Staff role changed",
   "staff.removed": "Staff member removed",
+  "medicine.added": "Medicine added",
+  "medicine.updated": "Medicine edited",
+  "medicine.activated": "Medicine switched on",
+  "medicine.deactivated": "Medicine switched off",
+  "medicines.imported": "Medicines imported",
 };
 
 const dateTime = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });

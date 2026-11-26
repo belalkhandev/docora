@@ -7,6 +7,7 @@ return [
     'not_approved' => 'Docora has not approved your organization yet. You can invite doctors once it is approved.',
     'invite_limit' => 'You have reached today\'s limit of :limit invitations. Try again tomorrow.',
     'doctor_not_found' => 'No doctor on Docora has this BMDC registration number. Invite them by phone instead.',
+    'doctor_no_phone' => 'This doctor has no valid mobile number on Docora, so we cannot text them. Ask them for their number and invite by phone.',
     'invalid_phone' => 'Enter a valid Bangladeshi mobile number.',
     'already_member' => 'This doctor is already a member of your organization.',
     'already_invited' => 'This doctor already has an open invitation. Resend it instead.',

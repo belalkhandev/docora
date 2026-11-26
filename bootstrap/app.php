@@ -5,6 +5,7 @@ use App\Modules\Auth\Http\Middleware\EnsureRole;
 use App\Modules\Billing\Http\Middleware\EnsureDoctorAccess;
 use App\Modules\Locale\Http\Middleware\SetLocale;
 use App\Modules\Organizations\Http\Middleware\EnsureB2bEnabled;
+use App\Modules\Organizations\Http\Middleware\EnsureOrgCapability;
 use App\Modules\Organizations\Http\Middleware\EnsureOrgMember;
 use App\Modules\Organizations\Http\Middleware\EnsureOrgPermission;
 use App\Support\Http\Middleware\HandleInertiaRequests;
@@ -28,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'b2b' => EnsureB2bEnabled::class,
             'org' => EnsureOrgMember::class,
             'org.can' => EnsureOrgPermission::class,
+            'org.capability' => EnsureOrgCapability::class,
         ]);
 
         $middleware->statefulApi();

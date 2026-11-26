@@ -10,6 +10,7 @@ use App\Modules\Organizations\Data\OrganizationInputData;
 use App\Modules\Organizations\Enums\OrganizationStatus;
 use App\Modules\Organizations\Enums\OrganizationType;
 use App\Modules\Organizations\Enums\OrgRole;
+use App\Modules\Organizations\Jobs\OrgDrugFanout;
 use App\Modules\Organizations\Models\Organization;
 use App\Modules\Sms\Enums\SmsKind;
 use App\Modules\Sms\Services\SmsService;
@@ -75,9 +76,12 @@ final readonly class OrganizationAdminService
 
     public function setStatus(int $id, OrganizationStatus $status, int $adminId): Organization
     {
-        $organization = DB::transaction(function () use ($id, $status, $adminId): Organization {
+        $wasActive = false;
+
+        $organization = DB::transaction(function () use ($id, $status, $adminId, &$wasActive): Organization {
             $organization = Organization::query()->lockForUpdate()->findOrFail($id);
             $from = $organization->status;
+            $wasActive = $organization->isActive();
 
             $organization->update([
                 'status' => $status,
@@ -90,6 +94,11 @@ final readonly class OrganizationAdminService
         });
 
         $this->directory->forgetOrganization($organization->id);
+
+        // Suspension hides the catalog on member devices; reactivation brings it back.
+        if ($wasActive !== $organization->isActive()) {
+            OrgDrugFanout::dispatch($organization->id, $organization->isActive() ? 'upsert' : 'delete');
+        }
 
         return $organization;
     }

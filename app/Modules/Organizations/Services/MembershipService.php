@@ -6,6 +6,7 @@ namespace App\Modules\Organizations\Services;
 
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Organizations\Enums\MembershipStatus;
+use App\Modules\Organizations\Jobs\OrgDrugFanout;
 use App\Modules\Organizations\Models\OrganizationDoctor;
 use App\Modules\Organizations\Support\OrgScope;
 use Illuminate\Database\Eloquent\Builder;
@@ -74,8 +75,14 @@ final readonly class MembershipService
     public function preferences(Doctor $doctor, int $organizationId, bool $showOnOrgPage, bool $catalogEnabled): OrganizationDoctor
     {
         $membership = $this->active(fn ($query) => $query->where('doctor_id', $doctor->id)->where('organization_id', $organizationId));
+        $catalogChanged = $membership->catalog_enabled !== $catalogEnabled;
         $membership->update(['show_on_org_page' => $showOnOrgPage, 'catalog_enabled' => $catalogEnabled]);
+
+        if ($catalogChanged) {
+            OrgDrugFanout::dispatch($organizationId, $catalogEnabled ? 'upsert' : 'delete', null, [$doctor->id]);
+        }
         $this->activity->log($organizationId, $doctor->user_id, 'doctor.preferences', $membership, ['show_on_org_page' => $showOnOrgPage, 'catalog_enabled' => $catalogEnabled]);
+        $this->directory->forget($doctor->id);
 
         return $membership;
     }
@@ -92,5 +99,9 @@ final readonly class MembershipService
     private function end(OrganizationDoctor $membership, MembershipStatus $status): void
     {
         $membership->update(['status' => $status, 'ended_at' => now(), 'subscription_id' => null]);
+
+        if ($membership->catalog_enabled) {
+            OrgDrugFanout::dispatch($membership->organization_id, 'delete', null, [$membership->doctor_id])->afterCommit();
+        }
     }
 }

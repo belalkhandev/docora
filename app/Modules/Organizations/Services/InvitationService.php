@@ -8,6 +8,7 @@ use App\Modules\Auth\Support\PhoneNumber;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Organizations\Enums\InvitationStatus;
 use App\Modules\Organizations\Enums\MembershipStatus;
+use App\Modules\Organizations\Jobs\OrgDrugFanout;
 use App\Modules\Organizations\Models\OrganizationDoctor;
 use App\Modules\Organizations\Models\OrganizationInvitation;
 use App\Modules\Organizations\Support\OrgScope;
@@ -173,6 +174,10 @@ final readonly class InvitationService
                 'catalog_enabled' => $catalogEnabled,
             ]);
 
+            if ($catalogEnabled) {
+                OrgDrugFanout::dispatch($invitation->organization_id, 'upsert', null, [$doctor->id])->afterCommit();
+            }
+
             return $membership;
         });
 
@@ -215,8 +220,12 @@ final readonly class InvitationService
         $doctor = Doctor::query()->where('registration_number', trim($value))->first();
         $phone = $doctor ? SmsNumbers::normalize((string) ($doctor->phone ?: $doctor->user?->phone)) : null;
 
-        if ($doctor === null || $phone === null) {
+        if ($doctor === null) {
             throw ValidationException::withMessages(['value' => __('organizations::messages.doctor_not_found')]);
+        }
+
+        if ($phone === null) {
+            throw ValidationException::withMessages(['value' => __('organizations::messages.doctor_no_phone')]);
         }
 
         return [$phone, $doctor];

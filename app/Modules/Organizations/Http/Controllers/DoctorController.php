@@ -24,21 +24,7 @@ final class DoctorController extends Controller
     public function index(OrgScope $scope): Response
     {
         return Inertia::render('Org/Doctors/Index', [
-            'doctors' => $this->memberships->forOrganization($scope)->map(fn (OrganizationDoctor $membership): array => [
-                'id' => $membership->id,
-                'doctor_id' => $membership->doctor_id,
-                'name' => $membership->doctor->fullName(),
-                'first_name' => $membership->doctor->first_name,
-                'last_name' => $membership->doctor->last_name,
-                'photo' => $membership->doctor->profile_photo_url,
-                'specialty' => $membership->doctor->specialty?->name,
-                'registration_number' => $membership->doctor->registration_number,
-                'phone' => $membership->doctor->phone,
-                'profile_status' => $membership->doctor->status->value,
-                'show_on_org_page' => $membership->show_on_org_page,
-                'catalog_enabled' => $membership->catalog_enabled,
-                'joined_at' => $membership->joined_at?->toIso8601String(),
-            ])->values()->all(),
+            'doctors' => $this->memberships->forOrganization($scope)->map($this->row(...))->values()->all(),
             'invitations' => $scope->organization->invitations()
                 ->with('doctor:id,title,first_name,last_name')
                 ->where('status', InvitationStatus::Pending->value)
@@ -88,5 +74,27 @@ final class DoctorController extends Controller
         $this->memberships->remove($scope, $id);
 
         return back()->with('success', __('organizations::messages.doctor_removed'));
+    }
+
+    /** @return array<string, mixed> */
+    private function row(OrganizationDoctor $membership): array
+    {
+        $doctor = $membership->doctor;
+
+        return [
+            'id' => $membership->id,
+            'doctor_id' => $membership->doctor_id,
+            'name' => $doctor->fullName(),
+            'first_name' => $doctor->first_name,
+            'last_name' => $doctor->last_name,
+            'photo' => $doctor->profile_photo_url,
+            'specialty' => $doctor->specialty?->name,
+            'registration_number' => $doctor->registration_number,
+            'phone' => $doctor->phone,
+            'profile_status' => $doctor->status->value,
+            'show_on_org_page' => $membership->show_on_org_page,
+            'catalog_enabled' => $membership->catalog_enabled,
+            'joined_at' => $membership->joined_at?->toIso8601String(),
+        ];
     }
 }

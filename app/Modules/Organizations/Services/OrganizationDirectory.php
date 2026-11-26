@@ -8,6 +8,9 @@ use App\Modules\Auth\Support\PhoneNumber;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Organizations\Enums\MembershipStatus;
 use App\Modules\Organizations\Enums\OrganizationStatus;
+use App\Modules\Organizations\Enums\OrganizationType;
+use App\Modules\Organizations\Enums\OrgCapability;
+use App\Modules\Organizations\Models\Organization;
 use App\Modules\Organizations\Models\OrganizationDoctor;
 use App\Modules\Organizations\Models\OrganizationInvitation;
 use Illuminate\Database\Eloquent\Builder;
@@ -31,9 +34,60 @@ final class OrganizationDirectory
             ->all());
     }
 
+    /**
+     * Organizations whose medicines this doctor sees in prescriptions: active membership, catalog switched on,
+     * an active organization of a type that keeps medicines.
+     *
+     * @return list<int>
+     */
+    public function catalogOrgIdsFor(int $doctorId): array
+    {
+        if (! config('b2b.enabled')) {
+            return [];
+        }
+
+        $types = array_map(fn (OrganizationType $type): string => $type->value, array_filter(OrganizationType::cases(), fn (OrganizationType $type): bool => $type->can(OrgCapability::Medicines)));
+
+        return Cache::remember($this->key($doctorId).'.catalog', now()->addHour(), fn (): array => OrganizationDoctor::query()
+            ->where('doctor_id', $doctorId)
+            ->where('status', MembershipStatus::Active->value)
+            ->where('catalog_enabled', true)
+            ->whereHas('organization', fn ($query) => $query->where('status', OrganizationStatus::Active->value)->whereIn('type', $types))
+            ->orderBy('organization_id')
+            ->pluck('organization_id')
+            ->map(fn ($id): int => (int) $id)
+            ->all());
+    }
+
+    /**
+     * @param  list<int>  $organizationIds
+     * @return array<int, string>
+     */
+    public function names(array $organizationIds): array
+    {
+        return $organizationIds === [] ? [] : Organization::query()->whereIn('id', $organizationIds)->pluck('name', 'id')->all();
+    }
+
+    /**
+     * Doctors who currently see this organization's medicines.
+     *
+     * @return list<int>
+     */
+    public function catalogDoctorIds(int $organizationId): array
+    {
+        return OrganizationDoctor::query()
+            ->where('organization_id', $organizationId)
+            ->where('status', MembershipStatus::Active->value)
+            ->where('catalog_enabled', true)
+            ->pluck('doctor_id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+    }
+
     public function forget(int $doctorId): void
     {
         Cache::forget($this->key($doctorId));
+        Cache::forget($this->key($doctorId).'.catalog');
     }
 
     public function forgetOrganization(int $organizationId): void

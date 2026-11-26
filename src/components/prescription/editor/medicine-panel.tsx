@@ -221,7 +221,16 @@ export function MedicinePanel({ items, onChange, presets, onClose, offset, focus
                             <p className={cn("truncate font-medium", added ? "text-[#136AFB]" : "text-slate-900")}>
                               {drug.form} {drug.brand} {drug.strength}
                             </p>
-                            {drug.generic ? <p className="mt-0.5 truncate text-xs text-slate-600">{drug.generic}</p> : null}
+                            {drug.generic || drug.source === "org" || drug.source === "mine" ? (
+                              <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-slate-600">
+                                {drug.generic ? <span className="truncate">{drug.generic}</span> : null}
+                                {drug.source === "org" && drug.orgName ? (
+                                  <span className="shrink-0 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700">{drug.orgName}</span>
+                                ) : drug.source === "mine" ? (
+                                  <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">Mine</span>
+                                ) : null}
+                              </p>
+                            ) : null}
                           </div>
                           {usual ? (
                             <div className="flex max-w-[46%] shrink-0 flex-col items-end text-right">

@@ -70,6 +70,7 @@ final class PanelService
                 'status' => $scope->organization->status->value,
                 'role' => $scope->role->label(),
                 'permissions' => array_map(fn (OrgPermission $permission): string => $permission->value, $scope->role->permissions()),
+                'capabilities' => $scope->organization->type->capabilities(),
             ],
             'user' => ['name' => $user->name, 'email' => $user->email],
             'organizations' => Organization::query()

@@ -93,6 +93,9 @@ it('invites by BMDC number and refuses unknown numbers', function (): void {
     [, $doctor] = orgDoctor(bmdc: 'A-12345');
 
     $this->actingAs($this->owner)->post('/org/doctors/invitations', ['by' => 'bmdc', 'value' => 'A-99999'])->assertSessionHasErrors('value');
+    $noPhone = Doctor::factory()->create(['user_id' => User::factory()->create(['phone' => null])->id, 'phone' => '123', 'registration_number' => 'A-00001']);
+    $this->actingAs($this->owner)->post('/org/doctors/invitations', ['by' => 'bmdc', 'value' => 'A-00001'])
+        ->assertSessionHasErrors(['value' => __('organizations::messages.doctor_no_phone')]);
     $this->actingAs($this->owner)->post('/org/doctors/invitations', ['by' => 'bmdc', 'value' => 'A-12345'])->assertSessionHasNoErrors();
 
     expect(OrganizationInvitation::query()->sole()->doctor_id)->toBe($doctor->id);

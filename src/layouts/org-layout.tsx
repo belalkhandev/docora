@@ -1,5 +1,5 @@
 import { usePage } from "@inertiajs/react";
-import { LayoutDashboard, Settings, Stethoscope, UsersRound } from "lucide-react";
+import { LayoutDashboard, Pill, Settings, Stethoscope, UsersRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { AppToaster } from "@/components/layout/toaster";
 import { PanelShell, type PanelNavItem } from "@/components/layout/panel-shell";
@@ -9,16 +9,17 @@ import { submit } from "@/lib/api/client";
 
 export interface OrgPanel {
   kind: "organization";
-  organization: { name: string; type: string; status: "pending" | "active" | "suspended"; role: string; permissions: string[] };
+  organization: { name: string; type: string; status: "pending" | "active" | "suspended"; role: string; permissions: string[]; capabilities: string[] };
   user: { name: string; email: string };
   organizations: { id: number; name: string; current: boolean }[];
 }
 
 const icon = "h-5 w-5 shrink-0";
 
-const navItems: (PanelNavItem & { permission?: string })[] = [
+const navItems: (PanelNavItem & { permission?: string; capability?: string })[] = [
   { href: routes.org, label: "Overview", icon: <LayoutDashboard className={icon} />, exact: true },
   { href: routes.orgDoctors, label: "Doctors", icon: <Stethoscope className={icon} /> },
+  { href: routes.orgMedicines, label: "Medicines", icon: <Pill className={icon} />, capability: "medicines" },
   { href: routes.orgStaff, label: "Staff", icon: <UsersRound className={icon} />, section: "Organization", permission: "staff.manage" },
   { href: routes.orgSettings, label: "Settings", icon: <Settings className={icon} />, section: "Organization", permission: "profile.edit" },
 ];
@@ -42,7 +43,7 @@ export default function OrgLayout({ children }: { children: ReactNode }) {
   return (
     <PanelShell
       homeHref={routes.org}
-      navItems={navItems.filter((item) => !item.permission || organization.permissions.includes(item.permission))}
+      navItems={navItems.filter((item) => (!item.permission || organization.permissions.includes(item.permission)) && (!item.capability || organization.capabilities.includes(item.capability)))}
       account={{
         name: user.name,
         caption: organization.name,

@@ -6,6 +6,7 @@ use App\Modules\Organizations\Http\Controllers\ApplicationController;
 use App\Modules\Organizations\Http\Controllers\DoctorController;
 use App\Modules\Organizations\Http\Controllers\DoctorOrganizationController;
 use App\Modules\Organizations\Http\Controllers\JoinController;
+use App\Modules\Organizations\Http\Controllers\MedicineController;
 use App\Modules\Organizations\Http\Controllers\OverviewController;
 use App\Modules\Organizations\Http\Controllers\SettingsController;
 use App\Modules\Organizations\Http\Controllers\StaffController;
@@ -37,6 +38,19 @@ Route::middleware('b2b')->group(function (): void {
                 Route::post('doctors/invitations/{id}/resend', [DoctorController::class, 'resend'])->whereNumber('id')->middleware('throttle:10,1')->name('doctors.resend');
                 Route::delete('doctors/invitations/{id}', [DoctorController::class, 'cancel'])->whereNumber('id')->name('doctors.cancel');
                 Route::delete('doctors/{id}', [DoctorController::class, 'remove'])->whereNumber('id')->name('doctors.remove');
+            });
+
+            Route::middleware('org.capability:medicines')->prefix('medicines')->name('medicines.')->group(function (): void {
+                Route::get('/', [MedicineController::class, 'index'])->name('index');
+
+                Route::middleware('org.can:medicines.manage')->group(function (): void {
+                    Route::post('/', [MedicineController::class, 'store'])->name('store');
+                    Route::put('{id}', [MedicineController::class, 'update'])->whereNumber('id')->name('update');
+                    Route::patch('{id}/active', [MedicineController::class, 'active'])->whereNumber('id')->name('active');
+                    Route::get('generics', [MedicineController::class, 'generics'])->name('generics');
+                    Route::post('import/preview', [MedicineController::class, 'preview'])->middleware('throttle:20,1')->name('import.preview');
+                    Route::post('import', [MedicineController::class, 'import'])->middleware('throttle:10,1')->name('import');
+                });
             });
 
             Route::middleware('org.can:staff.manage')->group(function (): void {

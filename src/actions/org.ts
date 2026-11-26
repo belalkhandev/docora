@@ -1,5 +1,5 @@
 import { failure } from "@/lib/actions";
-import { submit } from "@/lib/api/client";
+import { api, submit } from "@/lib/api/client";
 import type { ActionResult } from "@/types/api";
 
 async function run(task: () => Promise<void>, message: string): Promise<ActionResult> {
@@ -83,3 +83,58 @@ export const saveMembershipPreferences = (organizationId: number, preferences: M
   );
 
 export const leaveOrganization = (organizationId: number) => run(() => submit(`/dashboard/organizations/${organizationId}`, "DELETE"), "You left the organization.");
+
+// Medicines
+
+export interface MedicineValues {
+  brand: string;
+  generic: string;
+  form: string;
+  strength: string;
+  pack: string;
+  price: string;
+  company: string;
+}
+
+export const saveMedicine = (id: number | null, values: MedicineValues) =>
+  run(() => submit(id === null ? "/org/medicines" : `/org/medicines/${id}`, id === null ? "POST" : "PUT", values), id === null ? "Medicine added." : "Medicine saved.");
+
+export const setMedicineActive = (id: number, active: boolean) =>
+  run(() => submit(`/org/medicines/${id}/active`, "PATCH", { active }), active ? "Medicine switched on." : "Medicine switched off.");
+
+export async function searchGenerics(q: string): Promise<string[]> {
+  try {
+    return (await api<{ data: string[] }>("/org/medicines/generics", { query: { q } })).data;
+  } catch {
+    return [];
+  }
+}
+
+export interface ImportPreviewRow {
+  line: number;
+  status: "new" | "update" | "error" | "duplicate";
+  errors: string[];
+  brand: string;
+  generic: string;
+  form: string;
+  strength: string;
+  pack: string;
+  price: string;
+}
+
+export interface ImportPreview {
+  token: string | null;
+  counts: { new: number; update: number; error: number; duplicate: number };
+  rows: ImportPreviewRow[];
+}
+
+export async function previewImport(csv: string): Promise<{ ok: true; preview: ImportPreview } | { ok: false; message: string }> {
+  try {
+    return { ok: true, preview: (await api<{ data: ImportPreview }>("/org/medicines/import/preview", { method: "POST", body: { csv }, raw: true })).data };
+  } catch (error) {
+    const result = failure(error);
+    return { ok: false, message: Object.values(result.fieldErrors)[0] ?? result.message };
+  }
+}
+
+export const startImport = (token: string) => run(() => submit("/org/medicines/import", "POST", { token }), "Import started.");

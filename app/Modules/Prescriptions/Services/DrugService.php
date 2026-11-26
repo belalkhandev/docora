@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Services;
 
+use App\Modules\Organizations\Services\OrganizationDirectory;
 use App\Modules\Prescriptions\Enums\CatalogKind;
 use App\Modules\Prescriptions\Enums\RxStatus;
 use App\Modules\Prescriptions\Models\Drug;
@@ -33,14 +34,18 @@ final class DrugService
 
     private const USAGE_TTL_MINUTES = 10;
 
-    public function __construct(private readonly CatalogRepository $catalog) {}
+    public function __construct(private readonly CatalogRepository $catalog, private readonly OrganizationDirectory $organizations) {}
 
     public function search(?string $term, int $limit = 8, ?int $doctorId = null): array
     {
         $term = trim((string) $term);
         $tokens = $this->tokens($term);
 
-        $query = Drug::query();
+        $organizationIds = $doctorId === null ? [] : $this->organizations->catalogOrgIdsFor($doctorId);
+
+        $query = $doctorId === null
+            ? Drug::query()->where('is_active', true)->whereNull('doctor_id')->whereNull('organization_id')
+            : Drug::query()->visibleTo($doctorId, $organizationIds);
 
         if ($tokens !== []) {
             foreach ($tokens as $token) {
@@ -54,7 +59,7 @@ final class DrugService
 
             $prefix = fn (string $value): string => addcslashes($value, '%_\\').'%';
             $first = $tokens[0];
-            $score = ["(CONCAT(brand, ' ', strength) LIKE ?) * 1000", "(brand = ?) * 300", "(brand LIKE ?) * 100"];
+            $score = ["(CONCAT(brand, ' ', strength) LIKE ?) * 1000", '(brand = ?) * 300', '(brand LIKE ?) * 100'];
             $bindings = [$prefix(implode(' ', $tokens)), $first, $prefix($first)];
 
             foreach ($tokens as $token) {
@@ -62,15 +67,24 @@ final class DrugService
                 array_push($bindings, $prefix($token), $prefix($token), $prefix($token), $prefix($token));
             }
 
+            // A small lift so an organization's brand comes before an equally good global match, never above a better one.
+            $score[] = '(organization_id IS NOT NULL) * 5';
+
             $query->orderByRaw('('.implode(' + ', $score).') DESC', $bindings);
         }
+
+        $names = $this->organizations->names($organizationIds);
 
         $results = $query
             ->orderBy('brand')
             ->orderByRaw('CHAR_LENGTH(strength)')
             ->limit($limit)
-            ->get(['brand', 'generic', 'form', 'strength', 'classes'])
-            ->map(fn (Drug $drug): array => $drug->only(['brand', 'generic', 'form', 'strength', 'classes']))
+            ->get(['brand', 'generic', 'form', 'strength', 'classes', 'doctor_id', 'organization_id'])
+            ->map(fn (Drug $drug): array => $doctorId === null ? $drug->only(['brand', 'generic', 'form', 'strength', 'classes']) : [
+                ...$drug->only(['brand', 'generic', 'form', 'strength', 'classes']),
+                'source' => $drug->source(),
+                'org_name' => $drug->organization_id === null ? null : ($names[$drug->organization_id] ?? null),
+            ])
             ->all();
 
         if ($doctorId === null || $results === []) {
@@ -79,11 +93,17 @@ final class DrugService
 
         $usage = $this->usageFor($doctorId);
 
-        return array_map(function (array $drug) use ($usage): array {
+        $results = array_map(function (array $drug) use ($usage): array {
             $drug['suggestion'] = $usage[$this->usageKey("{$drug['form']} {$drug['brand']} {$drug['strength']}")] ?? null;
 
             return $drug;
         }, $results);
+
+        // The doctor's own usage always ranks above any organization brand (stable within each group).
+        $used = array_values(array_filter($results, fn (array $drug): bool => $drug['suggestion'] !== null));
+        $unused = array_values(array_filter($results, fn (array $drug): bool => $drug['suggestion'] === null));
+
+        return [...$used, ...$unused];
     }
 
     private function tokens(string $term): array
