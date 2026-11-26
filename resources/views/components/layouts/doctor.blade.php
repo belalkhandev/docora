@@ -15,6 +15,7 @@
         [locale_route('doctors.blogs.index', ['doctor' => $doctor->slug]), $nav['articles']],
     ];
     $book = Route::has('doctors.book') ? locale_route('doctors.book', ['doctor' => $doctor->slug]) : $profile;
+    $drawerItems = array_map(fn (array $link): array => ['href' => $link[0], 'label' => $link[1]], $links);
     $other = $locales->other();
     $switchUrl = $other ? $locales->switchUrl($other) : null;
 @endphp
@@ -47,22 +48,22 @@
                     <a href="{{ locale_route('join') }}" class="hidden font-semibold text-white hover:underline md:inline">{{ ui('header.listPractice') }}</a>
                     <span class="hidden text-brand-300 md:inline" aria-hidden="true">|</span>
                     @if (session()->has(\App\Modules\Portal\Http\Middleware\EnsurePatientSession::KEY))
-                        <a href="{{ url('/patient') }}" class="font-semibold text-white hover:underline">{{ ui('header.myHealth') }}</a>
+                        <a href="{{ url('/patient') }}" class="hidden font-semibold text-white hover:underline md:inline">{{ ui('header.myHealth') }}</a>
                     @else
-                        <a href="{{ url('/patient/login') }}" class="font-semibold text-white hover:underline">{{ ui('header.loginAsPatient') }}</a>
+                        <a href="{{ url('/patient/login') }}" class="hidden font-semibold text-white hover:underline md:inline">{{ ui('header.loginAsPatient') }}</a>
                     @endif
-                    <span class="text-brand-300" aria-hidden="true">|</span>
+                    <span class="hidden text-brand-300 md:inline" aria-hidden="true">|</span>
                     @auth
-                        <a href="{{ auth()->user()->role->homePath() }}" class="font-semibold text-white hover:underline">{{ auth()->user()->name }}</a>
+                        <a href="{{ auth()->user()->role->homePath() }}" class="hidden font-semibold text-white hover:underline md:inline">{{ auth()->user()->name }}</a>
                     @else
-                        <a href="{{ locale_route('login') }}" class="font-semibold text-white hover:underline">{{ ui('header.loginAsDoctor') }}</a>
+                        <a href="{{ locale_route('login') }}" class="hidden font-semibold text-white hover:underline md:inline">{{ ui('header.loginAsDoctor') }}</a>
                     @endauth
                 </div>
             </div>
         </div>
 
         <header x-data="{ stuck: false }" x-init="stuck = window.scrollY > 0" @scroll.window.passive="stuck = window.scrollY > 0" :class="stuck ? 'border-slate-200 bg-paper/95 backdrop-blur' : 'border-transparent bg-transparent'" class="sticky top-0 z-30 border-b transition-colors duration-200">
-            <div class="mx-auto flex h-[5.25rem] max-w-site items-center justify-between gap-4 px-4 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:px-8">
+            <div class="mx-auto flex h-16 max-w-site items-center justify-between gap-3 px-4 sm:px-6 lg:h-[5.25rem] lg:grid lg:grid-cols-[1fr_auto_1fr] lg:px-8">
                 <div class="flex items-center justify-start">
                     <x-brand />
                 </div>
@@ -71,9 +72,9 @@
                         <a href="{{ $href }}" class="text-base font-semibold text-slate-600 hover:text-slate-900">{{ $label }}</a>
                     @endforeach
                 </nav>
-                <div class="flex items-center justify-end gap-4">
+                <div class="flex items-center justify-end gap-2 lg:gap-4">
                     @if ($switchUrl)
-                        <a href="{{ $switchUrl }}" lang="{{ $other }}" rel="nofollow" aria-label="{{ ui('header.language') }}: {{ config("docora.locales.{$other}.name") }}" class="rounded-md border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100">{{ config("docora.locales.{$other}.short") }}</a>
+                        <a href="{{ $switchUrl }}" lang="{{ $other }}" rel="nofollow" aria-label="{{ ui('header.language') }}: {{ config("docora.locales.{$other}.name") }}" class="hidden rounded-md border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 lg:inline-flex">{{ config("docora.locales.{$other}.short") }}</a>
                     @endif
                     @if ($doctor->accepts_appointments)
                         <x-ui.button :href="$book">
@@ -81,14 +82,14 @@
                             <span class="sm:hidden">{{ ui('common.book') }}</span>
                         </x-ui.button>
                     @endif
+                    <button type="button" @click="$dispatch('drawer-open', { trigger: $el })" aria-haspopup="dialog" aria-label="{{ ui('header.menu') }}" class="inline-flex h-11 w-11 items-center justify-center rounded-md border border-slate-300 text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 lg:hidden">
+                        <x-lucide-menu class="h-5 w-5" />
+                    </button>
                 </div>
             </div>
-            <nav class="flex gap-6 overflow-x-auto border-t border-slate-200 px-4 py-2.5 lg:hidden">
-                @foreach ($links as [$href, $label])
-                    <a href="{{ $href }}" class="whitespace-nowrap text-sm font-medium text-slate-600">{{ $label }}</a>
-                @endforeach
-            </nav>
         </header>
+
+        <x-layouts.partials.mobile-drawer :items="$drawerItems" breakpoint="lg" />
 
         <main class="flex-1">{{ $slot }}</main>
 

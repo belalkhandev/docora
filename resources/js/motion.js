@@ -43,6 +43,7 @@ export function initMotion() {
     observe(document.querySelectorAll('[data-stagger-item]'), { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
 
     const lenis = new Lenis({ duration: 1.1, anchors: { offset: -112 } });
+    window.docoraLenis = lenis;
     const frame = (time) => {
         lenis.raf(time);
         requestAnimationFrame(frame);

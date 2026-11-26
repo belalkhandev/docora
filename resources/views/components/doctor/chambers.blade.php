@@ -7,9 +7,9 @@
         ? '<a href="'.e($c['hospitalUrl']).'" class="hover:text-brand-700">'.e($c['name']).'</a>'
         : e($c['name']);
     $pill = 'rounded bg-brand-50 px-2 py-0.5 text-[0.6875rem] font-bold uppercase tracking-[0.07em] text-brand-700';
-    $primary = 'inline-flex h-11 items-center justify-center gap-2 rounded-md bg-brand-600 px-6 text-sm font-semibold text-white transition-colors hover:bg-brand-700';
-    $secondary = 'inline-flex h-11 items-center justify-center gap-2 rounded-md border border-slate-200 bg-white px-6 text-sm font-semibold text-slate-900 transition-colors hover:border-brand-300 hover:bg-brand-50';
-    $textLink = 'inline-flex items-center gap-2 text-sm text-slate-700 hover:text-brand-700';
+    $primary = 'inline-flex h-11 items-center justify-center gap-2 rounded-md bg-brand-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-700 sm:px-6';
+    $secondary = 'inline-flex h-11 items-center justify-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 transition-colors hover:border-brand-300 hover:bg-brand-50 sm:px-6';
+    $textLink = 'inline-flex items-center gap-2 text-sm text-slate-700 hover:text-brand-700 max-lg:min-h-11';
     $state = [
         'today' => null,
         'open' => 0,
@@ -46,8 +46,8 @@
                     <x-doctor.chamber.week :c="$c" />
                 </div>
                 <div class="mt-6 flex flex-wrap gap-2.5">
-                    @if ($c['book'])<a href="{{ $c['book'] }}" class="{{ $primary }}"><x-lucide-calendar-days class="h-4 w-4" />{{ $copy['book'] }}</a>@endif
-                    @if ($c['phone'])<a href="tel:{{ $c['tel'] }}" class="{{ $secondary }}"><x-lucide-phone class="h-4 w-4" />{{ $copy['call'] }}</a>@endif
+                    @if ($c['book'])<a href="{{ $c['book'] }}" class="{{ $primary }} max-sm:flex-1"><x-lucide-calendar-days class="h-4 w-4" />{{ $copy['book'] }}</a>@endif
+                    @if ($c['phone'])<a href="tel:{{ $c['tel'] }}" class="{{ $secondary }} max-sm:flex-1"><x-lucide-phone class="h-4 w-4" />{{ $copy['call'] }}</a>@endif
                 </div>
             </div>
             <x-doctor.chamber.map :c="$c" class="min-h-64 border-t border-slate-100 md:min-h-full md:border-l md:border-t-0" />
@@ -100,7 +100,7 @@
                         </button>
                         <div x-show="open !== {{ $index }}" class="col-span-4 flex flex-wrap gap-2 sm:col-span-3 sm:col-start-2">
                             @if ($c['phone'])
-                                <a href="tel:{{ $c['tel'] }}" @click.stop class="inline-flex min-h-8 items-center gap-2 rounded-lg bg-slate-100 px-3 py-1 text-[0.8125rem] text-slate-700 hover:bg-brand-50 hover:text-brand-700"><x-lucide-phone class="h-3.5 w-3.5 text-slate-500" />{{ $c['phone'] }}</a>
+                                <a href="tel:{{ $c['tel'] }}" @click.stop class="inline-flex min-h-11 items-center gap-2 rounded-lg bg-slate-100 px-3 py-1 text-[0.8125rem] text-slate-700 hover:bg-brand-50 sm:min-h-8 hover:text-brand-700"><x-lucide-phone class="h-3.5 w-3.5 text-slate-500" />{{ $c['phone'] }}</a>
                             @endif
                             @foreach ($c['groups'] as $g)
                                 <span class="inline-flex min-h-8 cursor-auto items-center gap-2 rounded-lg px-3 py-1 text-[0.8125rem]" :class="{{ \Illuminate\Support\Js::from($g['days']) }}.includes(today) ? 'bg-brand-50 text-brand-800' : 'bg-slate-100 text-slate-700'">

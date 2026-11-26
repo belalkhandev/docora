@@ -12,6 +12,22 @@
     $common = ['medicine', 'cardiology', 'gynecology', 'orthopedics', 'dermatology', 'pediatrics', 'neurology', 'ent', 'gastroenterology', 'ophthalmology', 'psychiatry', 'endocrinology', 'urology', 'surgery', 'pulmonology', 'nephrology', 'oncology', 'dentistry'];
     $bySlug = collect($catalog->specialties())->keyBy('slug');
     $menuSpecialties = collect($common)->map(fn (string $slug) => $bySlug->get($slug))->filter();
+    $searchAreas = $catalog->areas();
+    $searchSpecialties = $catalog->specialties();
+    $drawerItems = collect($links)->map(fn (array $link): array => match ($link[2] ?? null) {
+        'specialists' => [
+            'href' => $link[0],
+            'label' => $link[1],
+            'children' => $menuSpecialties->map(fn ($specialty): array => ['href' => locale_route('specialties.show', $specialty->slug), 'label' => $specialty->name])->values()->all(),
+            'footer' => ['href' => locale_route('specialties.index'), 'label' => ui('header.allSpecialties')],
+        ],
+        'services' => [
+            'href' => $link[0],
+            'label' => $link[1],
+            'children' => collect(config('docora.services'))->map(fn (array $service, string $slug): array => ['href' => locale_route('services.show', $slug), 'label' => ui("services.{$slug}.title"), 'icon' => $service['icon']])->values()->all(),
+        ],
+        default => ['href' => $link[0], 'label' => $link[1]],
+    })->all();
     $other = $locales->other();
     $switchUrl = $other ? $locales->switchUrl($other) : null;
 @endphp
@@ -32,8 +48,8 @@
     <div class="flex min-h-screen flex-col">
         <div class="bg-brand-900 text-brand-100">
             <div class="mx-auto flex h-10 max-w-site items-center justify-between gap-4 px-4 text-xs sm:px-6 lg:px-8">
-                <p class="inline-flex items-center gap-2">
-                    <x-lucide-phone class="h-3 w-3" />
+                <p class="inline-flex min-w-0 items-center gap-2">
+                    <x-lucide-phone class="h-3 w-3 shrink-0" />
                     {{ ui('header.emergency') }} <span class="font-semibold text-white">{{ ui_number(999) }}</span>
                 </p>
                 <div class="flex items-center gap-3">
@@ -42,22 +58,22 @@
                     <a href="{{ locale_route('join') }}" class="hidden font-semibold text-white hover:underline md:inline">{{ ui('header.listPractice') }}</a>
                     <span class="hidden text-brand-300 md:inline" aria-hidden="true">|</span>
                     @if (session()->has(\App\Modules\Portal\Http\Middleware\EnsurePatientSession::KEY))
-                        <a href="{{ url('/patient') }}" class="font-semibold text-white hover:underline">{{ ui('header.myHealth') }}</a>
+                        <a href="{{ url('/patient') }}" class="hidden font-semibold text-white hover:underline md:inline">{{ ui('header.myHealth') }}</a>
                     @else
-                        <a href="{{ url('/patient/login') }}" class="font-semibold text-white hover:underline">{{ ui('header.loginAsPatient') }}</a>
+                        <a href="{{ url('/patient/login') }}" class="hidden font-semibold text-white hover:underline md:inline">{{ ui('header.loginAsPatient') }}</a>
                     @endif
-                    <span class="text-brand-300" aria-hidden="true">|</span>
+                    <span class="hidden text-brand-300 md:inline" aria-hidden="true">|</span>
                     @auth
-                        <a href="{{ auth()->user()->role->homePath() }}" class="font-semibold text-white hover:underline">{{ auth()->user()->name }}</a>
+                        <a href="{{ auth()->user()->role->homePath() }}" class="hidden font-semibold text-white hover:underline md:inline">{{ auth()->user()->name }}</a>
                     @else
-                        <a href="{{ locale_route('login') }}" class="font-semibold text-white hover:underline">{{ ui('header.loginAsDoctor') }}</a>
+                        <a href="{{ locale_route('login') }}" class="hidden font-semibold text-white hover:underline md:inline">{{ ui('header.loginAsDoctor') }}</a>
                     @endauth
                 </div>
             </div>
         </div>
 
         <header x-data="{ stuck: false }" x-init="stuck = window.scrollY > 0" @scroll.window.passive="stuck = window.scrollY > 0" :class="stuck ? '!border-slate-200 bg-paper/95 backdrop-blur' : 'border-transparent bg-transparent'" class="sticky top-0 z-50 border-b border-transparent transition-colors duration-200">
-            <div class="mx-auto flex h-[5.25rem] max-w-site items-center justify-between gap-4 px-4 sm:px-6 md:grid md:grid-cols-[1fr_auto_1fr] lg:px-8">
+            <div class="mx-auto flex h-16 max-w-site items-center justify-between gap-4 px-4 sm:px-6 md:grid md:h-[5.25rem] md:grid-cols-[1fr_auto_1fr] lg:px-8">
                 <div class="flex items-center justify-start">
                     <x-brand />
                 </div>
@@ -99,21 +115,25 @@
                         @endif
                     @endforeach
                 </nav>
-                <div class="flex items-center justify-end gap-4">
+                <div class="flex items-center justify-end gap-2 md:gap-4">
                     @if ($switchUrl)
-                        <a href="{{ $switchUrl }}" lang="{{ $other }}" rel="nofollow" aria-label="{{ ui('header.language') }}: {{ config("docora.locales.{$other}.name") }}" class="rounded-md border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100">{{ config("docora.locales.{$other}.short") }}</a>
+                        <a href="{{ $switchUrl }}" lang="{{ $other }}" rel="nofollow" aria-label="{{ ui('header.language') }}: {{ config("docora.locales.{$other}.name") }}" class="hidden rounded-md border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 md:inline-flex">{{ config("docora.locales.{$other}.short") }}</a>
                     @endif
-                    <span class="hidden sm:block">
+                    <span class="hidden md:block">
                         <x-ui.button :href="locale_route('doctors.index')">{{ ui('header.bookVisit') }}</x-ui.button>
                     </span>
+                    <button type="button" @click="$dispatch('search-open', { trigger: $el })" aria-haspopup="dialog" aria-label="{{ ui('search.button') }}" class="inline-flex h-11 w-11 items-center justify-center rounded-md text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 md:hidden">
+                        <x-lucide-search class="h-5 w-5" />
+                    </button>
+                    <button type="button" @click="$dispatch('drawer-open', { trigger: $el })" aria-haspopup="dialog" aria-label="{{ ui('header.menu') }}" class="inline-flex h-11 w-11 items-center justify-center rounded-md border border-slate-300 text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 md:hidden">
+                        <x-lucide-menu class="h-5 w-5" />
+                    </button>
                 </div>
             </div>
-            <nav class="flex gap-6 overflow-x-auto border-t border-slate-200 px-4 py-2.5 md:hidden">
-                @foreach ($links as [$href, $label])
-                    <a href="{{ $href }}" class="whitespace-nowrap text-sm font-medium text-slate-600">{{ $label }}</a>
-                @endforeach
-            </nav>
         </header>
+
+        <x-layouts.partials.mobile-drawer :items="$drawerItems" breakpoint="md" :book-href="locale_route('doctors.index')" :book-label="ui('header.bookVisit')" />
+        <x-layouts.partials.search-sheet :areas="$searchAreas" :specialties="$searchSpecialties" />
 
         <main class="flex-1">{{ $slot }}</main>
 
@@ -139,24 +159,24 @@
             ];
         @endphp
         <footer class="bg-brand-950 text-brand-200">
-            <div class="mx-auto grid max-w-site gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1.6fr_1fr_1fr_1fr] lg:px-8">
-                <div>
+            <div class="mx-auto grid max-w-site grid-cols-2 gap-x-6 gap-y-10 px-4 py-12 sm:px-6 sm:py-14 md:grid-cols-[1.6fr_1fr_1fr_1fr] md:gap-x-10 lg:px-8">
+                <div class="col-span-2 md:col-span-1">
                     <x-brand tone="light" />
                     <p class="mt-5 max-w-xs text-sm leading-6 text-brand-300">{{ ui('footer.description') }}</p>
                 </div>
                 @foreach ($columns as [$title, $items])
                     <div>
                         <p class="text-xs font-semibold uppercase tracking-[0.14em] text-brand-400">{{ $title }}</p>
-                        <ul class="mt-4 space-y-3">
+                        <ul class="mt-3 space-y-1 md:mt-4 md:space-y-3">
                             @foreach ($items as [$href, $label])
-                                <li><a href="{{ $href }}" class="text-sm text-brand-100 hover:text-white">{{ $label }}</a></li>
+                                <li><a href="{{ $href }}" class="inline-block py-1.5 text-sm text-brand-100 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white md:py-0">{{ $label }}</a></li>
                             @endforeach
                         </ul>
                     </div>
                 @endforeach
             </div>
             <div class="border-t border-brand-900">
-                <div class="mx-auto flex max-w-site flex-col gap-2 px-4 py-5 text-xs text-brand-400 sm:flex-row sm:justify-between sm:px-6 lg:px-8">
+                <div class="mx-auto flex max-w-site flex-col gap-2 px-4 pb-20 pt-5 text-xs text-brand-400 sm:flex-row sm:justify-between sm:px-6 sm:pb-5 lg:px-8">
                     <p>© {{ str_replace(',', '', ui_number((int) date('Y'))) }} {{ config('docora.site.name') }}. {{ ui('footer.rights') }}</p>
                     <p>{{ ui('footer.disclaimer') }}</p>
                 </div>

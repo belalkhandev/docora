@@ -9,6 +9,7 @@ import { initAutoLocate } from './auto-locate';
 import symptoms from './symptoms';
 import { initMotion, initScrollEffects } from './motion';
 import { initViewMore } from './view-more';
+import { overlay } from './overlay';
 
 window.Alpine = Alpine;
 Alpine.data('booking', booking);
@@ -16,6 +17,7 @@ Alpine.data('datePicker', datePicker);
 Alpine.data('symptoms', symptoms);
 Alpine.data('dropdown', dropdown);
 Alpine.data('areaPicker', areaPicker);
+Alpine.data('overlay', overlay);
 Alpine.data('otpInput', otpInput);
 Alpine.data('apiForm', apiForm);
 Alpine.data('assistantWidget', assistantWidget);
