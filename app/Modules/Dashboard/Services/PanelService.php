@@ -12,12 +12,21 @@ use App\Modules\Billing\Models\DoctorInvoice;
 use App\Modules\Billing\Services\DoctorAccess;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Organizations\Enums\OrgPermission;
+use App\Modules\Organizations\Models\Organization;
+use App\Modules\Organizations\Models\OrganizationMember;
+use App\Modules\Organizations\Services\InvitationService;
+use App\Modules\Organizations\Services\OrganizationDirectory;
 use App\Modules\Organizations\Support\OrgScopeResolver;
 use App\Modules\Sms\Models\SmsPurchase;
 
 final class PanelService
 {
-    public function __construct(private readonly DoctorAccess $access, private readonly OrgScopeResolver $orgs) {}
+    public function __construct(
+        private readonly DoctorAccess $access,
+        private readonly OrgScopeResolver $orgs,
+        private readonly OrganizationDirectory $directory,
+        private readonly InvitationService $invitations,
+    ) {}
 
     public function for(?User $user): ?array
     {
@@ -63,6 +72,12 @@ final class PanelService
                 'permissions' => array_map(fn (OrgPermission $permission): string => $permission->value, $scope->role->permissions()),
             ],
             'user' => ['name' => $user->name, 'email' => $user->email],
+            'organizations' => Organization::query()
+                ->whereIn('id', OrganizationMember::query()->where('user_id', $user->id)->select('organization_id'))
+                ->orderBy('name')
+                ->get(['id', 'name'])
+                ->map(fn (Organization $organization): array => ['id' => $organization->id, 'name' => $organization->name, 'current' => $organization->id === $scope->organizationId()])
+                ->all(),
         ];
     }
 
@@ -73,7 +88,23 @@ final class PanelService
             ->where('user_id', $user->id)
             ->first();
 
-        return $doctor ? ['kind' => 'doctor', 'doctor' => $this->doctor($doctor), 'assistant' => null] : null;
+        if ($doctor === null) {
+            return null;
+        }
+
+        $b2b = (bool) config('b2b.enabled');
+
+        if ($b2b) {
+            $this->invitations->claimFromSession($doctor);
+        }
+
+        return [
+            'kind' => 'doctor',
+            'doctor' => $this->doctor($doctor),
+            'assistant' => null,
+            'b2b' => $b2b,
+            'orgInvites' => $b2b ? $this->directory->openInvitationCount($doctor) : 0,
+        ];
     }
 
     private function assistantPanel(User $user): ?array

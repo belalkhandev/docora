@@ -42,6 +42,23 @@ class Organization extends Model
         return $this->belongsToMany(User::class, 'organization_members')->withPivot('role')->withTimestamps();
     }
 
+    /** @return HasMany<OrganizationDoctor, $this> */
+    public function memberships(): HasMany
+    {
+        return $this->hasMany(OrganizationDoctor::class);
+    }
+
+    /** @return HasMany<OrganizationInvitation, $this> */
+    public function invitations(): HasMany
+    {
+        return $this->hasMany(OrganizationInvitation::class);
+    }
+
+    public function isActive(): bool
+    {
+        return $this->status === OrganizationStatus::Active;
+    }
+
     public function owner(): ?User
     {
         return $this->users()->wherePivot('role', OrgRole::Owner->value)->oldest('organization_members.id')->first();

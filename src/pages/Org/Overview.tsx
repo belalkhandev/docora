@@ -1,45 +1,120 @@
-import { Head } from "@inertiajs/react";
+import { Head, Link, usePage } from "@inertiajs/react";
+import { useTransition } from "react";
+import { switchOrganization } from "@/actions/org";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { Select } from "@/components/ui/field";
+import { routes } from "@/config/site";
+import type { OrgPanel } from "@/layouts/org-layout";
+import { toastAction } from "@/lib/toast";
 
 interface Props {
   organization: { name: string; type: string; status: "pending" | "active" | "suspended"; verified: boolean; capabilities: string[] };
   role: string;
+  stats: { doctors: number; invitations: number; staff: number };
+  activity: { id: number; action: string; at: string | null }[];
 }
 
-const upcoming = [
-  { title: "Doctors", text: "Invite your doctors by phone or BMDC number. They join once they accept." },
-  { title: "Seats and billing", text: "Pay for your doctors' appointments and prescriptions in one invoice." },
-  { title: "Medicines", text: "Add your own medicines so they show up when your doctors write a prescription." },
-];
+const actionLabels: Record<string, string> = {
+  "organization.created": "Organization created",
+  "organization.applied": "Application submitted",
+  "organization.status": "Status changed by Docora",
+  "organization.updated": "Organization details updated",
+  "invitation.sent": "Doctor invited",
+  "invitation.resent": "Invitation sent again",
+  "invitation.cancelled": "Invitation cancelled",
+  "invitation.declined": "Invitation declined",
+  "doctor.joined": "Doctor joined",
+  "doctor.left": "Doctor left",
+  "doctor.removed": "Doctor removed",
+  "doctor.preferences": "Doctor changed their settings",
+  "staff.added": "Staff member added",
+  "staff.role": "Staff role changed",
+  "staff.removed": "Staff member removed",
+};
 
-export default function OrgOverview({ organization }: Props) {
+const dateTime = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+
+export default function OrgOverview({ organization, stats, activity }: Props) {
+  const panel = usePage<{ panel: OrgPanel | null }>().props.panel;
+  const organizations = panel?.organizations ?? [];
+  const [isPending, startTransition] = useTransition();
+
+  function change(id: number) {
+    startTransition(async () => {
+      const result = await toastAction(switchOrganization(id), "Switching…");
+      if (result.ok) window.location.assign(routes.org);
+    });
+  }
+
+  const tiles = [
+    { label: "Doctors", value: stats.doctors, href: routes.orgDoctors },
+    { label: "Open invitations", value: stats.invitations, href: routes.orgDoctors },
+    { label: "Staff", value: stats.staff, href: panel?.organization.permissions.includes("staff.manage") ? routes.orgStaff : null },
+  ];
+
   return (
     <>
       <Head title={`${organization.name} · Docora`} />
-      <PageHeader title={organization.name} lead={organization.type} />
+      <PageHeader
+        title={organization.name}
+        lead={organization.type}
+        actions={
+          organizations.length > 1 ? (
+            <Select aria-label="Switch organization" value={organizations.find((item) => item.current)?.id ?? ""} disabled={isPending} onChange={(event) => change(Number(event.target.value))}>
+              {organizations.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </Select>
+          ) : null
+        }
+      />
       <div className="space-y-4">
         {organization.status === "pending" ? (
           <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
             Docora is checking your documents. You can look around now; inviting doctors opens once your account is approved.
           </div>
         ) : null}
+        <div className="grid gap-4 sm:grid-cols-3">
+          {tiles.map((tile) => {
+            const body = (
+              <>
+                <p className="text-sm text-slate-500">{tile.label}</p>
+                <p className="mt-1 text-3xl font-semibold tabular-nums text-slate-900">{tile.value}</p>
+              </>
+            );
+            return tile.href ? (
+              <Link key={tile.label} href={tile.href} className="rounded-xl border border-slate-200 bg-white p-5 transition-colors hover:border-brand-300">
+                {body}
+              </Link>
+            ) : (
+              <div key={tile.label} className="rounded-xl border border-slate-200 bg-white p-5">
+                {body}
+              </div>
+            );
+          })}
+        </div>
         <Card>
           <CardHeader
-            title="Your organization"
-            action={<Badge tone={organization.status === "active" ? "success" : "warning"}>{organization.status === "active" ? "Verified" : "Pending review"}</Badge>}
+            title="Recent activity"
+            action={<Badge tone={organization.status === "active" ? "success" : "warning"}>{organization.status === "active" ? "Verified" : organization.status === "pending" ? "Pending review" : "Suspended"}</Badge>}
           />
           <CardBody>
-            <p className="text-sm text-slate-600">Your organization panel is set up. These parts are coming next:</p>
-            <ul className="mt-4 grid gap-3 sm:grid-cols-3">
-              {upcoming.map((item) => (
-                <li key={item.title} className="rounded-lg border border-slate-200 p-4">
-                  <p className="text-sm font-semibold text-slate-900">{item.title}</p>
-                  <p className="mt-1 text-sm text-slate-600">{item.text}</p>
-                </li>
-              ))}
-            </ul>
+            {activity.length === 0 ? (
+              <p className="text-sm text-slate-500">Nothing yet.</p>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {activity.map((entry) => (
+                  <li key={entry.id} className="flex items-center justify-between gap-4 py-2.5 text-sm">
+                    <span className="text-slate-700">{actionLabels[entry.action] ?? entry.action}</span>
+                    <span className="shrink-0 text-slate-500">{entry.at ? dateTime.format(new Date(entry.at)) : ""}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </CardBody>
         </Card>
       </div>

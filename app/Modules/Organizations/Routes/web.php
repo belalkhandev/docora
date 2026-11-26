@@ -2,12 +2,64 @@
 
 declare(strict_types=1);
 
+use App\Modules\Organizations\Http\Controllers\ApplicationController;
+use App\Modules\Organizations\Http\Controllers\DoctorController;
+use App\Modules\Organizations\Http\Controllers\DoctorOrganizationController;
+use App\Modules\Organizations\Http\Controllers\JoinController;
 use App\Modules\Organizations\Http\Controllers\OverviewController;
+use App\Modules\Organizations\Http\Controllers\SettingsController;
+use App\Modules\Organizations\Http\Controllers\StaffController;
+use App\Modules\Organizations\Http\Controllers\SwitchController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['b2b', 'auth', 'role:organization', 'org', 'inertia'])
-    ->prefix('org')
-    ->name('org.')
-    ->group(function (): void {
-        Route::get('/', OverviewController::class)->name('index');
+Route::middleware('b2b')->group(function (): void {
+    Route::localized(function (): void {
+        Route::middleware('guest')->group(function (): void {
+            Route::get('for-organizations', [ApplicationController::class, 'create'])->name('organizations.apply');
+            Route::post('for-organizations', [ApplicationController::class, 'store'])->middleware('throttle:5,1')->name('organizations.apply.store');
+        });
     });
+
+    Route::get('join/org/{token}', JoinController::class)->where('token', '[A-Za-z0-9]{40}')->name('organizations.join');
+
+    Route::post('org/switch', SwitchController::class)->middleware(['auth', 'role:organization'])->name('org.switch');
+
+    Route::middleware(['auth', 'role:organization', 'org', 'inertia'])
+        ->prefix('org')
+        ->name('org.')
+        ->group(function (): void {
+            Route::get('/', OverviewController::class)->name('index');
+
+            Route::get('doctors', [DoctorController::class, 'index'])->name('doctors.index');
+
+            Route::middleware('org.can:doctors.manage')->group(function (): void {
+                Route::post('doctors/invitations', [DoctorController::class, 'invite'])->middleware('throttle:30,1')->name('doctors.invite');
+                Route::post('doctors/invitations/{id}/resend', [DoctorController::class, 'resend'])->whereNumber('id')->middleware('throttle:10,1')->name('doctors.resend');
+                Route::delete('doctors/invitations/{id}', [DoctorController::class, 'cancel'])->whereNumber('id')->name('doctors.cancel');
+                Route::delete('doctors/{id}', [DoctorController::class, 'remove'])->whereNumber('id')->name('doctors.remove');
+            });
+
+            Route::middleware('org.can:staff.manage')->group(function (): void {
+                Route::get('staff', [StaffController::class, 'index'])->name('staff.index');
+                Route::post('staff', [StaffController::class, 'store'])->name('staff.store');
+                Route::patch('staff/{id}', [StaffController::class, 'update'])->whereNumber('id')->name('staff.update');
+                Route::delete('staff/{id}', [StaffController::class, 'destroy'])->whereNumber('id')->name('staff.destroy');
+            });
+
+            Route::middleware('org.can:profile.edit')->group(function (): void {
+                Route::get('settings', [SettingsController::class, 'edit'])->name('settings.edit');
+                Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
+            });
+        });
+
+    Route::middleware(['auth', 'role:doctor', 'contacts.verified', 'inertia'])
+        ->prefix('dashboard/organizations')
+        ->name('dashboard.organizations.')
+        ->group(function (): void {
+            Route::get('/', [DoctorOrganizationController::class, 'index'])->name('index');
+            Route::post('invitations/{id}/accept', [DoctorOrganizationController::class, 'accept'])->whereNumber('id')->name('accept');
+            Route::post('invitations/{id}/decline', [DoctorOrganizationController::class, 'decline'])->whereNumber('id')->name('decline');
+            Route::put('{organizationId}', [DoctorOrganizationController::class, 'preferences'])->whereNumber('organizationId')->name('preferences');
+            Route::delete('{organizationId}', [DoctorOrganizationController::class, 'leave'])->whereNumber('organizationId')->name('leave');
+        });
+});

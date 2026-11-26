@@ -19,7 +19,7 @@ use Illuminate\Support\Str;
 
 final readonly class OrganizationAdminService
 {
-    public function __construct(private OrgActivityLogger $activity, private SmsService $sms) {}
+    public function __construct(private OrgActivityLogger $activity, private SmsService $sms, private OrganizationDirectory $directory) {}
 
     public function paginate(?string $search, ?string $status, ?string $type, int $page, int $perPage = 20): LengthAwarePaginator
     {
@@ -75,7 +75,7 @@ final readonly class OrganizationAdminService
 
     public function setStatus(int $id, OrganizationStatus $status, int $adminId): Organization
     {
-        return DB::transaction(function () use ($id, $status, $adminId): Organization {
+        $organization = DB::transaction(function () use ($id, $status, $adminId): Organization {
             $organization = Organization::query()->lockForUpdate()->findOrFail($id);
             $from = $organization->status;
 
@@ -88,9 +88,13 @@ final readonly class OrganizationAdminService
 
             return $organization;
         });
+
+        $this->directory->forgetOrganization($organization->id);
+
+        return $organization;
     }
 
-    private function uniqueSlug(string $name): string
+    public function uniqueSlug(string $name): string
     {
         $base = Str::slug($name) ?: 'organization';
         $slug = $base;
