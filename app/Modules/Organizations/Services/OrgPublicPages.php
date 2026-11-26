@@ -92,8 +92,12 @@ final readonly class OrgPublicPages
     public function view(Organization $organization, bool $fresh = false): array
     {
         $build = fn (): array => $this->build($organization);
+        $view = $fresh ? $build() : Cache::remember($this->key($organization->id, app()->getLocale()), now()->addMinutes(self::CACHE_MINUTES), $build);
 
-        return $fresh ? $build() : Cache::remember($this->key($organization->id, app()->getLocale()), now()->addMinutes(self::CACHE_MINUTES), $build);
+        // Doctors are cached as plain arrays because the cache refuses to unserialize objects (cache.serializable_classes).
+        $view['doctors'] = array_map(fn (array $doctor): DoctorSummaryData => DoctorSummaryData::from($doctor), $view['doctors']);
+
+        return $view;
     }
 
     public function forget(Organization|int $organization): void
@@ -203,7 +207,7 @@ final readonly class OrgPublicPages
                 'published' => $page->is_published,
             ],
             'sections' => $sections,
-            'doctors' => $doctors?->items() ?? [],
+            'doctors' => array_map(fn (DoctorSummaryData $doctor): array => $doctor->toArray(), $doctors?->items() ?? []),
             'doctors_total' => $doctors?->total() ?? 0,
             'url' => $this->url($organization),
         ];
