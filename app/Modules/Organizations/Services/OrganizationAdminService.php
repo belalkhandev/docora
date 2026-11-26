@@ -6,12 +6,14 @@ namespace App\Modules\Organizations\Services;
 
 use App\Modules\Auth\Enums\UserRole;
 use App\Modules\Auth\Models\User;
+use App\Modules\Billing\Services\DoctorBillingService;
 use App\Modules\Organizations\Data\OrganizationInputData;
 use App\Modules\Organizations\Enums\OrganizationStatus;
 use App\Modules\Organizations\Enums\OrganizationType;
 use App\Modules\Organizations\Enums\OrgRole;
 use App\Modules\Organizations\Jobs\OrgDrugFanout;
 use App\Modules\Organizations\Models\Organization;
+use App\Modules\Organizations\Models\OrganizationDoctor;
 use App\Modules\Sms\Enums\SmsKind;
 use App\Modules\Sms\Services\SmsService;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -20,7 +22,12 @@ use Illuminate\Support\Str;
 
 final readonly class OrganizationAdminService
 {
-    public function __construct(private OrgActivityLogger $activity, private SmsService $sms, private OrganizationDirectory $directory) {}
+    public function __construct(
+        private OrgActivityLogger $activity,
+        private SmsService $sms,
+        private OrganizationDirectory $directory,
+        private DoctorBillingService $billing,
+    ) {}
 
     public function paginate(?string $search, ?string $status, ?string $type, int $page, int $perPage = 20): LengthAwarePaginator
     {
@@ -98,6 +105,12 @@ final readonly class OrganizationAdminService
         // Suspension hides the catalog on member devices; reactivation brings it back.
         if ($wasActive !== $organization->isActive()) {
             OrgDrugFanout::dispatch($organization->id, $organization->isActive() ? 'upsert' : 'delete');
+        }
+
+        // A suspended organization's seats stop counting at once.
+        if ($wasActive && ! $organization->isActive()) {
+            OrganizationDoctor::query()->where('organization_id', $organization->id)->whereNotNull('subscription_id')->pluck('doctor_id')
+                ->each(fn ($doctorId) => $this->billing->recheck((int) $doctorId));
         }
 
         return $organization;

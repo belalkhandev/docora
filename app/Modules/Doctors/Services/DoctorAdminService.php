@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Doctors\Services;
 
+use App\Modules\Billing\Services\DoctorAccess;
 use App\Modules\Catalog\Actions\RefreshCatalogCountsAction;
 use App\Modules\Catalog\Models\Specialty;
 use App\Modules\Doctors\Actions\SyncDoctorIndexAction;
@@ -21,6 +22,7 @@ final readonly class DoctorAdminService
         private SyncDoctorIndexAction $index,
         private RefreshCatalogCountsAction $counts,
         private SitemapCache $sitemap,
+        private DoctorAccess $access,
     ) {}
 
     public function paginate(?string $search, ?string $status, int $page, int $perPage = 20, ?string $specialty = null): LengthAwarePaginator
@@ -71,7 +73,7 @@ final readonly class DoctorAdminService
 
     public function setStatus(Doctor $doctor, DoctorStatus $status): Doctor
     {
-        if ($status === DoctorStatus::Published && $doctor->profile_paid_at === null) {
+        if ($status === DoctorStatus::Published && ! $this->access->profileCovered($doctor)) {
             throw ValidationException::withMessages(['status' => 'The profile fee has not been paid yet, so this doctor cannot be published.']);
         }
 

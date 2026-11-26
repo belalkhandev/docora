@@ -49,7 +49,7 @@ interface Panel {
   kind: "doctor" | "assistant" | "admin" | "organization";
   doctor: PanelDoctor | null;
   assistant: { name: string; email: string } | null;
-  pending?: { invoices: number; smsPurchases: number };
+  pending?: { invoices: number; smsPurchases: number; orgInvoices?: number };
   b2b?: boolean;
   orgInvites?: number;
 }
@@ -109,6 +109,8 @@ const adminNav: PanelNavItem[] = [
   { href: routes.adminUsers, label: "Users", icon: <UsersRound className={icon} />, section: "People" },
   { href: routes.adminOrganizations, label: "Organizations", icon: <Building className={icon} />, section: "People" },
   { href: routes.adminInvoices, label: "Invoices", icon: <CreditCard className={icon} />, section: "Billing" },
+  { href: routes.adminOrgInvoices, label: "Org invoices", icon: <Building className={icon} />, section: "Billing" },
+  { href: routes.adminOrgPricing, label: "Org seat prices", icon: <BadgePercent className={icon} />, section: "Billing" },
   { href: routes.adminPricing, label: "Pricing", icon: <BadgePercent className={icon} />, section: "Billing" },
   { href: routes.adminCampaigns, label: "Campaigns", icon: <Megaphone className={icon} />, section: "Billing" },
   { href: routes.adminSms, label: "SMS", icon: <MessageSquareText className={icon} />, section: "Billing" },
@@ -118,6 +120,8 @@ const adminNav: PanelNavItem[] = [
   { href: routes.adminArticles, label: "Articles", icon: <FileText className={icon} />, section: "Content" },
   { href: routes.adminAi, label: "AI assistant", icon: <Bot className={icon} />, section: "Platform" },
 ];
+
+const b2bAdmin = new Set<string>([routes.adminOrganizations, routes.adminOrgInvoices, routes.adminOrgPricing]);
 
 async function logout() {
   try {
@@ -140,7 +144,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     return (
       <PanelShell
         homeHref={routes.admin}
-        navItems={adminNav.filter((item) => panel.b2b || item.href !== routes.adminOrganizations).map((item) => ({ ...item, badge: item.href === routes.adminInvoices ? panel.pending?.invoices : item.href === routes.adminSms ? panel.pending?.smsPurchases : undefined }))}
+        navItems={adminNav.filter((item) => panel.b2b || !b2bAdmin.has(item.href)).map((item) => ({ ...item, badge: item.href === routes.adminInvoices ? panel.pending?.invoices : item.href === routes.adminSms ? panel.pending?.smsPurchases : item.href === routes.adminOrgInvoices ? panel.pending?.orgInvoices : undefined }))}
         account={{
           name: "Super Admin",
           caption: "Platform administrator",

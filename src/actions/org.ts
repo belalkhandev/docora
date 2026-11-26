@@ -138,3 +138,72 @@ export async function previewImport(csv: string): Promise<{ ok: true; preview: I
 }
 
 export const startImport = (token: string) => run(() => submit("/org/medicines/import", "POST", { token }), "Import started.");
+
+// Seats and billing
+
+export interface SeatOrder {
+  kind: "new" | "add" | "extend";
+  feature?: "appointments" | "prescriptions";
+  seats?: number;
+  months?: number;
+  coversProfileFee?: boolean;
+  subscriptionId?: number;
+}
+
+export interface SeatQuoteItem {
+  key: string;
+  label: string;
+  seats: number;
+  months: number | null;
+  unit: number;
+  amount: number;
+}
+
+function orderBody(order: SeatOrder) {
+  return {
+    kind: order.kind,
+    feature: order.feature,
+    seats: order.seats,
+    months: order.months,
+    covers_profile_fee: order.coversProfileFee,
+    subscription_id: order.subscriptionId,
+  };
+}
+
+export async function quoteSeats(order: SeatOrder): Promise<{ ok: true; items: SeatQuoteItem[]; total: number } | { ok: false; message: string }> {
+  try {
+    const query = Object.fromEntries(Object.entries(orderBody(order)).filter(([, value]) => value !== undefined).map(([key, value]) => [key, typeof value === "boolean" ? (value ? 1 : 0) : value]));
+    const { data } = await api<{ data: { items: SeatQuoteItem[]; total: number } }>("/org/billing/quote", { query });
+    return { ok: true, ...data };
+  } catch (error) {
+    const result = failure(error);
+    return { ok: false, message: Object.values(result.fieldErrors)[0] ?? result.message };
+  }
+}
+
+export interface SeatPayment {
+  method: string;
+  reference: string;
+  senderPhone: string;
+  bankName: string;
+  accountName: string;
+  accountNo: string;
+}
+
+export const submitSeatPayment = (order: SeatOrder, payment: SeatPayment) =>
+  run(
+    () =>
+      submit("/org/billing", "POST", {
+        ...orderBody(order),
+        method: payment.method,
+        transaction_ref: payment.reference,
+        sender_phone: payment.senderPhone || null,
+        bank_name: payment.bankName,
+        account_name: payment.accountName,
+        account_no: payment.accountNo,
+      }),
+    "Payment submitted for review.",
+  );
+
+export const assignSeat = (membershipId: number, subscriptionId: number | null) =>
+  run(() => submit(`/org/doctors/${membershipId}/seat`, "PATCH", { subscription_id: subscriptionId }), subscriptionId === null ? "Seat freed." : "Seat assigned.");

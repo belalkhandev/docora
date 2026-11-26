@@ -8,8 +8,10 @@ use App\Modules\Organizations\Enums\InvitationStatus;
 use App\Modules\Organizations\Enums\OrgPermission;
 use App\Modules\Organizations\Models\OrganizationDoctor;
 use App\Modules\Organizations\Models\OrganizationInvitation;
+use App\Modules\Organizations\Models\OrganizationSubscription;
 use App\Modules\Organizations\Services\InvitationService;
 use App\Modules\Organizations\Services\MembershipService;
+use App\Modules\Organizations\Services\OrgBillingService;
 use App\Modules\Organizations\Support\OrgScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,7 +21,11 @@ use Inertia\Response;
 
 final class DoctorController extends Controller
 {
-    public function __construct(private readonly InvitationService $invitations, private readonly MembershipService $memberships) {}
+    public function __construct(
+        private readonly InvitationService $invitations,
+        private readonly MembershipService $memberships,
+        private readonly OrgBillingService $seats,
+    ) {}
 
     public function index(OrgScope $scope): Response
     {
@@ -39,6 +45,11 @@ final class DoctorController extends Controller
                     'sent_at' => $invitation->updated_at?->toIso8601String(),
                 ])->values()->all(),
             'canManage' => $scope->can(OrgPermission::DoctorsManage),
+            'canAssignSeats' => $scope->can(OrgPermission::SeatsManage),
+            'subscriptions' => $this->seats->subscriptions($scope->organizationId())
+                ->filter(fn (OrganizationSubscription $subscription): bool => $subscription->isRunning())
+                ->map(fn (OrganizationSubscription $subscription): array => BillingController::subscription($subscription))
+                ->values()->all(),
             'canInvite' => $scope->organization->isActive(),
         ]);
     }
@@ -69,6 +80,14 @@ final class DoctorController extends Controller
         return back()->with('success', __('organizations::messages.invite_cancelled'));
     }
 
+    public function seat(Request $request, int $id, OrgScope $scope): RedirectResponse
+    {
+        $data = $request->validate(['subscription_id' => ['nullable', 'integer']]);
+        $this->seats->assign($scope, $id, isset($data['subscription_id']) ? (int) $data['subscription_id'] : null);
+
+        return back()->with('success', isset($data['subscription_id']) ? 'Seat assigned.' : 'Seat freed.');
+    }
+
     public function remove(int $id, OrgScope $scope): RedirectResponse
     {
         $this->memberships->remove($scope, $id);
@@ -95,6 +114,7 @@ final class DoctorController extends Controller
             'show_on_org_page' => $membership->show_on_org_page,
             'catalog_enabled' => $membership->catalog_enabled,
             'joined_at' => $membership->joined_at?->toIso8601String(),
+            'subscription_id' => $membership->subscription_id,
         ];
     }
 }

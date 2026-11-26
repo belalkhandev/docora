@@ -12,6 +12,8 @@ use App\Modules\Admin\Http\Controllers\ImpersonationController;
 use App\Modules\Admin\Http\Controllers\InvoiceController;
 use App\Modules\Admin\Http\Controllers\ModerationController;
 use App\Modules\Admin\Http\Controllers\OrganizationController;
+use App\Modules\Admin\Http\Controllers\OrgInvoiceController;
+use App\Modules\Admin\Http\Controllers\OrgPricingController;
 use App\Modules\Admin\Http\Controllers\PricingController;
 use App\Modules\Admin\Http\Controllers\SmsBillingController;
 use App\Modules\Admin\Http\Controllers\UserController;
@@ -64,6 +66,10 @@ Route::middleware(['auth', 'role:admin', 'inertia'])->prefix('admin')->name('adm
         Route::get('organizations/new', [OrganizationController::class, 'create'])->name('organizations.create');
         Route::post('organizations', [OrganizationController::class, 'store'])->name('organizations.store');
         Route::patch('organizations/{id}/status', [OrganizationController::class, 'status'])->whereNumber('id')->name('organizations.status');
+        Route::get('org-invoices', [OrgInvoiceController::class, 'index'])->name('org-invoices.index');
+        Route::patch('org-invoices/{id}', [OrgInvoiceController::class, 'review'])->whereNumber('id')->name('org-invoices.review');
+        Route::get('org-pricing', [OrgPricingController::class, 'index'])->name('org-pricing.index');
+        Route::put('org-pricing', [OrgPricingController::class, 'update'])->name('org-pricing.update');
     });
 
     Route::get('users', [UserController::class, 'index'])->name('users.index');

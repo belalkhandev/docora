@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Organizations\Services;
 
+use App\Modules\Billing\Services\DoctorBillingService;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Organizations\Enums\MembershipStatus;
 use App\Modules\Organizations\Jobs\OrgDrugFanout;
@@ -15,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 
 final readonly class MembershipService
 {
-    public function __construct(private OrganizationDirectory $directory, private OrgActivityLogger $activity) {}
+    public function __construct(private OrganizationDirectory $directory, private OrgActivityLogger $activity, private DoctorBillingService $billing) {}
 
     /** @return Collection<int, OrganizationDoctor> */
     public function activeFor(Doctor $doctor): Collection
@@ -53,6 +54,7 @@ final readonly class MembershipService
         });
 
         $this->directory->forget($doctor->id);
+        $this->billing->recheck($doctor->id);
 
         return $membership;
     }
@@ -68,6 +70,7 @@ final readonly class MembershipService
         });
 
         $this->directory->forget($membership->doctor_id);
+        $this->billing->recheck($membership->doctor_id);
 
         return $membership;
     }

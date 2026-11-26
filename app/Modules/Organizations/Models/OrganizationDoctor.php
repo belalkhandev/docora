@@ -29,6 +29,12 @@ class OrganizationDoctor extends Model
         return $this->belongsTo(Organization::class);
     }
 
+    /** @return BelongsTo<OrganizationSubscription, $this> */
+    public function subscription(): BelongsTo
+    {
+        return $this->belongsTo(OrganizationSubscription::class);
+    }
+
     /** @return BelongsTo<Doctor, $this> */
     public function doctor(): BelongsTo
     {

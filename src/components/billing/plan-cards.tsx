@@ -64,7 +64,10 @@ export function PlanCards({ access, prices, onRenew, disabled = false }: PlanCar
                   <p className="text-3xl font-extrabold tracking-tight text-slate-900">
                     {left} <span className="text-[15px] font-semibold text-slate-500">{left === 1 ? "day left" : "days left"}</span>
                   </p>
-                  <p className="text-sm text-slate-500">Until {formatDay(feature.until)}</p>
+                  <p className="text-sm text-slate-500">
+                    Until {formatDay(feature.until)}
+                    {feature.paidBy ? `, paid by ${feature.paidBy}` : ""}
+                  </p>
                 </div>
                 <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-slate-200">
                   <div className={cn("h-full rounded-full", phase === "ending" ? "bg-amber-600" : "bg-brand-600")} style={{ width: `${share}%` }} />

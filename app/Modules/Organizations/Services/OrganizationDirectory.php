@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Organizations\Services;
 
 use App\Modules\Auth\Support\PhoneNumber;
+use App\Modules\Billing\Enums\Feature;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Organizations\Enums\MembershipStatus;
 use App\Modules\Organizations\Enums\OrganizationStatus;
@@ -13,6 +14,7 @@ use App\Modules\Organizations\Enums\OrgCapability;
 use App\Modules\Organizations\Models\Organization;
 use App\Modules\Organizations\Models\OrganizationDoctor;
 use App\Modules\Organizations\Models\OrganizationInvitation;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 
@@ -84,10 +86,105 @@ final class OrganizationDirectory
             ->all();
     }
 
+    /**
+     * The seat that gives this doctor the latest end date for a feature. A prescriptions seat also covers appointments.
+     * Grace is applied by DoctorAccess, the same way as for the doctor's own date.
+     *
+     * @return array{until: CarbonImmutable, organization: string, covers_profile_fee: bool}|null
+     */
+    public function seatFor(int $doctorId, Feature $feature): ?array
+    {
+        $best = null;
+
+        foreach ($this->seats($doctorId) as $seat) {
+            if (! in_array($feature->value, $this->featuresCoveredBy($seat['feature']), true)) {
+                continue;
+            }
+
+            $until = CarbonImmutable::parse($seat['ends_at']);
+
+            if ($best === null || $until->greaterThan($best['until'])) {
+                $best = ['until' => $until, 'organization' => $seat['organization'], 'covers_profile_fee' => $seat['covers_profile_fee']];
+            }
+        }
+
+        return $best;
+    }
+
+    /** Whether a seat that still counts pays this doctor's profile fee. */
+    public function coversProfileFee(int $doctorId): ?string
+    {
+        $grace = (int) config('billing.grace_days');
+
+        foreach ($this->seats($doctorId) as $seat) {
+            if ($seat['covers_profile_fee'] && CarbonImmutable::parse($seat['ends_at'])->addDays($grace)->isFuture()) {
+                return $seat['organization'];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Doctors whose seat for this feature still counts, for the nightly expiry run.
+     *
+     * @return list<int>
+     */
+    public function doctorIdsWithActiveSeat(Feature $feature): array
+    {
+        if (! config('b2b.enabled')) {
+            return [];
+        }
+
+        $features = $feature === Feature::Appointments ? [Feature::Appointments->value, Feature::Prescriptions->value] : [$feature->value];
+
+        return OrganizationDoctor::query()
+            ->join('organization_subscriptions as s', 's.id', '=', 'organization_doctor.subscription_id')
+            ->join('organizations as o', 'o.id', '=', 'organization_doctor.organization_id')
+            ->where('organization_doctor.status', MembershipStatus::Active->value)
+            ->where('o.status', OrganizationStatus::Active->value)
+            ->whereIn('s.feature', $features)
+            ->where('s.ends_at', '>', now()->subDays((int) config('billing.grace_days')))
+            ->distinct()
+            ->pluck('organization_doctor.doctor_id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+    }
+
     public function forget(int $doctorId): void
     {
         Cache::forget($this->key($doctorId));
         Cache::forget($this->key($doctorId).'.catalog');
+        Cache::forget($this->key($doctorId).'.seats');
+    }
+
+    /** @return list<array{feature: string, ends_at: string, covers_profile_fee: bool, organization: string}> */
+    private function seats(int $doctorId): array
+    {
+        if (! config('b2b.enabled')) {
+            return [];
+        }
+
+        return Cache::remember($this->key($doctorId).'.seats', now()->addHour(), fn (): array => OrganizationDoctor::query()
+            ->join('organization_subscriptions as s', 's.id', '=', 'organization_doctor.subscription_id')
+            ->join('organizations as o', 'o.id', '=', 'organization_doctor.organization_id')
+            ->where('organization_doctor.doctor_id', $doctorId)
+            ->where('organization_doctor.status', MembershipStatus::Active->value)
+            ->where('o.status', OrganizationStatus::Active->value)
+            ->get(['s.feature', 's.ends_at', 's.covers_profile_fee', 'o.name'])
+            ->map(fn ($row): array => [
+                'feature' => (string) $row->getAttribute('feature'),
+                'ends_at' => CarbonImmutable::parse($row->getAttribute('ends_at'))->toIso8601String(),
+                'covers_profile_fee' => (bool) $row->getAttribute('covers_profile_fee'),
+                'organization' => (string) $row->getAttribute('name'),
+            ])
+            ->all());
+    }
+
+    /** @return list<string> */
+    private function featuresCoveredBy(string $feature): array
+    {
+        return $feature === Feature::Prescriptions->value ? [Feature::Prescriptions->value, Feature::Appointments->value] : [$feature];
     }
 
     public function forgetOrganization(int $organizationId): void

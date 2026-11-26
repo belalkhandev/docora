@@ -12,6 +12,8 @@ export interface BillingFeatureState {
   daysLeft: number | null;
   opensOn: string | null;
   graceEndsOn: string | null;
+  /** Organization name when one of its seats gives the later date; null when the doctor pays. */
+  paidBy?: string | null;
 }
 
 export interface BillingAccess {

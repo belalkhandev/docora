@@ -9,6 +9,7 @@ use App\Modules\Billing\Enums\InvoiceStatus;
 use App\Modules\Billing\Enums\Product;
 use App\Modules\Billing\Models\DoctorInvoice;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Organizations\Services\OrganizationDirectory;
 use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -18,7 +19,7 @@ use Illuminate\Validation\ValidationException;
 
 final readonly class DoctorBillingService
 {
-    public function __construct(private DoctorAccess $access, private PricingService $pricing) {}
+    public function __construct(private DoctorAccess $access, private PricingService $pricing, private OrganizationDirectory $organizations) {}
 
     public function prices(): array
     {
@@ -194,10 +195,32 @@ final readonly class DoctorBillingService
 
     public function expire(): int
     {
+        // Doctors whose appointments come from an organization seat keep booking open while the seat counts.
+        $seated = $this->organizations->doctorIdsWithActiveSeat(Feature::Appointments);
+
         return Doctor::query()
             ->where('accepts_appointments', true)
             ->where(fn ($query) => $query->whereNull('appointments_until')->orWhere('appointments_until', '<', now()->subDays((int) config('billing.grace_days'))))
+            ->when($seated !== [], fn ($query) => $query->whereNotIn('id', $seated))
             ->update(['accepts_appointments' => false]);
+    }
+
+    /**
+     * Run the expiry rule for one doctor right away, for when a seat is freed or an organization stops paying.
+     */
+    public function recheck(int $doctorId): void
+    {
+        $doctor = Doctor::query()->find($doctorId);
+
+        if ($doctor === null || ! $doctor->accepts_appointments) {
+            return;
+        }
+
+        $until = $this->access->effectiveUntil($doctor, Feature::Appointments);
+
+        if ($until === null || $until->copy()->addDays((int) config('billing.grace_days'))->isPast()) {
+            $doctor->update(['accepts_appointments' => false]);
+        }
     }
 
     private function apply(DoctorInvoice $invoice): void

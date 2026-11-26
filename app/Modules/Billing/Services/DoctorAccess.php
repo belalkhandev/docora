@@ -10,9 +10,28 @@ use App\Modules\Billing\Enums\Stage;
 use App\Modules\Billing\Models\DoctorInvoice;
 use App\Modules\Doctors\Enums\DoctorStatus;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Organizations\Services\OrganizationDirectory;
+use Carbon\CarbonInterface;
 
-final class DoctorAccess
+final readonly class DoctorAccess
 {
+    public function __construct(private OrganizationDirectory $organizations) {}
+
+    /**
+     * The later of the doctor's own paid-until date and an organization seat's end date. Seats are never copied
+     * into the doctor's columns, so leaving an organization drops the access cleanly.
+     */
+    public function effectiveUntil(Doctor $doctor, Feature $feature): ?CarbonInterface
+    {
+        return $this->resolve($doctor, $feature)['until'];
+    }
+
+    /** Whether the profile fee is settled, by the doctor or by an organization seat that covers it. */
+    public function profileCovered(Doctor $doctor): bool
+    {
+        return $doctor->profile_paid_at !== null || $this->organizations->coversProfileFee($doctor->id) !== null;
+    }
+
     /** @return array<string, string> */
     public function gaps(Doctor $doctor): array
     {
@@ -37,7 +56,7 @@ final class DoctorAccess
             return Stage::Suspended;
         }
 
-        if ($doctor->profile_paid_at === null) {
+        if (! $this->profileCovered($doctor)) {
             if ($this->gaps($doctor) !== []) {
                 return Stage::Profile;
             }
@@ -50,30 +69,35 @@ final class DoctorAccess
 
     public function has(Doctor $doctor, Feature $feature): bool
     {
-        $until = $doctor->getAttribute($feature->column());
+        $until = $this->effectiveUntil($doctor, $feature);
 
         return $this->stage($doctor) === Stage::Active
             && $until !== null
             && $until->copy()->addDays((int) config('billing.grace_days'))->isFuture();
     }
 
-    /** @return array{state: string, until: ?string, active: bool, renewable: bool, daysLeft: ?int, opensOn: ?string, graceEndsOn: ?string} */
+    /**
+     * paidBy is null when the doctor pays, or the organization's name when a seat gives the later date.
+     *
+     * @return array{state: string, until: ?string, active: bool, renewable: bool, daysLeft: ?int, opensOn: ?string, graceEndsOn: ?string, paidBy: ?string}
+     */
     public function featureState(Doctor $doctor, Feature $feature): array
     {
-        $until = $doctor->getAttribute($feature->column());
+        ['until' => $until, 'paidBy' => $paidBy] = $this->resolve($doctor, $feature);
         $now = now();
 
         if ($until === null) {
-            return ['state' => 'none', 'until' => null, 'active' => false, 'renewable' => true, 'daysLeft' => null, 'opensOn' => null, 'graceEndsOn' => null];
+            return ['state' => 'none', 'until' => null, 'active' => false, 'renewable' => true, 'daysLeft' => null, 'opensOn' => null, 'graceEndsOn' => null, 'paidBy' => null];
         }
 
         $opensOn = $until->copy()->subDays((int) config('billing.renewal_window_days'));
         $graceEndsOn = $until->copy()->addDays((int) config('billing.grace_days'));
         $usable = $this->has($doctor, $feature);
-        $base = ['until' => $until->toIso8601String(), 'active' => $usable, 'opensOn' => $opensOn->toIso8601String(), 'graceEndsOn' => $graceEndsOn->toIso8601String()];
+        $base = ['until' => $until->toIso8601String(), 'active' => $usable, 'opensOn' => $opensOn->toIso8601String(), 'graceEndsOn' => $graceEndsOn->toIso8601String(), 'paidBy' => $paidBy];
 
         if ($until->isFuture()) {
-            $renewable = $now->greaterThanOrEqualTo($opensOn);
+            // A doctor on an organization seat may still pay for themselves at any time.
+            $renewable = $paidBy !== null || $now->greaterThanOrEqualTo($opensOn);
 
             return [...$base, 'state' => $renewable ? 'ending' : 'active', 'renewable' => $renewable, 'daysLeft' => (int) ceil($now->diffInSeconds($until) / 86400)];
         }
@@ -96,10 +120,24 @@ final class DoctorAccess
 
         return [
             'stage' => $stage->value,
-            'profilePaid' => $doctor->profile_paid_at !== null,
+            'profilePaid' => $this->profileCovered($doctor),
             'features' => collect(Feature::cases())->mapWithKeys(fn (Feature $feature): array => [
                 $feature->value => $this->featureState($doctor, $feature),
             ])->all(),
         ];
+    }
+
+    /** @return array{until: ?CarbonInterface, paidBy: ?string} */
+    private function resolve(Doctor $doctor, Feature $feature): array
+    {
+        $own = $doctor->getAttribute($feature->column());
+
+        $seat = $this->organizations->seatFor($doctor->id, $feature);
+
+        if ($seat !== null && ($own === null || $seat['until']->greaterThan($own))) {
+            return ['until' => $seat['until'], 'paidBy' => $seat['organization']];
+        }
+
+        return ['until' => $own, 'paidBy' => null];
     }
 }

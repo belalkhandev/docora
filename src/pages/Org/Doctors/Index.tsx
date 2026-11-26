@@ -1,7 +1,7 @@
 import { Head } from "@inertiajs/react";
 import { Send, UserPlus } from "lucide-react";
 import { useState, useTransition, type FormEvent } from "react";
-import { cancelInvitation, inviteDoctor, removeDoctor, resendInvitation } from "@/actions/org";
+import { assignSeat, cancelInvitation, inviteDoctor, removeDoctor, resendInvitation } from "@/actions/org";
 import { cell, DataTable } from "@/components/admin/data-table";
 import { PageHeader } from "@/components/layout/page-header";
 import { Avatar } from "@/components/ui/avatar";
@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Field, Input } from "@/components/ui/field";
+import { Field, Input, Select } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 import { camel } from "@/lib/api/client";
 import { toastAction } from "@/lib/toast";
@@ -28,6 +28,7 @@ interface DoctorRow {
   showOnOrgPage: boolean;
   catalogEnabled: boolean;
   joinedAt: string | null;
+  subscriptionId: number | null;
 }
 
 interface InvitationRow {
@@ -39,11 +40,21 @@ interface InvitationRow {
   sentAt: string | null;
 }
 
+interface SeatPlan {
+  id: number;
+  label: string;
+  seats: number;
+  used: number;
+  endsAt: string;
+}
+
 interface Props {
   doctors: unknown;
   invitations: unknown;
+  subscriptions: unknown;
   canManage: boolean;
   canInvite: boolean;
+  canAssignSeats: boolean;
 }
 
 const date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -52,7 +63,8 @@ const profileTone = { published: "success", pending: "warning", draft: "neutral"
 export default function OrgDoctors(props: Props) {
   const doctors = camel<DoctorRow[]>(props.doctors);
   const invitations = camel<InvitationRow[]>(props.invitations);
-  const { canManage, canInvite } = props;
+  const plans = camel<SeatPlan[]>(props.subscriptions);
+  const { canManage, canInvite, canAssignSeats } = props;
   const [inviting, setInviting] = useState(false);
   const [by, setBy] = useState<"phone" | "bmdc">("phone");
   const [value, setValue] = useState("");
@@ -101,7 +113,7 @@ export default function OrgDoctors(props: Props) {
         <Card>
           <CardHeader title="Members" description={`${doctors.length} ${doctors.length === 1 ? "doctor" : "doctors"}`} />
           <DataTable
-            headers={[{ label: "Doctor" }, { label: "BMDC no." }, { label: "Profile" }, { label: "Joined" }, ...(canManage ? [{ label: "", align: "right" as const }] : [])]}
+            headers={[{ label: "Doctor" }, { label: "BMDC no." }, { label: "Profile" }, { label: "Seat" }, { label: "Joined" }, ...(canManage ? [{ label: "", align: "right" as const }] : [])]}
             isEmpty={doctors.length === 0}
             empty="No doctors yet. Invite one to get started."
           >
@@ -119,6 +131,25 @@ export default function OrgDoctors(props: Props) {
                 <td className={cell}>{doctor.registrationNumber ?? "—"}</td>
                 <td className={cell}>
                   <Badge tone={profileTone[doctor.profileStatus]}>{doctor.profileStatus === "published" ? "Published" : doctor.profileStatus === "pending" ? "In review" : "Draft"}</Badge>
+                </td>
+                <td className={cell}>
+                  {canAssignSeats ? (
+                    <Select
+                      aria-label={`Seat for ${doctor.name}`}
+                      value={doctor.subscriptionId ?? ""}
+                      disabled={isPending}
+                      onChange={(event) => act(() => toastAction(assignSeat(doctor.id, event.target.value === "" ? null : Number(event.target.value)), "Saving…"))}
+                    >
+                      <option value="">No seat</option>
+                      {plans.map((plan) => (
+                        <option key={plan.id} value={plan.id} disabled={plan.used >= plan.seats && plan.id !== doctor.subscriptionId}>
+                          {plan.label} ({plan.used}/{plan.seats})
+                        </option>
+                      ))}
+                    </Select>
+                  ) : (
+                    (plans.find((plan) => plan.id === doctor.subscriptionId)?.label ?? (doctor.subscriptionId ? "Seat" : "—"))
+                  )}
                 </td>
                 <td className={cell}>{doctor.joinedAt ? date.format(new Date(doctor.joinedAt)) : "—"}</td>
                 {canManage ? (

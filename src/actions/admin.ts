@@ -225,3 +225,15 @@ export const createOrganization = (values: OrganizationValues) =>
 
 export const setOrganizationStatus = (id: number, status: "active" | "suspended") =>
   run(() => submit(`/admin/organizations/${id}/status`, "PATCH", { status }), status === "active" ? "Organization approved." : "Organization suspended.");
+
+export const reviewOrgInvoice = (id: number, action: "approve" | "reject", note: string) =>
+  run(() => submit(`/admin/org-invoices/${id}`, "PATCH", { action, note }), action === "approve" ? "Payment approved. The seats are active." : "Payment rejected.");
+
+export const saveOrgPricing = (tiers: Record<string, { minSeats: number; pricePerSeat: number }[]>) =>
+  run(
+    () =>
+      submit("/admin/org-pricing", "PUT", {
+        tiers: Object.fromEntries(Object.entries(tiers).map(([product, rows]) => [product, rows.map((row) => ({ min_seats: row.minSeats, price_per_seat: row.pricePerSeat }))])),
+      }),
+    "Seat prices saved.",
+  );

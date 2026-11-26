@@ -16,6 +16,7 @@ use App\Modules\Organizations\Models\Organization;
 use App\Modules\Organizations\Models\OrganizationMember;
 use App\Modules\Organizations\Services\InvitationService;
 use App\Modules\Organizations\Services\OrganizationDirectory;
+use App\Modules\Organizations\Services\OrgBillingService;
 use App\Modules\Organizations\Support\OrgScopeResolver;
 use App\Modules\Sms\Models\SmsPurchase;
 
@@ -26,6 +27,7 @@ final class PanelService
         private readonly OrgScopeResolver $orgs,
         private readonly OrganizationDirectory $directory,
         private readonly InvitationService $invitations,
+        private readonly OrgBillingService $orgBilling,
     ) {}
 
     public function for(?User $user): ?array
@@ -43,12 +45,13 @@ final class PanelService
         };
     }
 
-    /** @return array{invoices: int, smsPurchases: int} */
+    /** @return array{invoices: int, smsPurchases: int, orgInvoices: int} */
     private function pending(): array
     {
         return [
             'invoices' => DoctorInvoice::query()->where('status', InvoiceStatus::Pending->value)->count(),
             'smsPurchases' => SmsPurchase::query()->where('status', 'pending')->count(),
+            'orgInvoices' => $this->orgBilling->pendingCount(),
         ];
     }
 

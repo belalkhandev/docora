@@ -54,6 +54,12 @@ class Organization extends Model
         return $this->hasMany(OrganizationInvitation::class);
     }
 
+    /** @return HasMany<OrganizationSubscription, $this> */
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(OrganizationSubscription::class);
+    }
+
     public function isActive(): bool
     {
         return $this->status === OrganizationStatus::Active;

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Organizations\Http\Controllers\ApplicationController;
+use App\Modules\Organizations\Http\Controllers\BillingController;
 use App\Modules\Organizations\Http\Controllers\DoctorController;
 use App\Modules\Organizations\Http\Controllers\DoctorOrganizationController;
 use App\Modules\Organizations\Http\Controllers\JoinController;
@@ -38,6 +39,14 @@ Route::middleware('b2b')->group(function (): void {
                 Route::post('doctors/invitations/{id}/resend', [DoctorController::class, 'resend'])->whereNumber('id')->middleware('throttle:10,1')->name('doctors.resend');
                 Route::delete('doctors/invitations/{id}', [DoctorController::class, 'cancel'])->whereNumber('id')->name('doctors.cancel');
                 Route::delete('doctors/{id}', [DoctorController::class, 'remove'])->whereNumber('id')->name('doctors.remove');
+            });
+
+            Route::patch('doctors/{id}/seat', [DoctorController::class, 'seat'])->whereNumber('id')->middleware('org.can:seats.manage')->name('doctors.seat');
+
+            Route::middleware('org.can:billing.manage')->prefix('billing')->name('billing.')->group(function (): void {
+                Route::get('/', [BillingController::class, 'index'])->name('index');
+                Route::get('quote', [BillingController::class, 'quote'])->name('quote');
+                Route::post('/', [BillingController::class, 'store'])->middleware('throttle:10,1')->name('store');
             });
 
             Route::middleware('org.capability:medicines')->prefix('medicines')->name('medicines.')->group(function (): void {

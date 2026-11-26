@@ -12,7 +12,7 @@ import { toastAction } from "@/lib/toast";
 interface Props {
   organization: { name: string; type: string; status: "pending" | "active" | "suspended"; verified: boolean; capabilities: string[] };
   role: string;
-  stats: { doctors: number; invitations: number; staff: number };
+  stats: { doctors: number; invitations: number; staff: number; seats: number; seatsUsed: number; nextEnd: string | null };
   activity: { id: number; action: string; at: string | null }[];
 }
 
@@ -37,6 +37,11 @@ const actionLabels: Record<string, string> = {
   "medicine.activated": "Medicine switched on",
   "medicine.deactivated": "Medicine switched off",
   "medicines.imported": "Medicines imported",
+  "billing.submitted": "Payment submitted",
+  "billing.approved": "Payment approved by Docora",
+  "billing.rejected": "Payment rejected by Docora",
+  "seat.assigned": "Seat given to a doctor",
+  "seat.freed": "Seat freed",
 };
 
 const dateTime = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -56,6 +61,11 @@ export default function OrgOverview({ organization, stats, activity }: Props) {
   const tiles = [
     { label: "Doctors", value: stats.doctors, href: routes.orgDoctors },
     { label: "Open invitations", value: stats.invitations, href: routes.orgDoctors },
+    {
+      label: stats.nextEnd ? `Seats used · renew by ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(new Date(stats.nextEnd))}` : "Seats used",
+      value: `${stats.seatsUsed} / ${stats.seats}`,
+      href: panel?.organization.permissions.includes("billing.manage") ? routes.orgBilling : null,
+    },
     { label: "Staff", value: stats.staff, href: panel?.organization.permissions.includes("staff.manage") ? routes.orgStaff : null },
   ];
 
@@ -83,7 +93,7 @@ export default function OrgOverview({ organization, stats, activity }: Props) {
             Docora is checking your documents. You can look around now; inviting doctors opens once your account is approved.
           </div>
         ) : null}
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {tiles.map((tile) => {
             const body = (
               <>
