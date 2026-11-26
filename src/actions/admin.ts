@@ -237,3 +237,9 @@ export const saveOrgPricing = (tiers: Record<string, { minSeats: number; pricePe
       }),
     "Seat prices saved.",
   );
+
+export const unpublishOrganizationPage = (id: number, reason: string) =>
+  run(() => submit(`/admin/organizations/${id}/unpublish`, "PATCH", { reason }), "Page unpublished.");
+
+export const linkOrganizationHospital = (id: number, hospital: string | null) =>
+  run(() => submit(`/admin/organizations/${id}/hospital`, "PATCH", { hospital }), hospital ? "Hospital linked." : "Link removed.");

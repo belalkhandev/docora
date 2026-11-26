@@ -1,8 +1,8 @@
 import { Head } from "@inertiajs/react";
 import Link from "next/link";
-import { LogIn, Plus } from "lucide-react";
+import { ExternalLink, Link2, LogIn, Plus } from "lucide-react";
 import { useTransition } from "react";
-import { impersonateUser, setOrganizationStatus } from "@/actions/admin";
+import { impersonateUser, linkOrganizationHospital, setOrganizationStatus, unpublishOrganizationPage } from "@/actions/admin";
 import { cell, DataTable } from "@/components/admin/data-table";
 import { FilterBar } from "@/components/admin/filter-bar";
 import { Pagination } from "@/components/doctors/pagination";
@@ -43,6 +43,22 @@ export default function AdminOrganizations({ organizations: raw, filters, types 
     });
   }
 
+  function unpublish(organization: AdminOrganizationRow) {
+    const reason = window.prompt(`Why are you taking down the page of ${organization.name}? The owner gets this by SMS.`);
+    if (!reason?.trim()) return;
+    startTransition(async () => {
+      await toastAction(unpublishOrganizationPage(organization.id, reason.trim()), "Unpublishing…");
+    });
+  }
+
+  function linkHospital(organization: AdminOrganizationRow) {
+    const slug = window.prompt("Public hospital page to link (its slug, e.g. square-hospital). Leave empty to remove the link.", organization.hospital ?? "");
+    if (slug === null) return;
+    startTransition(async () => {
+      await toastAction(linkOrganizationHospital(organization.id, slug.trim() || null), "Saving…");
+    });
+  }
+
   function signInAs(userId: number) {
     startTransition(async () => {
       const result = await toastAction(impersonateUser(userId), "Signing in as the owner…");
@@ -74,7 +90,7 @@ export default function AdminOrganizations({ organizations: raw, filters, types 
           />
         </div>
         <DataTable
-          headers={[{ label: "Organization" }, { label: "Type" }, { label: "Owner" }, { label: "Status" }, { label: "", align: "right" }]}
+          headers={[{ label: "Organization" }, { label: "Type" }, { label: "Owner" }, { label: "Status" }, { label: "Page" }, { label: "", align: "right" }]}
           isEmpty={organizations.data.length === 0}
           empty="No organizations yet."
         >
@@ -99,7 +115,25 @@ export default function AdminOrganizations({ organizations: raw, filters, types 
                 <Badge tone={tone[organization.status]}>{capitalize(organization.status)}</Badge>
               </td>
               <td className={cell}>
+                {organization.pagePublished ? (
+                  <div className="flex items-center gap-1">
+                    <a href={`/organizations/${organization.slug}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-brand-700 hover:underline">
+                      Live <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                    <Button size="sm" variant="ghost" disabled={isPending} onClick={() => unpublish(organization)}>
+                      Unpublish
+                    </Button>
+                  </div>
+                ) : (
+                  <span className="text-slate-400">Draft</span>
+                )}
+                {organization.hospital ? <div className="text-xs text-slate-500">Linked to {organization.hospital}</div> : null}
+              </td>
+              <td className={cell}>
                 <div className="flex justify-end gap-1">
+                  <Button size="icon" variant="ghost" aria-label={`Link ${organization.name} to a hospital page`} disabled={isPending} onClick={() => linkHospital(organization)}>
+                    <Link2 className="h-4 w-4" />
+                  </Button>
                   {organization.status !== "active" ? (
                     <Button size="sm" disabled={isPending} onClick={() => setStatus(organization, "active")}>
                       {organization.status === "pending" ? "Approve" : "Reactivate"}

@@ -115,6 +115,15 @@
                     @endif
                 </p>
 
+                @if (! empty($organizations))
+                    <p class="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
+                        <span class="inline-flex items-center gap-1.5"><x-lucide-building-2 class="h-4 w-4 text-brand-600" />{{ __('organizations::messages.public.works_with') }}:</span>
+                        @foreach ($organizations as $organization)
+                            <a href="{{ $organization['url'] }}" class="font-semibold text-brand-700 hover:underline">{{ $organization['name'] }}</a>@if (! $loop->last)<span aria-hidden="true">·</span>@endif
+                        @endforeach
+                    </p>
+                @endif
+
                 <div class="mt-9 flex flex-wrap gap-3">
                     @if ($accepting)
                         <x-ui.button :href="$book()" class="h-12 px-7 text-base">

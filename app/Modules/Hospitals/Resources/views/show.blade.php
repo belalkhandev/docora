@@ -70,6 +70,13 @@
             </aside>
         </div>
 
+        @if (! empty($organization))
+            <div class="mt-12 divide-y divide-slate-200 border-t border-slate-200">
+                <p class="inline-flex items-center gap-1.5 pt-6 text-sm font-medium text-brand-700"><x-lucide-badge-check class="h-4 w-4" />{{ __('organizations::messages.public.verified') }}</p>
+                @include('organizations::partials.sections', ['view' => $organization, 'skip' => ['doctors', 'about', 'contact']])
+            </div>
+        @endif
+
         <section class="mt-16">
             <h2 class="font-display text-3xl font-bold tracking-tight text-slate-900">{{ ui('hospitals.doctorsHere', ['name' => $hospital->name]) }}</h2>
             @if ($doctors)

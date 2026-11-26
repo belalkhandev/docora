@@ -9,9 +9,11 @@ use App\Modules\Organizations\Http\Controllers\DoctorOrganizationController;
 use App\Modules\Organizations\Http\Controllers\JoinController;
 use App\Modules\Organizations\Http\Controllers\MedicineController;
 use App\Modules\Organizations\Http\Controllers\OverviewController;
+use App\Modules\Organizations\Http\Controllers\PageController;
 use App\Modules\Organizations\Http\Controllers\SettingsController;
 use App\Modules\Organizations\Http\Controllers\StaffController;
 use App\Modules\Organizations\Http\Controllers\SwitchController;
+use App\Modules\Organizations\Http\Controllers\Web\OrganizationPageController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('b2b')->group(function (): void {
@@ -20,6 +22,12 @@ Route::middleware('b2b')->group(function (): void {
             Route::get('for-organizations', [ApplicationController::class, 'create'])->name('organizations.apply');
             Route::post('for-organizations', [ApplicationController::class, 'store'])->middleware('throttle:5,1')->name('organizations.apply.store');
         });
+    });
+
+    Route::localized(function (): void {
+        Route::get('organizations', [OrganizationPageController::class, 'index'])->name('organizations.index');
+        Route::get('organizations/{organization}', [OrganizationPageController::class, 'show'])->name('organizations.show');
+        Route::get('organizations/{organization}/doctors', [OrganizationPageController::class, 'doctors'])->name('organizations.doctors');
     });
 
     Route::get('join/org/{token}', JoinController::class)->where('token', '[A-Za-z0-9]{40}')->name('organizations.join');
@@ -60,6 +68,14 @@ Route::middleware('b2b')->group(function (): void {
                     Route::post('import/preview', [MedicineController::class, 'preview'])->middleware('throttle:20,1')->name('import.preview');
                     Route::post('import', [MedicineController::class, 'import'])->middleware('throttle:10,1')->name('import');
                 });
+            });
+
+            Route::middleware(['org.capability:landing_page', 'org.can:page.edit'])->prefix('page')->name('page.')->group(function (): void {
+                Route::get('/', [PageController::class, 'edit'])->name('edit');
+                Route::put('/', [PageController::class, 'update'])->name('update');
+                Route::patch('publish', [PageController::class, 'publish'])->name('publish');
+                Route::post('images/{kind}', [PageController::class, 'image'])->whereIn('kind', ['cover', 'logo', 'gallery'])->middleware('throttle:30,1')->name('image');
+                Route::delete('gallery/{index}', [PageController::class, 'removePhoto'])->whereNumber('index')->name('gallery.remove');
             });
 
             Route::middleware('org.can:staff.manage')->group(function (): void {

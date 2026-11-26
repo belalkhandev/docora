@@ -8,6 +8,7 @@ use App\Modules\Blogs\Services\BlogService;
 use App\Modules\Doctors\Schemas\FaqSchema;
 use App\Modules\Doctors\Schemas\PhysicianSchema;
 use App\Modules\Doctors\Services\DoctorDirectoryService;
+use App\Modules\Organizations\Services\OrgPublicPages;
 use App\Modules\Reviews\Services\ReviewService;
 use App\Modules\Seo\Services\SeoBuilder;
 use Illuminate\Http\Request;
@@ -16,7 +17,7 @@ use Illuminate\View\View;
 
 final class DoctorProfileController extends Controller
 {
-    public function __invoke(string $doctor, Request $request, DoctorDirectoryService $directory, ReviewService $reviews, BlogService $blogs, SeoBuilder $seo): View
+    public function __invoke(string $doctor, Request $request, DoctorDirectoryService $directory, ReviewService $reviews, BlogService $blogs, SeoBuilder $seo, OrgPublicPages $organizations): View
     {
         $profile = $directory->profile($doctor);
 
@@ -41,6 +42,7 @@ final class DoctorProfileController extends Controller
             'reviews' => $reviews->forDoctor($profile->id, 1, 24),
             'reviewSummary' => $reviews->summary($profile->id),
             'articles' => $blogs->latest($profile->id, $profile->slug),
+            'organizations' => $organizations->worksWith($profile->id),
         ]);
     }
 }

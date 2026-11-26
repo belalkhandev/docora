@@ -8,6 +8,7 @@ use App\Modules\Doctors\Data\DoctorSearchData;
 use App\Modules\Doctors\Services\DoctorDirectoryService;
 use App\Modules\Hospitals\Schemas\HospitalSchema;
 use App\Modules\Hospitals\Services\HospitalService;
+use App\Modules\Organizations\Services\OrgPublicPages;
 use App\Modules\Seo\Services\SeoBuilder;
 use Illuminate\Routing\Controller;
 use Illuminate\View\View;
@@ -38,10 +39,19 @@ final class HospitalController extends Controller
         ]);
     }
 
-    public function show(string $hospital, DoctorDirectoryService $directory): View
+    public function show(string $hospital, DoctorDirectoryService $directory, OrgPublicPages $organizations): View
     {
         $data = $this->hospitals->find($hospital);
         $doctors = $directory->search(new DoctorSearchData(hospital: $data->slug, per_page: 50))->items();
+
+        // A verified organization linked to this hospital adds its page content here; this stays the canonical URL.
+        $organization = $organizations->forHospital($data->slug);
+        $organizationView = $organization ? $organizations->view($organization) : null;
+
+        if ($organizationView !== null) {
+            $listed = collect($doctors)->pluck('slug')->all();
+            $doctors = [...$doctors, ...array_values(array_filter($organizationView['doctors'], fn ($doctor): bool => ! in_array($doctor->slug, $listed, true)))];
+        }
 
         $this->seo
             ->title($data->name)
@@ -53,6 +63,6 @@ final class HospitalController extends Controller
                 ['name' => $data->name, 'url' => $data->url],
             ]);
 
-        return view('hospitals::show', ['hospital' => $data, 'doctors' => $doctors]);
+        return view('hospitals::show', ['hospital' => $data, 'doctors' => $doctors, 'organization' => $organizationView]);
     }
 }

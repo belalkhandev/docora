@@ -1,5 +1,5 @@
 import { usePage } from "@inertiajs/react";
-import { CreditCard, LayoutDashboard, Pill, Settings, Stethoscope, UsersRound } from "lucide-react";
+import { CreditCard, Globe, LayoutDashboard, Pill, Settings, Stethoscope, UsersRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { AppToaster } from "@/components/layout/toaster";
 import { PanelShell, type PanelNavItem } from "@/components/layout/panel-shell";
@@ -20,6 +20,7 @@ const navItems: (PanelNavItem & { permission?: string; capability?: string })[] 
   { href: routes.org, label: "Overview", icon: <LayoutDashboard className={icon} />, exact: true },
   { href: routes.orgDoctors, label: "Doctors", icon: <Stethoscope className={icon} /> },
   { href: routes.orgMedicines, label: "Medicines", icon: <Pill className={icon} />, capability: "medicines" },
+  { href: routes.orgPage, label: "Public page", icon: <Globe className={icon} />, section: "Organization", permission: "page.edit", capability: "landing_page" },
   { href: routes.orgBilling, label: "Seats and billing", icon: <CreditCard className={icon} />, section: "Organization", permission: "billing.manage" },
   { href: routes.orgStaff, label: "Staff", icon: <UsersRound className={icon} />, section: "Organization", permission: "staff.manage" },
   { href: routes.orgSettings, label: "Settings", icon: <Settings className={icon} />, section: "Organization", permission: "profile.edit" },

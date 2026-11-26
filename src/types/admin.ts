@@ -218,4 +218,7 @@ export interface AdminOrganizationRow {
   verifiedAt: string | null;
   createdAt: string | null;
   owner: { id: number; name: string; email: string; phone: string } | null;
+  slug: string;
+  pagePublished: boolean;
+  hospital: string | null;
 }

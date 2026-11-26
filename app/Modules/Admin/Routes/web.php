@@ -66,6 +66,8 @@ Route::middleware(['auth', 'role:admin', 'inertia'])->prefix('admin')->name('adm
         Route::get('organizations/new', [OrganizationController::class, 'create'])->name('organizations.create');
         Route::post('organizations', [OrganizationController::class, 'store'])->name('organizations.store');
         Route::patch('organizations/{id}/status', [OrganizationController::class, 'status'])->whereNumber('id')->name('organizations.status');
+        Route::patch('organizations/{id}/unpublish', [OrganizationController::class, 'unpublish'])->whereNumber('id')->name('organizations.unpublish');
+        Route::patch('organizations/{id}/hospital', [OrganizationController::class, 'hospital'])->whereNumber('id')->name('organizations.hospital');
         Route::get('org-invoices', [OrgInvoiceController::class, 'index'])->name('org-invoices.index');
         Route::patch('org-invoices/{id}', [OrgInvoiceController::class, 'review'])->whereNumber('id')->name('org-invoices.review');
         Route::get('org-pricing', [OrgPricingController::class, 'index'])->name('org-pricing.index');

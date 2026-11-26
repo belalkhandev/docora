@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Organization extends Model
 {
@@ -58,6 +59,17 @@ class Organization extends Model
     public function subscriptions(): HasMany
     {
         return $this->hasMany(OrganizationSubscription::class);
+    }
+
+    public function localizedName(): string
+    {
+        return app()->getLocale() === 'bn' && filled($this->name_bn) ? $this->name_bn : $this->name;
+    }
+
+    /** @return HasOne<OrganizationPage, $this> */
+    public function page(): HasOne
+    {
+        return $this->hasOne(OrganizationPage::class);
     }
 
     public function isActive(): bool

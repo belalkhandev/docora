@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 
 final readonly class MembershipService
 {
-    public function __construct(private OrganizationDirectory $directory, private OrgActivityLogger $activity, private DoctorBillingService $billing) {}
+    public function __construct(private OrganizationDirectory $directory, private OrgActivityLogger $activity, private DoctorBillingService $billing, private OrgPublicPages $pages) {}
 
     /** @return Collection<int, OrganizationDoctor> */
     public function activeFor(Doctor $doctor): Collection
@@ -55,6 +55,7 @@ final readonly class MembershipService
 
         $this->directory->forget($doctor->id);
         $this->billing->recheck($doctor->id);
+        $this->pages->forget($organizationId);
 
         return $membership;
     }
@@ -71,6 +72,7 @@ final readonly class MembershipService
 
         $this->directory->forget($membership->doctor_id);
         $this->billing->recheck($membership->doctor_id);
+        $this->pages->forget($membership->organization_id);
 
         return $membership;
     }
@@ -86,6 +88,7 @@ final readonly class MembershipService
         }
         $this->activity->log($organizationId, $doctor->user_id, 'doctor.preferences', $membership, ['show_on_org_page' => $showOnOrgPage, 'catalog_enabled' => $catalogEnabled]);
         $this->directory->forget($doctor->id);
+        $this->pages->forget($organizationId);
 
         return $membership;
     }

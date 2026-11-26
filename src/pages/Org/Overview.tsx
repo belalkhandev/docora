@@ -42,6 +42,10 @@ const actionLabels: Record<string, string> = {
   "billing.rejected": "Payment rejected by Docora",
   "seat.assigned": "Seat given to a doctor",
   "seat.freed": "Seat freed",
+  "page.updated": "Public page edited",
+  "page.published": "Public page published",
+  "page.unpublished": "Public page hidden",
+  "page.moderated": "Public page taken down by Docora",
 };
 
 const dateTime = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });

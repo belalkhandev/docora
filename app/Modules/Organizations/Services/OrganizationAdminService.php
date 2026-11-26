@@ -27,12 +27,13 @@ final readonly class OrganizationAdminService
         private SmsService $sms,
         private OrganizationDirectory $directory,
         private DoctorBillingService $billing,
+        private OrgPublicPages $pages,
     ) {}
 
     public function paginate(?string $search, ?string $status, ?string $type, int $page, int $perPage = 20): LengthAwarePaginator
     {
         return Organization::query()
-            ->with(['members' => fn ($query) => $query->where('role', OrgRole::Owner->value)->with('user:id,name,email,phone')])
+            ->with(['members' => fn ($query) => $query->where('role', OrgRole::Owner->value)->with('user:id,name,email,phone'), 'page:id,organization_id,is_published'])
             ->when($search, fn ($query, string $term) => $query->where(fn ($inner) => $inner->where('name', 'like', "%{$term}%")->orWhere('phone', 'like', "%{$term}%")))
             ->when(OrganizationStatus::tryFrom((string) $status), fn ($query, OrganizationStatus $value) => $query->where('status', $value->value))
             ->when(OrganizationType::tryFrom((string) $type), fn ($query, OrganizationType $value) => $query->where('type', $value->value))
@@ -101,6 +102,7 @@ final readonly class OrganizationAdminService
         });
 
         $this->directory->forgetOrganization($organization->id);
+        $this->pages->forget($organization);
 
         // Suspension hides the catalog on member devices; reactivation brings it back.
         if ($wasActive !== $organization->isActive()) {

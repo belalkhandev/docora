@@ -9,10 +9,13 @@ use App\Modules\Organizations\Enums\OrganizationStatus;
 use App\Modules\Organizations\Enums\OrganizationType;
 use App\Modules\Organizations\Models\Organization;
 use App\Modules\Organizations\Services\OrganizationAdminService;
+use App\Modules\Organizations\Services\OrgPageService;
+use App\Modules\Organizations\Services\OrgPublicPages;
 use App\Support\Http\Paginate;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -60,6 +63,30 @@ final class OrganizationController extends Controller
         return back()->with('status', 'Organization updated.');
     }
 
+    public function unpublish(Request $request, int $id, OrgPageService $pages): RedirectResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:255']]);
+        $pages->moderate(Organization::query()->findOrFail($id), (int) $request->user()->id, $data['reason']);
+
+        return back()->with('status', 'Page unpublished. The owner was told why.');
+    }
+
+    public function hospital(Request $request, int $id, OrgPublicPages $public): RedirectResponse
+    {
+        $data = $request->validate(['hospital' => ['nullable', 'string', 'exists:hospitals,slug']]);
+        $organization = Organization::query()->findOrFail($id);
+        $hospitalId = isset($data['hospital']) ? DB::table('hospitals')->where('slug', $data['hospital'])->value('id') : null;
+
+        if ($hospitalId !== null && Organization::query()->where('hospital_id', $hospitalId)->whereKeyNot($id)->exists()) {
+            return back()->withErrors(['hospital' => 'Another organization is already linked to this hospital.']);
+        }
+
+        $organization->update(['hospital_id' => $hospitalId]);
+        $public->forget($organization);
+
+        return back()->with('status', $hospitalId ? 'Linked. The hospital page now shows this organization.' : 'Link removed.');
+    }
+
     /** @return list<array{value: string, label: string}> */
     private function types(): array
     {
@@ -81,6 +108,9 @@ final class OrganizationController extends Controller
             'verified_at' => $organization->verified_at?->toIso8601String(),
             'created_at' => $organization->created_at?->toIso8601String(),
             'owner' => $owner ? ['id' => $owner->id, 'name' => $owner->name, 'email' => $owner->email, 'phone' => $owner->phone] : null,
+            'slug' => $organization->slug,
+            'page_published' => (bool) $organization->page?->is_published,
+            'hospital' => $organization->hospital_id ? DB::table('hospitals')->where('id', $organization->hospital_id)->value('slug') : null,
         ];
     }
 }

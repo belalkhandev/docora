@@ -27,6 +27,7 @@ final readonly class InvitationService
         private OrganizationDirectory $directory,
         private OrgActivityLogger $activity,
         private SmsService $sms,
+        private OrgPublicPages $pages,
     ) {}
 
     /**
@@ -182,6 +183,7 @@ final readonly class InvitationService
         });
 
         $this->directory->forget($doctor->id);
+        $this->pages->forget($membership->organization_id);
 
         return $membership;
     }

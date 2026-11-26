@@ -1,5 +1,5 @@
 import { failure } from "@/lib/actions";
-import { api, submit } from "@/lib/api/client";
+import { api, submit, submitForm } from "@/lib/api/client";
 import type { ActionResult } from "@/types/api";
 
 async function run(task: () => Promise<void>, message: string): Promise<ActionResult> {
@@ -207,3 +207,19 @@ export const submitSeatPayment = (order: SeatOrder, payment: SeatPayment) =>
 
 export const assignSeat = (membershipId: number, subscriptionId: number | null) =>
   run(() => submit(`/org/doctors/${membershipId}/seat`, "PATCH", { subscription_id: subscriptionId }), subscriptionId === null ? "Seat freed." : "Seat assigned.");
+
+// Public page
+
+export const savePage = (values: Record<string, unknown>) => run(() => submit("/org/page", "PUT", values), "Page saved.");
+
+export const publishPage = (publish: boolean) =>
+  run(() => submit("/org/page/publish", "PATCH", { publish }), publish ? "Your page is live." : "Your page is hidden from the public.");
+
+export function uploadPageImage(kind: "cover" | "logo" | "gallery", file: File) {
+  const body = new FormData();
+  body.append("image", file);
+
+  return run(() => submitForm(`/org/page/images/${kind}`, "POST", body), "Photo saved.");
+}
+
+export const removeGalleryPhoto = (index: number) => run(() => submit(`/org/page/gallery/${index}`, "DELETE"), "Photo removed.");

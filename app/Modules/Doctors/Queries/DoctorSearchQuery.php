@@ -22,6 +22,7 @@ final class DoctorSearchQuery
             ->paginate($filters->per_page, page: $filters->page);
     }
 
+    /** @return Builder<Doctor> */
     public function builder(DoctorSearchData $filters): Builder
     {
         $query = Doctor::query()->published()->select(array_map(
