@@ -268,7 +268,8 @@ it('saves settings and switches between organizations', function (): void {
 });
 
 it('takes public applications as pending organizations', function (): void {
-    $this->get('/for-organizations')->assertOk()->assertSee('Docora for organizations');
+    $this->withUnencryptedCookie('locale', 'en')->get('/for-organizations')->assertOk()->assertSee('Docora for organizations')->assertSee('Trade licence no.');
+    $this->withUnencryptedCookie('locale', 'bn')->get('/for-organizations')->assertOk()->assertSee('প্রতিষ্ঠানের জন্য Docora')->assertSee('ট্রেড লাইসেন্স নম্বর');
 
     $this->post('/for-organizations', [
         'type' => 'diagnostic',

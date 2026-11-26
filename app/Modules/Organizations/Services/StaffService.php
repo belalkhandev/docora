@@ -65,7 +65,7 @@ final readonly class StaffService
                     'url' => url('/login'),
                     'email' => $email,
                     'password' => $password,
-                ]));
+                ], 'en'));
             }
 
             return $member;

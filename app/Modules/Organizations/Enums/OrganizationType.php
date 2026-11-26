@@ -12,6 +12,12 @@ enum OrganizationType: string
     case Pharma = 'pharma';
     case Other = 'other';
 
+    /** The type name in the visitor's language, for public pages. */
+    public function localizedLabel(): string
+    {
+        return __("organizations::messages.types.{$this->value}");
+    }
+
     public function label(): string
     {
         return match ($this) {

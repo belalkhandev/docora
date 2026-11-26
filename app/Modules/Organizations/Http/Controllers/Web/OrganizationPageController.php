@@ -39,7 +39,7 @@ final class OrganizationPageController extends Controller
 
         return view('organizations::index', [
             'organizations' => $this->pages->directory($type, $search ?: null, max(1, (int) $request->query('page', 1))),
-            'types' => collect(OrganizationType::cases())->mapWithKeys(fn (OrganizationType $item): array => [$item->value => $item->label()])->all(),
+            'types' => collect(OrganizationType::cases())->mapWithKeys(fn (OrganizationType $item): array => [$item->value => $item->localizedLabel()])->all(),
             'type' => $type,
             'search' => $search,
         ]);

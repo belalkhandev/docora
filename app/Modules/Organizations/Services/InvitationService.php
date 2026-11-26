@@ -242,6 +242,7 @@ final readonly class InvitationService
         $this->sms->queue($invitation->phone, SmsKind::Invitation, __(
             $invitation->doctor_id ? 'organizations::messages.sms_invite_known' : 'organizations::messages.sms_invite_new',
             ['name' => $name, 'url' => $url],
+            'en',
         ));
     }
 

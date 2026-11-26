@@ -17,10 +17,10 @@ final class ApplicationController extends Controller
 {
     public function create(SeoBuilder $seo): View
     {
-        $seo->title('Docora for hospitals, clinics and companies');
+        $seo->title(__('organizations::messages.apply.title'));
 
         return view('organizations::apply', [
-            'types' => collect(OrganizationType::cases())->mapWithKeys(fn (OrganizationType $type): array => [$type->value => $type->label()])->all(),
+            'types' => collect(OrganizationType::cases())->mapWithKeys(fn (OrganizationType $type): array => [$type->value => $type->localizedLabel()])->all(),
         ]);
     }
 

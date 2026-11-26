@@ -54,7 +54,7 @@ final readonly class OrgPublicPages
             ->withQueryString()
             ->through(fn (Organization $organization): array => [
                 'name' => $organization->localizedName(),
-                'type' => $organization->type->label(),
+                'type' => $organization->type->localizedLabel(),
                 'tagline' => $organization->page?->localized('tagline'),
                 'logo' => WebpImage::url($organization->logo_path),
                 'cover' => WebpImage::url($organization->page?->cover_path),
@@ -172,7 +172,7 @@ final readonly class OrgPublicPages
                 'slug' => $organization->slug,
                 'name' => $organization->localizedName(),
                 'type' => $organization->type->value,
-                'type_label' => $organization->type->label(),
+                'type_label' => $organization->type->localizedLabel(),
                 'logo' => WebpImage::url($organization->logo_path),
                 'phone' => $organization->phone,
                 'email' => $organization->email,
