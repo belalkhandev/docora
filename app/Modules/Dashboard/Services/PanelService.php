@@ -11,11 +11,13 @@ use App\Modules\Billing\Enums\InvoiceStatus;
 use App\Modules\Billing\Models\DoctorInvoice;
 use App\Modules\Billing\Services\DoctorAccess;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Organizations\Enums\OrgPermission;
+use App\Modules\Organizations\Support\OrgScopeResolver;
 use App\Modules\Sms\Models\SmsPurchase;
 
 final class PanelService
 {
-    public function __construct(private readonly DoctorAccess $access) {}
+    public function __construct(private readonly DoctorAccess $access, private readonly OrgScopeResolver $orgs) {}
 
     public function for(?User $user): ?array
     {
@@ -26,7 +28,8 @@ final class PanelService
         return match ($user->role) {
             UserRole::Doctor => $this->doctorPanel($user),
             UserRole::Assistant => $this->assistantPanel($user),
-            UserRole::Admin => ['kind' => 'admin', 'doctor' => null, 'assistant' => null, 'pending' => $this->pending()],
+            UserRole::Admin => ['kind' => 'admin', 'doctor' => null, 'assistant' => null, 'pending' => $this->pending(), 'b2b' => (bool) config('b2b.enabled')],
+            UserRole::Organization => $this->organizationPanel($user),
             default => null,
         };
     }
@@ -37,6 +40,29 @@ final class PanelService
         return [
             'invoices' => DoctorInvoice::query()->where('status', InvoiceStatus::Pending->value)->count(),
             'smsPurchases' => SmsPurchase::query()->where('status', 'pending')->count(),
+        ];
+    }
+
+    private function organizationPanel(User $user): ?array
+    {
+        $scope = config('b2b.enabled') ? $this->orgs->resolve($user) : null;
+
+        if ($scope === null) {
+            return null;
+        }
+
+        return [
+            'kind' => 'organization',
+            'doctor' => null,
+            'assistant' => null,
+            'organization' => [
+                'name' => $scope->organization->name,
+                'type' => $scope->organization->type->label(),
+                'status' => $scope->organization->status->value,
+                'role' => $scope->role->label(),
+                'permissions' => array_map(fn (OrgPermission $permission): string => $permission->value, $scope->role->permissions()),
+            ],
+            'user' => ['name' => $user->name, 'email' => $user->email],
         ];
     }
 

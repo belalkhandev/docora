@@ -187,3 +187,41 @@ export const saveAiSettings = (values: AiSettingsInput) =>
       }),
     "AI assistant settings saved.",
   );
+
+export interface OrganizationValues {
+  type: string;
+  name: string;
+  nameBn: string;
+  phone: string;
+  email: string;
+  address: string;
+  tradeLicenseNo: string;
+  dgdaLicenseNo: string;
+  ownerName: string;
+  ownerEmail: string;
+  ownerPhone: string;
+  verified: boolean;
+}
+
+export const createOrganization = (values: OrganizationValues) =>
+  run(
+    () =>
+      submit("/admin/organizations", "POST", {
+        type: values.type,
+        name: values.name,
+        name_bn: values.nameBn || null,
+        phone: values.phone,
+        email: values.email || null,
+        address: values.address || null,
+        trade_license_no: values.tradeLicenseNo || null,
+        dgda_license_no: values.dgdaLicenseNo || null,
+        owner_name: values.ownerName,
+        owner_email: values.ownerEmail,
+        owner_phone: values.ownerPhone,
+        verified: values.verified,
+      }),
+    "Organization created. The owner gets their login by SMS.",
+  );
+
+export const setOrganizationStatus = (id: number, status: "active" | "suspended") =>
+  run(() => submit(`/admin/organizations/${id}/status`, "PATCH", { status }), status === "active" ? "Organization approved." : "Organization suspended.");

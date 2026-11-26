@@ -56,6 +56,8 @@ export const routes = {
   adminPricing: "/admin/pricing",
   adminCampaigns: "/admin/campaigns",
   adminHospitals: "/admin/hospitals",
+  adminOrganizations: "/admin/organizations",
+  org: "/org",
   adminSpecialties: "/admin/specialties",
   adminReviews: "/admin/reviews",
   adminArticles: "/admin/articles",

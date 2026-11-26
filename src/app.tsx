@@ -5,6 +5,7 @@ import { dictionaries } from "@/i18n/dictionaries";
 import { isLocale } from "@/i18n/config";
 import { I18nProvider } from "@/i18n/provider";
 import DashboardLayout from "@/layouts/dashboard-layout";
+import OrgLayout from "@/layouts/org-layout";
 
 type Page = ComponentType & { layout?: (page: ReactNode) => ReactNode };
 
@@ -20,7 +21,11 @@ createInertiaApp({
     }
 
     const page = (await loader()).default;
-    page.layout ??= name.startsWith("Portal/") ? (node) => node : (node) => <DashboardLayout>{node}</DashboardLayout>;
+    page.layout ??= name.startsWith("Portal/")
+      ? (node) => node
+      : name.startsWith("Org/")
+        ? (node) => <OrgLayout>{node}</OrgLayout>
+        : (node) => <DashboardLayout>{node}</DashboardLayout>;
 
     return page;
   },

@@ -13,6 +13,7 @@ return [
     'Assistants',
     'Sms',
     'Billing',
+    'Organizations',
     'Appointments',
     'Prescriptions',
     'Portal',

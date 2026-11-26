@@ -10,6 +10,7 @@ enum UserRole: string
     case Doctor = 'doctor';
     case Assistant = 'assistant';
     case Patient = 'patient';
+    case Organization = 'organization';
 
     public function homePath(): string
     {
@@ -17,6 +18,7 @@ enum UserRole: string
             self::Admin => '/admin',
             self::Doctor, self::Assistant => '/dashboard',
             self::Patient => '/',
+            self::Organization => '/org',
         };
     }
 }

@@ -11,6 +11,7 @@ use App\Modules\Admin\Http\Controllers\HospitalController;
 use App\Modules\Admin\Http\Controllers\ImpersonationController;
 use App\Modules\Admin\Http\Controllers\InvoiceController;
 use App\Modules\Admin\Http\Controllers\ModerationController;
+use App\Modules\Admin\Http\Controllers\OrganizationController;
 use App\Modules\Admin\Http\Controllers\PricingController;
 use App\Modules\Admin\Http\Controllers\SmsBillingController;
 use App\Modules\Admin\Http\Controllers\UserController;
@@ -57,6 +58,13 @@ Route::middleware(['auth', 'role:admin', 'inertia'])->prefix('admin')->name('adm
     Route::get('hospitals/{id}/edit', [HospitalController::class, 'edit'])->whereNumber('id')->name('hospitals.edit');
     Route::put('hospitals/{id}', [HospitalController::class, 'update'])->whereNumber('id')->name('hospitals.update');
     Route::delete('hospitals/{id}', [HospitalController::class, 'destroy'])->whereNumber('id')->name('hospitals.destroy');
+
+    Route::middleware('b2b')->group(function (): void {
+        Route::get('organizations', [OrganizationController::class, 'index'])->name('organizations.index');
+        Route::get('organizations/new', [OrganizationController::class, 'create'])->name('organizations.create');
+        Route::post('organizations', [OrganizationController::class, 'store'])->name('organizations.store');
+        Route::patch('organizations/{id}/status', [OrganizationController::class, 'status'])->whereNumber('id')->name('organizations.status');
+    });
 
     Route::get('users', [UserController::class, 'index'])->name('users.index');
     Route::patch('users/{id}', [UserController::class, 'active'])->whereNumber('id')->name('users.update');
