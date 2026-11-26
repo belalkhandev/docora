@@ -1,8 +1,13 @@
 import { useForm } from "@inertiajs/react";
-import { Smartphone } from "lucide-react";
+import { ArrowRight, LoaderCircle } from "lucide-react";
 import type { FormEvent } from "react";
-import { AuthShell } from "@/components/portal/auth-shell";
-import { Button } from "@/components/ui/button";
+import { AuthShell, authButtonClass } from "@/components/portal/auth-shell";
+
+const localNumber = (raw: string) => {
+  let digits = raw.replace(/\D/g, "");
+  if (digits.startsWith("880")) digits = digits.slice(2);
+  return digits.slice(0, 11);
+};
 
 export default function Login() {
   const form = useForm({ phone: "" });
@@ -13,35 +18,62 @@ export default function Login() {
   };
 
   return (
-    <AuthShell title="Log in">
-      <h1 className="text-3xl font-extrabold tracking-tight">Welcome back</h1>
-      <p className="mt-2 text-base leading-6 text-slate-600">Log in with your mobile number. We will text you a code, no password needed.</p>
-
-      <form onSubmit={submit} className="mt-8 space-y-5">
+    <AuthShell
+      title="Log in"
+      heading="Welcome back"
+      description="Log in with your mobile number. We will text you a code, no password needed."
+    >
+      <form onSubmit={submit} className="space-y-5" noValidate>
         <div>
-          <label htmlFor="phone" className="mb-1.5 block text-sm font-semibold text-slate-700">
+          <label htmlFor="phone" className="mb-2 block text-sm font-semibold text-slate-700">
             Mobile number
           </label>
-          <div className="relative">
-            <Smartphone className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" aria-hidden />
+          <div
+            className={`flex h-13 items-stretch overflow-hidden rounded-xl border bg-white transition-[border-color,box-shadow] focus-within:ring-4 focus-within:ring-[#0A5BD3]/15 ${form.errors.phone ? "border-rose-400" : "border-slate-300 focus-within:border-[#0A5BD3]"}`}
+          >
+            <span className="flex shrink-0 items-center border-r border-slate-200 bg-slate-50 px-4 text-base font-semibold text-slate-700" aria-hidden>
+              +88
+            </span>
             <input
               id="phone"
+              name="phone"
               type="tel"
-              inputMode="tel"
-              autoComplete="tel"
+              inputMode="numeric"
+              autoComplete="tel-national"
               autoFocus
               placeholder="01712345678"
               value={form.data.phone}
-              onChange={(event) => form.setData("phone", event.target.value)}
+              onChange={(event) => {
+                form.clearErrors("phone");
+                form.setData("phone", localNumber(event.target.value));
+              }}
               aria-invalid={Boolean(form.errors.phone)}
-              className={`h-12 w-full rounded-xl border bg-white pl-11 pr-4 text-base text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0A5BD3]/20 ${form.errors.phone ? "border-rose-400" : "border-slate-300 focus:border-[#0A5BD3]"}`}
+              aria-describedby={form.errors.phone ? "phone-error" : "phone-hint"}
+              className="min-w-0 flex-1 bg-transparent px-4 text-base tracking-wide text-slate-900 placeholder:tracking-normal placeholder:text-slate-400 focus:outline-none"
             />
           </div>
-          {form.errors.phone ? <p className="mt-1.5 text-sm text-rose-600">{form.errors.phone}</p> : null}
+          {form.errors.phone ? (
+            <p id="phone-error" className="mt-2 text-sm text-rose-600">
+              {form.errors.phone}
+            </p>
+          ) : (
+            <p id="phone-hint" className="sr-only">
+              Bangladesh number, country code +88 is added for you.
+            </p>
+          )}
         </div>
-        <Button type="submit" className="h-12 w-full text-base" disabled={form.processing || form.data.phone.trim() === ""}>
-          Send code
-        </Button>
+
+        <button type="submit" className={authButtonClass} disabled={form.processing || form.data.phone.trim() === ""}>
+          {form.processing ? (
+            <>
+              <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden /> Sending code
+            </>
+          ) : (
+            <>
+              Send code <ArrowRight className="h-5 w-5" aria-hidden />
+            </>
+          )}
+        </button>
       </form>
     </AuthShell>
   );

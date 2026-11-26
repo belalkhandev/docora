@@ -1,54 +1,56 @@
 import { Head } from "@inertiajs/react";
-import { CalendarDays, FileText, ShieldCheck } from "lucide-react";
+import { ShieldCheck, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-const perks = [
-  { icon: FileText, text: "Every prescription from your doctors, in one place" },
-  { icon: CalendarDays, text: "Your appointments and what is coming up next" },
-  { icon: ShieldCheck, text: "Private to you, protected by a code sent to your phone" },
-];
+interface AuthShellProps {
+  title: string;
+  icon?: LucideIcon;
+  heading: string;
+  description: ReactNode;
+  children: ReactNode;
+}
 
-export function AuthShell({ title, children }: { title: string; children: ReactNode }) {
+export function AuthShell({ title, icon: Icon, heading, description, children }: AuthShellProps) {
   return (
-    <div className="grid min-h-screen bg-white text-[#0F172A] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+    <div className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-white text-[#0F172A] sm:bg-[#F6F8FC]">
       <Head title={`${title} · Patient`} />
 
-      <aside className="relative hidden overflow-hidden bg-gradient-to-br from-[#0A5BD3] to-[#062F73] p-12 text-white lg:flex lg:flex-col lg:justify-between">
-        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/10" />
-        <div className="pointer-events-none absolute -bottom-32 -left-20 h-80 w-80 rounded-full bg-white/5" />
-        <a href="/" aria-label="Docora home" className="relative w-fit">
-          <img src="/images/logo-white.svg" alt="Docora" width={300} height={82} className="h-10 w-auto" />
-        </a>
-        <div className="relative">
-          <h2 className="text-4xl font-extrabold leading-tight tracking-tight">Your health records, always with you.</h2>
-          <ul className="mt-10 space-y-5">
-            {perks.map(({ icon: Icon, text }) => (
-              <li key={text} className="flex items-start gap-3.5 text-base leading-6 text-blue-50">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15">
-                  <Icon className="h-5 w-5" aria-hidden />
-                </span>
-                <span className="pt-1.5">{text}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <p className="relative text-sm text-blue-100">© Docora</p>
-      </aside>
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 hidden h-[420px] sm:block bg-[radial-gradient(ellipse_at_top,rgba(10,91,211,0.14),transparent_70%)]"
+      />
 
-      <main className="flex min-h-screen flex-col px-6 py-8 sm:px-10">
-        <div className="lg:hidden">
-          <a href="/" aria-label="Docora home" className="inline-block">
-            <img src="/images/logo.svg" alt="Docora" width={300} height={82} className="h-9 w-auto" />
-          </a>
+      <header className="flex justify-center px-4 pt-[max(2rem,env(safe-area-inset-top))] sm:pt-12">
+        <a href="/" aria-label="Docora home" className="inline-block rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0A5BD3]">
+          <img src="/images/logo.svg" alt="Docora" width={300} height={82} className="h-9 w-auto sm:h-10" />
+        </a>
+      </header>
+
+      <main className="flex flex-1 items-center justify-center px-6 pb-[max(3rem,env(safe-area-inset-bottom))] pt-8 sm:px-4 sm:py-12">
+        <div className="w-full max-w-[420px]">
+          <section className="sm:rounded-3xl sm:border sm:border-[#E3E8F2] sm:bg-white sm:px-9 sm:py-10 sm:shadow-[0_1px_2px_rgba(15,23,42,0.04),0_16px_40px_-16px_rgba(10,91,211,0.22)]">
+            <div className="text-center">
+              {Icon ? (
+                <span className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#E4ECFB] text-[#0A5BD3]">
+                  <Icon className="h-7 w-7" aria-hidden />
+                </span>
+              ) : null}
+              <h1 className="text-[1.75rem] font-extrabold tracking-tight">{heading}</h1>
+              <p className="mx-auto mt-2 max-w-[320px] text-[15px] leading-6 text-slate-600">{description}</p>
+            </div>
+            <div className="mt-8">{children}</div>
+          </section>
+
+          <p className="mt-8 flex items-center justify-center gap-2 text-center text-[13px] leading-5 text-slate-500">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden />
+            Private to you. No password needed.
+          </p>
         </div>
-        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">{children}</div>
-        <p className="text-center text-sm text-slate-500">
-          Are you a doctor?{" "}
-          <a href="/login" className="font-semibold text-[#0A5BD3] hover:underline">
-            Doctor login
-          </a>
-        </p>
       </main>
+
     </div>
   );
 }
+
+export const authButtonClass =
+  "inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0A5BD3] text-base font-bold text-white transition-[background-color,transform] hover:bg-[#08439B] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A5BD3] disabled:pointer-events-none disabled:opacity-50";
