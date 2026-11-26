@@ -8,7 +8,9 @@ use App\Modules\Auth\Models\User;
 use App\Modules\Organizations\Database\Factories\OrganizationFactory;
 use App\Modules\Organizations\Enums\OrganizationStatus;
 use App\Modules\Organizations\Enums\OrganizationType;
+use App\Modules\Organizations\Enums\OrgCapability;
 use App\Modules\Organizations\Enums\OrgRole;
+use App\Modules\Organizations\Support\WebpImage;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -64,6 +66,29 @@ class Organization extends Model
     public function localizedName(): string
     {
         return app()->getLocale() === 'bn' && filled($this->name_bn) ? $this->name_bn : $this->name;
+    }
+
+    /**
+     * The letterhead offered to member doctors for their printed prescriptions, or null when off.
+     *
+     * @return array{name: string, subtitle: string, address: string, phone: string, email: string, logo: ?string}|null
+     */
+    public function letterhead(): ?array
+    {
+        $settings = $this->settings['letterhead'] ?? [];
+
+        if (! ($settings['enabled'] ?? false) || ! $this->type->can(OrgCapability::Letterhead)) {
+            return null;
+        }
+
+        return [
+            'name' => trim((string) ($settings['name'] ?? '')) ?: $this->name,
+            'subtitle' => trim((string) ($settings['subtitle'] ?? '')),
+            'address' => trim((string) ($settings['address'] ?? '')) ?: (string) $this->address,
+            'phone' => trim((string) ($settings['phone'] ?? '')) ?: (string) $this->phone,
+            'email' => trim((string) ($settings['email'] ?? '')),
+            'logo' => ($settings['show_logo'] ?? true) ? WebpImage::url($this->logo_path) : null,
+        ];
     }
 
     /** @return HasOne<OrganizationPage, $this> */

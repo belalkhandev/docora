@@ -2,7 +2,7 @@ import { camel, snake, snakeTop } from "@/lib/api/client";
 import type { Appointment } from "@/types/appointment";
 import type { Assistant } from "@/types/assistant";
 import type { BlogPost, BlogPostSummary } from "@/types/blog";
-import type { Chamber, ChamberInput, Doctor, DoctorUpdateInput, Weekday } from "@/types/doctor";
+import type { Chamber, ChamberInput, ChamberLetterhead, Doctor, DoctorUpdateInput, Weekday } from "@/types/doctor";
 import type { Review } from "@/types/review";
 import type { SmsMessage } from "@/types/sms";
 
@@ -19,6 +19,7 @@ interface ApiChamber {
   is_active?: boolean;
   area: { name: string; city: string } | null;
   hospital_slug: string | null;
+  letterhead?: ChamberLetterhead | null;
   schedule: {
     day: Weekday;
     is_open: boolean;
@@ -50,6 +51,7 @@ export function mapChamber(raw: ApiChamber): Chamber {
       ),
     })),
     isActive: raw.is_active ?? true,
+    letterhead: raw.letterhead ?? null,
   };
 }
 

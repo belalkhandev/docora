@@ -1,7 +1,7 @@
 import { Head } from "@inertiajs/react";
 import { Building } from "lucide-react";
 import { useState, useTransition } from "react";
-import { acceptInvitation, declineInvitation, leaveOrganization, saveMembershipPreferences, type MembershipPreferences } from "@/actions/org";
+import { acceptInvitation, declineInvitation, leaveOrganization, saveLetterheadChambers, saveMembershipPreferences, type MembershipPreferences } from "@/actions/org";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,12 +27,15 @@ interface Membership {
   showOnOrgPage: boolean;
   catalogEnabled: boolean;
   joinedAt: string | null;
+  letterhead: boolean;
+  letterheadChambers: number[];
 }
 
 interface Props {
   invitations: unknown;
   memberships: unknown;
   consent: string[];
+  chambers: { id: number; name: string }[];
 }
 
 const date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -146,6 +149,34 @@ export default function DoctorOrganizations(props: Props) {
                 disabled={isPending}
                 onChange={(next) => save(membership, next)}
               />
+              {membership.letterhead && props.chambers.length > 0 ? (
+                <div className="border-t border-slate-100 pt-4">
+                  <p className="text-sm font-medium text-slate-900">Print on their letterhead at</p>
+                  <p className="text-sm text-slate-500">Prescriptions from these chambers print with {membership.organization}&apos;s letterhead instead of your own header.</p>
+                  <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+                    {props.chambers.map((chamber) => {
+                      const checked = membership.letterheadChambers.includes(chamber.id);
+                      return (
+                        <label key={chamber.id} className="inline-flex items-center gap-2 text-sm text-slate-700">
+                          <input
+                            type="checkbox"
+                            className="h-4 w-4 rounded border-slate-300 text-brand-600"
+                            checked={checked}
+                            disabled={isPending}
+                            onChange={(event) =>
+                              startTransition(async () => {
+                                const next = event.target.checked ? [...membership.letterheadChambers, chamber.id] : membership.letterheadChambers.filter((id) => id !== chamber.id);
+                                await toastAction(saveLetterheadChambers(membership.organizationId, next), "Saving…");
+                              })
+                            }
+                          />
+                          {chamber.name}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
               <div className="flex justify-end border-t border-slate-100 pt-4">
                 <Button size="sm" variant="ghost" disabled={isPending} onClick={() => setLeaving(membership)}>
                   Leave organization

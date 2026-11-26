@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Organizations\Http\Controllers;
 
+use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Support\DoctorScope;
 use App\Modules\Organizations\Models\OrganizationDoctor;
@@ -53,7 +54,11 @@ final class DoctorOrganizationController extends Controller
                 'show_on_org_page' => $membership->show_on_org_page,
                 'catalog_enabled' => $membership->catalog_enabled,
                 'joined_at' => $membership->joined_at?->toIso8601String(),
+                'letterhead' => $membership->organization->letterhead() !== null,
+                'letterhead_chambers' => $membership->letterhead_chambers ?? [],
             ])->values()->all(),
+            'chambers' => Chamber::query()->where('doctor_id', $scope->doctorId)->orderBy('position')->get(['id', 'name'])
+                ->map(fn (Chamber $chamber): array => ['id' => $chamber->id, 'name' => $chamber->name])->all(),
             'consent' => __('organizations::messages.consent'),
         ]);
     }
@@ -86,6 +91,15 @@ final class DoctorOrganizationController extends Controller
         ]);
 
         $this->memberships->preferences($this->doctor($scope), $organizationId, (bool) $data['show_on_org_page'], (bool) $data['catalog_enabled']);
+
+        return back()->with('success', __('organizations::messages.preferences_saved'));
+    }
+
+    public function letterhead(Request $request, int $organizationId, DoctorScope $scope): RedirectResponse
+    {
+        $data = $request->validate(['chamber_ids' => ['present', 'array', 'max:50'], 'chamber_ids.*' => ['integer']]);
+
+        $this->memberships->letterheadChambers($this->doctor($scope), $organizationId, array_map('intval', $data['chamber_ids']));
 
         return back()->with('success', __('organizations::messages.preferences_saved'));
     }

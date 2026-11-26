@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Organizations\Services;
 
 use App\Modules\Billing\Services\DoctorBillingService;
+use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Organizations\Enums\MembershipStatus;
 use App\Modules\Organizations\Jobs\OrgDrugFanout;
@@ -22,7 +23,7 @@ final readonly class MembershipService
     public function activeFor(Doctor $doctor): Collection
     {
         return OrganizationDoctor::query()
-            ->with('organization:id,name,type,status,slug')
+            ->with('organization:id,name,type,status,slug,settings,address,phone,logo_path')
             ->where('doctor_id', $doctor->id)
             ->where('status', MembershipStatus::Active->value)
             ->oldest('joined_at')
@@ -91,6 +92,29 @@ final readonly class MembershipService
         $this->pages->forget($organizationId);
 
         return $membership;
+    }
+
+    /**
+     * Pick which of the doctor's chambers print on this organization's letterhead. A chamber uses at most one letterhead,
+     * so choosing it here takes it away from any other organization.
+     *
+     * @param  list<int>  $chamberIds
+     */
+    public function letterheadChambers(Doctor $doctor, int $organizationId, array $chamberIds): OrganizationDoctor
+    {
+        $owned = Chamber::query()->where('doctor_id', $doctor->id)->whereIn('id', $chamberIds)->pluck('id')->map(fn ($id): int => (int) $id)->values()->all();
+
+        return DB::transaction(function () use ($doctor, $organizationId, $owned): OrganizationDoctor {
+            $membership = $this->active(fn ($query) => $query->where('doctor_id', $doctor->id)->where('organization_id', $organizationId));
+
+            OrganizationDoctor::query()->where('doctor_id', $doctor->id)->whereKeyNot($membership->id)->whereNotNull('letterhead_chambers')->lockForUpdate()->get()
+                ->each(fn (OrganizationDoctor $other) => $other->update(['letterhead_chambers' => array_values(array_diff($other->letterhead_chambers ?? [], $owned)) ?: null]));
+
+            $membership->update(['letterhead_chambers' => $owned ?: null]);
+            $this->activity->log($organizationId, $doctor->user_id, 'doctor.letterhead', $membership, ['chambers' => count($owned)]);
+
+            return $membership;
+        });
     }
 
     /** @param callable(Builder<OrganizationDoctor>): mixed $where */

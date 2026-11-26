@@ -46,6 +46,8 @@ const actionLabels: Record<string, string> = {
   "page.published": "Public page published",
   "page.unpublished": "Public page hidden",
   "page.moderated": "Public page taken down by Docora",
+  "organization.letterhead": "Letterhead updated",
+  "doctor.letterhead": "A doctor changed where your letterhead prints",
 };
 
 const dateTime = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });

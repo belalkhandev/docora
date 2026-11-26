@@ -9,7 +9,7 @@ export interface SheetDoctor {
   registrationNumber: string;
 }
 
-export type SheetChamber = Pick<Chamber, "name" | "address" | "area" | "city" | "phone">;
+export type SheetChamber = Pick<Chamber, "name" | "address" | "area" | "city" | "phone" | "letterhead">;
 
 export const PAPER_SIZES: Record<RxPaper, { width: number; height: number }> = {
   A4: { width: 210, height: 297 },
@@ -43,6 +43,7 @@ export function SheetHeader({
   context: PadContext;
 }) {
   if (!print.showHeader) return <div style={{ height: `${print.headerSpace}mm` }} />;
+  if (chamber?.letterhead) return <LetterheadHeader letterhead={chamber.letterhead} doctor={doctor} />;
   // eslint-disable-next-line @next/next/no-img-element
   if (print.headerBanner) return <img src={print.headerBanner} alt="" className="block h-auto w-full" />;
   if (print.headerCells.length > 0) {
@@ -75,6 +76,39 @@ export function SheetHeader({
           <p style={{ color: MUTED }}>{chamber.phone}</p>
         </div>
       ) : null}
+    </header>
+  );
+}
+
+/**
+ * An organization's letterhead in place of the doctor's own header: the organization on the left, the doctor on the right.
+ * It sits in the same header slot, so it repeats on every printed page like the doctor's own header.
+ */
+export function LetterheadHeader({ letterhead, doctor }: { letterhead: NonNullable<Chamber["letterhead"]>; doctor: SheetDoctor }) {
+  return (
+    <header className="flex items-start justify-between gap-[2em] pb-[0.9em]" style={{ borderBottom: `1px solid ${RULE}`, marginBottom: "0.6em" }}>
+      <div className="flex items-start gap-[0.8em]">
+        {letterhead.logo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={letterhead.logo} alt="" style={{ height: "3.6em", width: "auto" }} className="object-contain" />
+        ) : null}
+        <div>
+          <p style={{ color: ACCENT, fontSize: "1.45em" }} className="font-bold leading-tight">
+            {letterhead.name}
+          </p>
+          {letterhead.subtitle ? <p className="font-medium">{letterhead.subtitle}</p> : null}
+          {letterhead.address ? <p style={{ color: MUTED }}>{letterhead.address}</p> : null}
+          {letterhead.phone || letterhead.email ? <p style={{ color: MUTED }}>{[letterhead.phone, letterhead.email].filter(Boolean).join(" · ")}</p> : null}
+        </div>
+      </div>
+      <div className="text-right">
+        <p className="font-bold" style={{ fontSize: "1.15em" }}>
+          {doctor.name}
+        </p>
+        <p className="font-medium">{doctor.degrees}</p>
+        <p style={{ color: MUTED }}>{doctor.specialty} specialist</p>
+        <p style={{ color: MUTED, fontSize: "0.85em" }}>BMDC Reg. No. {doctor.registrationNumber}</p>
+      </div>
     </header>
   );
 }

@@ -223,3 +223,20 @@ export function uploadPageImage(kind: "cover" | "logo" | "gallery", file: File) 
 }
 
 export const removeGalleryPhoto = (index: number) => run(() => submit(`/org/page/gallery/${index}`, "DELETE"), "Photo removed.");
+
+// Letterhead
+
+export interface LetterheadValues {
+  enabled: boolean;
+  name: string;
+  subtitle: string;
+  address: string;
+  phone: string;
+  email: string;
+  show_logo: boolean;
+}
+
+export const saveLetterhead = (values: LetterheadValues) => run(() => submit("/org/settings/letterhead", "PUT", values), "Letterhead saved.");
+
+export const saveLetterheadChambers = (organizationId: number, chamberIds: number[]) =>
+  run(() => submit(`/dashboard/organizations/${organizationId}/letterhead`, "PUT", { chamber_ids: chamberIds }), "Saved.");

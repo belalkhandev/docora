@@ -65,6 +65,7 @@ export const routes = {
   orgMedicines: "/org/medicines",
   orgBilling: "/org/billing",
   orgPage: "/org/page",
+  orgReports: "/org/reports",
   orgStaff: "/org/staff",
   orgSettings: "/org/settings",
   adminSpecialties: "/admin/specialties",

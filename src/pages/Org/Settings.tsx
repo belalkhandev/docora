@@ -1,10 +1,11 @@
 import { Head } from "@inertiajs/react";
 import { useState, useTransition, type FormEvent } from "react";
-import { saveOrgSettings, type OrgSettingsValues } from "@/actions/org";
+import { saveLetterhead, saveOrgSettings, type LetterheadValues, type OrgSettingsValues } from "@/actions/org";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/field";
+import { Switch } from "@/components/ui/switch";
 import { toastAction } from "@/lib/toast";
 
 interface Props {
@@ -18,9 +19,12 @@ interface Props {
     trade_license_no: string | null;
     dgda_license_no: string | null;
   };
+  letterhead: LetterheadValues | null;
+  hasLogo: boolean;
 }
 
-export default function OrgSettings({ organization }: Props) {
+export default function OrgSettings({ organization, letterhead: initialLetterhead, hasLogo }: Props) {
+  const [letterhead, setLetterhead] = useState<LetterheadValues | null>(initialLetterhead);
   const [values, setValues] = useState<OrgSettingsValues>({
     name: organization.name,
     nameBn: organization.name_bn ?? "",
@@ -97,6 +101,53 @@ export default function OrgSettings({ organization }: Props) {
           </Button>
         </div>
       </form>
+
+      {letterhead ? (
+        <Card className="mt-6 max-w-3xl">
+          <CardHeader
+            title="Prescription letterhead"
+            description="Member doctors can choose to print prescriptions from their chambers here on your letterhead. Each doctor decides per chamber."
+            action={<Switch label="Offer the letterhead" checked={letterhead.enabled} onChange={(on) => setLetterhead({ ...letterhead, enabled: on })} />}
+          />
+          <CardBody className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Name on the letterhead" htmlFor="l-name" hint="Your organization name if empty.">
+                <Input id="l-name" value={letterhead.name} onChange={(event) => setLetterhead({ ...letterhead, name: event.target.value })} />
+              </Field>
+              <Field label="Second line" htmlFor="l-sub" hint="e.g. A unit of Green Life Group">
+                <Input id="l-sub" value={letterhead.subtitle} onChange={(event) => setLetterhead({ ...letterhead, subtitle: event.target.value })} />
+              </Field>
+              <Field label="Address" htmlFor="l-address" hint="Your address if empty." className="sm:col-span-2">
+                <Input id="l-address" value={letterhead.address} onChange={(event) => setLetterhead({ ...letterhead, address: event.target.value })} />
+              </Field>
+              <Field label="Phone" htmlFor="l-phone">
+                <Input id="l-phone" value={letterhead.phone} onChange={(event) => setLetterhead({ ...letterhead, phone: event.target.value })} />
+              </Field>
+              <Field label="Email" htmlFor="l-email">
+                <Input id="l-email" type="email" value={letterhead.email} onChange={(event) => setLetterhead({ ...letterhead, email: event.target.value })} />
+              </Field>
+            </div>
+            <div className="flex items-center gap-3">
+              <Switch id="l-logo" label="Show the logo" checked={letterhead.show_logo} onChange={(on) => setLetterhead({ ...letterhead, show_logo: on })} />
+              <label htmlFor="l-logo" className="text-sm text-slate-700">
+                Show the logo{hasLogo ? "" : " (upload one on the Public page)"}
+              </label>
+            </div>
+            <div className="flex justify-end">
+              <Button
+                disabled={isPending}
+                onClick={() =>
+                  startTransition(async () => {
+                    await toastAction(saveLetterhead(letterhead), "Saving…");
+                  })
+                }
+              >
+                Save letterhead
+              </Button>
+            </div>
+          </CardBody>
+        </Card>
+      ) : null}
     </>
   );
 }

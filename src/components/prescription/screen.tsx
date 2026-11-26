@@ -17,7 +17,7 @@ import type {
 } from "@/types/prescription";
 import { PadCells, type PadContext } from "./cells";
 import type { PanelOffset } from "./editor/ui";
-import type { SheetChamber, SheetDoctor } from "./sheet";
+import { LetterheadHeader, type SheetChamber, type SheetDoctor } from "./sheet";
 
 export const SECTION_ORDER = [
   "complaints",
@@ -115,6 +115,14 @@ export function ScreenHeader({
     return (
       <section className="flex min-h-[6rem] items-center justify-center rounded-md border border-dashed border-slate-200 text-xs text-slate-400">
         Header left blank for the pre-printed pad
+      </section>
+    );
+  }
+
+  if (chamber?.letterhead) {
+    return (
+      <section className="pb-1">
+        <LetterheadHeader letterhead={chamber.letterhead} doctor={doctor} />
       </section>
     );
   }

@@ -73,9 +73,20 @@ export interface Chamber {
   slotMinutes: number;
   schedule: ScheduleDay[];
   isActive: boolean;
+  /** An organization letterhead the doctor chose for this chamber's prescriptions. */
+  letterhead?: ChamberLetterhead | null;
 }
 
-export type ChamberInput = Omit<Chamber, "id">;
+export interface ChamberLetterhead {
+  name: string;
+  subtitle: string;
+  address: string;
+  phone: string;
+  email: string;
+  logo: string | null;
+}
+
+export type ChamberInput = Omit<Chamber, "id" | "letterhead">;
 
 export interface SocialLinks {
   facebook: string;

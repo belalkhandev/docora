@@ -10,6 +10,7 @@ use App\Modules\Organizations\Http\Controllers\JoinController;
 use App\Modules\Organizations\Http\Controllers\MedicineController;
 use App\Modules\Organizations\Http\Controllers\OverviewController;
 use App\Modules\Organizations\Http\Controllers\PageController;
+use App\Modules\Organizations\Http\Controllers\ReportController;
 use App\Modules\Organizations\Http\Controllers\SettingsController;
 use App\Modules\Organizations\Http\Controllers\StaffController;
 use App\Modules\Organizations\Http\Controllers\SwitchController;
@@ -41,6 +42,7 @@ Route::middleware('b2b')->group(function (): void {
             Route::get('/', OverviewController::class)->name('index');
 
             Route::get('doctors', [DoctorController::class, 'index'])->name('doctors.index');
+            Route::get('reports', ReportController::class)->middleware('org.can:reports.view')->name('reports.index');
 
             Route::middleware('org.can:doctors.manage')->group(function (): void {
                 Route::post('doctors/invitations', [DoctorController::class, 'invite'])->middleware('throttle:30,1')->name('doctors.invite');
@@ -88,6 +90,7 @@ Route::middleware('b2b')->group(function (): void {
             Route::middleware('org.can:profile.edit')->group(function (): void {
                 Route::get('settings', [SettingsController::class, 'edit'])->name('settings.edit');
                 Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
+                Route::put('settings/letterhead', [SettingsController::class, 'letterhead'])->name('settings.letterhead');
             });
         });
 
@@ -99,6 +102,7 @@ Route::middleware('b2b')->group(function (): void {
             Route::post('invitations/{id}/accept', [DoctorOrganizationController::class, 'accept'])->whereNumber('id')->name('accept');
             Route::post('invitations/{id}/decline', [DoctorOrganizationController::class, 'decline'])->whereNumber('id')->name('decline');
             Route::put('{organizationId}', [DoctorOrganizationController::class, 'preferences'])->whereNumber('organizationId')->name('preferences');
+            Route::put('{organizationId}/letterhead', [DoctorOrganizationController::class, 'letterhead'])->whereNumber('organizationId')->name('letterhead');
             Route::delete('{organizationId}', [DoctorOrganizationController::class, 'leave'])->whereNumber('organizationId')->name('leave');
         });
 });

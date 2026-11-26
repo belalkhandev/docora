@@ -151,6 +151,42 @@ final class OrganizationDirectory
             ->all();
     }
 
+    /**
+     * Letterheads a doctor chose for their chambers: chamber id => letterhead. Only active memberships of active
+     * organizations count, so leaving puts the doctor's own header back at once.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function letterheadsFor(int $doctorId): array
+    {
+        if (! config('b2b.enabled')) {
+            return [];
+        }
+
+        $letterheads = [];
+
+        OrganizationDoctor::query()
+            ->with('organization')
+            ->where('doctor_id', $doctorId)
+            ->where('status', MembershipStatus::Active->value)
+            ->whereNotNull('letterhead_chambers')
+            ->whereHas('organization', fn ($query) => $query->where('status', OrganizationStatus::Active->value))
+            ->get()
+            ->each(function (OrganizationDoctor $membership) use (&$letterheads): void {
+                $letterhead = $membership->organization->letterhead();
+
+                if ($letterhead === null) {
+                    return;
+                }
+
+                foreach ($membership->letterhead_chambers ?? [] as $chamberId) {
+                    $letterheads[(int) $chamberId] = $letterhead;
+                }
+            });
+
+        return $letterheads;
+    }
+
     public function forget(int $doctorId): void
     {
         Cache::forget($this->key($doctorId));
