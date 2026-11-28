@@ -277,6 +277,27 @@ it('stores presets, layout and print settings with validation and templates', fu
     $this->getJson('/dashboard/rx-api/templates')->assertJsonPath('data.0.name', 'Fever');
 });
 
+it('returns blank template fields as strings, never null', function (): void {
+    [$user] = rxDoctor();
+    $this->actingAs($user);
+
+    $content = rxContent([
+        'complaints' => [['text' => 'Cough', 'duration' => '', 'note' => '']],
+        'medicines' => [['name' => 'Tab. Napa 500 mg', 'generic' => '', 'note' => '', 'steps' => [['frequency' => '', 'instruction' => 'After meal', 'duration' => '']]]],
+        'specialNote' => '',
+    ]);
+
+    $this->postJson('/dashboard/rx-api/templates', ['name' => 'Cough', 'content' => $content])->assertCreated();
+
+    $saved = $this->getJson('/dashboard/rx-api/templates')->assertOk()->json('data.0.content');
+
+    expect($saved['specialNote'])->toBe('')
+        ->and($saved['complaints'][0]['duration'])->toBe('')
+        ->and($saved['medicines'][0]['note'])->toBe('')
+        ->and($saved['medicines'][0]['steps'][0]['frequency'])->toBe('')
+        ->and($saved['followUp']['note'])->toBe('');
+});
+
 it('stores templates with an optional group and trims the values', function (): void {
     [$user] = rxDoctor();
     $this->actingAs($user);
