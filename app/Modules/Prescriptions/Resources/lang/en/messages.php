@@ -6,6 +6,7 @@ return [
     'locked' => 'This prescription is locked and can no longer be edited.',
     'stale' => 'This prescription was changed elsewhere. Reload to continue.',
     'empty' => 'Add at least one diagnosis or medicine before saving.',
+    'empty_dose' => 'Write at least one part of the dose before saving it as default.',
     'only_saved_amend' => 'Only a saved prescription can be amended.',
     'only_saved_void' => 'Only a saved prescription can be voided.',
     'only_saved_follow_up' => 'A follow-up can only be written from a saved prescription.',

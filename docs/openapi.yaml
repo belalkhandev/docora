@@ -677,9 +677,67 @@ paths:
       tags: [Prescriptions]
       summary: Drug catalogue search
       security: [{ bearer: [] }]
-      parameters: [{ name: q, in: query, schema: { type: string } }]
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: age, in: query, description: Patient age in years; under 12 uses child dosage suggestions, schema: { type: integer } }
       responses:
-        '200': { description: OK }
+        '200': { description: 'Each drug carries up to 5 dosage suggestions (source default, usual, also, generic or adult) and a comparable flag' }
+  /doctor/rx/drugs/alternatives:
+    get:
+      tags: [Prescriptions]
+      summary: Other brands with the same generic, form, strength and release type
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: name, in: query, required: true, schema: { type: string } }
+        - { name: q, in: query, description: Filter by brand or company, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer } }
+        - { name: age, in: query, schema: { type: integer } }
+      responses:
+        '200': { description: 'items, total and has_more, 20 per page' }
+  /doctor/rx/dosage:
+    get:
+      tags: [Prescriptions]
+      summary: Dosage suggestions for one medicine name
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: name, in: query, required: true, schema: { type: string } }
+        - { name: age, in: query, schema: { type: integer } }
+      responses:
+        '200': { description: Up to 5 suggestions }
+  /doctor/rx/dosage-defaults:
+    put:
+      tags: [Prescriptions]
+      summary: Save or replace my default dose for a medicine
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, steps]
+              properties:
+                name: { type: string }
+                age: { type: integer }
+                steps:
+                  type: array
+                  maxItems: 10
+                  items:
+                    type: object
+                    properties:
+                      frequency: { type: string }
+                      instruction: { type: string }
+                      duration: { type: string }
+      responses:
+        '200': { description: The saved default id and steps }
+  /doctor/rx/dosage-defaults/{id}:
+    delete:
+      tags: [Prescriptions]
+      summary: Remove my default dose
+      security: [{ bearer: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '204': { description: Removed }
   /doctor/rx/patients:
     get:
       tags: [Prescriptions]

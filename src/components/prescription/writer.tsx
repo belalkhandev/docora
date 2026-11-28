@@ -70,6 +70,7 @@ import type {
   RxDocument,
   RxListKey,
   RxMedicine,
+  RxMedicineMeta,
   RxMedicineOptions,
   RxFindings,
   RxSectionKey,
@@ -463,6 +464,7 @@ export function PrescriptionWriter({
   const [doc, setDoc] = useState(initial);
   const [content, setContent] = useState<RxContent>(() => (initial ? normalizeContent(completeContent(initial.content)) : emptyContent()));
   const [open, setOpen] = useState<RxSectionKey | null>(null);
+  const [doseMeta, setDoseMeta] = useState<Record<string, RxMedicineMeta>>({});
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [alerts, setAlerts] = useState<RxAlert[]>([]);
@@ -484,6 +486,10 @@ export function PrescriptionWriter({
   const patient = doc?.patient ?? (templateMode ? TEMPLATE_PATIENT : null);
   const visiblePacks = patient && !templateMode && patient.gender === "male" ? packs.filter((pack) => pack !== "gynecology") : packs;
   const date = doc?.date ?? new Date().toISOString().slice(0, 10);
+
+  useEffect(() => {
+    setDoseMeta({});
+  }, [doc?.id]);
   const defaultChamber =
     chambers.find((item) => String(item.id) === storedChamber)?.id ?? chambers[0]?.id ?? null;
   const chamberId = doc?.chamberId ?? defaultChamber;
@@ -821,6 +827,9 @@ export function PrescriptionWriter({
           <MedicinePanel
             items={content.medicines}
             presets={presets}
+            ageYears={patient && !templateMode ? ageYearsOf(patient.age, patient.dateOfBirth) : null}
+            meta={doseMeta}
+            onMeta={setDoseMeta}
             focus={focusFor(section.key)}
             onChange={(next) => change((c) => ({ ...c, medicines: next }))}
             onClose={close}

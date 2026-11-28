@@ -29,6 +29,13 @@ final readonly class DrugRepository
         return $this->lookup($doctorId, $names);
     }
 
+    public function findByName(int $doctorId, string $name): ?Drug
+    {
+        $id = $this->lookup($doctorId, [trim($name)])[$this->key($name)] ?? null;
+
+        return $id === null ? null : Drug::query()->find($id);
+    }
+
     private function lookup(int $doctorId, array $names): array
     {
         // Global first, then organization, then the doctor's custom rows, so free-typed names resolve to a real catalog row.

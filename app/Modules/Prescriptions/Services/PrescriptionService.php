@@ -27,7 +27,7 @@ use Illuminate\Validation\ValidationException;
 
 final readonly class PrescriptionService
 {
-    public function __construct(private PatientService $patients, private PrescriptionComposer $composer, private PatientNotifier $notifier) {}
+    public function __construct(private PatientService $patients, private PrescriptionComposer $composer, private PatientNotifier $notifier, private DosageSuggestionService $dosages) {}
 
     public function list(DoctorScope $scope, RxFilterData $filters): LengthAwarePaginator
     {
@@ -249,6 +249,10 @@ final readonly class PrescriptionService
                 'lock_version' => $prescription->lock_version + 1,
             ]);
 
+            if ($prescription->status === RxStatus::Finalized) {
+                $this->forgetDosageHistory($scope);
+            }
+
             return PrescriptionData::fromModel($prescription);
         });
     }
@@ -297,6 +301,8 @@ final readonly class PrescriptionService
                     ->get()
                     ->each->update(['status' => AppointmentStatus::Completed->value]);
             }
+
+            $this->forgetDosageHistory($scope);
 
             return PrescriptionData::fromModel($prescription);
         });
@@ -351,6 +357,8 @@ final readonly class PrescriptionService
                 'lock_version' => $prescription->lock_version + 1,
             ]);
 
+            $this->forgetDosageHistory($scope);
+
             return PrescriptionData::fromModel($prescription);
         });
     }
@@ -396,6 +404,11 @@ final readonly class PrescriptionService
     private function templatePayload(RxTemplate $template): array
     {
         return ['id' => $template->id, 'name' => $template->name, 'group' => $template->group_name, 'content' => RxDefaults::expose($template->content)];
+    }
+
+    private function forgetDosageHistory(DoctorScope $scope): void
+    {
+        DB::afterCommit(fn () => $this->dosages->forget($scope->doctorId));
     }
 
     public function patientFor(Prescription $prescription): PatientData

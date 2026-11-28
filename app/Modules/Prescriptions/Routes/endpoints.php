@@ -7,6 +7,10 @@ use Illuminate\Support\Facades\Route;
 
 return function (): void {
     Route::get('drugs', [Rx::class, 'drugs'])->name('drugs');
+    Route::get('drugs/alternatives', [Rx::class, 'alternatives'])->name('drugs.alternatives');
+    Route::get('dosage', [Rx::class, 'dosage'])->name('dosage');
+    Route::put('dosage-defaults', [Rx::class, 'saveDosageDefault'])->name('dosage-defaults.save');
+    Route::delete('dosage-defaults/{id}', [Rx::class, 'destroyDosageDefault'])->whereNumber('id')->name('dosage-defaults.destroy');
     Route::get('terms', [Rx::class, 'terms'])->name('terms');
     Route::get('generic', [Rx::class, 'generic'])->name('generic');
     Route::get('custom-suggestions', [Rx::class, 'customSuggestions'])->name('custom-suggestions');

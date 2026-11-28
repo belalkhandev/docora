@@ -115,19 +115,19 @@ it('keeps the result shape without a doctor id', function (): void {
         ->and(array_keys($results[0]))->toBe(['brand', 'generic', 'form', 'strength', 'classes']);
 });
 
-it('matches names ignoring case and spacing and only reads the first step', function (): void {
+it('matches names ignoring case and spacing and keeps every step, even without a frequency', function (): void {
     [$user, $doctor] = suggestionDoctor();
     $this->actingAs($user);
 
-    suggestionPrescription($doctor, [
-        [...suggestionMedicine('1+0+1', name: '  tab. NAPA 500 MG '), 'steps' => [
-            ['frequency' => '', 'instruction' => 'Ignored', 'duration' => '1 day'],
-            ['frequency' => '0+0+1', 'instruction' => 'Ignored', 'duration' => '1 day'],
-        ]],
-        suggestionMedicine('1+0+1', name: '  tab. NAPA 500 MG '),
-    ]);
+    suggestionPrescription($doctor, [[...suggestionMedicine('1+0+1', name: '  tab. NAPA 500 MG '), 'steps' => [
+        ['frequency' => '', 'instruction' => 'Apply thinly', 'duration' => '1 day'],
+        ['frequency' => '0+0+1', 'instruction' => 'After meal', 'duration' => '3 days'],
+    ]]]);
 
     $this->getJson('/dashboard/rx-api/drugs?q=napa')
         ->assertOk()
-        ->assertJsonPath('data.0.suggestion', ['frequency' => '1+0+1', 'instruction' => 'After meal', 'duration' => '5 days']);
+        ->assertJsonPath('data.0.suggestions.0.steps', [
+            ['frequency' => '', 'instruction' => 'Apply thinly', 'duration' => '1 day'],
+            ['frequency' => '0+0+1', 'instruction' => 'After meal', 'duration' => '3 days'],
+        ]);
 });

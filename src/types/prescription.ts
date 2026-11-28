@@ -448,7 +448,32 @@ export interface CatalogDrug {
   form: string;
   strength: string;
   classes: string[];
-  suggestion?: { frequency: string; instruction: string; duration: string } | null;
   source?: "global" | "mine" | "org";
   orgName?: string | null;
+  suggestions?: RxDoseSuggestion[];
+  comparable?: boolean;
+  company?: string | null;
+  used?: number;
+}
+
+export type RxDoseSource = "default" | "usual" | "also" | "generic" | "adult";
+
+export interface RxDoseSuggestion {
+  source: RxDoseSource;
+  steps: RxMedicineStep[];
+  count: number | null;
+  from: string | null;
+  defaultId: number | null;
+  autofill: boolean;
+}
+
+export interface RxDrugAlternatives {
+  items: CatalogDrug[];
+  total: number;
+  hasMore: boolean;
+}
+
+export interface RxMedicineMeta {
+  filled?: RxMedicineStep[];
+  fresh?: { defaultId: number | null; saved: string | null; comparable: boolean };
 }

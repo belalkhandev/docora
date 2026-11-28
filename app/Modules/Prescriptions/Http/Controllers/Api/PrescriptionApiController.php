@@ -13,6 +13,7 @@ use App\Modules\Prescriptions\Data\StartInputData;
 use App\Modules\Prescriptions\Data\TemplateDetailsData;
 use App\Modules\Prescriptions\Data\TemplateInputData;
 use App\Modules\Prescriptions\Services\CustomSuggestionService;
+use App\Modules\Prescriptions\Services\DosageSuggestionService;
 use App\Modules\Prescriptions\Services\DrugService;
 use App\Modules\Prescriptions\Services\PatientService;
 use App\Modules\Prescriptions\Services\PrescriptionService;
@@ -22,6 +23,7 @@ use App\Support\Http\Controllers\ApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Validation\ValidationException;
 
 final class PrescriptionApiController extends ApiController
 {
@@ -34,7 +36,60 @@ final class PrescriptionApiController extends ApiController
 
     public function drugs(Request $request, DoctorScope $scope): JsonResponse
     {
-        return $this->ok($this->drugs->search($request->query('q'), doctorId: $scope->doctorId));
+        return $this->ok($this->drugs->search($request->query('q'), doctorId: $scope->doctorId, age: $this->age($request)));
+    }
+
+    public function alternatives(Request $request, DoctorScope $scope): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:300'],
+            'q' => ['nullable', 'string', 'max:60'],
+            'page' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'age' => ['nullable', 'integer', 'min:0', 'max:150'],
+        ]);
+
+        return $this->ok($this->drugs->alternatives($scope->doctorId, $validated['name'], $validated['q'] ?? null, (int) ($validated['page'] ?? 1), $this->age($request)));
+    }
+
+    public function dosage(Request $request, DoctorScope $scope, DosageSuggestionService $dosages): JsonResponse
+    {
+        $validated = $request->validate(['name' => ['required', 'string', 'max:300'], 'age' => ['nullable', 'integer', 'min:0', 'max:150']]);
+
+        return $this->ok(['suggestions' => $dosages->forName($scope->doctorId, $validated['name'], $this->age($request))]);
+    }
+
+    public function saveDosageDefault(Request $request, DoctorScope $scope, DosageSuggestionService $dosages): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:300'],
+            'age' => ['nullable', 'integer', 'min:0', 'max:150'],
+            'steps' => ['required', 'array', 'min:1', 'max:10'],
+            'steps.*.frequency' => ['nullable', 'string', 'max:300'],
+            'steps.*.instruction' => ['nullable', 'string', 'max:300'],
+            'steps.*.duration' => ['nullable', 'string', 'max:60'],
+        ]);
+
+        if ($dosages->cleanSteps($validated['steps']) === []) {
+            throw ValidationException::withMessages(['steps' => __('prescriptions::messages.empty_dose')]);
+        }
+
+        $default = $dosages->saveDefault($scope->doctorId, $validated['name'], $validated['steps'], $this->age($request));
+
+        return $this->ok(['id' => $default->id, 'steps' => $default->steps]);
+    }
+
+    public function destroyDosageDefault(int $id, DoctorScope $scope, DosageSuggestionService $dosages): Response
+    {
+        $dosages->deleteDefault($scope->doctorId, $id);
+
+        return $this->noContent();
+    }
+
+    private function age(Request $request): ?int
+    {
+        $age = $request->input('age');
+
+        return is_numeric($age) ? max(0, (int) $age) : null;
     }
 
     public function terms(Request $request, DoctorScope $scope): JsonResponse
