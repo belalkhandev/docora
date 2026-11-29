@@ -171,6 +171,15 @@
     </x-landing.section>
 
     <x-landing.section id="pricing" :eyebrow="$copy['plans']['eyebrow']" :title="$copy['plans']['title']" :description="$copy['plans']['description']" class="border-t border-slate-200 bg-paper">
+        @isset($copy['plans']['trial'])
+            <div class="mb-8 flex items-start gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-6">
+                <x-lucide-gift class="mt-1 h-6 w-6 shrink-0 text-emerald-700" />
+                <div>
+                    <p class="font-display text-xl font-bold text-emerald-900">{{ $copy['plans']['trial']['title'] }}</p>
+                    <p class="mt-1 text-base leading-7 text-emerald-900">{{ $copy['plans']['trial']['description'] }}</p>
+                </div>
+            </div>
+        @endisset
         <div data-stagger class="grid gap-6 md:grid-cols-3">
             @foreach ($copy['plans']['items'] as $plan)
                 @php($featured = $loop->last)

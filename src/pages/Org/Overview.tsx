@@ -70,7 +70,7 @@ export default function OrgOverview({ organization, stats, activity }: Props) {
     {
       label: stats.nextEnd ? `Seats used · renew by ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(new Date(stats.nextEnd))}` : "Seats used",
       value: `${stats.seatsUsed} / ${stats.seats}`,
-      href: panel?.organization.permissions.includes("billing.manage") ? routes.orgBilling : null,
+      href: panel?.organization.permissions.includes("billing.manage") && panel.organization.capabilities.includes("seats") ? routes.orgBilling : null,
     },
     { label: "Staff", value: stats.staff, href: panel?.organization.permissions.includes("staff.manage") ? routes.orgStaff : null },
   ];

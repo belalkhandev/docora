@@ -375,6 +375,22 @@
                                 <p class="mt-1 text-xs text-slate-500">{{ $review['mobileHint'] }}</p>
                             </div>
                         </div>
+                        <div x-data="reviewForm(@js([
+                            'codeUrl' => url('/api/v1/doctors/'.$doctor->slug.'/reviews/code'),
+                            'sendLabel' => __('reviews::messages.send_code'),
+                            'resendLabel' => __('reviews::messages.resend_in'),
+                            'sentNote' => __('reviews::messages.code_sent'),
+                            'networkNote' => __('reviews::messages.network'),
+                        ]))">
+                            <div class="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+                                <x-form.input name="code" :label="__('reviews::messages.code')" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required />
+                                <button type="button" @click="sendCode($el.closest('form'))" :disabled="wait > 0 || sending" class="inline-flex h-10 items-center justify-center rounded-md border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:border-brand-600 hover:text-brand-700 disabled:pointer-events-none disabled:opacity-60 sm:mt-[1.625rem]">
+                                    <span x-text="buttonLabel">{{ __('reviews::messages.send_code') }}</span>
+                                </button>
+                            </div>
+                            <p x-show="note" x-cloak role="status" class="mt-1.5 text-xs text-slate-600" x-text="note"></p>
+                        </div>
+
                         <x-form.textarea name="comment" :label="$review['comment']" rows="4" placeholder="{{ $review['commentPlaceholder'] }}" />
 
                         <x-ui.button type="submit" class="h-12 px-8 text-base">{{ $review['submit'] }}</x-ui.button>

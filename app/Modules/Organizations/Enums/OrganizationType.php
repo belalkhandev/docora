@@ -37,6 +37,7 @@ enum OrganizationType: string
             OrgCapability::Investigations => $this === self::Diagnostic,
             OrgCapability::Letterhead, OrgCapability::HospitalLink, OrgCapability::Chambers => in_array($this, [self::Hospital, self::Clinic, self::Diagnostic], true),
             OrgCapability::LandingPage => true,
+            OrgCapability::Seats, OrgCapability::CatalogPriority => $this !== self::Pharma,
         };
     }
 

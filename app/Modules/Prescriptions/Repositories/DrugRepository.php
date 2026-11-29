@@ -65,7 +65,6 @@ final readonly class DrugRepository
             'form' => $prefixed ? mb_substr($form, 0, 80) : '',
             'strength' => '',
             'classes' => '[]',
-            'source' => 'doctor',
             'doctor_id' => $doctorId,
             'is_sanitized' => false,
             'created_at' => $now,

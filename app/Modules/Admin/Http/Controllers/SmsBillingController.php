@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin\Http\Controllers;
 
+use App\Modules\Appointments\Services\BookingGuard;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Sms\Models\SmsPurchase;
 use App\Modules\Sms\Models\SmsWallet;
@@ -19,11 +20,11 @@ use Inertia\Response;
 
 final class SmsBillingController extends Controller
 {
-    public function __construct(private readonly SmsRates $rates, private readonly SmsPurchaseService $purchases) {}
+    public function __construct(private readonly SmsRates $rates, private readonly SmsPurchaseService $purchases, private readonly BookingGuard $bookingGuard) {}
 
     public function settings(): Response
     {
-        return Inertia::render('Admin/Sms/Settings', ['values' => $this->rates->all()]);
+        return Inertia::render('Admin/Sms/Settings', ['values' => [...$this->rates->all(), 'booking_otp_required' => $this->bookingGuard->otpRequired()]]);
     }
 
     public function updateSettings(Request $request): RedirectResponse
@@ -33,7 +34,12 @@ final class SmsBillingController extends Controller
             'rate_masking' => ['required', 'numeric', 'min:0', 'max:100'],
             'min_purchase' => ['required', 'integer', 'min:1', 'max:100000'],
             'payment_note' => ['nullable', 'string', 'max:1000'],
+            'booking_otp_required' => ['sometimes', 'boolean'],
         ]);
+
+        if (array_key_exists('booking_otp_required', $data)) {
+            $this->bookingGuard->setOtpRequired((bool) $data['booking_otp_required']);
+        }
 
         $this->rates->update([
             'rate_non_masking' => round((float) $data['rate_non_masking'], 2),
@@ -42,7 +48,7 @@ final class SmsBillingController extends Controller
             'payment_note' => (string) ($data['payment_note'] ?? ''),
         ]);
 
-        return back()->with('status', 'SMS pricing saved.');
+        return back()->with('status', 'SMS settings saved.');
     }
 
     public function purchases(Request $request): Response

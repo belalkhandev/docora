@@ -118,6 +118,10 @@ return [
         'eyebrow' => 'Plans and pricing',
         'title' => 'Pay only for what you need',
         'description' => 'Start with the profile, then add the tools you need. All prices are in Bangladeshi taka.',
+        'trial' => [
+            'title' => 'Your first month is free',
+            'description' => 'Every feature is free for :days days, and you pay nothing to start. The :days days begin the day your profile is published, so the time our team takes to review you is never counted.',
+        ],
         'items' => [
             [
                 'tag' => 'Step 1 · Foundation',

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Organizations\Http\Controllers;
 
 use App\Modules\Organizations\Enums\InvitationStatus;
+use App\Modules\Organizations\Enums\OrgCapability;
 use App\Modules\Organizations\Enums\OrgPermission;
 use App\Modules\Organizations\Models\OrganizationDoctor;
 use App\Modules\Organizations\Models\OrganizationInvitation;
@@ -45,7 +46,7 @@ final class DoctorController extends Controller
                     'sent_at' => $invitation->updated_at?->toIso8601String(),
                 ])->values()->all(),
             'canManage' => $scope->can(OrgPermission::DoctorsManage),
-            'canAssignSeats' => $scope->can(OrgPermission::SeatsManage),
+            'canAssignSeats' => $scope->can(OrgPermission::SeatsManage) && $scope->organization->type->can(OrgCapability::Seats),
             'subscriptions' => $this->seats->subscriptions($scope->organizationId())
                 ->filter(fn (OrganizationSubscription $subscription): bool => $subscription->isRunning())
                 ->map(fn (OrganizationSubscription $subscription): array => BillingController::subscription($subscription))

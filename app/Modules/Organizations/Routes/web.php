@@ -51,9 +51,9 @@ Route::middleware('b2b')->group(function (): void {
                 Route::delete('doctors/{id}', [DoctorController::class, 'remove'])->whereNumber('id')->name('doctors.remove');
             });
 
-            Route::patch('doctors/{id}/seat', [DoctorController::class, 'seat'])->whereNumber('id')->middleware('org.can:seats.manage')->name('doctors.seat');
+            Route::patch('doctors/{id}/seat', [DoctorController::class, 'seat'])->whereNumber('id')->middleware(['org.capability:seats', 'org.can:seats.manage'])->name('doctors.seat');
 
-            Route::middleware('org.can:billing.manage')->prefix('billing')->name('billing.')->group(function (): void {
+            Route::middleware(['org.capability:seats', 'org.can:billing.manage'])->prefix('billing')->name('billing.')->group(function (): void {
                 Route::get('/', [BillingController::class, 'index'])->name('index');
                 Route::get('quote', [BillingController::class, 'quote'])->name('quote');
                 Route::post('/', [BillingController::class, 'store'])->middleware('throttle:10,1')->name('store');

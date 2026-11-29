@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Doctors\Services;
 
 use App\Modules\Billing\Services\DoctorAccess;
+use App\Modules\Billing\Services\FreeTrialService;
 use App\Modules\Catalog\Actions\RefreshCatalogCountsAction;
 use App\Modules\Catalog\Models\Specialty;
 use App\Modules\Doctors\Actions\SyncDoctorIndexAction;
@@ -23,6 +24,7 @@ final readonly class DoctorAdminService
         private RefreshCatalogCountsAction $counts,
         private SitemapCache $sitemap,
         private DoctorAccess $access,
+        private FreeTrialService $trials,
     ) {}
 
     public function paginate(?string $search, ?string $status, int $page, int $perPage = 20, ?string $specialty = null): LengthAwarePaginator
@@ -81,6 +83,10 @@ final readonly class DoctorAdminService
             'status' => $status,
             'published_at' => $status === DoctorStatus::Published ? ($doctor->published_at ?? now()) : $doctor->published_at,
         ]);
+
+        if ($status === DoctorStatus::Published) {
+            $this->trials->startIfPending($doctor);
+        }
 
         $this->index->handle($doctor);
         $this->counts->handle();

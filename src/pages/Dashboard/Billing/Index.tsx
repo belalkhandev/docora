@@ -2,6 +2,7 @@ import { Head, Link } from "@inertiajs/react";
 import { Check, CircleCheck, ShieldCheck } from "lucide-react";
 import { useMemo, useState, useTransition } from "react";
 import { submitPayment } from "@/actions/billing";
+import { FreeMonthOfferNote, FreeMonthStatus, StartFreeMonth } from "@/components/billing/free-month";
 import { InvoicesTable } from "@/components/billing/invoices-table";
 import { PaymentPanel, type PaymentLine } from "@/components/billing/payment-panel";
 import { PlanCards } from "@/components/billing/plan-cards";
@@ -69,7 +70,14 @@ function Banner({ tone, children }: { tone: "brand" | "success"; children: React
   );
 }
 
-function Setup({ prices, methods, accounts }: Pick<Props, "prices" | "methods" | "accounts">) {
+interface Intro {
+  title: string;
+  body: string;
+}
+
+const defaultIntro: Intro = { title: "Your profile is complete.", body: "Pay the profile fee and it goes to our team for review." };
+
+function Setup({ prices, methods, accounts, intro = defaultIntro }: Pick<Props, "prices" | "methods" | "accounts"> & { intro?: Intro }) {
   const [features, setFeatures] = useState<BillingFeatureKey[]>(["appointments"]);
   const [months, setMonths] = useState(1);
   const [step, setStep] = useState<1 | 2>(1);
@@ -102,7 +110,7 @@ function Setup({ prices, methods, accounts }: Pick<Props, "prices" | "methods" |
   return (
     <div className="space-y-6">
       <Banner tone="brand">
-        <strong>Your profile is complete.</strong> Pay the profile fee and it goes to our team for review.
+        <strong>{intro.title}</strong> {intro.body}
       </Banner>
 
       <ol className="flex items-center gap-3 text-sm font-semibold" aria-label="Steps">
@@ -241,6 +249,21 @@ function Setup({ prices, methods, accounts }: Pick<Props, "prices" | "methods" |
 export default function BillingIndex({ access, gaps, prices, methods, accounts, pendingInvoice, invoices }: Props) {
   const [renew, setRenew] = useState<{ open: boolean; feature: BillingFeatureKey | null }>({ open: false, feature: null });
   const latest = invoices.find((invoice) => invoice.id === pendingInvoice) ?? invoices.find((invoice) => invoice.status === "paid") ?? null;
+  const trial = access.trial;
+  const trialOwing = trial.status !== "none" && trial.feeOwed;
+  const payNow: Intro = trialOwing
+    ? trial.status === "ended"
+      ? { title: "Pay to continue.", body: "Choose your plan below. The profile fee is included." }
+      : { title: "Prefer to pay?", body: "You can pay at any time. Paid months are added after your free month, so no free day is lost." }
+    : { title: "Prefer to pay now?", body: "Pay the profile fee and it goes to our team for review." };
+  const waiting = pendingInvoice ? (
+    <section className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900">
+      <ShieldCheck className="h-5 w-5 shrink-0" />
+      Your payment is waiting for review. Your access stays open meanwhile.
+    </section>
+  ) : (
+    <Setup prices={prices} methods={methods} accounts={accounts} intro={payNow} />
+  );
 
   return (
     <>
@@ -256,16 +279,29 @@ export default function BillingIndex({ access, gaps, prices, methods, accounts, 
               <li key={gap}>{gap}</li>
             ))}
           </ul>
+          {trial.eligible ? <FreeMonthOfferNote trial={trial} /> : null}
           <Link href={routes.dashboardProfile} className={buttonStyles({ className: "mt-4" })}>
             Complete profile
           </Link>
         </section>
       ) : null}
 
-      {access.stage === "payment" ? <Setup prices={prices} methods={methods} accounts={accounts} /> : null}
+      {access.stage === "payment" ? (
+        <div className="space-y-6">
+          {trial.eligible ? <StartFreeMonth trial={trial} /> : null}
+          {trial.status === "ended" ? <FreeMonthStatus trial={trial} /> : null}
+          <Setup prices={prices} methods={methods} accounts={accounts} intro={trial.eligible || trial.status === "ended" ? payNow : defaultIntro} />
+        </div>
+      ) : null}
 
       {access.stage === "verifying" ? <StatusHero mode="verifying" invoice={latest} /> : null}
-      {access.stage === "review" ? <StatusHero mode="review" invoice={latest} /> : null}
+      {access.stage === "review" && trial.status !== "pending" ? <StatusHero mode="review" invoice={latest} /> : null}
+      {access.stage === "review" && trial.status === "pending" ? (
+        <div className="space-y-6">
+          <FreeMonthStatus trial={trial} />
+          {waiting}
+        </div>
+      ) : null}
 
       {access.stage === "suspended" ? (
         <section className="rounded-xl border border-rose-200 bg-rose-50 px-6 py-5">
@@ -283,24 +319,34 @@ export default function BillingIndex({ access, gaps, prices, methods, accounts, 
             <span className="text-sm">Manage your monthly plans and see every payment here.</span>
           </Banner>
 
-          {pendingInvoice ? (
-            <section className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900">
-              <ShieldCheck className="h-5 w-5 shrink-0" />
-              Your last payment is waiting for review. You can renew again once it is confirmed.
-            </section>
-          ) : null}
+          {trialOwing ? (
+            <>
+              <FreeMonthStatus trial={trial} />
+              {waiting}
+              <InvoicesTable invoices={invoices} />
+            </>
+          ) : (
+            <>
+              {pendingInvoice ? (
+                <section className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900">
+                  <ShieldCheck className="h-5 w-5 shrink-0" />
+                  Your last payment is waiting for review. You can renew again once it is confirmed.
+                </section>
+              ) : null}
 
-          <PlanCards access={access} prices={prices} disabled={Boolean(pendingInvoice)} onRenew={(feature) => setRenew({ open: true, feature })} />
-          <InvoicesTable invoices={invoices} />
-          <RenewModal
-            open={renew.open}
-            initial={renew.feature}
-            onClose={() => setRenew({ open: false, feature: null })}
-            access={access}
-            prices={prices}
-            methods={methods}
-            accounts={accounts}
-          />
+              <PlanCards access={access} prices={prices} disabled={Boolean(pendingInvoice)} onRenew={(feature) => setRenew({ open: true, feature })} />
+              <InvoicesTable invoices={invoices} />
+              <RenewModal
+                open={renew.open}
+                initial={renew.feature}
+                onClose={() => setRenew({ open: false, feature: null })}
+                access={access}
+                prices={prices}
+                methods={methods}
+                accounts={accounts}
+              />
+            </>
+          )}
         </div>
       ) : null}
     </>

@@ -48,7 +48,7 @@ final class OrganizationDirectory
             return [];
         }
 
-        $types = array_map(fn (OrganizationType $type): string => $type->value, array_filter(OrganizationType::cases(), fn (OrganizationType $type): bool => $type->can(OrgCapability::Medicines)));
+        $types = $this->typesWith(OrgCapability::Medicines);
 
         return Cache::remember($this->key($doctorId).'.catalog', now()->addHour(), fn (): array => OrganizationDoctor::query()
             ->where('doctor_id', $doctorId)
@@ -68,6 +68,24 @@ final class OrganizationDirectory
     public function names(array $organizationIds): array
     {
         return $organizationIds === [] ? [] : Organization::query()->whereIn('id', $organizationIds)->pluck('name', 'id')->all();
+    }
+
+    public function priorityCatalogOrgIds(array $organizationIds): array
+    {
+        return $organizationIds === [] ? [] : Organization::query()
+            ->whereIn('id', $organizationIds)
+            ->whereIn('type', $this->typesWith(OrgCapability::CatalogPriority))
+            ->pluck('id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+    }
+
+    private function typesWith(OrgCapability $capability): array
+    {
+        return array_values(array_map(
+            fn (OrganizationType $type): string => $type->value,
+            array_filter(OrganizationType::cases(), fn (OrganizationType $type): bool => $type->can($capability)),
+        ));
     }
 
     /**
@@ -143,6 +161,7 @@ final class OrganizationDirectory
             ->join('organizations as o', 'o.id', '=', 'organization_doctor.organization_id')
             ->where('organization_doctor.status', MembershipStatus::Active->value)
             ->where('o.status', OrganizationStatus::Active->value)
+            ->whereIn('o.type', $this->typesWith(OrgCapability::Seats))
             ->whereIn('s.feature', $features)
             ->where('s.ends_at', '>', now()->subDays((int) config('billing.grace_days')))
             ->distinct()
@@ -207,6 +226,7 @@ final class OrganizationDirectory
             ->where('organization_doctor.doctor_id', $doctorId)
             ->where('organization_doctor.status', MembershipStatus::Active->value)
             ->where('o.status', OrganizationStatus::Active->value)
+            ->whereIn('o.type', $this->typesWith(OrgCapability::Seats))
             ->get(['s.feature', 's.ends_at', 's.covers_profile_fee', 'o.name'])
             ->map(fn ($row): array => [
                 'feature' => (string) $row->getAttribute('feature'),

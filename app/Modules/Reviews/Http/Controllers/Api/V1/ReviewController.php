@@ -29,6 +29,13 @@ final class ReviewController extends ApiController
         return $this->ok($this->reviews->summary($id));
     }
 
+    public function code(string $doctor, Request $request): JsonResponse
+    {
+        $validated = $request->validate(['phone' => ['required', 'string', 'max:20']]);
+
+        return $this->ok(['resend_in' => $this->reviews->sendCode($doctor, $validated['phone'])]);
+    }
+
     public function store(string $doctor, ReviewInputData $data, Request $request): JsonResponse
     {
         return $this->created($this->reviews->submit($doctor, $data, $request->user('sanctum')));

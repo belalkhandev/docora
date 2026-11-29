@@ -37,7 +37,6 @@ final class DrugSyncer extends BaseSyncer
             'pack' => $model->pack,
             'price' => $model->price,
             'classes' => $model->classes ?? [],
-            'source' => $model->source,
             'doctor_id' => $model->doctor_id,
             'organization_id' => $model->organization_id,
             'is_active' => $model->is_active,

@@ -7,6 +7,7 @@ namespace App\Modules\Billing\Http\Controllers;
 use App\Modules\Billing\Enums\Feature;
 use App\Modules\Billing\Services\DoctorAccess;
 use App\Modules\Billing\Services\DoctorBillingService;
+use App\Modules\Billing\Services\FreeTrialService;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Support\DoctorScope;
 use Illuminate\Http\RedirectResponse;
@@ -18,7 +19,7 @@ use Inertia\Response;
 
 final class BillingController extends Controller
 {
-    public function __construct(private readonly DoctorAccess $access, private readonly DoctorBillingService $billing) {}
+    public function __construct(private readonly DoctorAccess $access, private readonly DoctorBillingService $billing, private readonly FreeTrialService $trials) {}
 
     public function index(DoctorScope $scope): Response
     {
@@ -68,6 +69,13 @@ final class BillingController extends Controller
             ],
             $request->file('attachment'),
         );
+
+        return back();
+    }
+
+    public function startTrial(DoctorScope $scope): RedirectResponse
+    {
+        $this->trials->request($scope->doctorId);
 
         return back();
     }

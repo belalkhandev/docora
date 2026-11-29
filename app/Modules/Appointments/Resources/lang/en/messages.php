@@ -32,5 +32,10 @@ return [
     'reference' => 'Reference',
     'serial' => 'Serial no.',
     'back' => 'Back to profile',
+    'daily_limit' => 'This mobile number or connection has reached today\'s online booking limit. Please call the chamber.',
+    'code_label' => 'Mobile verification code',
+    'send_code' => 'Send code',
+    'resend_in' => 'Send again in :seconds s',
+    'code_sent' => 'We sent a code to your mobile.',
     'status' => ['pending' => 'Pending', 'confirmed' => 'Confirmed', 'completed' => 'Completed', 'cancelled' => 'Cancelled'],
 ];

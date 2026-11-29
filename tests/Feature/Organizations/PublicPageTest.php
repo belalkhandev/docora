@@ -126,7 +126,7 @@ it('shows staff a noindex preview of a draft, and 404 to everyone else', functio
 
 it('never shows brand medicines, services or prices on a pharma page', function (): void {
     $this->organization->update(['type' => 'pharma', 'name' => 'Acme Pharma']);
-    Drug::query()->create(['brand' => 'Acmezole', 'generic' => 'Omeprazole', 'form' => 'Cap.', 'strength' => '20 mg', 'classes' => [], 'organization_id' => $this->organization->id, 'source' => 'org']);
+    Drug::query()->create(['brand' => 'Acmezole', 'generic' => 'Omeprazole', 'form' => 'Cap.', 'strength' => '20 mg', 'classes' => [], 'organization_id' => $this->organization->id]);
 
     $this->actingAs($this->owner)->put('/org/page', pagePayload([
         'services' => [['name' => 'Acmezole 20 mg', 'price' => '7']],

@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('chambers/{chamber}/availability', [BookingController::class, 'availability'])->whereNumber('chamber')->name('chambers.availability');
 Route::post('appointments', [BookingController::class, 'store'])->middleware('throttle:20,1')->name('appointments.store');
+Route::post('appointments/otp', [BookingController::class, 'code'])->middleware('throttle:6,1')->name('appointments.otp');
 
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('me/appointments', [PatientAppointmentController::class, 'index'])->name('me.appointments.index');

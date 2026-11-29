@@ -505,7 +505,7 @@ export function FollowUpPanel({
 
 const historySuggestions: Record<RxHistoryKey, string[]> = {
   conditions: ["Hypertension", "Type 2 diabetes mellitus", "Asthma", "Ischaemic heart disease", "Hypothyroidism"],
-  medications: ["Tab. Amdocal 5 mg", "Tab. Comet 500 mg", "Tab. Ecosprin 75 mg"],
+  medications: ["Tablet Amdocal 5 mg", "Tab. Comet 500 mg", "Tablet Ecosprin 75mg"],
   investigations: ["CBC", "Blood sugar (fasting)", "HbA1c", "ECG", "Chest X-ray", "Lipid profile", "Serum creatinine", "Urine R/E"],
   family: ["Hypertension", "Diabetes", "Heart disease", "Cancer", "Stroke"],
   lifestyle: ["Smoker", "Non-smoker", "Alcohol use", "Sedentary", "Regular exercise", "Vegetarian"],

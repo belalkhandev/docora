@@ -13,6 +13,8 @@ use App\Modules\Doctors\Support\DoctorScope;
 use App\Modules\Reviews\Data\ReviewData;
 use App\Modules\Reviews\Data\ReviewInputData;
 use App\Modules\Reviews\Models\Review;
+use App\Modules\Sms\Services\PhoneOtpService;
+use App\Modules\Sms\Support\SmsNumbers;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +22,10 @@ use Illuminate\Validation\ValidationException;
 
 final class ReviewService
 {
+    private const string OTP_PURPOSE = 'review';
+
+    public function __construct(private readonly PhoneOtpService $otp) {}
+
     public function forDoctor(int $doctorId, int $page = 1, int $perPage = 10, ?int $rating = null): LengthAwarePaginator
     {
         return Review::query()
@@ -66,12 +72,33 @@ final class ReviewService
         ];
     }
 
+    public function sendCode(string $doctorSlug, string $phone): int
+    {
+        Doctor::query()->where('slug', $doctorSlug)->where('status', DoctorStatus::Published->value)->firstOrFail(['id']);
+
+        $number = $this->bangladeshNumber($phone);
+        $wait = $this->otp->secondsUntilResend($number, self::OTP_PURPOSE);
+
+        if ($wait > 0) {
+            throw ValidationException::withMessages(['phone' => __('sms::messages.otp_wait', ['seconds' => $wait])]);
+        }
+
+        $this->otp->issue($number, self::OTP_PURPOSE, 'review');
+
+        return $this->otp->secondsUntilResend($number, self::OTP_PURPOSE);
+    }
+
     public function submit(string $doctorSlug, ReviewInputData $data, ?User $user = null): ReviewData
     {
         $doctor = Doctor::query()->where('slug', $doctorSlug)->where('status', DoctorStatus::Published->value)->firstOrFail();
-        $phone = $data->normalizedPhone();
+        $phone = $this->bangladeshNumber($data->phone);
+        $codeNeeded = ! $this->alreadyVerified($user, $phone);
 
-        return DB::transaction(function () use ($doctor, $data, $user, $phone): ReviewData {
+        if ($codeNeeded) {
+            $this->checkCode($phone, $data->code);
+        }
+
+        $review = DB::transaction(function () use ($doctor, $data, $user, $phone): ReviewData {
             if (Review::query()->where('doctor_id', $doctor->id)->where('phone', $phone)->exists()) {
                 throw ValidationException::withMessages(['phone' => __('reviews::messages.duplicate')]);
             }
@@ -79,7 +106,7 @@ final class ReviewService
             $verified = Appointment::query()
                 ->where('doctor_id', $doctor->id)
                 ->where('patient_phone', $phone)
-                ->whereIn('status', [AppointmentStatus::Confirmed->value, AppointmentStatus::Completed->value])
+                ->where('status', AppointmentStatus::Completed->value)
                 ->exists();
 
             $review = Review::query()->create([
@@ -96,6 +123,34 @@ final class ReviewService
 
             return ReviewData::fromModel($review);
         });
+
+        if ($codeNeeded) {
+            $this->otp->consume($phone, self::OTP_PURPOSE);
+        }
+
+        return $review;
+    }
+
+    private function alreadyVerified(?User $user, string $phone): bool
+    {
+        return $user !== null && $user->phone_verified_at !== null && SmsNumbers::normalize((string) $user->phone) === $phone;
+    }
+
+    private function checkCode(string $phone, ?string $code): void
+    {
+        if (blank($code)) {
+            throw ValidationException::withMessages(['code' => __('sms::messages.otp_required')]);
+        }
+
+        if (! $this->otp->check($phone, self::OTP_PURPOSE, (string) $code)) {
+            throw ValidationException::withMessages(['code' => __('sms::messages.otp_wrong')]);
+        }
+    }
+
+    private function bangladeshNumber(string $phone): string
+    {
+        return SmsNumbers::normalize($phone)
+            ?? throw ValidationException::withMessages(['phone' => __('sms::messages.otp_phone')]);
     }
 
     public function setVisibility(int $reviewId, bool $visible): void

@@ -43,6 +43,9 @@ class Doctor extends Model
         'profile_paid_at' => 'datetime',
         'appointments_until' => 'datetime',
         'prescriptions_until' => 'datetime',
+        'trial_requested_at' => 'datetime',
+        'trial_started_at' => 'datetime',
+        'trial_days' => 'integer',
     ];
 
     protected static function booted(): void

@@ -71,7 +71,6 @@ const navItems: PanelNavItem[] = [
   { href: routes.dashboardProfile, label: "My profile", icon: <UserRound className={icon} />, section: "Online" },
   { href: routes.dashboardReviews, label: "Reviews", icon: <Star className={icon} />, section: "Online" },
   { href: routes.dashboardBlogs, label: "Articles", icon: <FilePenLine className={icon} />, section: "Online" },
-  { href: routes.dashboardOrganizations, label: "Organizations", icon: <Building className={icon} />, section: "Online" },
   { href: routes.dashboardBilling, label: "Billing and plan", icon: <CreditCard className={icon} />, section: "Account" },
   {
     href: routes.dashboardSettings,
@@ -82,17 +81,13 @@ const navItems: PanelNavItem[] = [
   },
 ];
 
-const alwaysOpen = new Set([routes.dashboardChambers, routes.dashboardProfile, routes.dashboardBilling, routes.dashboardOrganizations]);
+const alwaysOpen = new Set([routes.dashboardChambers, routes.dashboardProfile, routes.dashboardBilling]);
 
-function doctorNav(panel: Panel, access?: BillingAccess): PanelNavItem[] {
-  const items = navItems
-    .filter((item) => panel.b2b || item.href !== routes.dashboardOrganizations)
-    .map((item) => (item.href === routes.dashboardOrganizations ? { ...item, badge: panel.orgInvites || undefined } : item));
+function doctorNav(access?: BillingAccess): PanelNavItem[] {
+  if (!access) return navItems;
+  if (access.stage !== "active") return navItems.filter((item) => alwaysOpen.has(item.href));
 
-  if (!access) return items;
-  if (access.stage !== "active") return items.filter((item) => alwaysOpen.has(item.href));
-
-  return items.filter((item) => {
+  return navItems.filter((item) => {
     if (item.href === routes.dashboardAppointments) return access.features.appointments.active;
     if (item.href === routes.rxList) return access.features.prescriptions.active;
     return true;
@@ -190,7 +185,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
     <PanelShell
       homeHref={routes.dashboard}
-      navItems={doctorNav(panel, doctor.access)}
+      navItems={doctorNav(doctor.access)}
       account={{
         name: doctor.fullName,
         caption: doctor.specialty,

@@ -32,7 +32,7 @@ function sweepOrg(string $name): array
     $plan = OrganizationSubscription::query()->create(['organization_id' => $organization->id, 'feature' => 'prescriptions', 'seats' => 3, 'starts_at' => now(), 'ends_at' => now()->addMonth()]);
     $membership = OrganizationDoctor::query()->create(['organization_id' => $organization->id, 'doctor_id' => $doctor->id, 'status' => MembershipStatus::Active, 'joined_at' => now(), 'subscription_id' => $plan->id]);
     $invitation = OrganizationInvitation::query()->create(['organization_id' => $organization->id, 'phone' => '0171'.fake()->unique()->numerify('#######'), 'token' => hash('sha256', fake()->uuid()), 'expires_at' => now()->addDays(7)]);
-    $drug = Drug::query()->create(['brand' => "{$name} Pain", 'generic' => 'Paracetamol', 'form' => 'Tab.', 'strength' => '500 mg', 'classes' => [], 'source' => 'org', 'organization_id' => $organization->id]);
+    $drug = Drug::query()->create(['brand' => "{$name} Pain", 'generic' => 'Paracetamol', 'form' => 'Tab.', 'strength' => '500 mg', 'classes' => [], 'organization_id' => $organization->id]);
     $member = OrganizationMember::query()->where('organization_id', $organization->id)->sole();
 
     return compact('owner', 'organization', 'doctor', 'plan', 'membership', 'invitation', 'drug', 'member');

@@ -197,6 +197,7 @@ components:
         patient_height: { type: number, nullable: true }
         patient_blood_group: { type: string, nullable: true, enum: [A+, A-, B+, B-, AB+, AB-, O+, O-] }
         reason: { type: string, nullable: true }
+        otp_code: { type: string, nullable: true, description: Required for public booking when the admin turns the SMS code on }
         status: { type: string, enum: [pending, confirmed, completed, cancelled], description: Only honoured for doctor and assistant requests }
     Appointment:
       type: object
@@ -392,12 +393,22 @@ paths:
     post:
       tags: [Booking]
       summary: Book an appointment (guest or signed in)
-      description: Pending unless the chamber auto-confirms; an SMS is queued either way. Duplicate phone numbers on the same chamber and date are rejected.
+      description: 'Pending unless the chamber auto-confirms; an SMS is queued either way. Duplicate phone numbers on the same chamber and date are rejected. One mobile number and one connection each have a daily booking limit. When the admin requires an SMS code, send it as otp_code (see /appointments/otp); a signed-in user booking with their own verified number does not need one.'
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/AppointmentInput' } } }
       responses:
         '201': { description: Booked, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Appointment' } } } } } }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /appointments/otp:
+    post:
+      tags: [Booking]
+      summary: Send the booking code to a Bangladesh mobile number
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [patient_phone], properties: { patient_phone: { type: string } } } } }
+      responses:
+        '200': { description: 'required is false when no code is needed, otherwise resend_in is the wait in seconds' }
         '422': { $ref: '#/components/responses/Invalid' }
   /me/appointments:
     get:
@@ -436,11 +447,23 @@ paths:
               required: [patient_name, phone, rating, comment]
               properties:
                 patient_name: { type: string }
-                phone: { type: string }
+                phone: { type: string, description: Bangladesh mobile number }
+                code: { type: string, description: 'The SMS code from /doctors/{doctor}/reviews/code, not needed when signed in with the same verified number' }
                 rating: { type: integer, minimum: 1, maximum: 5 }
                 comment: { type: string, minLength: 10 }
       responses:
         '201': { description: Published, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Review' } } } } } }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /doctors/{doctor}/reviews/code:
+    post:
+      tags: [Content]
+      summary: Send the review code to a Bangladesh mobile number
+      parameters: [{ $ref: '#/components/parameters/DoctorSlug' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [phone], properties: { phone: { type: string } } } } }
+      responses:
+        '200': { description: resend_in is the wait in seconds before another code }
         '422': { $ref: '#/components/responses/Invalid' }
   /doctors/{doctor}/reviews/summary:
     get:

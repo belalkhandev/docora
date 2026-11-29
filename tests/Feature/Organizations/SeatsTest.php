@@ -260,3 +260,22 @@ it('ignores seats while the b2b flag is off', function (): void {
     expect(app(DoctorAccess::class)->has($doctor, Feature::Prescriptions))->toBeFalse();
     $this->actingAs($this->admin)->get('/admin/org-invoices')->assertNotFound();
 });
+
+it('never lets a pharma company sell, assign or benefit from seats', function (): void {
+    [, $doctor] = seatDoctor();
+    $plan = seatPlan($this->organization);
+    $membership = seatMember($this->organization, $doctor, $plan);
+
+    expect(app(OrganizationDirectory::class)->seatFor($doctor->id, Feature::Prescriptions))->not->toBeNull();
+
+    $this->organization->update(['type' => 'pharma']);
+    app(OrganizationDirectory::class)->forget($doctor->id);
+
+    expect(app(OrganizationDirectory::class)->seatFor($doctor->id, Feature::Prescriptions))->toBeNull()
+        ->and(app(OrganizationDirectory::class)->coversProfileFee($doctor->id))->toBeNull()
+        ->and(app(OrganizationDirectory::class)->doctorIdsWithActiveSeat(Feature::Prescriptions))->not->toContain($doctor->id);
+
+    $this->actingAs($this->owner)->get('/org/billing')->assertNotFound();
+    $this->actingAs($this->owner)->post('/org/billing', ['kind' => 'new', 'feature' => 'prescriptions', 'seats' => 1, 'months' => 1])->assertNotFound();
+    $this->actingAs($this->owner)->patch("/org/doctors/{$membership->id}/seat", ['subscription_id' => $plan->id])->assertNotFound();
+});

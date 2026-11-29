@@ -16,9 +16,21 @@ export interface BillingFeatureState {
   paidBy?: string | null;
 }
 
+export type BillingTrialStatus = "none" | "pending" | "running" | "ended";
+
+export interface BillingTrial {
+  eligible: boolean;
+  days: number;
+  status: BillingTrialStatus;
+  endsAt: string | null;
+  daysLeft: number | null;
+  feeOwed: boolean;
+}
+
 export interface BillingAccess {
   stage: BillingStage;
   profilePaid: boolean;
+  trial: BillingTrial;
   features: Record<BillingFeatureKey, BillingFeatureState>;
 }
 

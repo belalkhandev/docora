@@ -12,4 +12,6 @@ enum OrgCapability: string
     case LandingPage = 'landing_page';
     case HospitalLink = 'hospital_link';
     case Chambers = 'chambers';
+    case Seats = 'seats';
+    case CatalogPriority = 'catalog_priority';
 }

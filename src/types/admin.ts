@@ -158,6 +158,7 @@ export interface SmsRateValues {
   rateMasking: number;
   minPurchase: number;
   paymentNote: string;
+  bookingOtpRequired: boolean;
 }
 
 export type BillingProduct = "profile" | "appointments" | "prescriptions";

@@ -10,6 +10,7 @@ use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Reviews\Models\Review;
 use App\Modules\Reviews\Services\ReviewService;
+use App\Modules\Sms\Services\PhoneOtpService;
 use Inertia\Testing\AssertableInertia as Assert;
 
 function reviewPayload(array $overrides = []): array
@@ -19,14 +20,23 @@ function reviewPayload(array $overrides = []): array
         'phone' => '+880 1711-223344',
         'rating' => 5,
         'comment' => 'Very patient and explained everything clearly.',
+        'code' => '123456',
         ...$overrides,
     ];
+}
+
+function sendReviewCodes(string ...$phones): void
+{
+    foreach ($phones as $phone) {
+        app(PhoneOtpService::class)->issue($phone, 'review', 'review');
+    }
 }
 
 beforeEach(function (): void {
     $this->seed(CatalogSeeder::class);
     $this->doctor = Doctor::factory()->create(['slug' => 'dr-review', 'rating' => 0, 'reviews_count' => 0]);
     $this->chamber = Chamber::factory()->create(['doctor_id' => $this->doctor->id]);
+    sendReviewCodes('01711223344', '01822334455');
 });
 
 it('publishes a review and updates the doctor aggregate', function (): void {
@@ -40,14 +50,21 @@ it('publishes a review and updates the doctor aggregate', function (): void {
     $this->getJson('/api/v1/doctors/dr-review/reviews/summary')->assertJsonPath('data.count', 2)->assertJsonPath('data.distribution.5', 1);
 });
 
-it('marks reviews from patients with a confirmed visit as verified and blocks duplicates', function (): void {
+it('marks reviews from patients with a completed visit as verified and blocks duplicates', function (): void {
     Appointment::factory()->create([
         'chamber_id' => $this->chamber->id,
         'patient_phone' => '01711223344',
-        'status' => AppointmentStatus::Confirmed,
+        'status' => AppointmentStatus::Completed,
     ]);
 
     $this->postJson('/api/v1/doctors/dr-review/reviews', reviewPayload())->assertCreated()->assertJsonPath('data.verified', true);
+    sendReviewCodes('01922334455');
+    sendReviewCodes('01622334455');
+    Appointment::factory()->create(['chamber_id' => $this->chamber->id, 'patient_phone' => '01622334455', 'status' => AppointmentStatus::Confirmed]);
+    $this->postJson('/api/v1/doctors/dr-review/reviews', reviewPayload(['phone' => '01622334455']))->assertCreated()->assertJsonPath('data.verified', false);
+
+    $this->travel(2)->minutes();
+    sendReviewCodes('01711223344');
     $this->postJson('/api/v1/doctors/dr-review/reviews', reviewPayload(['phone' => '01711223344']))->assertUnprocessable()->assertJsonValidationErrors('phone');
 });
 
@@ -75,6 +92,8 @@ it('shows reviews and the form on the public profile and accepts web submissions
         ->assertOk()
         ->assertSee('Rahim Uddin')
         ->assertSee('Write a review')
+        ->assertSee('name="code"', false)
+        ->assertSee('x-data="reviewForm(', false)
         ->assertSee('"@type":"AggregateRating"', false);
 
     $this->post('/doctors/dr-review/reviews', ['rating' => 3])->assertSessionHasErrors(['patient_name', 'phone']);
@@ -89,4 +108,22 @@ it('lists reviews for the doctor dashboard', function (): void {
 
     $this->actingAs($user)->get('/dashboard/reviews')->assertInertia(fn (Assert $page) => $page
         ->component('Dashboard/Reviews/Index')->where('summary.count', 2)->has('reviews', 2));
+});
+
+it('accepts a review only with the code sent to that mobile number', function (): void {
+    $url = '/api/v1/doctors/dr-review/reviews';
+
+    $this->postJson($url, reviewPayload(['code' => null]))->assertUnprocessable()->assertJsonValidationErrors('code');
+    $this->postJson($url, reviewPayload(['code' => '000000']))->assertUnprocessable()->assertJsonValidationErrors('code');
+    $this->postJson($url, reviewPayload(['phone' => '01933445566']))->assertUnprocessable()->assertJsonValidationErrors('code');
+    expect(Review::query()->count())->toBe(0);
+
+    $this->travel(2)->minutes();
+    $this->postJson("{$url}/code", ['phone' => '01933445566'])->assertOk()->assertJsonPath('data.resend_in', 60);
+    $this->postJson("{$url}/code", ['phone' => '01933445566'])->assertUnprocessable()->assertJsonValidationErrors('phone');
+    $this->postJson($url, reviewPayload(['phone' => '01933445566']))->assertCreated();
+});
+
+it('refuses a review code for a number outside Bangladesh', function (): void {
+    $this->postJson('/api/v1/doctors/dr-review/reviews/code', ['phone' => '+44 7700 900123'])->assertUnprocessable()->assertJsonValidationErrors('phone');
 });

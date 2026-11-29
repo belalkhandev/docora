@@ -22,7 +22,7 @@ const navItems: (PanelNavItem & { permission?: string; capability?: string })[] 
   { href: routes.orgReports, label: "Reports", icon: <BarChart3 className={icon} />, permission: "reports.view" },
   { href: routes.orgMedicines, label: "Medicines", icon: <Pill className={icon} />, capability: "medicines" },
   { href: routes.orgPage, label: "Public page", icon: <Globe className={icon} />, section: "Organization", permission: "page.edit", capability: "landing_page" },
-  { href: routes.orgBilling, label: "Seats and billing", icon: <CreditCard className={icon} />, section: "Organization", permission: "billing.manage" },
+  { href: routes.orgBilling, label: "Seats and billing", icon: <CreditCard className={icon} />, section: "Organization", permission: "billing.manage", capability: "seats" },
   { href: routes.orgStaff, label: "Staff", icon: <UsersRound className={icon} />, section: "Organization", permission: "staff.manage" },
   { href: routes.orgSettings, label: "Settings", icon: <Settings className={icon} />, section: "Organization", permission: "profile.edit" },
 ];

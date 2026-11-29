@@ -14,6 +14,7 @@ use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Hospitals\Models\Hospital;
 use App\Modules\Reviews\Models\Review;
 use App\Modules\Sms\Models\SmsLog;
+use App\Modules\Sms\Services\PhoneOtpService;
 use App\Modules\Sms\Services\SmsPurchaseService;
 use Illuminate\Support\Facades\Cache;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -104,8 +105,10 @@ it('filters and edits doctors', function (): void {
 
 it('moderates reviews and articles', function (): void {
     $doctor = Doctor::factory()->create(['slug' => 'dr-mod']);
-    $this->postJson('/api/v1/doctors/dr-mod/reviews', ['patient_name' => 'A', 'phone' => '01711111111', 'rating' => 1, 'comment' => 'Not a good experience at all.']);
-    $this->postJson('/api/v1/doctors/dr-mod/reviews', ['patient_name' => 'B', 'phone' => '01722222222', 'rating' => 5, 'comment' => 'Wonderful and attentive care.']);
+    app(PhoneOtpService::class)->issue('01711111111', 'review', 'review');
+    app(PhoneOtpService::class)->issue('01722222222', 'review', 'review');
+    $this->postJson('/api/v1/doctors/dr-mod/reviews', ['patient_name' => 'A', 'phone' => '01711111111', 'rating' => 1, 'comment' => 'Not a good experience at all.', 'code' => '123456']);
+    $this->postJson('/api/v1/doctors/dr-mod/reviews', ['patient_name' => 'B', 'phone' => '01722222222', 'rating' => 5, 'comment' => 'Wonderful and attentive care.', 'code' => '123456']);
     $review = Review::query()->where('rating', 1)->firstOrFail();
 
     $this->actingAs($this->admin)->patch("/admin/reviews/{$review->id}", ['visible' => 0])->assertRedirect();

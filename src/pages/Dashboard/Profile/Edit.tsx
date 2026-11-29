@@ -38,7 +38,7 @@ export default function ProfileEdit({ profile, chambers, specialties }: Props) {
         <div className="mb-5 rounded-lg border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900">
           <p className="font-semibold">Complete your profile to continue</p>
           <p className="mt-1">
-            Add your specialty, degrees, BMDC number, phone, about text, photo and at least one chamber. Then pay the profile fee from{" "}
+            Add your specialty, degrees, BMDC number, phone, about text, photo and at least one chamber. Then {access.trial.eligible ? `start your free month (${access.trial.days} days, no payment) or pay the profile fee` : "pay the profile fee"} from{" "}
             <Link href={routes.dashboardBilling} className="font-semibold underline">
               Billing and plan
             </Link>

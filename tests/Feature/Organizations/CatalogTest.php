@@ -14,6 +14,7 @@ use App\Modules\Organizations\Models\Organization;
 use App\Modules\Organizations\Models\OrganizationDoctor;
 use App\Modules\Organizations\Models\OrganizationInvitation;
 use App\Modules\Organizations\Models\OrganizationMember;
+use App\Modules\Organizations\Services\OrganizationDirectory;
 use App\Modules\Prescriptions\Models\Drug;
 use App\Modules\Prescriptions\Models\DrugGeneric;
 use App\Modules\Prescriptions\Support\RxDefaults;
@@ -248,4 +249,28 @@ it('limits the medicines page to catalog roles and medicine-keeping types', func
     $labOwner = User::factory()->role(UserRole::Organization)->create();
     Organization::factory()->withOwner($labOwner)->create(['type' => 'diagnostic']);
     $this->actingAs($labOwner)->get('/org/medicines')->assertNotFound();
+});
+
+it('puts a hospital brand first on a tie but never a pharma brand', function (): void {
+    [$member, $memberDoctor] = catalogDoctor();
+    joinOrg($this->organization, $memberDoctor);
+
+    foreach (['Aaa', 'Chosen'] as $brand) {
+        Drug::query()->create(['brand' => $brand, 'generic' => 'Paracetamol', 'form' => 'Tablet', 'strength' => '777 mg', 'classes' => []]);
+    }
+
+    addOrgMedicine($this, $this->owner, ['brand' => 'Zzz', 'form' => 'Tablet', 'strength' => '777 mg']);
+
+    $search = fn (): array => array_column(rxSearch($this, $member, '777'), 'brand');
+    $similar = fn (): array => $this->actingAs($member)
+        ->getJson('/dashboard/rx-api/drugs/alternatives?'.http_build_query(['name' => 'Tablet Chosen 777 mg']))
+        ->assertOk()
+        ->json('data.items.*.brand');
+
+    expect($search()[0])->toBe('Zzz')->and($similar())->toBe(['Zzz', 'Aaa']);
+
+    $this->organization->update(['type' => 'pharma']);
+    app(OrganizationDirectory::class)->forget($memberDoctor->id);
+
+    expect($search()[0])->toBe('Aaa')->and($search())->toContain('Zzz')->and($similar())->toBe(['Aaa', 'Zzz']);
 });

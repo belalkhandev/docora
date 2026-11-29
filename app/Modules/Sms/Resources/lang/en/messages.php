@@ -9,4 +9,9 @@ return [
     'too_many_recipients' => 'You can send to at most :max numbers at a time.',
     'invalid_numbers' => ':count mobile numbers are not valid Bangladesh numbers: :numbers',
     'min_purchase' => 'The minimum purchase is BDT :amount.',
+    'otp_daily_limit' => 'Too many codes were sent today. Please try again tomorrow.',
+    'otp_wait' => 'Please wait :seconds seconds before asking for another code.',
+    'otp_phone' => 'Enter a valid Bangladesh mobile number, like 01712345678.',
+    'otp_required' => 'Enter the code we sent to your mobile.',
+    'otp_wrong' => 'That code is not correct or has expired.',
 ];

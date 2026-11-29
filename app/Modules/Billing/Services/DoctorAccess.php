@@ -29,7 +29,89 @@ final readonly class DoctorAccess
     /** Whether the profile fee is settled, by the doctor or by an organization seat that covers it. */
     public function profileCovered(Doctor $doctor): bool
     {
+        return $this->profileFeeSettled($doctor) || $this->trialCovers($doctor);
+    }
+
+    public function profileFeeSettled(Doctor $doctor): bool
+    {
         return $doctor->profile_paid_at !== null || $this->organizations->coversProfileFee($doctor->id) !== null;
+    }
+
+    public function trialEnd(Doctor $doctor): ?CarbonInterface
+    {
+        $started = $doctor->trial_started_at;
+
+        return $started === null ? null : $started->copy()->addDays((int) $doctor->trial_days);
+    }
+
+    public function trialStatus(Doctor $doctor): string
+    {
+        if ($doctor->trial_requested_at === null) {
+            return 'none';
+        }
+
+        $end = $this->trialEnd($doctor);
+
+        if ($end === null) {
+            return 'pending';
+        }
+
+        return $end->isFuture() ? 'running' : 'ended';
+    }
+
+    public function trialCovers(Doctor $doctor): bool
+    {
+        $end = $this->trialEnd($doctor);
+
+        return match ($this->trialStatus($doctor)) {
+            'pending', 'running' => true,
+            'ended' => $end !== null && $end->copy()->addDays((int) config('billing.grace_days'))->isFuture(),
+            default => false,
+        };
+    }
+
+    public function trialEligible(Doctor $doctor): bool
+    {
+        if ((int) config('billing.trial_days') <= 0 || $doctor->status === DoctorStatus::Suspended) {
+            return false;
+        }
+
+        if ($doctor->trial_requested_at !== null || $doctor->profile_paid_at !== null || $doctor->appointments_until !== null || $doctor->prescriptions_until !== null) {
+            return false;
+        }
+
+        $hasInvoice = DoctorInvoice::query()
+            ->where('doctor_id', $doctor->id)
+            ->whereIn('status', [InvoiceStatus::Paid->value, InvoiceStatus::Pending->value])
+            ->exists();
+
+        return ! $hasInvoice && ! $this->hasSeat($doctor);
+    }
+
+    public function trial(Doctor $doctor): array
+    {
+        $status = $this->trialStatus($doctor);
+        $end = $this->trialEnd($doctor);
+
+        return [
+            'eligible' => $status === 'none' && $this->trialEligible($doctor),
+            'days' => $status === 'none' ? max(0, (int) config('billing.trial_days')) : (int) $doctor->trial_days,
+            'status' => $status,
+            'endsAt' => $end?->toIso8601String(),
+            'daysLeft' => $status === 'running' && $end !== null ? (int) ceil(now()->diffInSeconds($end) / 86400) : null,
+            'feeOwed' => $status !== 'none' && ! $this->profileFeeSettled($doctor),
+        ];
+    }
+
+    private function hasSeat(Doctor $doctor): bool
+    {
+        if ($this->organizations->coversProfileFee($doctor->id) !== null) {
+            return true;
+        }
+
+        $seat = $this->organizations->seatFor($doctor->id, Feature::Appointments);
+
+        return $seat !== null && $seat['until']->addDays((int) config('billing.grace_days'))->isFuture();
     }
 
     /** @return array<string, string> */
@@ -121,6 +203,7 @@ final readonly class DoctorAccess
         return [
             'stage' => $stage->value,
             'profilePaid' => $this->profileCovered($doctor),
+            'trial' => $this->trial($doctor),
             'features' => collect(Feature::cases())->mapWithKeys(fn (Feature $feature): array => [
                 $feature->value => $this->featureState($doctor, $feature),
             ])->all(),

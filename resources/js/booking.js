@@ -42,16 +42,21 @@ function dobFromAge({ years, months, days }) {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-export default function booking({ doctor, chambers, initialChamberId, apiUrl, copy }) {
+export default function booking({ doctor, chambers, initialChamberId, apiUrl, otpUrl, otpRequired, copy }) {
     return {
         doctor,
         chambers,
         copy,
+        otpRequired,
+        wait: 0,
+        timer: null,
+        sendingCode: false,
+        codeNote: '',
         chamberId: initialChamberId,
         date: '',
         ageMode: 'age',
         session: null,
-        values: { patient_name: '', patient_phone: '', patient_email: '', years: '', months: '', days: '', dob: '', patient_gender: 'female', weight: '', height: '', blood_group: '', reason: '' },
+        values: { patient_name: '', patient_phone: '', patient_email: '', years: '', months: '', days: '', dob: '', patient_gender: 'female', weight: '', height: '', blood_group: '', reason: '', otp_code: '', website: '' },
         dobParts: { day: 0, month: 0, year: 0 },
         errors: {},
         message: '',
@@ -201,6 +206,8 @@ export default function booking({ doctor, chambers, initialChamberId, apiUrl, co
                 patient_height: this.values.height.trim() || null,
                 patient_blood_group: this.values.blood_group || null,
                 reason: this.values.reason || null,
+                otp_code: this.values.otp_code.trim() || null,
+                website: this.values.website || null,
             };
 
             if (this.ageMode === 'dob') {
@@ -214,24 +221,63 @@ export default function booking({ doctor, chambers, initialChamberId, apiUrl, co
             return { ...base, patient_age: empty ? -1 : Number(this.values.years) || 0, patient_age_months: Number(this.values.months) || 0, patient_age_days: Number(this.values.days) || 0, patient_dob: null };
         },
 
+        post(url, data) {
+            return fetch(url, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'Accept-Language': document.documentElement.lang,
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: JSON.stringify(data),
+            });
+        },
+
+        countDown(seconds) {
+            clearInterval(this.timer);
+            this.wait = seconds;
+            this.timer = setInterval(() => {
+                this.wait = Math.max(0, this.wait - 1);
+
+                if (this.wait === 0) {
+                    clearInterval(this.timer);
+                }
+            }, 1000);
+        },
+
+        async sendCode() {
+            this.sendingCode = true;
+            this.codeNote = '';
+            this.errors = { ...this.errors, patient_phone: undefined, otp_code: undefined };
+
+            try {
+                const response = await this.post(otpUrl, { patient_phone: this.values.patient_phone });
+                const body = await response.json();
+
+                if (response.ok) {
+                    this.codeNote = this.copy.codeSent;
+                    this.countDown(body.data.resend_in);
+                } else {
+                    const first = Object.values(body.errors ?? {})[0]?.[0];
+                    this.errors = { ...this.errors, otp_code: first ?? body.message };
+                }
+            } catch {
+                this.codeNote = this.copy.networkError;
+            } finally {
+                this.sendingCode = false;
+            }
+        },
+
         async submit() {
             this.submitting = true;
             this.errors = {};
             this.message = '';
 
             try {
-                const response = await fetch(apiUrl, {
-                    method: 'POST',
-                    credentials: 'same-origin',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        Accept: 'application/json',
-                        'Accept-Language': document.documentElement.lang,
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '',
-                        'X-Requested-With': 'XMLHttpRequest',
-                    },
-                    body: JSON.stringify(this.payload()),
-                });
+                const response = await this.post(apiUrl, this.payload());
                 const body = await response.json();
 
                 if (response.ok) {

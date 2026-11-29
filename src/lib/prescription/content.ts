@@ -359,7 +359,7 @@ export function sampleContent(): RxContent {
     ],
     medicines: [
       {
-        name: "Tab. Amdocal 5 mg",
+        name: "Tablet Amdocal 5 mg",
         generic: "Amlodipine",
         note: "",
         steps: [{ frequency: "1+0+0", instruction: "After meal", duration: "1 month" }],

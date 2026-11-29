@@ -71,8 +71,13 @@ final class DrugService
                 array_push($bindings, $prefix($token), $prefix($token), $prefix($token), $prefix($token));
             }
 
-            // A small lift so an organization's brand comes before an equally good global match, never above a better one.
-            $score[] = '(organization_id IS NOT NULL) * 5';
+            $priorityIds = $this->organizations->priorityCatalogOrgIds($organizationIds);
+
+            // A small lift so a hospital's or clinic's brand comes before an equally good global match, never above a better one.
+            if ($priorityIds !== []) {
+                $score[] = 'COALESCE(organization_id IN ('.implode(',', array_fill(0, count($priorityIds), '?')).'), 0) * 5';
+                array_push($bindings, ...$priorityIds);
+            }
 
             $query->orderByRaw('('.implode(' + ', $score).') DESC', $bindings);
         }
@@ -121,18 +126,20 @@ final class DrugService
         $brand = fn (Drug $item): string => $this->dosages->nameKey($item->brand);
         $used = fn (Drug $item): int => $counts[$this->dosages->nameKey($item->display_name)] ?? 0;
 
+        $priorityIds = $this->organizations->priorityCatalogOrgIds($organizationIds);
+        $hasPriority = fn (Drug $item): bool => in_array((int) $item->organization_id, $priorityIds, true);
+
         $matches = Drug::query()
             ->visibleTo($doctorId, $organizationIds)
             ->where('generic', $drug->generic)
             ->whereRaw("REPLACE(strength, ' ', '') = ?", [str_replace(' ', '', $drug->strength)])
-            ->orderByRaw('organization_id IS NULL')
             ->orderBy('brand')
             ->orderBy('id')
             ->get(self::COLUMNS)
             ->filter(fn (Drug $item): bool => DrugKey::for($item) === $key && $brand($item) !== $brand($drug))
             ->sortBy([
                 fn (Drug $a, Drug $b): int => $used($b) <=> $used($a),
-                fn (Drug $a, Drug $b): int => ($b->organization_id !== null) <=> ($a->organization_id !== null),
+                fn (Drug $a, Drug $b): int => $hasPriority($b) <=> $hasPriority($a),
                 fn (Drug $a, Drug $b): int => strnatcasecmp($a->brand, $b->brand),
                 fn (Drug $a, Drug $b): int => ($b->company !== null) <=> ($a->company !== null),
             ])
@@ -208,13 +215,13 @@ final class DrugService
         foreach ($terms as $term) {
             foreach ($medicines as $medicine) {
                 $label = (string) ($medicine['name'] ?? '') ?: (string) ($medicine['generic'] ?? '');
-                $drug = $catalog->first(fn (Drug $item): bool => $this->matches($item, $medicine));
-                $classes = $drug instanceof Drug ? ($drug->classes ?? []) : [];
+                $matched = $catalog->filter(fn (Drug $item): bool => $this->matches($item, $medicine));
+                $drugs = $matched->take(1)->merge($matched->whereNull('doctor_id'));
                 $haystack = mb_strtolower(implode(' ', array_filter([
                     $medicine['name'] ?? null,
                     $medicine['generic'] ?? null,
-                    $drug instanceof Drug ? $drug->generic : null,
-                    ...$classes,
+                    ...$drugs->pluck('generic')->all(),
+                    ...$drugs->flatMap(fn (Drug $item): array => $item->classes ?? [])->all(),
                 ])));
 
                 if (str_contains($haystack, $term)) {

@@ -20,7 +20,7 @@ export const reviewSmsPurchase = (id: number, action: "approve" | "reject", note
 export const adjustSmsBalance = (doctorId: number, amount: number, note: string) =>
   run(() => submit("/admin/sms/credit", "POST", { doctor_id: doctorId, amount, note }), "Balance adjusted.");
 
-export const saveSmsPricing = (values: { rateNonMasking: string; rateMasking: string; minPurchase: string; paymentNote: string }) =>
+export const saveSmsPricing = (values: { rateNonMasking: string; rateMasking: string; minPurchase: string; paymentNote: string; bookingOtpRequired: boolean }) =>
   run(
     () =>
       submit("/admin/sms/settings", "PUT", {
@@ -28,8 +28,9 @@ export const saveSmsPricing = (values: { rateNonMasking: string; rateMasking: st
         rate_masking: values.rateMasking,
         min_purchase: values.minPurchase,
         payment_note: values.paymentNote,
+        booking_otp_required: values.bookingOtpRequired,
       }),
-    "SMS pricing saved.",
+    "SMS settings saved.",
   );
 
 export interface PricingForm {

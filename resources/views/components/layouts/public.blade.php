@@ -6,6 +6,7 @@
         [locale_route('doctors.index'), ui('header.findDoctors'), 'specialists'],
         [locale_route('hospitals.index'), ui('header.services'), 'services'],
         [locale_route('hospitals.index'), ui('header.hospitals')],
+        ...(config('b2b.enabled') ? [[locale_route('organizations.index'), ui('header.organizations')]] : []),
         [locale_route('blog.index'), ui('header.blog')],
         [locale_route('join'), ui('header.listPractice')],
     ];
@@ -142,6 +143,7 @@
                 [ui('footer.patients'), [
                     [locale_route('doctors.index'), ui('footer.findDoctor')],
                     [locale_route('hospitals.index'), ui('footer.browseHospitals')],
+                    ...(config('b2b.enabled') ? [[locale_route('organizations.index'), ui('footer.browseOrganizations')]] : []),
                     [locale_route('specialties.index'), ui('footer.browseSpecialties')],
                     ["{$home}#areas", ui('footer.browseAreas')],
                     [locale_route('ai.assistant'), ui('footer.aiAssistant')],
@@ -155,6 +157,7 @@
                 [ui('footer.help'), [
                     ["{$home}#how-it-works", ui('footer.howBookingWorks')],
                     ["{$home}#faq", ui('footer.questions')],
+                    ...(config('b2b.enabled') ? [[locale_route('organizations.apply'), ui('footer.forOrganizations')]] : []),
                 ]],
             ];
         @endphp
