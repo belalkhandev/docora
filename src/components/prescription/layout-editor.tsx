@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { saveRxLayout, saveRxPrintLayout } from "@/actions/prescriptions";
+import { RX_STEP_TRACKS, RxStepLine } from "@/components/prescription/step-line";
 import { SettingsHeader } from "@/components/settings/settings-header";
 import {
   canAddCustomSection,
@@ -661,17 +662,19 @@ function SectionBlock({
         </div>
 
         {section.key === "medicines" ? (
-          <div className="mt-2 space-y-3">
+          <div className="mt-2 grid gap-y-3" style={{ gridTemplateColumns: `auto ${RX_STEP_TRACKS} 1fr` }}>
             {[
               ["Tab.", "Napa Extra 500 mg", "Paracetamol", "0+0+1", "After meal", "7 days"],
               ["Cap.", "Seclo 20 mg", "Omeprazole", "1+0+1", "Before meal", "14 days"],
             ].map(([form, brand, generic, frequency, instruction, duration], index) => (
-              <div key={brand} className="flex gap-3">
-                {medicineSample.bullet === "none" ? null : (
-                  <span className="text-sm font-bold">{medicineMarker(medicineSample.bullet, index)}</span>
+              <div key={brand} className="col-span-full grid grid-cols-subgrid">
+                {medicineSample.bullet === "none" ? (
+                  <span />
+                ) : (
+                  <span className="pr-3 text-sm font-bold">{medicineMarker(medicineSample.bullet, index)}</span>
                 )}
-                <div className="flex-1">
-                  <p className="font-semibold">
+                <div className="col-span-4 grid grid-cols-subgrid">
+                  <p className="col-span-full font-semibold">
                     {medicineSample.showForm ? `${form} ` : ""}
                     {brand}
                     {medicineSample.showGeneric ? (
@@ -680,11 +683,7 @@ function SectionBlock({
                       </span>
                     ) : null}
                   </p>
-                  <div className="flex justify-between text-sm text-slate-600">
-                    <span>{frequency}</span>
-                    <span>{instruction}</span>
-                    <span>{duration}</span>
-                  </div>
+                  <RxStepLine step={{ frequency, instruction, duration }} className="text-sm text-slate-600" />
                 </div>
               </div>
             ))}

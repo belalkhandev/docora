@@ -28,6 +28,7 @@ import {
   startFollowUp,
   startFromAppointment,
 } from "@/actions/prescriptions";
+import { RX_STEP_TRACKS, RxStepLine } from "@/components/prescription/step-line";
 import { CHAMBER_STORAGE_KEY } from "@/components/layout/account-menu";
 import { PageHeader } from "@/components/layout/page-header";
 import { routes } from "@/config/site";
@@ -341,34 +342,42 @@ function MedicineReadRow({
   onClick?: () => void;
   onDelete?: () => void;
 }) {
-  const lines = medicine.steps.map(stepText).filter(Boolean);
+  const steps = medicine.steps.filter((step) => stepText(step));
 
   return (
-    <div className="flex w-full items-start justify-between py-2.5 pl-2 pr-3">
-      <div className={cn("w-[80%] flex-grow", onClick && "cursor-pointer")} onClick={onClick}>
-        <h6 className="inline text-base font-bold text-slate-800">
-          {options.bullet === "none" ? "" : `${medicineMarker(options.bullet, index)} `}
-          {medicineName(medicine, options.showForm)}
-        </h6>
-        {options.showGeneric && medicine.generic ? (
-          <span className="ml-1.5 text-xs text-slate-500" style={genericStyle(options, "#64748b", "pt", 1.2)}>
-            {medicine.generic}
-          </span>
-        ) : null}
-        {lines.map((line, lineIndex) => (
-          <p key={lineIndex} className="text-sm font-light text-slate-800">
-            {line}
-          </p>
+    <div className="col-span-full grid grid-cols-subgrid items-start py-2.5 pl-2 pr-3">
+      <div
+        className={cn("col-span-4 grid grid-cols-subgrid content-start", onClick && "cursor-pointer")}
+        onClick={onClick}
+      >
+        <div className="col-span-full">
+          <h6 className="inline text-base font-bold text-slate-800">
+            {options.bullet === "none" ? "" : `${medicineMarker(options.bullet, index)} `}
+            {medicineName(medicine, options.showForm)}
+          </h6>
+          {options.showGeneric && medicine.generic ? (
+            <span className="ml-1.5 text-xs text-slate-500" style={genericStyle(options, "#64748b", "pt", 1.2)}>
+              {medicine.generic}
+            </span>
+          ) : null}
+        </div>
+        {steps.map((step, stepIndex) => (
+          <RxStepLine key={stepIndex} step={step} className="text-sm font-light text-slate-800" />
         ))}
-        {lines.length === 0 ? <p className="text-sm text-amber-600">Dose not set</p> : null}
+        {steps.length === 0 ? <p className="col-span-full text-sm text-amber-600">Dose not set</p> : null}
         {medicine.note ? (
-          <p className="mt-1.5 rounded-md border border-dashed border-yellow-50 bg-gray-100 px-1.5 text-sm text-slate-800">
+          <p className="col-span-full mt-1.5 rounded-md border border-dashed border-yellow-50 bg-gray-100 px-1.5 text-sm text-slate-800">
             {medicine.note}
           </p>
         ) : null}
       </div>
       {onDelete ? (
-        <button type="button" onClick={onDelete} aria-label={`Remove medicine ${index + 1}`} className="p-1.5">
+        <button
+          type="button"
+          onClick={onDelete}
+          aria-label={`Remove medicine ${index + 1}`}
+          className="col-start-5 p-1.5"
+        >
           <Trash2 className="h-5 w-5 text-red-600" strokeWidth={1.6} />
         </button>
       ) : null}
@@ -1014,7 +1023,11 @@ export function PrescriptionWriter({
                 <RxGlyph />
               </button>
             )}
-            <div className="w-full divide-y divide-dashed divide-slate-300">
+            {/* Columns: the dose line tracks, the rest of the width, the delete button. */}
+            <div
+              className="grid w-full divide-y divide-dashed divide-slate-300"
+              style={{ gridTemplateColumns: `${RX_STEP_TRACKS} 1fr auto` }}
+            >
               {content.medicines.map((medicine, index) => (
                 <MedicineReadRow
                   key={index}
@@ -1071,7 +1084,7 @@ export function PrescriptionWriter({
           </SectionBlock>
         );
       case "followUp": {
-        const text = followUpText(content.followUp);
+        const text = followUpText(content.followUp, date);
         const advices = content.followUp.advices.filter((advice) => advice.trim() !== "");
         const hasFollowUp = !!text || advices.length > 0;
 

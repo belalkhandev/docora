@@ -273,14 +273,78 @@ export function historyGroups(history: RxHistory) {
     .filter((group) => group.items.length > 0);
 }
 
-export function followUpText(followUp: RxFollowUp) {
+type FollowUpUnit = RxFollowUp["unit"];
+
+const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const DAY_MS = 86_400_000;
+
+/** A `YYYY-MM-DD` date as midnight UTC, so adding days never trips over daylight saving. */
+function parseDay(value: string | null | undefined): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? "");
+  if (!match) return null;
+  const day = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+
+  return Number.isNaN(day.getTime()) ? null : day;
+}
+
+/** 05 Dec, 2026 */
+function formatDay(day: Date) {
+  return `${String(day.getUTCDate()).padStart(2, "0")} ${MONTH_NAMES[day.getUTCMonth()]}, ${day.getUTCFullYear()}`;
+}
+
+/** Adds a period; a month lands on the same day of the month, or its last day (31 Jan + 1 month = 28 Feb). */
+function addPeriod(from: Date, count: number, unit: FollowUpUnit) {
+  if (unit === "month") {
+    const year = from.getUTCFullYear();
+    const month = from.getUTCMonth() + count;
+    const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+
+    return new Date(Date.UTC(year, month, Math.min(from.getUTCDate(), lastDay)));
+  }
+
+  return new Date(from.getTime() + count * (unit === "week" ? 7 : 1) * DAY_MS);
+}
+
+/** The period from one date to a later one, in the largest whole unit: months, then weeks, then days. */
+function periodBetween(from: Date, to: Date): { count: number; unit: FollowUpUnit } | null {
+  const days = Math.round((to.getTime() - from.getTime()) / DAY_MS);
+  if (days <= 0) return null;
+
+  const months = (to.getUTCFullYear() - from.getUTCFullYear()) * 12 + to.getUTCMonth() - from.getUTCMonth();
+  if (months > 0 && addPeriod(from, months, "month").getTime() === to.getTime()) return { count: months, unit: "month" };
+  if (days % 7 === 0) return { count: days / 7, unit: "week" };
+
+  return { count: days, unit: "day" };
+}
+
+/** After 7 Days */
+function afterLabel(count: number | string, unit: FollowUpUnit) {
+  const name = unit.charAt(0).toUpperCase() + unit.slice(1);
+
+  return `After ${count} ${name}${Number(count) === 1 ? "" : "s"}`;
+}
+
+/**
+ * The follow-up as written on the prescription. Given the prescription date, both ways of choosing it
+ * read the same: "After 7 Days (05 Dec, 2026)". A chosen date is turned into the period that leads to it.
+ */
+export function followUpText(followUp: RxFollowUp, prescribedOn?: string | null) {
+  const from = parseDay(prescribedOn);
+
   if (followUp.mode === "as_needed") return "As needed";
   if (followUp.mode === "after" && followUp.value) {
+    const label = afterLabel(followUp.value, followUp.unit);
     const count = Number(followUp.value);
-    return `After ${followUp.value} ${followUp.unit}${count === 1 ? "" : "s"}`;
+    if (!from || !Number.isInteger(count) || count <= 0) return label;
+
+    return `${label} (${formatDay(addPeriod(from, count, followUp.unit))})`;
   }
-  if (followUp.mode === "date" && followUp.date) {
-    return `On ${new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(new Date(`${followUp.date}T00:00:00`))}`;
+  if (followUp.mode === "date") {
+    const on = parseDay(followUp.date);
+    if (!on) return "";
+    const period = from ? periodBetween(from, on) : null;
+
+    return period ? `${afterLabel(period.count, period.unit)} (${formatDay(on)})` : `On ${formatDay(on)}`;
   }
 
   return "";
