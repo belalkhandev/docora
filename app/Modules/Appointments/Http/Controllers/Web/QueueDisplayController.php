@@ -34,25 +34,23 @@ final class QueueDisplayController extends Controller
         return response()->json($this->queue->state($this->chamber($token)));
     }
 
-    public function patient(string $token, string $reference, SeoBuilder $seo): View
+    public function patient(string $reference, SeoBuilder $seo): View
     {
-        $chamber = $this->chamber($token);
-        $patient = $this->queue->patient($token, $reference) ?? abort(404);
+        $appointment = $this->queue->lookup($reference) ?? abort(404);
 
-        $seo->title($chamber->name)->noindex();
+        $seo->title($appointment->chamber->name)->noindex();
 
         return view('appointments::queue.patient', [
-            'patient' => $patient,
-            'chamber' => $chamber->name,
-            'doctor' => $chamber->doctor->localizedName(),
-            'token' => $token,
+            'patient' => $this->queue->patient($appointment),
+            'chamber' => $appointment->chamber->name,
+            'doctor' => $appointment->chamber->doctor->localizedName(),
             'reference' => $reference,
         ]);
     }
 
-    public function patientState(string $token, string $reference): JsonResponse
+    public function patientState(string $reference): JsonResponse
     {
-        return response()->json($this->queue->patient($token, $reference) ?? abort(404));
+        return response()->json($this->queue->patient($this->queue->lookup($reference) ?? abort(404)));
     }
 
     private function chamber(string $token): Chamber

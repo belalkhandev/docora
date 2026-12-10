@@ -60,6 +60,7 @@ return [
         'patient_pending' => 'Your appointment is not confirmed yet.',
         'patient_next' => 'You are next. Please stay close.',
         'patient_cancelled' => 'This appointment was cancelled.',
+        'patient_upcoming' => 'Your appointment is on :date. The live serial opens here that day.',
         'patient_ahead' => ':count patients ahead of you',
     ],
 ];

@@ -13,7 +13,7 @@ final class SmsTemplateService
 
     public const int MAX_CUSTOM = 30;
 
-    private const array APPOINTMENT_VARIABLES = ['patient', 'doctor', 'chamber', 'date', 'serial', 'time', 'ref'];
+    private const array APPOINTMENT_VARIABLES = ['patient', 'doctor', 'chamber', 'date', 'serial', 'time', 'ref', 'track'];
 
     public static function fill(string $body, array $variables): string
     {
@@ -51,6 +51,7 @@ final class SmsTemplateService
             'serial' => '{serial}',
             'time' => __('appointments::sms.time', ['time' => '{time}']),
             'ref' => '{ref}',
+            'track' => '{track}',
         ]);
     }
 

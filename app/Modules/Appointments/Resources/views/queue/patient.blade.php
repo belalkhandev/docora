@@ -6,6 +6,7 @@
         'done' => $q('patient_done'),
         'pending' => $q('patient_pending'),
         'cancelled' => $q('patient_cancelled'),
+        'upcoming' => $q('patient_upcoming'),
         'next' => $q('patient_next'),
         'ahead' => $q('patient_ahead'),
         'notStarted' => $q('not_started'),
@@ -25,7 +26,7 @@
 </head>
 <body class="min-h-full bg-slate-50 text-slate-900">
     <main
-        x-data="queuePatient(@js($patient), @js(route('queue.patient.state', ['token' => $token, 'reference' => $reference])), @js($strings))"
+        x-data="queuePatient(@js($patient), @js(route('queue.patient.state', $reference)), @js($strings))"
         x-init="start()"
         class="mx-auto flex min-h-screen max-w-md flex-col px-4 py-6"
     >
@@ -85,6 +86,7 @@
                 message() {
                     if (this.data.status === 'cancelled') return strings.cancelled;
                     if (this.data.status === 'completed') return strings.done;
+                    if (!this.data.today) return strings.upcoming.replace(':date', this.data.day);
                     if (this.data.serial === null || this.data.status !== 'confirmed') return strings.pending;
                     if (this.data.called) return strings.called;
                     if (this.data.ahead === 0) return strings.next;
@@ -107,7 +109,7 @@
                 },
                 start() {
                     setInterval(() => {
-                        if (document.visibilityState === 'visible') this.poll();
+                        if (document.visibilityState === 'visible' && this.data.today) this.poll();
                     }, 20000);
                 },
             };

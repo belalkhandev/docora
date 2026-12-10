@@ -35,6 +35,7 @@ const variableHint: Record<string, string> = {
   time: "Expected time",
   ref: "Booking reference",
   link: "Booking link",
+  track: "Live serial page",
 };
 
 const kindHint: Record<string, string> = {

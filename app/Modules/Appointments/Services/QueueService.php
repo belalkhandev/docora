@@ -160,28 +160,22 @@ final readonly class QueueService
         return $chamber !== null && hash_equals((string) $chamber->queue_token, $token) ? $chamber : null;
     }
 
-    public function patient(string $token, string $reference): ?array
+    public function lookup(string $reference): ?Appointment
     {
-        $chamber = $this->findByToken($token);
-
-        if ($chamber === null) {
-            return null;
-        }
-
-        $date = $this->today();
-
-        $appointment = Appointment::query()
-            ->where('chamber_id', $chamber->id)
-            ->where('date', $date)
+        return Appointment::query()
             ->where('reference', $reference)
-            ->first(['id', 'serial', 'status', 'expected_time', 'called_at']);
+            ->where('date', '>=', $this->today())
+            ->with('chamber.doctor')
+            ->first();
+    }
 
-        if ($appointment === null) {
-            return null;
-        }
+    public function patient(Appointment $appointment): array
+    {
+        $date = $appointment->date->toDateString();
+        $today = $date === $this->today();
 
-        $ahead = $appointment->serial === null ? 0 : Appointment::query()
-            ->where('chamber_id', $chamber->id)
+        $ahead = ! $today || $appointment->serial === null ? 0 : Appointment::query()
+            ->where('chamber_id', $appointment->chamber_id)
             ->where('date', $date)
             ->where('status', AppointmentStatus::Confirmed->value)
             ->whereNull('called_at')
@@ -192,9 +186,11 @@ final readonly class QueueService
             'serial' => $appointment->serial === null ? null : (int) $appointment->serial,
             'status' => $appointment->status->value,
             'expected_time' => $this->clock($appointment->expected_time),
-            'called' => $appointment->called_at !== null,
+            'called' => $today && $appointment->called_at !== null,
             'ahead' => $ahead,
-            'queue' => $this->state($chamber, $date),
+            'today' => $today,
+            'day' => $appointment->date->locale(app()->getLocale())->isoFormat('dddd, D MMMM'),
+            'queue' => $today && $appointment->chamber !== null ? $this->state($appointment->chamber, $date) : self::blank(),
         ];
     }
 

@@ -255,7 +255,7 @@ it('shows a patient how many are ahead of them', function (): void {
     $token = $service->token($chamber);
     $reference = $appointments[3]->reference;
 
-    $this->get(route('queue.patient', [$token, $reference]))
+    $this->get(route('queue.patient', $reference))
         ->assertOk()
         ->assertSee('noindex', false)
         ->assertViewHas('patient', fn (array $patient): bool => $patient['serial'] === 3
@@ -269,7 +269,7 @@ it('shows a patient how many are ahead of them', function (): void {
 
     $service->callNext(new DoctorScope($doctor->id), $chamber->id);
 
-    $this->getJson(route('queue.patient.state', [$token, $reference]))
+    $this->getJson(route('queue.patient.state', $reference))
         ->assertOk()
         ->assertJsonPath('ahead', 1)
         ->assertJsonPath('called', false)
@@ -281,29 +281,48 @@ it('shows a patient how many are ahead of them', function (): void {
     queueTick();
     $service->callNext(new DoctorScope($doctor->id), $chamber->id);
 
-    $this->getJson(route('queue.patient.state', [$token, $reference]))
+    $this->getJson(route('queue.patient.state', $reference))
         ->assertOk()
         ->assertJsonPath('ahead', 0)
         ->assertJsonPath('called', true)
         ->assertJsonPath('queue.now', 3);
 });
 
-it('answers 404 for unknown tokens, references and other days', function (): void {
+it('answers 404 for unknown tokens and references and for past days', function (): void {
     [, , $chamber] = queueSetup();
     $today = queueSeed($chamber, [1])[1];
-    $tomorrow = queueSeed($chamber, [1], AppointmentStatus::Confirmed, now()->addDay()->toDateString())[1];
-    $token = app(QueueService::class)->token($chamber);
+    $past = queueSeed($chamber, [2], AppointmentStatus::Confirmed, now()->subDay()->toDateString())[2];
 
     $this->get(route('queue.display', 'nope'))->assertNotFound();
     $this->getJson(route('queue.state', 'nope'))->assertNotFound();
-    $this->get(route('queue.patient', ['nope', $today->reference]))->assertNotFound();
-    $this->getJson(route('queue.patient.state', ['nope', $today->reference]))->assertNotFound();
+    $this->get('/s/APT-ZZZZZZZZ')->assertNotFound();
+    $this->getJson('/s/APT-ZZZZZZZZ/state')->assertNotFound();
+    $this->get('/s/not-a-reference')->assertNotFound();
+    $this->get(route('queue.patient', $past->reference))->assertNotFound();
 
-    $this->get(route('queue.patient', [$token, 'APT-UNKNOWN']))->assertNotFound();
-    $this->getJson(route('queue.patient.state', [$token, 'APT-UNKNOWN']))->assertNotFound();
-    $this->get(route('queue.patient', [$token, $tomorrow->reference]))->assertNotFound();
+    $this->get(route('queue.patient', $today->reference))->assertOk();
+});
 
-    $this->get(route('queue.patient', [$token, $today->reference]))->assertOk();
+it('tells a patient booked for a later day when the live serial opens', function (): void {
+    [, , $chamber] = queueSetup();
+    $later = queueSeed($chamber, [4], AppointmentStatus::Confirmed, now()->addDays(2)->toDateString())[4];
+
+    $this->getJson(route('queue.patient.state', $later->reference))
+        ->assertOk()
+        ->assertJsonPath('today', false)
+        ->assertJsonPath('serial', 4)
+        ->assertJsonPath('ahead', 0)
+        ->assertJsonPath('queue.now', null);
+});
+
+it('puts the live serial link in the confirmed SMS', function (): void {
+    [, $doctor, $chamber] = queueSetup();
+    $appointment = Appointment::factory()->create(['doctor_id' => $doctor->id, 'chamber_id' => $chamber->id, 'date' => now()->addDay()->toDateString(), 'status' => 'pending']);
+
+    app(ChangeAppointmentStatusAction::class)->handle(new DoctorScope($doctor->id), $appointment->id, AppointmentStatus::Confirmed);
+
+    expect(\App\Modules\Sms\Models\SmsLog::query()->where('kind', 'confirmed')->value('body'))
+        ->toContain(route('queue.patient', $appointment->reference));
 });
 
 it('generates a token lazily and keeps it stable', function (): void {
@@ -320,7 +339,7 @@ it('generates a token lazily and keeps it stable', function (): void {
 
 it('kills the old display url when the token is rotated', function (): void {
     [$user, , $chamber] = queueSetup();
-    $appointment = queueSeed($chamber, [1])[1];
+    queueSeed($chamber, [1]);
     $old = app(QueueService::class)->token($chamber);
 
     $this->get(route('queue.display', $old))->assertOk();
@@ -333,9 +352,7 @@ it('kills the old display url when the token is rotated', function (): void {
 
     $this->get(route('queue.display', $old))->assertNotFound();
     $this->getJson(route('queue.state', $old))->assertNotFound();
-    $this->get(route('queue.patient', [$old, $appointment->reference]))->assertNotFound();
     $this->get(route('queue.display', $new))->assertOk();
-    $this->get(route('queue.patient', [$new, $appointment->reference]))->assertOk();
 });
 
 it('gives the dashboard page its chambers, state and roster', function (): void {
