@@ -1,69 +1,94 @@
 @php
     $hero = ui('home.hero');
-    $nowrap = app()->getLocale() === 'en' ? 'sm:whitespace-nowrap' : '';
-    $iconFor = [
-        'cardiology' => 'heart-pulse', 'dermatology' => 'sparkles', 'pediatrics' => 'baby', 'orthopedics' => 'bone',
-        'neurology' => 'brain', 'gynecology' => 'flower-2', 'ent' => 'ear', 'endocrinology' => 'droplet',
-        'gastroenterology' => 'pill', 'ophthalmology' => 'eye', 'psychiatry' => 'smile',
-    ];
     $topSpecialties = collect($specialties)->sortByDesc('doctors_count')->take(6);
+    $heroDoctors = collect($featured->items())->filter(fn ($doctor) => filled($doctor->photo_url))->take(3)->values();
+    $showFaces = $heroDoctors->count() === 3;
 @endphp
 
 <x-layouts.public>
     <div class="bg-white">
     <div data-auto-locate='@json($centres)' hidden></div>
 
-    <section class="relative isolate -mt-16 overflow-hidden border-b border-slate-200 bg-gradient-to-b from-brand-50 via-white to-white md:-mt-[5.25rem]">
-        <div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10 [background-image:radial-gradient(var(--color-brand-200)_1.2px,transparent_1.2px)] [background-size:24px_24px] [mask-image:linear-gradient(to_bottom,black,transparent_80%)]"></div>
-        <div aria-hidden="true" class="pointer-events-none absolute -left-24 top-8 -z-10 h-48 w-48 rounded-full bg-brand-200/50 blur-3xl sm:h-72 sm:w-72"></div>
-        <div aria-hidden="true" class="pointer-events-none absolute -right-24 top-40 -z-10 h-48 w-48 rounded-full bg-accent-100/70 blur-3xl sm:h-72 sm:w-72"></div>
-
-        <div class="mx-auto max-w-6xl px-4 pt-28 text-center sm:px-6 sm:pt-36 md:pt-[10rem] lg:px-8">
-            <div data-reveal data-immediate data-delay="0.08">
-                <h1 class="font-display text-[1.875rem] font-bold leading-[1.2] tracking-[-0.03em] text-slate-900 min-[400px]:text-[2.25rem] sm:text-[clamp(2rem,5vw,4rem)]"><span class="block text-balance {{ $nowrap }}">{{ $hero['title'] }}</span><span class="block text-balance bg-gradient-to-r from-brand-600 to-brand-400 bg-clip-text text-transparent {{ $nowrap }}">{{ $hero['titleAccent'] }}</span></h1>
-            </div>
-            <div data-reveal data-immediate data-delay="0.18" data-y="20">
-                <p class="mx-auto mt-4 max-w-2xl text-base leading-7 text-slate-600 sm:mt-6 sm:text-xl sm:leading-9">{{ $hero['description'] }}</p>
-            </div>
-            <div data-reveal data-immediate data-delay="0.3" data-y="24" class="relative z-30">
-                <button type="button" @click="$dispatch('search-open', { trigger: $el })" aria-haspopup="dialog" class="mx-auto mt-7 flex h-14 w-full max-w-xl items-center gap-3 rounded-full border border-slate-300 bg-white py-1.5 pl-1.5 pr-5 text-left shadow-sm shadow-brand-900/5 transition-colors hover:border-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 md:hidden">
-                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white"><x-lucide-search class="h-5 w-5" /></span>
-                    <span class="min-w-0 flex-1 truncate text-base text-slate-500">{{ ui('search.tapPlaceholder') }}</span>
-                </button>
-                <div class="hidden md:block">
-                    <x-doctor.search-form :areas="$areas" :specialties="$specialties" class="mx-auto mt-8 max-w-5xl text-left sm:mt-10" />
+    <section class="relative -mt-16 border-b border-slate-200 bg-white md:-mt-[5.25rem]">
+        <div class="mx-auto max-w-site px-4 pb-10 pt-28 sm:px-6 sm:pb-14 sm:pt-32 lg:px-8">
+            <div class="grid items-center gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-14">
+                <div>
+                    <div data-reveal data-immediate data-delay="0.08">
+                        <h1 class="font-display text-[2.25rem] font-bold leading-[1.08] tracking-[-0.035em] text-slate-900 min-[400px]:text-[2.5rem] sm:text-[clamp(2.5rem,6.2vw,3.75rem)] lg:text-[clamp(2.5rem,3.9vw,3.5rem)]"><span class="block text-balance">{{ $hero['title'] }}</span><span class="block text-balance text-brand-700">{{ $hero['titleAccent'] }}</span></h1>
+                    </div>
+                    <div data-reveal data-immediate data-delay="0.18" data-y="20">
+                        <p class="mt-5 max-w-xl text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">{{ $hero['description'] }}</p>
+                    </div>
+                    @if ($showFaces)
+                        <div data-reveal data-immediate data-delay="0.26" data-y="12" class="mt-6 flex items-center gap-3 lg:hidden">
+                            <span class="flex -space-x-2.5" aria-hidden="true">
+                                @foreach ($heroDoctors as $doctor)
+                                    <img src="{{ $doctor->photo_url }}" alt="" width="40" height="40" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="h-10 w-10 rounded-full bg-brand-100 object-cover object-top ring-2 ring-white">
+                                @endforeach
+                            </span>
+                            <span class="flex items-center gap-1.5 text-sm font-medium text-slate-700"><x-lucide-badge-check class="h-4 w-4 shrink-0 text-brand-700" />{{ $hero['assurances'][0] }}</span>
+                        </div>
+                    @endif
+                    <div x-data data-reveal data-immediate data-delay="0.3" data-y="24" class="relative z-30 md:hidden">
+                        <button type="button" @click="$dispatch('search-open', { trigger: $el })" aria-haspopup="dialog" class="mt-7 flex h-14 w-full max-w-xl items-center gap-3 rounded-full border border-slate-300 bg-white py-1.5 pl-1.5 pr-5 text-left shadow-sm shadow-brand-900/5 transition-colors hover:border-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
+                            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-700 text-white"><x-lucide-search class="h-5 w-5" /></span>
+                            <span class="min-w-0 flex-1 truncate text-base text-slate-500">{{ ui('search.tapPlaceholder') }}</span>
+                        </button>
+                    </div>
                 </div>
+
+                @if ($showFaces)
+                    @php([$main, $second, $third] = $heroDoctors->all())
+                    <div data-reveal data-immediate data-delay="0.2" data-y="24" aria-hidden="true" class="hidden lg:block">
+                        <div class="relative mx-auto aspect-[4/3] w-full max-w-[32rem]">
+                            <div class="absolute inset-x-[5%] bottom-[14%] top-[6%] rounded-[2.25rem] bg-brand-50"></div>
+
+                            <div class="absolute right-[4%] top-0 aspect-[4/5] w-[52%] overflow-hidden rounded-[1.75rem] bg-brand-100 shadow-xl shadow-brand-900/15 ring-1 ring-slate-900/5">
+                                <img src="{{ $main->photo_url }}" alt="" width="275" height="344" loading="eager" fetchpriority="high" decoding="async" referrerpolicy="no-referrer" class="h-full w-full object-cover object-top">
+                                <div class="absolute inset-x-2.5 bottom-2.5 rounded-xl bg-white/95 px-3 py-2.5 shadow-sm">
+                                    <p class="truncate text-sm font-semibold text-slate-900">{{ $main->name }}</p>
+                                    <p class="mt-0.5 flex items-center justify-between gap-2 text-xs text-slate-600">
+                                        <span class="truncate">{{ $main->specialty->name }}</span>
+                                        <span class="inline-flex shrink-0 items-center gap-1 font-semibold text-slate-900"><x-lucide-star class="h-3.5 w-3.5 fill-accent-500 text-accent-500" />{{ ui_number($main->rating, 1) }}</span>
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div class="absolute bottom-[14%] left-[3%] aspect-[4/5] w-[34%] overflow-hidden rounded-[1.5rem] border-4 border-white bg-brand-100 shadow-lg shadow-brand-900/10">
+                                <img src="{{ $second->photo_url }}" alt="" width="180" height="225" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="h-full w-full object-cover object-top">
+                            </div>
+
+                            <div class="absolute left-[9%] top-[3%] aspect-square w-[19%] overflow-hidden rounded-full border-4 border-white bg-brand-100 shadow-lg shadow-brand-900/10">
+                                <img src="{{ $third->photo_url }}" alt="" width="108" height="108" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="h-full w-full object-cover object-top">
+                            </div>
+
+                            <div class="absolute bottom-[6%] left-[22%] inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-lg shadow-brand-900/10 ring-1 ring-slate-900/5">
+                                <x-lucide-badge-check class="h-4 w-4 text-brand-700" />{{ $hero['assurances'][0] }}
+                            </div>
+                        </div>
+                    </div>
+                @endif
             </div>
+
+            <div data-reveal data-immediate data-delay="0.34" data-y="24" class="relative z-30 hidden md:block {{ $showFaces ? 'lg:-mt-12' : '' }}">
+                <x-doctor.search-form :areas="$areas" :specialties="$specialties" class="mx-auto mt-8 max-w-5xl text-left shadow-xl shadow-brand-900/10 sm:mt-10" />
+            </div>
+
             <div data-reveal data-immediate data-delay="0.42" data-y="12">
-                <div class="no-scrollbar -mx-4 mt-5 flex items-center gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:mt-6 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0">
-                    <span class="mr-1 shrink-0 whitespace-nowrap text-sm text-slate-500">{{ $hero['popularSpecialties'] }}</span>
+                <div class="no-scrollbar -mx-4 mt-6 flex items-center gap-x-5 overflow-x-auto px-4 py-1 text-sm sm:mx-0 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0">
+                    <span class="shrink-0 whitespace-nowrap font-semibold text-slate-900">{{ $hero['popularSpecialties'] }}</span>
                     @foreach ($topSpecialties as $specialty)
-                        <a href="{{ locale_route('specialties.show', ['specialty' => $specialty->slug]) }}" class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-brand-600 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 sm:py-1.5">
-                            <x-dynamic-component :component="'lucide-'.($iconFor[$specialty->slug] ?? 'stethoscope')" class="h-3.5 w-3.5 text-brand-600" />
-                            {{ $specialty->name }}
-                        </a>
+                        <a href="{{ locale_route('specialties.show', ['specialty' => $specialty->slug]) }}" class="shrink-0 whitespace-nowrap py-1.5 text-slate-600 underline decoration-slate-300 underline-offset-4 transition-colors hover:text-brand-700 hover:decoration-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">{{ $specialty->name }}</a>
                     @endforeach
                 </div>
-            </div>
-            <div data-reveal data-immediate data-delay="0.5" data-y="12">
-                <ul class="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-1.5 sm:mt-8 sm:gap-x-8 sm:gap-y-2">
-                    @foreach ($hero['assurances'] as $item)
-                        <li class="flex items-center gap-2 text-sm text-slate-700">
-                            <x-lucide-check class="h-4 w-4 shrink-0 text-brand-600" stroke-width="2.5" />
+                <ul class="mt-3 flex flex-wrap justify-start gap-x-6 gap-y-1.5 text-sm text-slate-500 sm:justify-center">
+                    @foreach (collect($hero['assurances'])->slice($showFaces ? 1 : 0) as $item)
+                        <li class="flex items-center gap-1.5">
+                            <x-lucide-check class="h-4 w-4 shrink-0 text-brand-700" stroke-width="2.5" />
                             {{ $item }}
                         </li>
                     @endforeach
                 </ul>
-            </div>
-            <div data-reveal data-immediate data-delay="0.58" data-y="12">
-                <dl class="mx-auto mt-8 grid max-w-3xl grid-cols-3 divide-x divide-slate-200 rounded-t-2xl border border-b-0 border-slate-200 bg-white/70 backdrop-blur sm:mt-12">
-                    @foreach ([[$featured->total(), ui('common.doctors')], [count($specialties), $hero['stats']['specialties']], [count($areas), $hero['stats']['areas']]] as [$value, $label])
-                        <div class="min-w-0 px-1.5 py-4 sm:px-3 sm:py-6">
-                            <dt class="font-display text-2xl font-bold tabular-nums text-slate-900 sm:text-4xl">{{ ui_number($value) }}</dt>
-                            <dd class="mt-1 break-words text-[0.625rem] font-medium uppercase leading-4 tracking-[0.06em] text-slate-500 min-[400px]:text-xs min-[400px]:tracking-[0.1em] sm:text-sm sm:tracking-[0.12em]">{{ $label }}</dd>
-                        </div>
-                    @endforeach
-                </dl>
             </div>
         </div>
     </section>
