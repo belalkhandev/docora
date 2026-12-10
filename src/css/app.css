@@ -1,5 +1,5 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource-variable/dm-sans';
 @import '@fontsource-variable/anek-bangla';
 @import '@fontsource-variable/geist-mono';
 
@@ -11,9 +11,9 @@
 }
 
 @theme {
-    --font-sans: 'Plus Jakarta Sans Variable', 'Anek Bangla Variable', system-ui, sans-serif;
+    --font-sans: 'DM Sans Variable', 'Anek Bangla Variable', system-ui, sans-serif;
     --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
-    --font-display: 'Plus Jakarta Sans Variable', 'Li Ador Noirrit', 'Anek Bangla Variable', sans-serif;
+    --font-display: 'DM Sans Variable', 'Li Ador Noirrit', 'Anek Bangla Variable', sans-serif;
 }
 
 @source '../';
