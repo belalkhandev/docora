@@ -8,6 +8,8 @@ const kindLabel: Record<SmsMessage["kind"], string> = {
   confirmed: "Confirmed",
   rescheduled: "Rescheduled",
   cancelled: "Cancelled",
+  reminder: "Appointment reminder",
+  prescription: "Prescription ready",
   follow_up: "Follow-up reminder",
 };
 

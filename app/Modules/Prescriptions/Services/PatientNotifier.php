@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Services;
 
+use App\Modules\Doctors\Support\NotificationSettings;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Sms\Enums\SmsKind;
 use App\Modules\Sms\Services\SmsService;
@@ -21,7 +22,7 @@ final readonly class PatientNotifier
         $phone = SmsNumbers::normalize((string) $prescription->patient?->phone);
         $doctor = $prescription->doctor;
 
-        if ($phone === null || $doctor === null) {
+        if ($phone === null || $doctor === null || ! NotificationSettings::from($doctor->notification_settings)->prescriptionSms) {
             return;
         }
 

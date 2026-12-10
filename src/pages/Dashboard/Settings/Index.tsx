@@ -1,7 +1,7 @@
 import { Head } from "@inertiajs/react";
-import { BellRing, CalendarCheck2, ExternalLink, Mail, MessageSquareText } from "lucide-react";
+import { AlarmClock, BellRing, CalendarCheck2, ExternalLink, FileText, Mail, MessageSquareText, type LucideIcon } from "lucide-react";
 import { useState, useTransition } from "react";
-import { saveDoctorSettings, type DoctorSettingsInput } from "@/actions/doctors";
+import { saveDoctorSettings, type DoctorSettingsInput, type ReminderTiming } from "@/actions/doctors";
 import { SettingsHeader } from "@/components/settings/settings-header";
 import { settingsPage } from "@/components/settings/settings-layout";
 import { buttonStyles } from "@/components/ui/button";
@@ -19,24 +19,44 @@ interface Props {
   };
 }
 
-type NotificationKey = "appointment_sms" | "appointment_email" | "follow_up_sms" | "follow_up_email";
+type NotificationKey = "appointment_sms" | "appointment_email" | "reminder_sms" | "prescription_sms" | "follow_up_sms" | "follow_up_email";
+
+const REMINDER_TIMINGS: { value: ReminderTiming; label: string }[] = [
+  { value: "day_before", label: "The evening before, at 6 PM" },
+  { value: "same_day", label: "The same morning, at 7:30 AM" },
+];
 
 const REMINDER_DAYS = [0, 1, 2, 3, 4, 5, 6, 7];
 
 const reminderLabel = (days: number) => (days === 0 ? "On the follow-up day" : days === 1 ? "1 day before" : `${days} days before`);
 
-const CHANNELS: { title: string; description: string; rows: { key: NotificationKey; label: string; hint: string; icon: typeof Mail }[] }[] = [
+const CHANNELS: { title: string; description: string; icon: LucideIcon; timing?: boolean; rows: { key: NotificationKey; label: string; hint: string; icon: LucideIcon }[] }[] = [
   {
     title: "Appointment updates",
     description: "Sent when a booking is received, confirmed, moved or cancelled, for both auto-confirmed and manually approved bookings.",
+    icon: BellRing,
     rows: [
       { key: "appointment_sms", label: "SMS", hint: "To the mobile number given for the appointment.", icon: MessageSquareText },
       { key: "appointment_email", label: "Email", hint: "Only when the patient gave an email address.", icon: Mail },
     ],
   },
   {
+    title: "Appointment reminders",
+    description: "A reminder with the serial number and expected time, sent once to every confirmed patient. Each SMS is charged to your SMS balance.",
+    icon: AlarmClock,
+    timing: true,
+    rows: [{ key: "reminder_sms", label: "SMS", hint: "To the mobile number given for the appointment.", icon: MessageSquareText }],
+  },
+  {
+    title: "Prescription ready",
+    description: "Sent when you finalize a prescription, with a link to read it in the patient portal.",
+    icon: FileText,
+    rows: [{ key: "prescription_sms", label: "SMS", hint: "To the mobile number on the patient record.", icon: MessageSquareText }],
+  },
+  {
     title: "Follow-up reminders",
     description: "Sent to patients whose finalized prescription has a follow-up date.",
+    icon: BellRing,
     rows: [
       { key: "follow_up_sms", label: "SMS", hint: "To the mobile number on the patient record.", icon: MessageSquareText },
       { key: "follow_up_email", label: "Email", hint: "To the email given with the linked appointment.", icon: Mail },
@@ -126,7 +146,7 @@ export default function SettingsIndex({ settings }: Props) {
               <div key={group.title}>
                 <div className="flex gap-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
-                    <BellRing className="h-5 w-5" />
+                    <group.icon className="h-5 w-5" />
                   </span>
                   <div>
                     <p className="text-sm font-semibold text-slate-900">{group.title}</p>
@@ -152,6 +172,26 @@ export default function SettingsIndex({ settings }: Props) {
                     </li>
                   ))}
                 </ul>
+                {group.timing ? (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                    <label htmlFor="reminder-timing" className="text-sm font-medium text-slate-800">
+                      Send the reminder
+                    </label>
+                    <Select
+                      id="reminder-timing"
+                      value={values.reminder_timing}
+                      disabled={isPending || !values.reminder_sms}
+                      onChange={(event) => save({ reminder_timing: event.target.value as ReminderTiming })}
+                      className="w-60"
+                    >
+                      {REMINDER_TIMINGS.map((timing) => (
+                        <option key={timing.value} value={timing.value}>
+                          {timing.label}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                ) : null}
               </div>
             ))}
             <div className="flex flex-wrap items-center justify-between gap-3">

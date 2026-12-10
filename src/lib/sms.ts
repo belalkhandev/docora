@@ -58,6 +58,8 @@ export const smsKindLabel: Record<string, string> = {
   confirmed: "Confirmed",
   rescheduled: "Rescheduled",
   cancelled: "Cancelled",
+  reminder: "Appointment reminder",
+  prescription: "Prescription ready",
   follow_up: "Follow-up reminder",
   custom: "Direct message",
   invitation: "Invitation",

@@ -41,6 +41,7 @@ const kindHint: Record<string, string> = {
   received: "Sent when a booking is waiting for your confirmation.",
   confirmed: "Sent when a booking is confirmed, by you or automatically.",
   rescheduled: "Sent when a confirmed booking is moved to a new date.",
+  reminder: "Sent the evening before or the morning of a confirmed appointment, when reminders are on.",
   cancelled: "Sent when a booking is cancelled.",
   follow_up: "Sent before the follow-up date written in a prescription.",
 };

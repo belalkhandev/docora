@@ -35,6 +35,11 @@ final readonly class AppointmentNotifier
         }
     }
 
+    public function remind(Appointment $appointment, Doctor $doctor, Chamber $chamber): bool
+    {
+        return $this->sms->queue($appointment->patient_phone, SmsKind::Reminder, $this->smsBody(SmsKind::Reminder, $appointment, $doctor, $chamber), $appointment->id, $doctor->id)->status !== 'blocked';
+    }
+
     private function smsBody(SmsKind $kind, Appointment $appointment, Doctor $doctor, Chamber $chamber): string
     {
         $time = $appointment->expected_time

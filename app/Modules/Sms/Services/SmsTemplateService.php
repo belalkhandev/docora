@@ -9,7 +9,7 @@ use App\Modules\Sms\Models\SmsTemplate;
 
 final class SmsTemplateService
 {
-    public const array KINDS = ['received', 'confirmed', 'rescheduled', 'cancelled', 'follow_up'];
+    public const array KINDS = ['received', 'confirmed', 'rescheduled', 'reminder', 'cancelled', 'follow_up'];
 
     public const int MAX_CUSTOM = 30;
 
