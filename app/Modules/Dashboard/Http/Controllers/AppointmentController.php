@@ -42,6 +42,7 @@ final class AppointmentController extends Controller
             'chambers' => $this->chambers->listFor($scope),
             'sms' => $this->sms->recentFor($scope),
             'canPrescribe' => request()->user()->role === UserRole::Doctor,
+            'canRunQueue' => $scope->can(AssistantPermission::AppointmentsStatus),
         ]);
     }
 

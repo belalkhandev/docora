@@ -1,0 +1,258 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Appointments\Services;
+
+use App\Modules\Appointments\Enums\AppointmentStatus;
+use App\Modules\Appointments\Models\Appointment;
+use App\Modules\Chambers\Models\Chamber;
+use App\Modules\Doctors\Support\DoctorScope;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+final readonly class QueueService
+{
+    private const int TTL = 5;
+
+    private const int UPCOMING = 3;
+
+    private const int TOKEN_LENGTH = 40;
+
+    public static function blank(): array
+    {
+        return ['now' => null, 'next' => [], 'waiting' => 0, 'served' => 0, 'called_at' => null];
+    }
+
+    public function state(Chamber $chamber, ?string $date = null): array
+    {
+        $date ??= $this->today();
+
+        return Cache::remember($this->key($chamber->id, $date), self::TTL, fn (): array => $this->build($chamber->id, $date));
+    }
+
+    public function chambers(DoctorScope $scope): array
+    {
+        return Chamber::query()
+            ->where('doctor_id', $scope->doctorId)
+            ->when($scope->chamberIds !== null, fn (Builder $query) => $query->whereIn('id', $scope->chamberIds))
+            ->orderBy('position')
+            ->orderBy('id')
+            ->get()
+            ->all();
+    }
+
+    public function roster(Chamber $chamber, ?string $date = null): array
+    {
+        return Appointment::query()
+            ->queueable($chamber->id, $date ?? $this->today())
+            ->orderBy('serial')
+            ->get(['id', 'serial', 'patient_name', 'status', 'expected_time', 'called_at'])
+            ->map(fn (Appointment $appointment): array => [
+                'id' => $appointment->id,
+                'serial' => (int) $appointment->serial,
+                'patient_name' => $appointment->patient_name,
+                'status' => $appointment->status->value,
+                'expected_time' => $this->clock($appointment->expected_time),
+                'called_at' => $appointment->called_at?->toIso8601String(),
+            ])
+            ->all();
+    }
+
+    public function callNext(DoctorScope $scope, int $chamberId): array
+    {
+        $chamber = $this->owned($scope, $chamberId);
+        $date = $this->today();
+
+        DB::transaction(function () use ($chamber, $date): void {
+            $next = Appointment::query()
+                ->queueable($chamber->id, $date)
+                ->where('status', AppointmentStatus::Confirmed->value)
+                ->whereNull('called_at')
+                ->orderBy('serial')
+                ->lockForUpdate()
+                ->first(['id']);
+
+            if ($next !== null) {
+                $this->stamp($next->id);
+            }
+        });
+
+        return $this->fresh($chamber, $date);
+    }
+
+    public function call(DoctorScope $scope, int $chamberId, int $appointmentId): array
+    {
+        $chamber = $this->owned($scope, $chamberId);
+        $date = $this->today();
+
+        DB::transaction(function () use ($chamber, $date, $appointmentId): void {
+            $appointment = Appointment::query()
+                ->where('chamber_id', $chamber->id)
+                ->where('date', $date)
+                ->lockForUpdate()
+                ->findOrFail($appointmentId);
+
+            if ($appointment->serial === null || ! $appointment->status->hasSerial()) {
+                throw ValidationException::withMessages(['appointment' => __('appointments::messages.queue_not_callable')]);
+            }
+
+            $this->stamp($appointment->id);
+        });
+
+        return $this->fresh($chamber, $date);
+    }
+
+    public function recall(DoctorScope $scope, int $chamberId): array
+    {
+        $chamber = $this->owned($scope, $chamberId);
+        $date = $this->today();
+
+        DB::transaction(function () use ($chamber, $date): void {
+            $current = Appointment::query()
+                ->queueable($chamber->id, $date)
+                ->whereNotNull('called_at')
+                ->orderByDesc('called_at')
+                ->orderByDesc('id')
+                ->lockForUpdate()
+                ->first(['id']);
+
+            if ($current !== null) {
+                $this->stamp($current->id);
+            }
+        });
+
+        return $this->fresh($chamber, $date);
+    }
+
+    public function token(Chamber $chamber): string
+    {
+        $token = $chamber->queue_token;
+
+        if ($token === null) {
+            Chamber::query()->whereKey($chamber->id)->whereNull('queue_token')->toBase()->update(['queue_token' => $this->generate()]);
+
+            $token = (string) Chamber::query()->whereKey($chamber->id)->value('queue_token');
+            $chamber->setAttribute('queue_token', $token);
+            $chamber->syncOriginalAttribute('queue_token');
+        }
+
+        return $token;
+    }
+
+    public function rotateToken(DoctorScope $scope, int $chamberId): string
+    {
+        $chamber = $this->owned($scope, $chamberId);
+        $token = $this->generate();
+
+        Chamber::query()->whereKey($chamber->id)->toBase()->update(['queue_token' => $token]);
+
+        return $token;
+    }
+
+    public function findByToken(string $token): ?Chamber
+    {
+        $chamber = Chamber::query()->where('queue_token', $token)->first();
+
+        return $chamber !== null && hash_equals((string) $chamber->queue_token, $token) ? $chamber : null;
+    }
+
+    public function patient(string $token, string $reference): ?array
+    {
+        $chamber = $this->findByToken($token);
+
+        if ($chamber === null) {
+            return null;
+        }
+
+        $date = $this->today();
+
+        $appointment = Appointment::query()
+            ->where('chamber_id', $chamber->id)
+            ->where('date', $date)
+            ->where('reference', $reference)
+            ->first(['id', 'serial', 'status', 'expected_time', 'called_at']);
+
+        if ($appointment === null) {
+            return null;
+        }
+
+        $ahead = $appointment->serial === null ? 0 : Appointment::query()
+            ->where('chamber_id', $chamber->id)
+            ->where('date', $date)
+            ->where('status', AppointmentStatus::Confirmed->value)
+            ->whereNull('called_at')
+            ->where('serial', '<', $appointment->serial)
+            ->count();
+
+        return [
+            'serial' => $appointment->serial === null ? null : (int) $appointment->serial,
+            'status' => $appointment->status->value,
+            'expected_time' => $this->clock($appointment->expected_time),
+            'called' => $appointment->called_at !== null,
+            'ahead' => $ahead,
+            'queue' => $this->state($chamber, $date),
+        ];
+    }
+
+    private function build(int $chamberId, string $date): array
+    {
+        $rows = Appointment::query()->queueable($chamberId, $date)->get(['id', 'serial', 'status', 'called_at']);
+
+        $called = $rows->whereNotNull('called_at');
+        $latest = $called->sortBy([['called_at', 'desc'], ['id', 'desc']])->first();
+        $waiting = $rows
+            ->filter(fn (Appointment $row): bool => $row->status === AppointmentStatus::Confirmed && $row->called_at === null)
+            ->sortBy('serial');
+
+        return [
+            'now' => $latest === null ? null : (int) $latest->serial,
+            'next' => $waiting->take(self::UPCOMING)->map(fn (Appointment $row): int => (int) $row->serial)->values()->all(),
+            'waiting' => $waiting->count(),
+            'served' => $called->count(),
+            'called_at' => $latest?->called_at->toIso8601String(),
+        ];
+    }
+
+    private function owned(DoctorScope $scope, int $chamberId): Chamber
+    {
+        abort_unless($scope->allows($chamberId), 403);
+
+        return Chamber::query()->where('doctor_id', $scope->doctorId)->findOrFail($chamberId);
+    }
+
+    private function stamp(int $appointmentId): void
+    {
+        Appointment::query()->whereKey($appointmentId)->toBase()->update(['called_at' => now()->format('Y-m-d H:i:s.v')]);
+    }
+
+    private function fresh(Chamber $chamber, string $date): array
+    {
+        Cache::forget($this->key($chamber->id, $date));
+
+        return $this->state($chamber, $date);
+    }
+
+    private function key(int $chamberId, string $date): string
+    {
+        return "queue.{$chamberId}.{$date}";
+    }
+
+    private function today(): string
+    {
+        return now()->toDateString();
+    }
+
+    private function clock(?string $time): ?string
+    {
+        return $time === null ? null : substr($time, 0, 5);
+    }
+
+    private function generate(): string
+    {
+        return Str::random(self::TOKEN_LENGTH);
+    }
+}

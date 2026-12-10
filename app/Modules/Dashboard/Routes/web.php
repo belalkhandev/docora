@@ -8,6 +8,7 @@ use App\Modules\Dashboard\Http\Controllers\BlogController;
 use App\Modules\Dashboard\Http\Controllers\ChamberController;
 use App\Modules\Dashboard\Http\Controllers\OverviewController;
 use App\Modules\Dashboard\Http\Controllers\ProfileController;
+use App\Modules\Dashboard\Http\Controllers\QueueController;
 use App\Modules\Dashboard\Http\Controllers\ReviewController;
 use App\Modules\Dashboard\Http\Controllers\SettingsController;
 use App\Modules\Dashboard\Http\Controllers\SmsController;
@@ -27,6 +28,14 @@ Route::middleware(['auth', 'role:doctor,assistant', 'contacts.verified', 'inerti
             Route::get('{id}/edit', [AppointmentController::class, 'edit'])->whereNumber('id')->middleware('assistant.can:appointments.view')->name('edit');
             Route::put('{id}', [AppointmentController::class, 'update'])->whereNumber('id')->middleware('assistant.can:appointments.book')->name('update');
             Route::patch('{id}/status', [AppointmentController::class, 'status'])->whereNumber('id')->middleware('assistant.can:appointments.book,appointments.status')->name('status');
+
+            Route::middleware('assistant.can:appointments.status')->group(function (): void {
+                Route::get('queue', [QueueController::class, 'index'])->name('queue');
+                Route::post('queue/{chamber}/next', [QueueController::class, 'next'])->whereNumber('chamber')->name('queue.next');
+                Route::post('queue/{chamber}/call/{appointment}', [QueueController::class, 'call'])->whereNumber(['chamber', 'appointment'])->name('queue.call');
+                Route::post('queue/{chamber}/recall', [QueueController::class, 'recall'])->whereNumber('chamber')->name('queue.recall');
+                Route::post('queue/{chamber}/token', [QueueController::class, 'token'])->whereNumber('chamber')->name('queue.token');
+            });
         });
 
         Route::middleware('role:doctor')->group(function (): void {

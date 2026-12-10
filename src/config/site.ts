@@ -21,6 +21,8 @@ export const routes = {
   dashboard: "/dashboard",
   dashboardAppointments: "/dashboard/appointments",
   dashboardAppointmentNew: "/dashboard/appointments/new",
+  dashboardQueue: "/dashboard/appointments/queue",
+  dashboardQueueAction: (chamberId: number, action: string) => `/dashboard/appointments/queue/${chamberId}/${action}`,
   dashboardAppointmentEdit: (id: number) => `/dashboard/appointments/${id}/edit`,
   rxWriteFor: (appointmentId: number) => `/dashboard/prescriptions/write?appointment=${appointmentId}`,
   dashboardProfile: "/dashboard/profile",

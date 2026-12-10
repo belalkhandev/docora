@@ -41,6 +41,10 @@ final readonly class ChangeAppointmentStatusAction
 
         $appointment->status = $status;
 
+        if ($status === AppointmentStatus::Cancelled) {
+            $appointment->called_at = null;
+        }
+
         match ($status) {
             AppointmentStatus::Confirmed => $this->confirm($appointment),
             AppointmentStatus::Pending => $this->serials->clear($appointment),
