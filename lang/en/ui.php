@@ -52,6 +52,17 @@ return [
         'language' => 'Language',
         'menu' => 'Menu',
     ],
+    'register' => [
+        'menu' => 'Registration',
+        'organizations' => 'Organizations',
+        'doctor' => ['title' => 'Join as a doctor', 'hint' => 'List your chambers and take online bookings.'],
+        'hospital' => ['title' => 'Join as a hospital', 'hint' => 'Invite your doctors and publish a hospital page.'],
+        'clinic' => ['title' => 'Join as a clinic', 'hint' => 'Invite your doctors and publish a clinic page.'],
+        'diagnostic' => ['title' => 'Join as a diagnostic centre', 'hint' => 'Invite your doctors and publish a page for your centre.'],
+        'pharma' => ['title' => 'Join as a pharmaceutical company', 'hint' => 'Add your medicines to doctors\' prescriptions.'],
+        'other' => ['title' => 'Join as another organization', 'hint' => 'Any other healthcare organization.'],
+        'patient' => ['title' => 'Join as a patient', 'hint' => 'Sign in with your mobile number. No password.'],
+    ],
     'footer' => [
         'description' => 'Find trusted doctors near you, check chamber schedules and book appointments online.',
         'patients' => 'Patients',

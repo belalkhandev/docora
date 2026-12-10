@@ -4,11 +4,25 @@
     $home = locale_route('home');
     $links = [
         [locale_route('doctors.index'), ui('header.findDoctors'), 'specialists'],
-        [locale_route('hospitals.index'), ui('header.services'), 'services'],
         [locale_route('hospitals.index'), ui('header.hospitals')],
-        ...(config('b2b.enabled') ? [[locale_route('organizations.index'), ui('header.organizations')]] : []),
+        [locale_route('organizations.apply'), ui('header.organizations')],
         [locale_route('blog.index'), ui('header.blog')],
-        [locale_route('join'), ui('header.listPractice')],
+        [null, ui('register.menu'), 'register'],
+    ];
+    // Registration menu: every way to join. The organization links open the apply form with that type already selected.
+    $registerItems = collect([
+        'doctor' => ['href' => locale_route('join'), 'icon' => 'stethoscope'],
+        'hospital' => ['href' => locale_route('organizations.apply', ['type' => 'hospital']), 'icon' => 'hospital'],
+        'clinic' => ['href' => locale_route('organizations.apply', ['type' => 'clinic']), 'icon' => 'house-plus'],
+        'diagnostic' => ['href' => locale_route('organizations.apply', ['type' => 'diagnostic']), 'icon' => 'microscope'],
+        'pharma' => ['href' => locale_route('organizations.apply', ['type' => 'pharma']), 'icon' => 'pill'],
+        'other' => ['href' => locale_route('organizations.apply', ['type' => 'other']), 'icon' => 'building-2'],
+        'patient' => ['href' => url('/patient/login'), 'icon' => 'user-round'],
+    ])->map(fn (array $item, string $key): array => [...$item, 'title' => ui("register.{$key}.title"), 'hint' => ui("register.{$key}.hint")]);
+    $registerGroups = [
+        [null, $registerItems->only(['doctor'])],
+        [ui('register.organizations'), $registerItems->only(['hospital', 'clinic', 'diagnostic', 'pharma', 'other'])],
+        [null, $registerItems->only(['patient'])],
     ];
     $common = ['medicine', 'cardiology', 'gynecology', 'orthopedics', 'dermatology', 'pediatrics', 'neurology', 'ent', 'gastroenterology', 'ophthalmology', 'psychiatry', 'endocrinology', 'urology', 'surgery', 'pulmonology', 'nephrology', 'oncology', 'dentistry'];
     $bySlug = collect($catalog->specialties())->keyBy('slug');
@@ -26,6 +40,12 @@
             'href' => $link[0],
             'label' => $link[1],
             'children' => collect(config('docora.services'))->map(fn (array $service, string $slug): array => ['href' => locale_route('services.show', $slug), 'label' => ui("services.{$slug}.title"), 'icon' => $service['icon']])->values()->all(),
+        ],
+        'register' => [
+            'href' => null,
+            'label' => $link[1],
+            'columns' => 1,
+            'children' => $registerItems->map(fn (array $item): array => ['href' => $item['href'], 'label' => $item['title'], 'icon' => $item['icon']])->values()->all(),
         ],
         default => ['href' => $link[0], 'label' => $link[1]],
     })->all();
@@ -78,11 +98,11 @@
                 <div class="flex items-center justify-start">
                     <x-brand />
                 </div>
-                <nav class="hidden items-center justify-center gap-7 md:flex">
+                <nav class="hidden items-center justify-center gap-4 whitespace-nowrap md:flex lg:gap-7">
                     @foreach ($links as $link)
                         @if (($link[2] ?? null) === 'specialists')
                             <div class="group relative">
-                                <a href="{{ $link[0] }}" class="inline-flex items-center gap-1 text-base font-semibold text-slate-600 hover:text-slate-900">
+                                <a href="{{ $link[0] }}" class="inline-flex items-center gap-1 text-sm font-semibold lg:text-base text-slate-600 hover:text-slate-900">
                                     {{ $link[1] }}
                                     <x-lucide-chevron-down class="h-4 w-4 transition-transform group-hover:rotate-180 group-focus-within:rotate-180" />
                                 </a>
@@ -99,7 +119,7 @@
                             </div>
                         @elseif (($link[2] ?? null) === 'services')
                             <div class="group relative">
-                                <button type="button" class="inline-flex items-center gap-1 text-base font-semibold text-slate-600 hover:text-slate-900">
+                                <button type="button" class="inline-flex items-center gap-1 text-sm font-semibold lg:text-base text-slate-600 hover:text-slate-900">
                                     {{ $link[1] }}
                                     <x-lucide-chevron-down class="h-4 w-4 transition-transform group-hover:rotate-180 group-focus-within:rotate-180" />
                                 </button>
@@ -111,8 +131,43 @@
                                     </ul>
                                 </div>
                             </div>
+                        @elseif (($link[2] ?? null) === 'register')
+                            <div x-data="{ open: false }" @keydown.escape="if (open) { open = false; $refs.trigger.focus() }" @click.outside="open = false" @focusout="if (open && ! $el.contains($event.relatedTarget)) open = false" class="relative">
+                                <button x-ref="trigger" type="button" @click="open = ! open" :aria-expanded="open" aria-controls="register-menu" class="inline-flex items-center gap-1.5 rounded-md text-sm font-semibold lg:text-base text-slate-600 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-600">
+                                    <x-lucide-user-plus class="h-4 w-4" />
+                                    {{ $link[1] }}
+                                    <x-lucide-chevron-down class="h-4 w-4 transition-transform duration-150" ::class="open && 'rotate-180'" />
+                                </button>
+                                <div id="register-menu" x-show="open" x-cloak x-transition.opacity.duration.150ms class="absolute right-0 top-full z-40 w-[23rem] pt-3">
+                                    <div tabindex="-1" class="rounded-xl border border-slate-200 bg-white p-2 shadow-lg focus:outline-none">
+                                        @foreach ($registerGroups as [$groupLabel, $groupItems])
+                                            @unless ($loop->first)
+                                                <div class="my-2 border-t border-slate-100"></div>
+                                            @endunless
+                                            @if ($groupLabel)
+                                                <p class="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">{{ $groupLabel }}</p>
+                                            @endif
+                                            <ul>
+                                                @foreach ($groupItems as $item)
+                                                    <li>
+                                                        <a href="{{ $item['href'] }}" class="group flex items-start gap-3 rounded-lg px-3 py-2.5 hover:bg-brand-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600">
+                                                            <span class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-brand-50 text-brand-700 group-hover:bg-white">
+                                                                <x-dynamic-component :component="'lucide-'.$item['icon']" class="h-[18px] w-[18px]" />
+                                                            </span>
+                                                            <span class="min-w-0">
+                                                                <span class="block text-sm font-semibold text-slate-900">{{ $item['title'] }}</span>
+                                                                <span class="mt-0.5 block text-xs leading-5 text-slate-500">{{ $item['hint'] }}</span>
+                                                            </span>
+                                                        </a>
+                                                    </li>
+                                                @endforeach
+                                            </ul>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            </div>
                         @else
-                            <a href="{{ $link[0] }}" class="text-base font-semibold text-slate-600 hover:text-slate-900">{{ $link[1] }}</a>
+                            <a href="{{ $link[0] }}" class="text-sm font-semibold lg:text-base text-slate-600 hover:text-slate-900">{{ $link[1] }}</a>
                         @endif
                     @endforeach
                 </nav>
@@ -120,7 +175,7 @@
                     @if ($switchUrl)
                         <a href="{{ $switchUrl }}" lang="{{ $other }}" rel="nofollow" aria-label="{{ ui('header.language') }}: {{ config("docora.locales.{$other}.name") }}" class="hidden rounded-md border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 md:inline-flex">{{ config("docora.locales.{$other}.short") }}</a>
                     @endif
-                    <span class="hidden md:block">
+                    <span class="hidden whitespace-nowrap lg:block">
                         <x-ui.button :href="locale_route('doctors.index')">{{ ui('header.bookVisit') }}</x-ui.button>
                     </span>
                     <button type="button" @click="$dispatch('search-open', { trigger: $el })" aria-haspopup="dialog" aria-label="{{ ui('search.button') }}" class="inline-flex h-11 w-11 items-center justify-center rounded-md text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 md:hidden">
@@ -143,7 +198,6 @@
                 [ui('footer.patients'), [
                     [locale_route('doctors.index'), ui('footer.findDoctor')],
                     [locale_route('hospitals.index'), ui('footer.browseHospitals')],
-                    ...(config('b2b.enabled') ? [[locale_route('organizations.index'), ui('footer.browseOrganizations')]] : []),
                     [locale_route('specialties.index'), ui('footer.browseSpecialties')],
                     ["{$home}#areas", ui('footer.browseAreas')],
                     [locale_route('ai.assistant'), ui('footer.aiAssistant')],
@@ -157,7 +211,7 @@
                 [ui('footer.help'), [
                     ["{$home}#how-it-works", ui('footer.howBookingWorks')],
                     ["{$home}#faq", ui('footer.questions')],
-                    ...(config('b2b.enabled') ? [[locale_route('organizations.apply'), ui('footer.forOrganizations')]] : []),
+                    [locale_route('organizations.apply'), ui('footer.forOrganizations')],
                 ]],
             ];
         @endphp

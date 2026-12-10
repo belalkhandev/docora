@@ -22,7 +22,6 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Str;
 
 beforeEach(function (): void {
-    config(['b2b.enabled' => true]);
     $this->seed(CatalogSeeder::class);
 
     DrugGeneric::query()->insert([

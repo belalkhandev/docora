@@ -50,7 +50,6 @@ interface Panel {
   doctor: PanelDoctor | null;
   assistant: { name: string; email: string } | null;
   pending?: { invoices: number; smsPurchases: number; orgInvoices?: number };
-  b2b?: boolean;
   orgInvites?: number;
 }
 
@@ -116,8 +115,6 @@ const adminNav: PanelNavItem[] = [
   { href: routes.adminAi, label: "AI assistant", icon: <Bot className={icon} />, section: "Platform" },
 ];
 
-const b2bAdmin = new Set<string>([routes.adminOrganizations, routes.adminOrgInvoices, routes.adminOrgPricing]);
-
 async function logout() {
   try {
     await submit("/logout", "POST");
@@ -139,7 +136,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     return (
       <PanelShell
         homeHref={routes.admin}
-        navItems={adminNav.filter((item) => panel.b2b || !b2bAdmin.has(item.href)).map((item) => ({ ...item, badge: item.href === routes.adminInvoices ? panel.pending?.invoices : item.href === routes.adminSms ? panel.pending?.smsPurchases : item.href === routes.adminOrgInvoices ? panel.pending?.orgInvoices : undefined }))}
+        navItems={adminNav.map((item) => ({ ...item, badge: item.href === routes.adminInvoices ? panel.pending?.invoices : item.href === routes.adminSms ? panel.pending?.smsPurchases : item.href === routes.adminOrgInvoices ? panel.pending?.orgInvoices : undefined }))}
         account={{
           name: "Super Admin",
           caption: "Platform administrator",

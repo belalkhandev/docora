@@ -44,10 +44,6 @@ final class OrganizationDirectory
      */
     public function catalogOrgIdsFor(int $doctorId): array
     {
-        if (! config('b2b.enabled')) {
-            return [];
-        }
-
         $types = $this->typesWith(OrgCapability::Medicines);
 
         return Cache::remember($this->key($doctorId).'.catalog', now()->addHour(), fn (): array => OrganizationDoctor::query()
@@ -150,10 +146,6 @@ final class OrganizationDirectory
      */
     public function doctorIdsWithActiveSeat(Feature $feature): array
     {
-        if (! config('b2b.enabled')) {
-            return [];
-        }
-
         $features = $feature === Feature::Appointments ? [Feature::Appointments->value, Feature::Prescriptions->value] : [$feature->value];
 
         return OrganizationDoctor::query()
@@ -178,10 +170,6 @@ final class OrganizationDirectory
      */
     public function letterheadsFor(int $doctorId): array
     {
-        if (! config('b2b.enabled')) {
-            return [];
-        }
-
         $letterheads = [];
 
         OrganizationDoctor::query()
@@ -216,10 +204,6 @@ final class OrganizationDirectory
     /** @return list<array{feature: string, ends_at: string, covers_profile_fee: bool, organization: string}> */
     private function seats(int $doctorId): array
     {
-        if (! config('b2b.enabled')) {
-            return [];
-        }
-
         return Cache::remember($this->key($doctorId).'.seats', now()->addHour(), fn (): array => OrganizationDoctor::query()
             ->join('organization_subscriptions as s', 's.id', '=', 'organization_doctor.subscription_id')
             ->join('organizations as o', 'o.id', '=', 'organization_doctor.organization_id')

@@ -19,7 +19,6 @@ use Illuminate\Support\Facades\Cache;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function (): void {
-    config(['b2b.enabled' => true]);
     $this->seed(CatalogSeeder::class);
     $this->owner = User::factory()->role(UserRole::Organization)->create();
     $this->organization = Organization::factory()->withOwner($this->owner)->create(['name' => 'Square Hospital']);
@@ -61,7 +60,7 @@ it('runs invite, accept and active on both sides', function (): void {
         ->and($invitation->token)->toHaveLength(64)
         ->and(SmsLog::query()->where('recipient', '01711222333')->value('body'))->toContain('Square Hospital invited you');
 
-    $this->actingAs($user)->get('/dashboard')->assertInertia(fn (Assert $page) => $page->where('panel.orgInvites', 1)->where('panel.b2b', true));
+    $this->actingAs($user)->get('/dashboard')->assertInertia(fn (Assert $page) => $page->where('panel.orgInvites', 1));
     $this->actingAs($user)->get('/dashboard/organizations')->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('Dashboard/Organizations/Index')
         ->has('invitations', 1)
@@ -294,6 +293,19 @@ it('takes public applications as pending organizations', function (): void {
         ->assertSessionHasErrors('dgda_license_no');
 });
 
+it('opens the application form on the organization type picked in the registration menu', function (): void {
+    $selected = function (string $url): ?string {
+        $html = $this->withUnencryptedCookie('locale', 'en')->get($url)->assertOk()->getContent();
+
+        return preg_match('~<option value="(\w+)"\s+selected~', $html, $match) ? $match[1] : null;
+    };
+
+    expect($selected('/for-organizations'))->toBe('hospital')
+        ->and($selected('/for-organizations?type=clinic'))->toBe('clinic')
+        ->and($selected('/for-organizations?type=pharma'))->toBe('pharma')
+        ->and($selected('/for-organizations?type=bogus'))->toBe('hospital');
+});
+
 it('drops a suspended organization from the directory', function (): void {
     [, $doctor] = orgDoctor();
     OrganizationDoctor::query()->create(['organization_id' => $this->organization->id, 'doctor_id' => $doctor->id, 'status' => MembershipStatus::Active, 'joined_at' => now()]);
@@ -304,15 +316,4 @@ it('drops a suspended organization from the directory', function (): void {
 
     expect(Cache::has("b2b.doctor.{$doctor->id}.orgs"))->toBeFalse()
         ->and(app(OrganizationDirectory::class)->activeOrgIdsFor($doctor->id))->toBe([]);
-});
-
-it('hides doctor and public routes when the flag is off', function (): void {
-    config(['b2b.enabled' => false]);
-    [$user] = orgDoctor();
-
-    $this->actingAs($user)->get('/dashboard/organizations')->assertNotFound();
-    $this->actingAs($user)->get('/dashboard')->assertInertia(fn (Assert $page) => $page->where('panel.b2b', false));
-    auth()->logout();
-    $this->get('/for-organizations')->assertNotFound();
-    $this->get('/join/org/'.str_repeat('a', 40))->assertNotFound();
 });

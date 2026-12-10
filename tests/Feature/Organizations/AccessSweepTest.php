@@ -18,7 +18,6 @@ use App\Modules\Prescriptions\Models\Drug;
 use App\Modules\Prescriptions\Models\DrugGeneric;
 
 beforeEach(function (): void {
-    config(['b2b.enabled' => true]);
     $this->seed(CatalogSeeder::class);
     DrugGeneric::query()->insert(['name' => 'Paracetamol', 'classes' => '[]', 'sections' => '[]']);
 });

@@ -39,7 +39,7 @@ final class PanelService
         return match ($user->role) {
             UserRole::Doctor => $this->doctorPanel($user),
             UserRole::Assistant => $this->assistantPanel($user),
-            UserRole::Admin => ['kind' => 'admin', 'doctor' => null, 'assistant' => null, 'pending' => $this->pending(), 'b2b' => (bool) config('b2b.enabled')],
+            UserRole::Admin => ['kind' => 'admin', 'doctor' => null, 'assistant' => null, 'pending' => $this->pending()],
             UserRole::Organization => $this->organizationPanel($user),
             default => null,
         };
@@ -57,7 +57,7 @@ final class PanelService
 
     private function organizationPanel(User $user): ?array
     {
-        $scope = config('b2b.enabled') ? $this->orgs->resolve($user) : null;
+        $scope = $this->orgs->resolve($user);
 
         if ($scope === null) {
             return null;
@@ -96,18 +96,13 @@ final class PanelService
             return null;
         }
 
-        $b2b = (bool) config('b2b.enabled');
-
-        if ($b2b) {
-            $this->invitations->claimFromSession($doctor);
-        }
+        $this->invitations->claimFromSession($doctor);
 
         return [
             'kind' => 'doctor',
             'doctor' => $this->doctor($doctor),
             'assistant' => null,
-            'b2b' => $b2b,
-            'orgInvites' => $b2b ? $this->directory->openInvitationCount($doctor) : 0,
+            'orgInvites' => $this->directory->openInvitationCount($doctor),
         ];
     }
 

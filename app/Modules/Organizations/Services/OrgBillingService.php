@@ -139,7 +139,7 @@ final readonly class OrgBillingService
 
     public function pendingCount(): int
     {
-        return config('b2b.enabled') ? OrganizationInvoice::query()->where('status', InvoiceStatus::Pending->value)->count() : 0;
+        return OrganizationInvoice::query()->where('status', InvoiceStatus::Pending->value)->count();
     }
 
     /**
@@ -231,10 +231,6 @@ final readonly class OrgBillingService
      */
     public function sendExpiryReminders(): int
     {
-        if (! config('b2b.enabled')) {
-            return 0;
-        }
-
         $sent = 0;
 
         foreach ([7, 1] as $days) {
@@ -266,10 +262,6 @@ final readonly class OrgBillingService
      */
     public function expireSeats(): int
     {
-        if (! config('b2b.enabled')) {
-            return 0;
-        }
-
         $ended = OrganizationSubscription::query()->where('ends_at', '<', now()->subDays((int) config('billing.grace_days')))->pluck('id');
 
         $doctorIds = OrganizationDoctor::query()->whereIn('subscription_id', $ended)->pluck('doctor_id')->unique();

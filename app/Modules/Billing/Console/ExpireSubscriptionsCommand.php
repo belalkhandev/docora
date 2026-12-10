@@ -18,10 +18,8 @@ final class ExpireSubscriptionsCommand extends Command
     {
         $this->info("Closed booking for {$billing->expire()} doctors.");
 
-        if (config('b2b.enabled')) {
-            $this->info("Rechecked {$organizations->expireSeats()} doctors on ended organization seats.");
-            $this->info("Sent {$organizations->sendExpiryReminders()} seat expiry reminders.");
-        }
+        $this->info("Rechecked {$organizations->expireSeats()} doctors on ended organization seats.");
+        $this->info("Sent {$organizations->sendExpiryReminders()} seat expiry reminders.");
 
         return self::SUCCESS;
     }

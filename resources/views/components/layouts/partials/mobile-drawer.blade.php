@@ -35,7 +35,7 @@
                                             <x-lucide-chevron-down class="h-5 w-5 shrink-0 text-slate-400 transition-transform duration-200" ::class="expanded && 'rotate-180'" />
                                         </button>
                                         <div x-show="expanded" x-cloak x-transition.opacity.duration.150ms class="pb-3">
-                                            <ul class="grid grid-cols-2 gap-x-2">
+                                            <ul @class(['grid gap-x-2', 'grid-cols-2' => ($item['columns'] ?? 2) === 2, 'grid-cols-1' => ($item['columns'] ?? 2) === 1])>
                                                 @foreach ($item['children'] as $child)
                                                     <li>
                                                         <a href="{{ $child['href'] }}" class="flex min-h-11 items-center gap-2.5 break-words rounded-md px-2 py-2 text-sm font-medium text-slate-700 hover:bg-brand-50 hover:text-brand-700 {{ $focus }}">

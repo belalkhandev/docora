@@ -61,18 +61,16 @@ Route::middleware(['auth', 'role:admin', 'inertia'])->prefix('admin')->name('adm
     Route::put('hospitals/{id}', [HospitalController::class, 'update'])->whereNumber('id')->name('hospitals.update');
     Route::delete('hospitals/{id}', [HospitalController::class, 'destroy'])->whereNumber('id')->name('hospitals.destroy');
 
-    Route::middleware('b2b')->group(function (): void {
-        Route::get('organizations', [OrganizationController::class, 'index'])->name('organizations.index');
-        Route::get('organizations/new', [OrganizationController::class, 'create'])->name('organizations.create');
-        Route::post('organizations', [OrganizationController::class, 'store'])->name('organizations.store');
-        Route::patch('organizations/{id}/status', [OrganizationController::class, 'status'])->whereNumber('id')->name('organizations.status');
-        Route::patch('organizations/{id}/unpublish', [OrganizationController::class, 'unpublish'])->whereNumber('id')->name('organizations.unpublish');
-        Route::patch('organizations/{id}/hospital', [OrganizationController::class, 'hospital'])->whereNumber('id')->name('organizations.hospital');
-        Route::get('org-invoices', [OrgInvoiceController::class, 'index'])->name('org-invoices.index');
-        Route::patch('org-invoices/{id}', [OrgInvoiceController::class, 'review'])->whereNumber('id')->name('org-invoices.review');
-        Route::get('org-pricing', [OrgPricingController::class, 'index'])->name('org-pricing.index');
-        Route::put('org-pricing', [OrgPricingController::class, 'update'])->name('org-pricing.update');
-    });
+    Route::get('organizations', [OrganizationController::class, 'index'])->name('organizations.index');
+    Route::get('organizations/new', [OrganizationController::class, 'create'])->name('organizations.create');
+    Route::post('organizations', [OrganizationController::class, 'store'])->name('organizations.store');
+    Route::patch('organizations/{id}/status', [OrganizationController::class, 'status'])->whereNumber('id')->name('organizations.status');
+    Route::patch('organizations/{id}/unpublish', [OrganizationController::class, 'unpublish'])->whereNumber('id')->name('organizations.unpublish');
+    Route::patch('organizations/{id}/hospital', [OrganizationController::class, 'hospital'])->whereNumber('id')->name('organizations.hospital');
+    Route::get('org-invoices', [OrgInvoiceController::class, 'index'])->name('org-invoices.index');
+    Route::patch('org-invoices/{id}', [OrgInvoiceController::class, 'review'])->whereNumber('id')->name('org-invoices.review');
+    Route::get('org-pricing', [OrgPricingController::class, 'index'])->name('org-pricing.index');
+    Route::put('org-pricing', [OrgPricingController::class, 'update'])->name('org-pricing.update');
 
     Route::get('users', [UserController::class, 'index'])->name('users.index');
     Route::patch('users/{id}', [UserController::class, 'active'])->whereNumber('id')->name('users.update');

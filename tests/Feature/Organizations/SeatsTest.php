@@ -25,7 +25,6 @@ use App\Modules\Sms\Models\SmsLog;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function (): void {
-    config(['b2b.enabled' => true]);
     $this->seed(CatalogSeeder::class);
     $this->admin = User::factory()->role(UserRole::Admin)->create();
     $this->owner = User::factory()->role(UserRole::Organization)->create(['phone' => '01811000000']);
@@ -249,16 +248,6 @@ it('prices by volume tier and lets admins change the tiers', function (): void {
         'seat_prescriptions' => [['min_seats' => 1, 'price_per_seat' => 900]],
         'profile_fee_cover' => [['min_seats' => 1, 'price_per_seat' => 800]],
     ]])->assertSessionHasErrors('tiers.seat_appointments');
-});
-
-it('ignores seats while the b2b flag is off', function (): void {
-    [, $doctor] = seatDoctor(['status' => DoctorStatus::Published, 'profile_paid_at' => now()]);
-    seatMember($this->organization, $doctor, seatPlan($this->organization));
-    config(['b2b.enabled' => false]);
-    app(OrganizationDirectory::class)->forget($doctor->id);
-
-    expect(app(DoctorAccess::class)->has($doctor, Feature::Prescriptions))->toBeFalse();
-    $this->actingAs($this->admin)->get('/admin/org-invoices')->assertNotFound();
 });
 
 it('never lets a pharma company sell, assign or benefit from seats', function (): void {

@@ -4,7 +4,7 @@
     <h1 class="font-display text-3xl font-bold tracking-tight text-slate-900">{{ $a('title') }}</h1>
     <p class="mt-2 text-sm text-slate-600">{{ $a('lead') }}</p>
 
-    <form method="POST" action="{{ locale_route('organizations.apply.store') }}" x-data="{ type: @js(old('type', 'hospital')) }" class="mt-8 space-y-6">
+    <form method="POST" action="{{ locale_route('organizations.apply.store') }}" x-data="{ type: @js(old('type', $selected)) }" class="mt-8 space-y-6">
         @csrf
         <fieldset class="space-y-4">
             <legend class="text-sm font-semibold text-slate-900">{{ $a('organization') }}</legend>
@@ -13,7 +13,7 @@
                     <label for="type" class="block text-sm font-medium text-slate-700">{{ $a('type') }}</label>
                     <select id="type" name="type" x-model="type" class="h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 @error('type') border-rose-400 @enderror">
                         @foreach ($types as $value => $label)
-                            <option value="{{ $value }}" @selected(old('type', 'hospital') === $value)>{{ $label }}</option>
+                            <option value="{{ $value }}" @selected(old('type', $selected) === $value)>{{ $label }}</option>
                         @endforeach
                     </select>
                     @error('type')<p class="text-xs text-rose-600">{{ $message }}</p>@enderror

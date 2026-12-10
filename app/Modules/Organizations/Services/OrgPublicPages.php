@@ -126,10 +126,6 @@ final readonly class OrgPublicPages
      */
     public function worksWith(int $doctorId): array
     {
-        if (! config('b2b.enabled')) {
-            return [];
-        }
-
         return $this->live()
             ->whereHas('memberships', fn ($query) => $this->listable($query->where('doctor_id', $doctorId)))
             ->orderBy('name')
@@ -141,10 +137,6 @@ final readonly class OrgPublicPages
     /** The live page of the organization linked to a public hospital, if any. */
     public function forHospital(string $hospitalSlug): ?Organization
     {
-        if (! config('b2b.enabled')) {
-            return null;
-        }
-
         return $this->live()->with('page')
             ->whereIn('hospital_id', DB::table('hospitals')->where('slug', $hospitalSlug)->select('id'))
             ->first();

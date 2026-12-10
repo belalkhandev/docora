@@ -18,7 +18,6 @@ use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function (): void {
-    config(['b2b.enabled' => true]);
     $this->seed(CatalogSeeder::class);
     $this->owner = User::factory()->role(UserRole::Organization)->create();
     $this->organization = Organization::factory()->withOwner($this->owner)->create(['name' => 'Square Hospital', 'type' => 'hospital', 'address' => 'Panthapath, Dhaka', 'phone' => '10616']);

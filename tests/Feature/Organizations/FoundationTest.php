@@ -15,7 +15,6 @@ use App\Modules\Sms\Models\SmsLog;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function (): void {
-    config(['b2b.enabled' => true]);
     $this->admin = User::factory()->role(UserRole::Admin)->create();
 });
 
@@ -32,17 +31,6 @@ function orgPayload(array $overrides = []): array
         ...$overrides,
     ];
 }
-
-it('hides every b2b route while the flag is off', function (): void {
-    config(['b2b.enabled' => false]);
-    $owner = User::factory()->role(UserRole::Organization)->create();
-    Organization::factory()->withOwner($owner)->create();
-
-    $this->actingAs($owner)->get('/org')->assertNotFound();
-    $this->actingAs($this->admin)->get('/admin/organizations')->assertNotFound();
-    $this->actingAs($this->admin)->post('/admin/organizations', orgPayload())->assertNotFound();
-    $this->actingAs($this->admin)->get('/admin')->assertInertia(fn (Assert $page) => $page->where('panel.b2b', false));
-});
 
 it('lets an admin create an organization whose owner can log in to the panel', function (): void {
     $this->actingAs($this->admin)->post('/admin/organizations', orgPayload())->assertRedirect(route('admin.organizations.index'));
@@ -128,7 +116,6 @@ it('lists and filters organizations for admins only', function (): void {
 
     $this->actingAs($this->admin)->get('/admin/organizations?type=pharma')->assertInertia(fn (Assert $page) => $page->has('organizations.data', 1));
     $this->actingAs($this->admin)->get('/admin/organizations/new')->assertInertia(fn (Assert $page) => $page->component('Admin/Organizations/Form')->has('types', 5));
-    $this->actingAs($this->admin)->get('/admin')->assertInertia(fn (Assert $page) => $page->where('panel.b2b', true));
 });
 
 it('maps staff roles to permissions and types to capabilities', function (): void {

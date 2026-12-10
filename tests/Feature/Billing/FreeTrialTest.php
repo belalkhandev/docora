@@ -222,7 +222,6 @@ it('rejects the start while the profile is incomplete', function (): void {
 
 it('does not offer the free month to doctors who paid, have an invoice, own a plan or hold a seat', function (): void {
     $this->seed(CatalogSeeder::class);
-    config(['b2b.enabled' => true]);
     $access = trialAccess();
 
     $make = function (array $state = []): Doctor {

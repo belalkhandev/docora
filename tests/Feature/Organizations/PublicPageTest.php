@@ -22,7 +22,6 @@ use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function (): void {
-    config(['b2b.enabled' => true]);
     Cache::flush();
     $this->seed(CatalogSeeder::class);
     $this->owner = User::factory()->role(UserRole::Organization)->create(['phone' => '01811000000']);
@@ -194,7 +193,6 @@ it('drops a doctor from the page at once when they leave', function (): void {
 
 it('stores page photos as resized WebP and caps the gallery', function (): void {
     Storage::fake('public');
-    config(['b2b.enabled' => true]);
 
     $this->actingAs($this->owner)->post('/org/page/images/cover', ['image' => UploadedFile::fake()->image('cover.jpg', 3000, 1500)])->assertSessionHasNoErrors();
     $path = OrganizationPage::query()->sole()->cover_path;
@@ -206,14 +204,9 @@ it('stores page photos as resized WebP and caps the gallery', function (): void 
     $this->actingAs($this->owner)->post('/org/page/images/gallery', ['image' => UploadedFile::fake()->image('g.jpg')])->assertSessionHasErrors('image');
 });
 
-it('keeps the editor to page editors and the public pages behind the flag', function (): void {
+it('keeps the editor to page editors', function (): void {
     $viewer = User::factory()->role(UserRole::Organization)->create();
     $this->organization->members()->create(['user_id' => $viewer->id, 'role' => 'viewer']);
     $this->actingAs($viewer)->get('/org/page')->assertForbidden();
     $this->actingAs($viewer)->put('/org/page', pagePayload())->assertForbidden();
-
-    config(['b2b.enabled' => false]);
-    auth()->logout();
-    $this->get('/organizations')->assertNotFound();
-    $this->get('/organizations/green-life')->assertNotFound();
 });

@@ -19,10 +19,6 @@ final readonly class OrganizationSitemapSource implements SitemapSource
 
     public function entries(): iterable
     {
-        if (! config('b2b.enabled')) {
-            return;
-        }
-
         yield new SitemapEntry('organizations.index', priority: 0.6);
 
         // Pages linked to a public hospital live at the hospital's URL, which the hospital sitemap already lists.
