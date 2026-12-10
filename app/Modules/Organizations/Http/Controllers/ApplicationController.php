@@ -22,7 +22,7 @@ final class ApplicationController extends Controller
 
         return view('organizations::apply', [
             'types' => collect(OrganizationType::cases())->mapWithKeys(fn (OrganizationType $type): array => [$type->value => $type->localizedLabel()])->all(),
-            'selected' => OrganizationType::tryFrom((string) $request->query('type'))?->value ?? OrganizationType::Hospital->value,
+            'selected' => (OrganizationType::tryFrom((string) $request->query('type')) ?? OrganizationType::Hospital)->value,
         ]);
     }
 

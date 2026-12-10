@@ -325,6 +325,12 @@ it('lets an assistant submit a draft for the doctor to review', function (): voi
     $this->postJson("/api/v1/doctor/rx/prescriptions/{$final['id']}/submit")->assertForbidden();
     $this->postJson("/api/v1/doctor/rx/prescriptions/{$draft['id']}/finalize")->assertForbidden();
 
+    $edited = $this->putJson("/api/v1/doctor/rx/prescriptions/{$draft['id']}", [
+        'content' => apContent(), 'date' => $draft['date'], 'lock_version' => $submitted['lock_version'], 'chamber_id' => $main->id,
+    ])->assertOk()->json('data');
+    expect($edited['submitted_at'])->toBeNull();
+    $submitted = $this->postJson("/api/v1/doctor/rx/prescriptions/{$draft['id']}/submit")->assertOk()->json('data');
+
     $this->actingAs($doctorUser);
     $this->getJson('/api/v1/doctor/rx/prescriptions?submitted=1')
         ->assertOk()

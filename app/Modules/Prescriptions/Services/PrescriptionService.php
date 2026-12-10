@@ -257,6 +257,7 @@ final readonly class PrescriptionService
                 'chamber_id' => $data->chamber_id,
                 'date' => $data->date,
                 'lock_version' => $prescription->lock_version + 1,
+                ...($scope->isAssistant() ? ['submitted_at' => null, 'submitted_by_user_id' => null] : []),
             ]);
 
             if ($prescription->status === RxStatus::Finalized) {
