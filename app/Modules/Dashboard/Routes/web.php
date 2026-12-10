@@ -18,15 +18,15 @@ Route::middleware(['auth', 'role:doctor,assistant', 'contacts.verified', 'inerti
     ->prefix('dashboard')
     ->name('dashboard.')
     ->group(function (): void {
-        Route::middleware('doctor.access')->get('/', OverviewController::class)->name('index');
+        Route::middleware(['doctor.access', 'assistant.can:appointments.view'])->get('/', OverviewController::class)->name('index');
 
         Route::prefix('appointments')->name('appointments.')->middleware('doctor.access:appointments')->group(function (): void {
-            Route::get('/', [AppointmentController::class, 'index'])->name('index');
-            Route::get('new', [AppointmentController::class, 'create'])->name('create');
-            Route::post('/', [AppointmentController::class, 'store'])->name('store');
-            Route::get('{id}/edit', [AppointmentController::class, 'edit'])->whereNumber('id')->name('edit');
-            Route::put('{id}', [AppointmentController::class, 'update'])->whereNumber('id')->name('update');
-            Route::patch('{id}/status', [AppointmentController::class, 'status'])->whereNumber('id')->name('status');
+            Route::get('/', [AppointmentController::class, 'index'])->middleware('assistant.can:appointments.view')->name('index');
+            Route::get('new', [AppointmentController::class, 'create'])->middleware('assistant.can:appointments.book')->name('create');
+            Route::post('/', [AppointmentController::class, 'store'])->middleware('assistant.can:appointments.book')->name('store');
+            Route::get('{id}/edit', [AppointmentController::class, 'edit'])->whereNumber('id')->middleware('assistant.can:appointments.view')->name('edit');
+            Route::put('{id}', [AppointmentController::class, 'update'])->whereNumber('id')->middleware('assistant.can:appointments.book')->name('update');
+            Route::patch('{id}/status', [AppointmentController::class, 'status'])->whereNumber('id')->middleware('assistant.can:appointments.book,appointments.status')->name('status');
         });
 
         Route::middleware('role:doctor')->group(function (): void {

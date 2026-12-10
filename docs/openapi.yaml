@@ -11,6 +11,7 @@ info:
     * Success responses are wrapped in `{ "data": ... }`; lists add `{ "meta": { current_page, last_page, per_page, total, from, to } }`.
     * Validation errors are `422` with `{ "message": string, "errors": { field: [messages] } }`.
     * Public endpoints are rate limited to 60 requests per minute; booking, auth, review and AI endpoints are stricter.
+    * Assistants sign in like doctors (role `assistant`) and act on behalf of their doctor. Each `/doctor/*` endpoint below names the assistant permission it needs (`x-assistant-permission`, any one listed key is enough); doctors always pass. Endpoints marked `doctor only` return 403 for assistants whatever their permissions. Assistants only reach appointments, and only write drafts, in their assigned chambers. `/auth/me` returns the permission keys to check in the app.
 servers:
   - url: /api/v1
 tags:
@@ -77,6 +78,57 @@ components:
         email: { type: string }
         phone: { type: string, nullable: true }
         role: { type: string, enum: [admin, doctor, assistant, patient] }
+    AssistantPermission:
+      type: string
+      enum: [appointments.view, appointments.book, appointments.status, patients.manage, prescriptions.draft, prescriptions.view, stats.view]
+      description: 'appointments.book covers creating, editing and cancelling; appointments.status covers every other status change. New and existing assistants default to appointments.view, appointments.book, appointments.status and patients.manage.'
+    AssistantInput:
+      type: object
+      description: 'Body of the dashboard endpoints POST /dashboard/assistants and PUT /dashboard/assistants/{id} (doctor session, outside /api/v1). Omitting permissions keeps the current set on update and uses the default set on create; an empty array removes every permission.'
+      required: [name, email, phone, chamber_ids]
+      properties:
+        name: { type: string }
+        email: { type: string, format: email }
+        phone: { type: string }
+        chamber_ids: { type: array, minItems: 1, items: { type: integer } }
+        password: { type: string, minLength: 8, nullable: true }
+        permissions: { type: array, nullable: true, items: { $ref: '#/components/schemas/AssistantPermission' } }
+    Assistant:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: string }
+        phone: { type: string, nullable: true }
+        chamber_ids: { type: array, items: { type: integer } }
+        created_at: { type: string, format: date-time }
+        permissions: { type: array, items: { $ref: '#/components/schemas/AssistantPermission' } }
+    Me:
+      allOf:
+        - $ref: '#/components/schemas/User'
+        - type: object
+          properties:
+            contacts_verified: { type: boolean }
+            doctor:
+              type: object
+              nullable: true
+              description: The doctor the user works as or for; null for other roles
+              properties:
+                id: { type: integer }
+                name: { type: string }
+            chambers:
+              type: array
+              description: All of the doctor's chambers for a doctor, the assigned chambers for an assistant, empty otherwise
+              items: { type: object, properties: { id: { type: integer }, name: { type: string } } }
+            permissions:
+              type: array
+              description: 'The assistant''s granted keys. Doctors get every assistant key plus prescriptions.finalize, prescriptions.amend and prescriptions.void. Empty for other roles.'
+              items: { type: string }
+    PrescriptionReview:
+      type: object
+      description: Fields added to every prescription list item and detail response
+      properties:
+        submitted_at: { type: string, format: date-time, nullable: true, description: Set when an assistant sends the draft to the doctor for review }
     Token:
       type: object
       properties:
@@ -281,10 +333,10 @@ paths:
   /auth/me:
     get:
       tags: [Auth]
-      summary: Current user
+      summary: Current user with their doctor, chambers and permissions
       security: [{ bearer: [] }]
       responses:
-        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/User' } } } } } }
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Me' } } } } } }
         '401': { $ref: '#/components/responses/Unauthenticated' }
   /auth/logout:
     post:
@@ -524,6 +576,7 @@ paths:
       tags: [Doctor]
       summary: Appointments for the signed-in doctor or assistant (assistants only see assigned chambers)
       security: [{ bearer: [] }]
+      x-assistant-permission: [appointments.view]
       parameters:
         - { name: view, in: query, schema: { type: string, enum: [today, upcoming, past, all], default: today } }
         - { name: search, in: query, schema: { type: string } }
@@ -536,48 +589,62 @@ paths:
     post:
       tags: [Doctor]
       summary: Create an appointment from the chamber
+      description: Assistants may only book into their assigned chambers. Sending a status other than pending also needs appointments.status.
       security: [{ bearer: [] }]
+      x-assistant-permission: [appointments.book]
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/AppointmentInput' } } }
       responses:
         '201': { description: Created }
+        '403': { description: Missing permission or chamber not assigned to the assistant }
   /doctor/appointments/stats:
     get:
       tags: [Doctor]
       summary: Counts for today, pending, upcoming and completed
       security: [{ bearer: [] }]
+      x-assistant-permission: [stats.view]
       responses:
         '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /doctor/appointments/{id}:
     get:
       tags: [Doctor]
       summary: One appointment
       security: [{ bearer: [] }]
+      x-assistant-permission: [appointments.view]
       parameters: [{ $ref: '#/components/parameters/Id' }]
       responses:
         '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Not found or in a chamber not assigned to the assistant }
     put:
       tags: [Doctor]
       summary: Update or reschedule (re-issues the serial and notifies the patient when moved)
+      description: Changing the status to anything but cancelled also needs appointments.status. Moving to an unassigned chamber is 403 for assistants.
       security: [{ bearer: [] }]
+      x-assistant-permission: [appointments.book]
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/AppointmentInput' } } }
       responses:
         '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /doctor/appointments/{id}/status:
     patch:
       tags: [Doctor]
       summary: Confirm, complete, cancel or reopen
+      description: Assistants need appointments.book to cancel and appointments.status for every other status.
       security: [{ bearer: [] }]
+      x-assistant-permission: [appointments.book, appointments.status]
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
         content: { application/json: { schema: { type: object, required: [status], properties: { status: { type: string, enum: [pending, confirmed, completed, cancelled] } } } } }
       responses:
         '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /doctor/blogs:
     get:
       tags: [Doctor]
@@ -630,53 +697,91 @@ paths:
   /doctor/rx/prescriptions:
     get:
       tags: [Prescriptions]
-      summary: My prescriptions (doctors only)
+      summary: Prescriptions of the signed-in doctor, or of the assistant's doctor
+      description: 'Each item also carries submitted_at (see PrescriptionReview). Assistants only see prescriptions in their chambers or without a chamber; drafts need prescriptions.draft, finalized and voided prescriptions and amend or follow-up drafts need prescriptions.view.'
       security: [{ bearer: [] }]
+      x-assistant-permission: [prescriptions.draft, prescriptions.view]
       parameters:
         - { name: search, in: query, schema: { type: string } }
         - { name: status, in: query, schema: { type: string, enum: [draft, finalized, voided] } }
+        - { name: submitted, in: query, schema: { type: boolean }, description: '1 lists drafts an assistant sent for review (drafts to review), 0 lists prescriptions never submitted' }
         - { name: from, in: query, schema: { type: string, format: date } }
         - { name: to, in: query, schema: { type: string, format: date } }
         - { $ref: '#/components/parameters/Page' }
       responses:
         '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Prescriptions]
       summary: Start a draft for a patient or an appointment (re-uses an existing draft)
+      description: The author is recorded. Assistants may only pass one of their assigned chambers and only re-use a draft they can see. A new assistant draft takes chamber_id, else the appointment's chamber, else the assistant's only chamber; otherwise 422.
       security: [{ bearer: [] }]
+      x-assistant-permission: [prescriptions.draft]
       requestBody:
         required: true
         content: { application/json: { schema: { type: object, properties: { patient_id: { type: integer }, appointment_id: { type: integer }, chamber_id: { type: integer } } } } }
       responses:
         '201': { description: Draft }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: 'An assistant with several chambers gave no chamber_id and no appointment' }
   /doctor/rx/prescriptions/{id}:
     get:
       tags: [Prescriptions]
       summary: Prescription with full content
+      description: 'Includes submitted_at (see PrescriptionReview). Assistants get 403 outside their chambers; drafts need prescriptions.draft, finalized and voided prescriptions and amend or follow-up drafts need prescriptions.view.'
       security: [{ bearer: [] }]
+      x-assistant-permission: [prescriptions.draft, prescriptions.view]
       parameters: [{ $ref: '#/components/parameters/Id' }]
       responses:
         '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
     put:
       tags: [Prescriptions]
       summary: Save a draft (optimistic locking via lock_version, 409 when stale or locked)
+      description: Assistants can save drafts they can see (amend and follow-up drafts also need prescriptions.view), but not a finalized prescription and not a draft in, or moved to, a chamber they are not assigned to (403). Assistants must send a chamber_id (422 when null).
       security: [{ bearer: [] }]
+      x-assistant-permission: [prescriptions.draft]
       parameters: [{ $ref: '#/components/parameters/Id' }]
       responses:
         '200': { description: Saved }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '409': { description: Stale lock_version or prescription is no longer a draft }
+        '422': { description: 'Invalid content, or an assistant sent chamber_id null' }
+  /doctor/rx/prescriptions/{id}/submit:
+    post:
+      tags: [Prescriptions]
+      summary: Send a draft to the doctor for review
+      description: Sets submitted_at and the submitting user. The doctor then finds it with ?submitted=1 and edits or finalizes it as usual.
+      security: [{ bearer: [] }]
+      x-assistant-permission: [prescriptions.draft]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: The draft with submitted_at set }
+        '403': { description: 'Missing permission, not a draft, an amend or follow-up draft without prescriptions.view, or the draft''s chamber is not assigned to the assistant' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: Not a draft (doctor request) }
   /doctor/rx/prescriptions/{id}/finalize:
     post:
       tags: [Prescriptions]
-      summary: Lock the prescription and assign its number
+      summary: Lock the prescription and assign its number (doctor only)
       security: [{ bearer: [] }]
       parameters: [{ $ref: '#/components/parameters/Id' }]
       responses:
         '200': { description: Finalized }
+        '403': { description: Always for assistants }
+  /doctor/rx/prescriptions/{id}/follow-up:
+    post:
+      tags: [Prescriptions]
+      summary: Start a follow-up draft from a finalized prescription (doctor only)
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '201': { description: Follow-up draft }
+        '403': { description: Always for assistants }
   /doctor/rx/prescriptions/{id}/amend:
     post:
       tags: [Prescriptions]
-      summary: Create an amendment draft (original is voided when the amendment is finalized)
+      summary: Create an amendment draft (original is voided when the amendment is finalized; doctor only)
       security: [{ bearer: [] }]
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
@@ -684,10 +789,11 @@ paths:
         content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string } } } } }
       responses:
         '201': { description: Amendment draft }
+        '403': { description: Always for assistants }
   /doctor/rx/prescriptions/{id}/void:
     post:
       tags: [Prescriptions]
-      summary: Void a finalized prescription
+      summary: Void a finalized prescription (doctor only)
       security: [{ bearer: [] }]
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
@@ -695,11 +801,80 @@ paths:
         content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string } } } } }
       responses:
         '200': { description: Voided }
+        '403': { description: Always for assistants }
+  /doctor/rx/prescriptions/overview:
+    get:
+      tags: [Prescriptions]
+      summary: Draft, finalized and voided counts
+      description: For assistants, counts only the prescriptions they can see (same rules as the list).
+      security: [{ bearer: [] }]
+      x-assistant-permission: [prescriptions.draft, prescriptions.view]
+      responses:
+        '200': { description: OK }
+  /doctor/rx/prescriptions/written:
+    get:
+      tags: [Prescriptions]
+      summary: Appointment ids that already have a finalized prescription
+      description: Empty for assistants without prescriptions.view; limited to their chambers otherwise.
+      security: [{ bearer: [] }]
+      x-assistant-permission: [prescriptions.draft, prescriptions.view]
+      responses:
+        '200': { description: OK }
+  /doctor/rx/templates:
+    get:
+      tags: [Prescriptions]
+      summary: Prescription templates
+      description: Creating, renaming and deleting templates (POST /doctor/rx/templates, PUT and DELETE /doctor/rx/templates/{id}) is doctor only.
+      security: [{ bearer: [] }]
+      x-assistant-permission: [prescriptions.draft]
+      responses:
+        '200': { description: OK }
+  /doctor/rx/settings:
+    get:
+      tags: [Prescriptions]
+      summary: Prescription layout, print and preset settings
+      description: Saving settings (PUT /doctor/rx/settings/{part}) is doctor only.
+      security: [{ bearer: [] }]
+      x-assistant-permission: [prescriptions.draft]
+      responses:
+        '200': { description: OK }
+  /doctor/rx/terms:
+    get:
+      tags: [Prescriptions]
+      summary: Clinical term suggestions
+      security: [{ bearer: [] }]
+      x-assistant-permission: [prescriptions.draft]
+      parameters:
+        - { name: type, in: query, required: true, schema: { type: string, enum: [complaint, diagnosis, investigation, advice, examination, observation, instruction, dose] } }
+        - { name: q, in: query, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+  /doctor/rx/generic:
+    get:
+      tags: [Prescriptions]
+      summary: Generic name lookup for a brand
+      security: [{ bearer: [] }]
+      x-assistant-permission: [prescriptions.draft]
+      parameters: [{ name: name, in: query, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: OK }
+  /doctor/rx/custom-suggestions:
+    get:
+      tags: [Prescriptions]
+      summary: Suggestions for a custom section
+      security: [{ bearer: [] }]
+      x-assistant-permission: [prescriptions.draft]
+      parameters:
+        - { name: section, in: query, required: true, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string } }
+      responses:
+        '200': { description: OK }
   /doctor/rx/drugs:
     get:
       tags: [Prescriptions]
       summary: Drug catalogue search
       security: [{ bearer: [] }]
+      x-assistant-permission: [prescriptions.draft]
       parameters:
         - { name: q, in: query, schema: { type: string } }
         - { name: age, in: query, description: Patient age in years; under 12 uses child dosage suggestions, schema: { type: integer } }
@@ -710,6 +885,7 @@ paths:
       tags: [Prescriptions]
       summary: Other brands with the same generic, form, strength and release type
       security: [{ bearer: [] }]
+      x-assistant-permission: [prescriptions.draft]
       parameters:
         - { name: name, in: query, required: true, schema: { type: string } }
         - { name: q, in: query, description: Filter by brand or company, schema: { type: string } }
@@ -722,6 +898,7 @@ paths:
       tags: [Prescriptions]
       summary: Dosage suggestions for one medicine name
       security: [{ bearer: [] }]
+      x-assistant-permission: [prescriptions.draft]
       parameters:
         - { name: name, in: query, required: true, schema: { type: string } }
         - { name: age, in: query, schema: { type: integer } }
@@ -730,7 +907,7 @@ paths:
   /doctor/rx/dosage-defaults:
     put:
       tags: [Prescriptions]
-      summary: Save or replace my default dose for a medicine
+      summary: Save or replace my default dose for a medicine (doctor only)
       security: [{ bearer: [] }]
       requestBody:
         required: true
@@ -756,7 +933,7 @@ paths:
   /doctor/rx/dosage-defaults/{id}:
     delete:
       tags: [Prescriptions]
-      summary: Remove my default dose
+      summary: Remove my default dose (doctor only)
       security: [{ bearer: [] }]
       parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
       responses:
@@ -766,19 +943,44 @@ paths:
       tags: [Prescriptions]
       summary: Search my patients
       security: [{ bearer: [] }]
+      x-assistant-permission: [appointments.view, prescriptions.draft]
       parameters: [{ name: q, in: query, schema: { type: string } }]
       responses:
         '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Prescriptions]
       summary: Add a patient
       security: [{ bearer: [] }]
+      x-assistant-permission: [patients.manage]
       responses:
         '201': { description: Created }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /doctor/rx/patients/{id}:
+    get:
+      tags: [Prescriptions]
+      summary: One patient with their prescriptions (for assistants, drafts need prescriptions.draft and the rest prescriptions.view; empty otherwise)
+      security: [{ bearer: [] }]
+      x-assistant-permission: [appointments.view, prescriptions.draft]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Prescriptions]
+      summary: Edit a patient
+      security: [{ bearer: [] }]
+      x-assistant-permission: [patients.manage]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /doctor/rx/safety-check:
     post:
       tags: [Prescriptions]
       summary: Check medicines against recorded allergies
       security: [{ bearer: [] }]
+      x-assistant-permission: [prescriptions.draft]
       responses:
         '200': { description: List of alerts }

@@ -220,6 +220,11 @@ final class PrescriptionApiController extends ApiController
         return $this->ok($this->prescriptions->saveDraft($scope, $id, $data));
     }
 
+    public function submit(int $id, DoctorScope $scope): JsonResponse
+    {
+        return $this->ok($this->prescriptions->submit($scope, $id));
+    }
+
     public function finalize(int $id, DoctorScope $scope): JsonResponse
     {
         return $this->ok($this->prescriptions->finalize($scope, $id));

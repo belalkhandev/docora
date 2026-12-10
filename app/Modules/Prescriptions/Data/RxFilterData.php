@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Prescriptions\Data;
 
 use App\Modules\Prescriptions\Enums\RxStatus;
+use Spatie\LaravelData\Attributes\Validation\BooleanType;
 use Spatie\LaravelData\Attributes\Validation\DateFormat;
 use Spatie\LaravelData\Attributes\Validation\IntegerType;
 use Spatie\LaravelData\Attributes\Validation\Max;
@@ -19,6 +20,8 @@ final class RxFilterData extends Data
         #[Nullable, StringType, Max(100)]
         public ?string $search = null,
         public ?RxStatus $status = null,
+        #[Nullable, BooleanType]
+        public ?bool $submitted = null,
         #[Nullable, DateFormat('Y-m-d')]
         public ?string $from = null,
         #[Nullable, DateFormat('Y-m-d')]
@@ -33,6 +36,10 @@ final class RxFilterData extends Data
     {
         if (isset($properties['q']) && ! isset($properties['search'])) {
             $properties['search'] = $properties['q'];
+        }
+
+        if (isset($properties['submitted']) && is_string($properties['submitted'])) {
+            $properties['submitted'] = filter_var($properties['submitted'], FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE);
         }
 
         return $properties;

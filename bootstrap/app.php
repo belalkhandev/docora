@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Assistants\Http\Middleware\EnsureAssistantPermission;
 use App\Modules\Auth\Http\Middleware\EnsureContactsVerified;
 use App\Modules\Auth\Http\Middleware\EnsureRole;
 use App\Modules\Billing\Http\Middleware\EnsureDoctorAccess;
@@ -22,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'role' => EnsureRole::class,
+            'assistant.can' => EnsureAssistantPermission::class,
             'contacts.verified' => EnsureContactsVerified::class,
             'inertia' => HandleInertiaRequests::class,
             'doctor.access' => EnsureDoctorAccess::class,

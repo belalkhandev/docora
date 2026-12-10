@@ -21,7 +21,7 @@ import { APPOINTMENT_VIEWS, type AppointmentView } from "@/types/appointment";
 interface Props {
   appointments: unknown[];
   pagination: PaginationMeta;
-  stats: { today: number; pending: number; upcoming: number; completed: number };
+  stats: { today: number; pending: number; upcoming: number; completed: number } | null;
   filters: { view: AppointmentView; search: string | null; chamber_id: number | null; status: AppointmentQuery["status"] | null; from: string | null; to: string | null; page: number };
   chambers: Parameters<typeof mapChamber>[0][];
   sms: unknown[];
@@ -49,12 +49,14 @@ export default function AppointmentsIndex({ appointments, pagination, stats, fil
   };
   const ranged = Boolean(query.from || query.to);
   const filtered = Boolean(query.search || query.chamberId || query.status || ranged);
-  const cards = [
-    { label: "Today", value: stats.today, icon: CalendarDays },
-    { label: "Awaiting confirmation", value: stats.pending, icon: Hourglass },
-    { label: "Upcoming", value: stats.upcoming, icon: CalendarClock },
-    { label: "Completed", value: stats.completed, icon: CalendarCheck },
-  ];
+  const cards = stats
+    ? [
+        { label: "Today", value: stats.today, icon: CalendarDays },
+        { label: "Awaiting confirmation", value: stats.pending, icon: Hourglass },
+        { label: "Upcoming", value: stats.upcoming, icon: CalendarClock },
+        { label: "Completed", value: stats.completed, icon: CalendarCheck },
+      ]
+    : [];
 
   return (
     <>
@@ -72,19 +74,21 @@ export default function AppointmentsIndex({ appointments, pagination, stats, fil
       {adding ? <AppointmentModal open chambers={bookable} onClose={() => setAdding(false)} /> : null}
 
       <div className="space-y-5">
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-          {cards.map(({ label, value, icon: Icon }) => (
-            <Card key={label} className="flex items-center gap-3 p-4">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
-                <Icon className="h-5 w-5" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-2xl font-semibold leading-7 text-slate-900">{value}</p>
-                <p className="truncate text-xs text-slate-500">{label}</p>
-              </div>
-            </Card>
-          ))}
-        </div>
+        {cards.length > 0 ? (
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+            {cards.map(({ label, value, icon: Icon }) => (
+              <Card key={label} className="flex items-center gap-3 p-4">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
+                  <Icon className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-2xl font-semibold leading-7 text-slate-900">{value}</p>
+                  <p className="truncate text-xs text-slate-500">{label}</p>
+                </div>
+              </Card>
+            ))}
+          </div>
+        ) : null}
 
         <Card>
           <nav aria-label="Appointment views" className="flex gap-1 overflow-x-auto border-b border-slate-100 p-2">

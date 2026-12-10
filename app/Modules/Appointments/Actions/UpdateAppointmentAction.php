@@ -12,6 +12,7 @@ use App\Modules\Appointments\Services\AppointmentNotifier;
 use App\Modules\Appointments\Services\AppointmentWriter;
 use App\Modules\Appointments\Services\BookingCalendar;
 use App\Modules\Appointments\Services\SerialIssuer;
+use App\Modules\Assistants\Enums\AssistantPermission;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Support\DoctorScope;
 use App\Modules\Sms\Enums\SmsKind;
@@ -49,6 +50,8 @@ final readonly class UpdateAppointmentAction
 
             $before = $appointment->status;
             $status = $data->status ?? $before;
+
+            abort_if($status !== $before && $status !== AppointmentStatus::Cancelled && ! $scope->can(AssistantPermission::AppointmentsStatus), 403);
 
             $appointment->fill([...$data->toModelAttributes(), 'status' => $status]);
             $appointment->setRelation('chamber', $chamber);

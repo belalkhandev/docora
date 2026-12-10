@@ -6,6 +6,7 @@ namespace App\Modules\Prescriptions\Services;
 
 use App\Modules\Appointments\Enums\AppointmentStatus;
 use App\Modules\Appointments\Queries\ScopedAppointments;
+use App\Modules\Assistants\Enums\AssistantPermission;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Support\DoctorScope;
 use App\Modules\Prescriptions\Data\DraftInputData;
@@ -27,6 +28,8 @@ use Illuminate\Validation\ValidationException;
 
 final readonly class PrescriptionService
 {
+    private const array SUMMARY_COLUMNS = ['id', 'doctor_id', 'patient_id', 'number', 'status', 'revision', 'chamber_id', 'date', 'created_at', 'finalized_at', 'follow_up_date', 'follow_up_of_id', 'submitted_at'];
+
     public function __construct(private PatientService $patients, private PrescriptionComposer $composer, private PatientNotifier $notifier, private DosageSuggestionService $dosages) {}
 
     public function list(DoctorScope $scope, RxFilterData $filters): LengthAwarePaginator
@@ -34,10 +37,11 @@ final readonly class PrescriptionService
         $term = $filters->search;
         $withChamber = Chamber::query()->where('doctor_id', $scope->doctorId)->count() > 1;
 
-        $page = Prescription::query()
-            ->where('doctor_id', $scope->doctorId)
+        $page = $this->visible($scope)
             ->with(['patient:id,name,phone,age,gender', 'patient.links', 'chamber:id,name', 'followUpOf:id,number', 'diagnoses.diagnosis'])
             ->when($filters->status, fn (Builder $query, RxStatus $status) => $query->where('status', $status->value))
+            ->when($filters->submitted === true, fn (Builder $query) => $query->where('status', RxStatus::Draft->value)->whereNotNull('submitted_at'))
+            ->when($filters->submitted === false, fn (Builder $query) => $query->whereNull('submitted_at'))
             ->when($filters->from, fn (Builder $query, string $from) => $query->where('date', '>=', $from))
             ->when($filters->to, fn (Builder $query, string $to) => $query->where('date', '<=', $to))
             ->when($term, fn (Builder $query, string $term) => $query->where(fn (Builder $inner) => $inner
@@ -49,20 +53,19 @@ final readonly class PrescriptionService
                     ->where('doctor_id', $scope->doctorId)
                     ->where('code', 'like', "{$term}%"))))
             ->orderByDesc('id')
-            ->paginate($filters->per_page, ['id', 'doctor_id', 'patient_id', 'number', 'status', 'revision', 'chamber_id', 'date', 'created_at', 'finalized_at', 'follow_up_date', 'follow_up_of_id'], page: $filters->page);
+            ->paginate($filters->per_page, self::SUMMARY_COLUMNS, page: $filters->page);
 
         return $this->summarise($page, $scope, $withChamber);
     }
 
     public function forPatients(DoctorScope $scope, array $patientIds): array
     {
-        $rows = Prescription::query()
-            ->where('doctor_id', $scope->doctorId)
+        $rows = $this->visible($scope)
             ->whereIn('patient_id', $patientIds)
             ->with(['patient:id,name,phone,age,gender', 'patient.links', 'chamber:id,name', 'followUpOf:id,number', 'diagnoses.diagnosis'])
             ->orderByDesc('id')
             ->limit(100)
-            ->get(['id', 'doctor_id', 'patient_id', 'number', 'status', 'revision', 'chamber_id', 'date', 'created_at', 'finalized_at', 'follow_up_date', 'follow_up_of_id']);
+            ->get(self::SUMMARY_COLUMNS);
 
         $children = $this->followUpChildren($scope, $rows->pluck('id')->all());
 
@@ -94,6 +97,7 @@ final readonly class PrescriptionService
                 'lock_version' => 1,
                 'date' => CarbonImmutable::now()->toDateString(),
                 'content' => $content,
+                'created_by_user_id' => $scope->userId,
             ])->setRelation('patient', $original->patient);
 
             return PrescriptionData::fromModel($copy);
@@ -113,8 +117,7 @@ final readonly class PrescriptionService
             return [];
         }
 
-        return Prescription::query()
-            ->where('doctor_id', $scope->doctorId)
+        return $this->visible($scope)
             ->whereIn('follow_up_of_id', $ids)
             ->where('status', '!=', RxStatus::Voided->value)
             ->orderBy('id')
@@ -126,8 +129,7 @@ final readonly class PrescriptionService
     {
         $now = CarbonImmutable::now();
 
-        $row = Prescription::query()
-            ->where('doctor_id', $scope->doctorId)
+        $row = $this->visible($scope)
             ->selectRaw("COALESCE(SUM(status = 'draft'), 0) AS drafts")
             ->selectRaw("COALESCE(SUM(status = 'finalized' AND finalized_at >= ?), 0) AS today", [$now->startOfDay()])
             ->selectRaw("COALESCE(SUM(status = 'finalized' AND finalized_at >= ?), 0) AS month", [$now->startOfMonth()])
@@ -145,8 +147,7 @@ final readonly class PrescriptionService
 
     public function writtenAppointmentIds(DoctorScope $scope): array
     {
-        return Prescription::query()
-            ->where('doctor_id', $scope->doctorId)
+        return $this->visible($scope)
             ->where('status', RxStatus::Finalized->value)
             ->whereNotNull('appointment_id')
             ->pluck('appointment_id')
@@ -155,6 +156,8 @@ final readonly class PrescriptionService
 
     public function start(DoctorScope $scope, StartInputData $data): PrescriptionData
     {
+        abort_if($data->chamber_id !== null && ! $scope->allows($data->chamber_id), 403);
+
         return DB::transaction(function () use ($scope, $data): PrescriptionData {
             $appointment = $data->appointment_id
                 ? ScopedAppointments::for($scope)->findOrFail($data->appointment_id)
@@ -164,8 +167,7 @@ final readonly class PrescriptionService
                 ? $this->patients->fromAppointment($scope, $appointment)
                 : $this->patients->find($scope, $data->patient_id);
 
-            $existing = Prescription::query()
-                ->where('doctor_id', $scope->doctorId)
+            $existing = $this->visible($scope)
                 ->where('status', RxStatus::Draft->value)
                 ->when($appointment, fn (Builder $query) => $query->where('appointment_id', $appointment->id),
                     fn (Builder $query) => $query->where('patient_id', $patient->id))
@@ -180,12 +182,13 @@ final readonly class PrescriptionService
                 'doctor_id' => $scope->doctorId,
                 'patient_id' => $patient->id,
                 'appointment_id' => $appointment?->id,
-                'chamber_id' => $data->chamber_id ?? $appointment?->chamber_id,
+                'chamber_id' => $this->draftChamber($scope, $data->chamber_id ?? $appointment?->chamber_id),
                 'status' => RxStatus::Draft,
                 'revision' => 1,
                 'lock_version' => 1,
                 'date' => CarbonImmutable::now()->toDateString(),
                 'content' => $this->seedContent($scope, $patient),
+                'created_by_user_id' => $scope->userId,
             ]);
 
             return PrescriptionData::fromModel($prescription->setRelation('patient', $patient));
@@ -208,8 +211,7 @@ final readonly class PrescriptionService
 
     private function carried(DoctorScope $scope, Patient $patient): array
     {
-        $previous = Prescription::query()
-            ->where('doctor_id', $scope->doctorId)
+        $previous = $this->visible($scope)
             ->where('patient_id', $patient->id)
             ->where('status', RxStatus::Finalized->value)
             ->latest('id')
@@ -230,13 +232,21 @@ final readonly class PrescriptionService
 
     public function find(DoctorScope $scope, int $id): PrescriptionData
     {
-        return PrescriptionData::fromModel($this->owned($scope, $id));
+        return PrescriptionData::fromModel($this->accessible($scope, $id));
     }
 
     public function saveDraft(DoctorScope $scope, int $id, DraftInputData $data): PrescriptionData
     {
+        abort_if($data->chamber_id !== null && ! $scope->allows($data->chamber_id), 403);
+
+        if ($scope->isAssistant() && $data->chamber_id === null) {
+            throw ValidationException::withMessages(['chamber_id' => __('prescriptions::messages.chamber_required')]);
+        }
+
         return DB::transaction(function () use ($scope, $id, $data): PrescriptionData {
-            $prescription = $this->owned($scope, $id, lock: true);
+            $prescription = $this->accessible($scope, $id, lock: true);
+
+            $this->assertAssistantMayEdit($scope, $prescription);
 
             abort_if($prescription->status === RxStatus::Voided, 409, __('prescriptions::messages.locked'));
             abort_if($prescription->isLocked(), 409, __('prescriptions::messages.locked_after_day'));
@@ -252,6 +262,23 @@ final readonly class PrescriptionService
             if ($prescription->status === RxStatus::Finalized) {
                 $this->forgetDosageHistory($scope);
             }
+
+            return PrescriptionData::fromModel($prescription);
+        });
+    }
+
+    public function submit(DoctorScope $scope, int $id): PrescriptionData
+    {
+        return DB::transaction(function () use ($scope, $id): PrescriptionData {
+            $prescription = $this->accessible($scope, $id, lock: true);
+
+            $this->assertAssistantMayEdit($scope, $prescription);
+
+            if ($prescription->status !== RxStatus::Draft) {
+                throw ValidationException::withMessages(['status' => __('prescriptions::messages.only_draft_submit')]);
+            }
+
+            $prescription->update(['submitted_at' => now(), 'submitted_by_user_id' => $scope->userId]);
 
             return PrescriptionData::fromModel($prescription);
         });
@@ -334,6 +361,7 @@ final readonly class PrescriptionService
                 'date' => $original->date->toDateString(),
                 'content' => $original->content,
                 'void_reason' => $reason,
+                'created_by_user_id' => $scope->userId,
             ])->setRelation('patient', $original->patient);
 
             return PrescriptionData::fromModel($copy);
@@ -414,6 +442,48 @@ final readonly class PrescriptionService
     public function patientFor(Prescription $prescription): PatientData
     {
         return PatientData::fromModel($prescription->patientRecord());
+    }
+
+    private function visible(DoctorScope $scope): Builder
+    {
+        $draft = RxStatus::Draft->value;
+
+        return Prescription::query()
+            ->where('doctor_id', $scope->doctorId)
+            ->when($scope->chamberIds !== null, fn (Builder $query) => $query
+                ->where(fn (Builder $inner) => $inner->whereNull('chamber_id')->orWhereIn('chamber_id', $scope->chamberIds)))
+            ->when(! $scope->can(AssistantPermission::PrescriptionsDraft), fn (Builder $query) => $query->where('status', '!=', $draft))
+            ->when(! $scope->can(AssistantPermission::PrescriptionsView), fn (Builder $query) => $query
+                ->where('status', $draft)
+                ->whereNull('amends_id')
+                ->whereNull('follow_up_of_id'));
+    }
+
+    private function accessible(DoctorScope $scope, int $id, bool $lock = false): Prescription
+    {
+        $prescription = $this->owned($scope, $id, $lock);
+
+        abort_if($scope->isAssistant() && ! $this->visible($scope)->whereKey($prescription->id)->exists(), 403);
+
+        return $prescription;
+    }
+
+    private function draftChamber(DoctorScope $scope, ?int $chamberId): ?int
+    {
+        if (! $scope->isAssistant() || $chamberId !== null) {
+            return $chamberId;
+        }
+
+        if (count($scope->chamberIds ?? []) === 1) {
+            return $scope->chamberIds[0];
+        }
+
+        throw ValidationException::withMessages(['chamber_id' => __('prescriptions::messages.chamber_required')]);
+    }
+
+    private function assertAssistantMayEdit(DoctorScope $scope, Prescription $prescription): void
+    {
+        abort_if($scope->isAssistant() && $prescription->status !== RxStatus::Draft, 403);
     }
 
     private function owned(DoctorScope $scope, int $id, bool $lock = false): Prescription

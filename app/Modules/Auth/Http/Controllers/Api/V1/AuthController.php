@@ -7,9 +7,11 @@ namespace App\Modules\Auth\Http\Controllers\Api\V1;
 use App\Modules\Auth\Actions\VerifyCredentialsAction;
 use App\Modules\Auth\Data\AuthUserData;
 use App\Modules\Auth\Data\LoginData;
+use App\Modules\Auth\Data\MeData;
 use App\Modules\Auth\Data\RegisterData;
 use App\Modules\Auth\Services\AuthService;
 use App\Modules\Auth\Services\ContactVerificationService;
+use App\Modules\Doctors\Support\DoctorScopeResolver;
 use App\Support\Http\Controllers\ApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -57,9 +59,11 @@ final class AuthController extends ApiController
         return $this->ok(['message' => 'A new code was sent to your email and phone.']);
     }
 
-    public function me(Request $request): JsonResponse
+    public function me(Request $request, DoctorScopeResolver $scopes): JsonResponse
     {
-        return $this->ok(AuthUserData::fromModel($request->user()));
+        $user = $request->user();
+
+        return $this->ok(MeData::fromModel($user, $scopes->find($user)));
     }
 
     public function logout(Request $request, AuthService $auth): Response

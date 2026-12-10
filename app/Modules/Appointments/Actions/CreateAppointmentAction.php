@@ -10,6 +10,7 @@ use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Appointments\Services\AppointmentNotifier;
 use App\Modules\Appointments\Services\AppointmentWriter;
 use App\Modules\Appointments\Services\BookingCalendar;
+use App\Modules\Assistants\Enums\AssistantPermission;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Support\DoctorScope;
 use App\Modules\Sms\Enums\SmsKind;
@@ -27,6 +28,7 @@ final readonly class CreateAppointmentAction
     public function handle(DoctorScope $scope, AppointmentInputData $data): Appointment
     {
         abort_unless($scope->allows($data->chamber_id), 403);
+        abort_if(($data->status ?? AppointmentStatus::Pending) !== AppointmentStatus::Pending && ! $scope->can(AssistantPermission::AppointmentsStatus), 403);
 
         return DB::transaction(function () use ($scope, $data): Appointment {
             $chamber = Chamber::query()

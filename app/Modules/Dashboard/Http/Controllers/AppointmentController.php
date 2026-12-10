@@ -8,6 +8,7 @@ use App\Modules\Appointments\Data\AppointmentFilterData;
 use App\Modules\Appointments\Data\AppointmentInputData;
 use App\Modules\Appointments\Enums\AppointmentStatus;
 use App\Modules\Appointments\Services\AppointmentService;
+use App\Modules\Assistants\Enums\AssistantPermission;
 use App\Modules\Auth\Enums\UserRole;
 use App\Modules\Chambers\Services\ChamberService;
 use App\Modules\Doctors\Support\DoctorScope;
@@ -36,7 +37,7 @@ final class AppointmentController extends Controller
         return Inertia::render('Dashboard/Appointments/Index', [
             'appointments' => $page->items(),
             'pagination' => Paginate::meta($page),
-            'stats' => $this->appointments->stats($scope),
+            'stats' => $scope->can(AssistantPermission::StatsView) ? $this->appointments->stats($scope) : null,
             'filters' => $filters,
             'chambers' => $this->chambers->listFor($scope),
             'sms' => $this->sms->recentFor($scope),

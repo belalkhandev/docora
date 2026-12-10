@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Assistants\Data;
 
+use App\Modules\Assistants\Enums\AssistantPermission;
 use App\Modules\Assistants\Models\Assistant;
+use Illuminate\Validation\Rule;
 use Spatie\LaravelData\Data;
 
 final class AssistantInputData extends Data
@@ -15,6 +17,7 @@ final class AssistantInputData extends Data
         public string $phone,
         public array $chamber_ids,
         public ?string $password = null,
+        public ?array $permissions = null,
     ) {}
 
     public static function rules(): array
@@ -28,6 +31,8 @@ final class AssistantInputData extends Data
             'chamber_ids' => ['required', 'array', 'min:1'],
             'chamber_ids.*' => ['integer'],
             'password' => ['nullable', 'string', 'min:8', 'max:255'],
+            'permissions' => ['nullable', 'array'],
+            'permissions.*' => ['string', 'distinct', Rule::in(AssistantPermission::values())],
         ];
     }
 

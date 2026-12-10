@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Dashboard\Http\Controllers;
 
 use App\Modules\Appointments\Services\AppointmentService;
+use App\Modules\Assistants\Enums\AssistantPermission;
 use App\Modules\Auth\Enums\UserRole;
 use App\Modules\Catalog\Services\CatalogService;
 use App\Modules\Chambers\Services\ChamberService;
@@ -34,7 +35,7 @@ final class OverviewController extends Controller
         }
 
         return Inertia::render('Dashboard/Overview', [
-            'stats' => $appointments->stats($scope),
+            'stats' => $scope->can(AssistantPermission::StatsView) ? $appointments->stats($scope) : null,
             'profile' => $profiles->show($profiles->forUser($request->user())),
             'chambers' => $chambers->list($scope->doctorId),
             'specialties' => $catalog->specialties(),
