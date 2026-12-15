@@ -65,7 +65,7 @@
                         <span class="text-xs text-slate-400">/ {{ mb_strtolower(ui('common.visitFee')) }}</span>
                     @endif
                 </p>
-                <div class="flex w-full items-center gap-2 sm:w-auto">
+                <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                     <x-ui.button variant="secondary" size="sm" :href="$doctor->url" class="h-10 flex-1 px-3 sm:h-9 sm:flex-none">{{ ui('common.viewProfile') }}</x-ui.button>
                     @if ($doctor->accepts_appointments)
                         <x-ui.button size="sm" :href="$bookUrl" class="h-10 flex-1 px-4 sm:h-9 sm:flex-none">{{ ui('common.bookNow') }}</x-ui.button>
