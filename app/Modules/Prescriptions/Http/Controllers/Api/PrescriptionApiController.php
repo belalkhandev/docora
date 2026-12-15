@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Http\Controllers\Api;
 
+use App\Modules\Appointments\Services\AppointmentService;
 use App\Modules\Doctors\Support\DoctorScope;
 use App\Modules\Prescriptions\Data\DraftInputData;
 use App\Modules\Prescriptions\Data\PatientData;
@@ -122,13 +123,14 @@ final class PrescriptionApiController extends ApiController
         return $this->ok($this->patients->search($scope, $request->query('q')));
     }
 
-    public function showPatient(int $id, DoctorScope $scope): JsonResponse
+    public function showPatient(int $id, DoctorScope $scope, AppointmentService $appointments): JsonResponse
     {
         $patient = $this->patients->find($scope, $id);
 
         return $this->ok([
             'patient' => PatientData::fromModel($patient),
             'prescriptions' => $this->prescriptions->forPatients($scope, $this->patients->sameRecordIds($scope, $patient)),
+            'appointments' => $appointments->forPatientRecord($scope, $patient->phone, $patient->name),
         ]);
     }
 

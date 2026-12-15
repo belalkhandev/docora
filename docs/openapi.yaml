@@ -84,7 +84,7 @@ components:
       description: 'appointments.book covers creating, editing and cancelling; appointments.status covers every other status change. New and existing assistants default to appointments.view, appointments.book, appointments.status and patients.manage.'
     AssistantInput:
       type: object
-      description: 'Body of the dashboard endpoints POST /dashboard/assistants and PUT /dashboard/assistants/{id} (doctor session, outside /api/v1). Omitting permissions keeps the current set on update and uses the default set on create; an empty array removes every permission.'
+      description: 'Body of POST /doctor/assistants and PUT /doctor/assistants/{id}. Omitting permissions keeps the current set on update and uses the default set on create; an empty array removes every permission.'
       required: [name, email, phone, chamber_ids]
       properties:
         name: { type: string }
@@ -232,6 +232,43 @@ components:
         taken: { type: integer }
         limit: { type: integer }
         full: { type: boolean }
+    ChamberInput:
+      type: object
+      required: [name, area, address, fee, slot_minutes, daily_limit, advance_days, schedule]
+      properties:
+        name: { type: string }
+        area: { type: string, description: Area slug from /areas }
+        hospital: { type: string, nullable: true, description: Hospital slug from /hospitals }
+        address: { type: string }
+        phone: { type: string, nullable: true }
+        fee: { type: integer }
+        slot_minutes: { type: integer }
+        daily_limit: { type: integer }
+        advance_days: { type: integer }
+        auto_confirm: { type: boolean }
+        schedule: { type: array, items: { $ref: '#/components/schemas/ScheduleDay' } }
+    DoctorProfileInput:
+      type: object
+      description: 'Same fields GET /doctor/profile returns. specialty is a slug from /specialties; bn holds the Bangla full_name, headline, bio and services, or null to drop the translation.'
+      required: [title, first_name, last_name, specialty, years_of_experience, education, experience, social]
+      properties:
+        title: { type: string }
+        first_name: { type: string }
+        last_name: { type: string }
+        specialty: { type: string }
+        degrees: { type: string, nullable: true }
+        headline: { type: string, nullable: true }
+        bio: { type: string, nullable: true }
+        email: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
+        registration_number: { type: string, nullable: true }
+        years_of_experience: { type: integer }
+        languages: { type: array, items: { type: string } }
+        services: { type: array, items: { type: string } }
+        education: { type: array, items: { type: object, properties: { degree: { type: string }, institution: { type: string }, country: { type: string }, year: { type: integer } } } }
+        experience: { type: array, items: { type: object, properties: { role: { type: string }, organization: { type: string }, startYear: { type: integer }, endYear: { type: integer, nullable: true } } } }
+        social: { type: object, properties: { facebook: { type: string }, youtube: { type: string }, website: { type: string }, linkedin: { type: string } } }
+        bn: { type: object, nullable: true }
     AppointmentInput:
       type: object
       required: [chamber_id, date, patient_name, patient_phone, patient_gender]
@@ -645,6 +682,177 @@ paths:
       responses:
         '200': { description: OK }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /me/devices:
+    post:
+      tags: [Auth]
+      summary: Register this device for push notifications
+      description: Saves or moves the push token to the signed-in user. Call after login and whenever the token changes. 201 when new, 200 when it already existed.
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, platform]
+              properties:
+                token: { type: string, maxLength: 255 }
+                platform: { type: string, enum: [android, ios] }
+                name: { type: string, nullable: true, description: Device label such as the model name }
+      responses:
+        '200': { description: Already registered }
+        '201': { description: Registered }
+        '422': { $ref: '#/components/responses/Invalid' }
+    delete:
+      tags: [Auth]
+      summary: Stop push notifications on this device (call before logout)
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [token], properties: { token: { type: string } } } } }
+      responses:
+        '204': { description: Removed }
+  /doctor/profile:
+    get:
+      tags: [Doctor]
+      summary: The signed-in doctor's profile (doctor only)
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [Doctor]
+      summary: Update the profile (doctor only)
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/DoctorProfileInput' } } }
+      responses:
+        '200': { description: The saved profile }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /doctor/profile/photo:
+    post:
+      tags: [Doctor]
+      summary: Upload a new profile photo (doctor only)
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photo]
+              properties:
+                photo: { type: string, format: binary, description: 'jpg, jpeg, png or webp, up to 2 MB' }
+      responses:
+        '200': { description: 'OK, returns { photo_url }' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /doctor/chambers:
+    get:
+      tags: [Doctor]
+      summary: The doctor's chambers (doctor only)
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Chamber' } } } } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Doctor]
+      summary: Add a chamber (doctor only)
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ChamberInput' } } }
+      responses:
+        '201': { description: Created }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /doctor/chambers/{id}:
+    get:
+      tags: [Doctor]
+      summary: One chamber (doctor only)
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Doctor]
+      summary: Update a chamber (doctor only)
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ChamberInput' } } }
+      responses:
+        '200': { description: OK }
+        '422': { $ref: '#/components/responses/Invalid' }
+    delete:
+      tags: [Doctor]
+      summary: Delete a chamber (doctor only)
+      description: 422 with an error on chamber when it has appointments or is the doctor's last chamber.
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '204': { description: Deleted }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /doctor/chambers/{id}/active:
+    patch:
+      tags: [Doctor]
+      summary: Turn a chamber on or off for booking (doctor only)
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [active], properties: { active: { type: boolean } } } } }
+      responses:
+        '200': { description: OK }
+  /doctor/assistants:
+    get:
+      tags: [Doctor]
+      summary: The doctor's assistants with their chambers and permissions (doctor only, needs an active plan)
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/Assistant' } } } } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Doctor]
+      summary: Add an assistant (doctor only); password is required here
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AssistantInput' } } }
+      responses:
+        '201': { description: Created }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /doctor/assistants/permissions:
+    get:
+      tags: [Doctor]
+      summary: Every permission key an assistant can be given (doctor only)
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: '#/components/schemas/AssistantPermission' } } } } } } }
+  /doctor/assistants/{id}:
+    put:
+      tags: [Doctor]
+      summary: Update an assistant, their chambers and permissions (doctor only)
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AssistantInput' } } }
+      responses:
+        '200': { description: OK }
+        '422': { $ref: '#/components/responses/Invalid' }
+    delete:
+      tags: [Doctor]
+      summary: Remove an assistant and their login (doctor only)
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '204': { description: Removed }
   /doctor/blogs:
     get:
       tags: [Doctor]
@@ -959,7 +1167,8 @@ paths:
   /doctor/rx/patients/{id}:
     get:
       tags: [Prescriptions]
-      summary: One patient with their prescriptions (for assistants, drafts need prescriptions.draft and the rest prescriptions.view; empty otherwise)
+      summary: One patient with their prescriptions and appointments
+      description: 'Returns { patient, prescriptions, appointments }. Appointments match the patient''s phone and name in this doctor''s chambers (newest first, up to 100). For assistants, drafts need prescriptions.draft and the rest prescriptions.view; appointments need appointments.view and are limited to assigned chambers; each list is empty otherwise.'
       security: [{ bearer: [] }]
       x-assistant-permission: [appointments.view, prescriptions.draft]
       parameters: [{ $ref: '#/components/parameters/Id' }]
