@@ -37,7 +37,7 @@ return [
         'loginAsDoctor' => 'Login as Doctor',
         'loginAsPatient' => 'Patient login',
         'myHealth' => 'My health',
-        'findDoctors' => 'All Doctors',
+        'findDoctors' => 'Doctors',
         'hospitals' => 'Hospitals',
         'specialties' => 'Specialties',
         'blog' => 'Blog',
@@ -170,6 +170,10 @@ return [
                 'BMDC registration checked',
                 'No booking fee',
                 'Pay at the chamber',
+            ],
+            'deck' => [
+                'label' => 'Newly joined doctors',
+                'new' => 'New',
             ],
         ],
         'specialties' => [

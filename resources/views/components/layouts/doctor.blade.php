@@ -69,7 +69,7 @@
                 </div>
                 <nav class="hidden items-center justify-center gap-7 lg:flex">
                     @foreach ($links as [$href, $label])
-                        <a href="{{ $href }}" class="text-base font-semibold text-slate-600 hover:text-slate-900">{{ $label }}</a>
+                        <a href="{{ $href }}" class="text-base font-medium text-slate-600 hover:text-slate-900">{{ $label }}</a>
                     @endforeach
                 </nav>
                 <div class="flex items-center justify-end gap-2 lg:gap-4">

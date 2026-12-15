@@ -102,7 +102,7 @@
                     @foreach ($links as $link)
                         @if (($link[2] ?? null) === 'specialists')
                             <div class="group relative">
-                                <a href="{{ $link[0] }}" class="inline-flex items-center gap-1 text-sm font-semibold lg:text-base text-slate-600 hover:text-slate-900">
+                                <a href="{{ $link[0] }}" class="inline-flex items-center gap-1 text-sm font-medium lg:text-base text-slate-600 hover:text-slate-900">
                                     {{ $link[1] }}
                                     <x-lucide-chevron-down class="h-4 w-4 transition-transform group-hover:rotate-180 group-focus-within:rotate-180" />
                                 </a>
@@ -119,7 +119,7 @@
                             </div>
                         @elseif (($link[2] ?? null) === 'services')
                             <div class="group relative">
-                                <button type="button" class="inline-flex items-center gap-1 text-sm font-semibold lg:text-base text-slate-600 hover:text-slate-900">
+                                <button type="button" class="inline-flex items-center gap-1 text-sm font-medium lg:text-base text-slate-600 hover:text-slate-900">
                                     {{ $link[1] }}
                                     <x-lucide-chevron-down class="h-4 w-4 transition-transform group-hover:rotate-180 group-focus-within:rotate-180" />
                                 </button>
@@ -133,8 +133,7 @@
                             </div>
                         @elseif (($link[2] ?? null) === 'register')
                             <div x-data="{ open: false }" @keydown.escape="if (open) { open = false; $refs.trigger.focus() }" @click.outside="open = false" @focusout="if (open && ! $el.contains($event.relatedTarget)) open = false" class="relative">
-                                <button x-ref="trigger" type="button" @click="open = ! open" :aria-expanded="open" aria-controls="register-menu" class="inline-flex items-center gap-1.5 rounded-md text-sm font-semibold lg:text-base text-slate-600 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-600">
-                                    <x-lucide-user-plus class="h-4 w-4" />
+                                <button x-ref="trigger" type="button" @click="open = ! open" :aria-expanded="open" aria-controls="register-menu" class="inline-flex items-center gap-1 rounded-md text-sm font-medium lg:text-base text-slate-600 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-600">
                                     {{ $link[1] }}
                                     <x-lucide-chevron-down class="h-4 w-4 transition-transform duration-150" ::class="open && 'rotate-180'" />
                                 </button>
@@ -167,7 +166,7 @@
                                 </div>
                             </div>
                         @else
-                            <a href="{{ $link[0] }}" class="text-sm font-semibold lg:text-base text-slate-600 hover:text-slate-900">{{ $link[1] }}</a>
+                            <a href="{{ $link[0] }}" class="text-sm font-medium lg:text-base text-slate-600 hover:text-slate-900">{{ $link[1] }}</a>
                         @endif
                     @endforeach
                 </nav>

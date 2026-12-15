@@ -17,6 +17,8 @@ final class HomeController extends Controller
 {
     private const int FEATURED_DOCTORS = 12;
 
+    private const int NEWEST_DOCTORS = 8;
+
     public function __invoke(
         Request $request,
         SeoBuilder $seo,
@@ -33,6 +35,7 @@ final class HomeController extends Controller
             'areas' => $areas,
             'specialties' => $catalog->specialties(),
             'featured' => $featured,
+            'newest' => $doctors->newest(self::NEWEST_DOCTORS),
             'near' => $near !== null,
             'centres' => Area::query()->whereNotNull('latitude')->get(['latitude', 'longitude'])
                 ->map(fn (Area $area): array => ['lat' => $area->latitude, 'lng' => $area->longitude])->all(),

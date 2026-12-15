@@ -1,6 +1,6 @@
 @props(['id' => null, 'eyebrow' => null, 'title', 'description' => null, 'action' => null, 'inlineAction' => false])
 
-<section @if ($id) id="{{ $id }}" @endif {{ $attributes->class(['scroll-mt-24 py-12 sm:py-20 lg:py-24']) }}>
+<section @if ($id) id="{{ $id }}" @endif {{ $attributes->class(['scroll-mt-24 py-9 sm:py-15 lg:py-19']) }}>
     <div class="mx-auto max-w-site px-4 sm:px-6 lg:px-8">
         <div data-reveal @class(['flex gap-4 sm:flex-row sm:items-end sm:justify-between sm:gap-5', 'flex-row items-end justify-between' => $inlineAction, 'flex-col' => ! $inlineAction])>
             <div class="min-w-0 max-w-2xl">
