@@ -29,3 +29,7 @@ export function greeting(): string {
 }
 
 export const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
+
+const monthShort = new Intl.DateTimeFormat("en-GB", { month: "short" });
+
+export const dateParts = (value: string) => ({ day: parse(value).getDate(), month: monthShort.format(parse(value)) });

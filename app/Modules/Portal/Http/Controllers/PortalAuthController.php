@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 final class PortalAuthController
 {
@@ -62,7 +63,7 @@ final class PortalAuthController
         return Inertia::render('Portal/Verify', ['phone' => $phone, 'resendIn' => $this->otp->secondsUntilResend($phone)]);
     }
 
-    public function verify(Request $request): RedirectResponse
+    public function verify(Request $request): SymfonyResponse
     {
         $phone = $request->session()->get(self::PENDING);
 
@@ -80,14 +81,14 @@ final class PortalAuthController
         $request->session()->forget(self::PENDING);
         $request->session()->put(EnsurePatientSession::KEY, $phone);
 
-        return redirect()->route('portal.home');
+        return Inertia::location(route('portal.home'));
     }
 
-    public function logout(Request $request): RedirectResponse
+    public function logout(Request $request): SymfonyResponse
     {
         $request->session()->forget([EnsurePatientSession::KEY, self::PENDING]);
         $request->session()->regenerate();
 
-        return redirect()->route('portal.login');
+        return Inertia::location(route('portal.login'));
     }
 }

@@ -1,3 +1,4 @@
+@props(['seo' => true])
 @inject('locales', 'App\Modules\Locale\Services\LocaleService')
 @inject('catalog', 'App\Modules\Catalog\Services\CatalogService')
 @php
@@ -59,10 +60,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <x-favicon />
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    @include('seo::head')
+    @if ($seo)
+        @include('seo::head')
+    @endif
     <script>document.documentElement.classList.add('js')</script>
     <x-theme.init />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    {{ $head ?? '' }}
 </head>
 <body class="min-h-full">
     <x-impersonation-banner />

@@ -1,14 +1,15 @@
 import { Head, Link, router, usePage } from "@inertiajs/react";
-import { CalendarDays, FileText, House, LogOut, Phone } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowRight, CalendarDays, FileText, House, LogOut, Phone, Stethoscope, type LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import { dateParts } from "@/lib/portal";
 import { cn } from "@/lib/utils";
 
 type Section = "home" | "prescriptions" | "appointments";
 
-const items: { key: Section; label: string; href: string; icon: typeof House }[] = [
-  { key: "home", label: "Home", href: "/patient", icon: House },
-  { key: "prescriptions", label: "Prescriptions", href: "/patient/prescriptions", icon: FileText },
-  { key: "appointments", label: "Appointments", href: "/patient/appointments", icon: CalendarDays },
+const items: { key: Section; label: string; hint: string; href: string; icon: LucideIcon }[] = [
+  { key: "home", label: "Overview", hint: "Your health at a glance", href: "/patient", icon: House },
+  { key: "prescriptions", label: "Prescriptions", hint: "From your doctors", href: "/patient/prescriptions", icon: FileText },
+  { key: "appointments", label: "Appointments", hint: "Visits and serials", href: "/patient/appointments", icon: CalendarDays },
 ];
 
 interface PortalLayoutProps {
@@ -18,49 +19,108 @@ interface PortalLayoutProps {
   children: ReactNode;
 }
 
-export function PortalLayout({ title, phone, active, children }: PortalLayoutProps) {
-  return (
-    <div className="min-h-screen bg-[#F6F8FC] pb-24 text-[#0F172A] md:pb-0">
-      <Head title={`${title} · Patient`} />
-      <header className="mx-auto flex h-16 max-w-[1120px] items-center justify-between gap-4 px-5 md:h-[76px] md:px-8">
-        <div className="flex items-center gap-9">
-          <Link href={phone ? "/patient" : "/patient/login"} className="flex items-center gap-2.5" aria-label="Docora">
-            <img src="/images/logo.svg" alt="Docora" width={300} height={82} className="h-9 w-auto md:h-10" />
-          </Link>
-          {phone ? (
-            <nav aria-label="Main" className="hidden gap-1 md:flex">
-              {items.map((item) => (
-                <Link
-                  key={item.key}
-                  href={item.href}
-                  className={cn(
-                    "rounded-xl px-4 py-2 text-sm font-bold",
-                    active === item.key ? "bg-[#E4ECFB] text-[#08439B]" : "text-slate-600 hover:text-slate-900",
-                  )}
-                >
-                  {item.label}
-                </Link>
-              ))}
-            </nav>
-          ) : null}
-        </div>
-        {phone ? <AccountMenu phone={phone} /> : null}
-      </header>
+const initials = (name: string) =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("") || "P";
 
-      <main className="mx-auto max-w-[1120px] px-5 pb-16 pt-2 md:px-8">{children}</main>
+export function PortalLayout({ title, phone, active, children }: PortalLayoutProps) {
+  const { account, routes } = usePage<{ account?: { name: string; phone: string }; routes?: { doctors?: string } }>().props;
+  const name = account?.name ?? "";
+
+  return (
+    <div className="pb-24 text-slate-900 lg:pb-0">
+      <Head title={`${title} · Patient`} />
+      {phone ? (
+        <div className="relative overflow-hidden bg-brand-900 print:hidden">
+          <span className="pointer-events-none absolute -right-24 -top-32 h-80 w-80 rounded-full bg-white/5" aria-hidden />
+          <span className="pointer-events-none absolute -bottom-40 right-40 h-72 w-72 rounded-full bg-white/[0.04]" aria-hidden />
+          <div className="relative mx-auto flex max-w-site items-center justify-between gap-4 px-4 py-7 sm:px-6 md:py-10 lg:px-8">
+            <div className="flex min-w-0 items-center gap-4">
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-xl font-semibold text-white ring-1 ring-white/20 md:h-16 md:w-16">
+                {initials(name)}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-xl font-semibold leading-tight text-white md:text-2xl">{name || "Patient"}</p>
+                <p className="mt-1 flex items-center gap-1.5 text-sm text-brand-200">
+                  <Phone className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                  {phone}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => router.post("/patient/logout")}
+              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full border border-white/20 px-3 text-sm font-medium text-white transition-colors hover:bg-white/10 sm:px-4"
+            >
+              <LogOut className="h-4 w-4" aria-hidden />
+              <span className="hidden sm:inline">Log out</span>
+              <span className="sr-only sm:hidden">Log out</span>
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      <div className="mx-auto grid max-w-site gap-8 px-4 pb-16 pt-8 sm:px-6 md:pb-20 md:pt-10 lg:grid-cols-[19rem_minmax(0,1fr)] lg:px-8">
+        {phone ? (
+          <aside className="hidden print:hidden lg:block">
+            <div className="sticky top-28 space-y-4">
+              <nav aria-label="Patient" className={cn(cardClass, "p-2")}>
+                {items.map((item) => {
+                  const on = active === item.key;
+
+                  return (
+                    <Link
+                      key={item.key}
+                      href={item.href}
+                      aria-current={on ? "page" : undefined}
+                      className={cn("flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors", on ? "bg-brand-50" : "hover:bg-slate-50")}
+                    >
+                      <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", on ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-500")}>
+                        <item.icon className="h-[18px] w-[18px]" aria-hidden />
+                      </span>
+                      <span className="min-w-0">
+                        <span className={cn("block text-sm font-medium", on ? "text-brand-700" : "text-slate-800")}>{item.label}</span>
+                        <span className="block truncate text-xs text-slate-500">{item.hint}</span>
+                      </span>
+                    </Link>
+                  );
+                })}
+              </nav>
+              {routes?.doctors ? (
+                <div className="rounded-2xl bg-brand-50 p-5">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-brand-700 shadow-sm">
+                    <Stethoscope className="h-5 w-5" aria-hidden />
+                  </span>
+                  <p className="mt-4 font-semibold">Need to see a doctor?</p>
+                  <p className="mt-1 text-sm text-slate-600">Find a specialist near you and book a serial.</p>
+                  <a href={routes.doctors} className="mt-4 inline-flex h-10 items-center gap-1.5 rounded-full bg-brand-600 px-4 text-sm font-medium text-white transition-colors hover:bg-brand-700">
+                    Find doctors
+                    <ArrowRight className="h-4 w-4" aria-hidden />
+                  </a>
+                </div>
+              ) : null}
+            </div>
+          </aside>
+        ) : null}
+        <div className="min-w-0">{children}</div>
+      </div>
 
       {phone ? (
-        <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-[#E3E8F2] bg-white px-3 pb-2.5 pt-2 md:hidden print:hidden">
+        <nav aria-label="Patient" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white/95 px-3 pb-2.5 pt-2 backdrop-blur lg:hidden print:hidden">
           {items.map((item) => (
             <Link
               key={item.key}
               href={item.href}
-              className={cn(
-                "flex flex-1 flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-xs font-bold",
-                active === item.key ? "text-[#0A5BD3]" : "text-[#5B6779]",
-              )}
+              aria-current={active === item.key ? "page" : undefined}
+              className={cn("flex flex-1 flex-col items-center justify-center gap-1 rounded-xl py-1 text-xs font-medium", active === item.key ? "text-brand-700" : "text-slate-500")}
             >
-              <item.icon className="h-[22px] w-[22px]" aria-hidden />
+              <span className={cn("flex h-8 w-14 items-center justify-center rounded-full transition-colors", active === item.key && "bg-brand-50")}>
+                <item.icon className="h-5 w-5" aria-hidden />
+              </span>
               {item.label}
             </Link>
           ))}
@@ -76,9 +136,21 @@ export interface PortalPerson {
   is_child: boolean;
 }
 
+export function PageHeader({ title, description, children }: { title: ReactNode; description?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+      <div className="min-w-0">
+        <h1 className="text-2xl font-semibold leading-tight md:text-3xl">{title}</h1>
+        {description ? <p className="mt-2 text-[15px] text-slate-600">{description}</p> : null}
+      </div>
+      {children}
+    </div>
+  );
+}
+
 export function PersonTabs({ options, value, onChange }: { options: { key: string; label: string }[]; value: string; onChange: (key: string) => void }) {
   return (
-    <div role="tablist" aria-label="Family members" className="-mx-5 mt-5 flex gap-6 overflow-x-auto border-b border-[#E3E8F2] px-5 md:mx-0 md:mt-6 md:gap-7 md:px-0">
+    <div role="tablist" aria-label="Family members" className="-mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
       {options.map((option) => (
         <button
           key={option.key}
@@ -87,8 +159,8 @@ export function PersonTabs({ options, value, onChange }: { options: { key: strin
           aria-selected={option.key === value}
           onClick={() => onChange(option.key)}
           className={cn(
-            "-mb-px shrink-0 border-b-2 pb-3.5 text-[15px] font-bold",
-            option.key === value ? "border-[#0A5BD3] text-[#0F172A]" : "border-transparent text-slate-600 hover:text-slate-900",
+            "h-10 shrink-0 rounded-full border px-4 text-sm font-medium transition-colors",
+            option.key === value ? "border-brand-600 bg-brand-600 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900",
           )}
         >
           {option.label}
@@ -98,71 +170,65 @@ export function PersonTabs({ options, value, onChange }: { options: { key: strin
   );
 }
 
-const initials = (name: string) =>
-  name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join("") || "P";
+export const cardClass = "rounded-2xl border border-slate-200 bg-white shadow-sm shadow-brand-900/5";
 
-function AccountMenu({ phone }: { phone: string }) {
-  const account = usePage<{ account?: { name: string; phone: string } }>().props.account;
-  const name = account?.name ?? "";
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-
-    const close = (event: MouseEvent | KeyboardEvent) => {
-      if (event instanceof KeyboardEvent ? event.key === "Escape" : !box.current?.contains(event.target as Node)) setOpen(false);
-    };
-
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", close);
-
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", close);
-    };
-  }, [open]);
-
+export function CardHeader({ icon: Icon, title, meta, action }: { icon: LucideIcon; title: ReactNode; meta?: ReactNode; action?: ReactNode }) {
   return (
-    <div ref={box} className="relative print:hidden">
-      <button
-        type="button"
-        aria-label="Account"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-        className="flex h-10 w-10 items-center justify-center rounded-full bg-[#E4ECFB] text-sm font-bold text-[#08439B] ring-2 ring-transparent transition hover:ring-[#BFD4F8] focus-visible:ring-[#0A5BD3] aria-expanded:ring-[#BFD4F8]"
-      >
-        {initials(name)}
-      </button>
-      {open ? (
-        <div role="menu" className="absolute right-0 top-[calc(100%+10px)] z-40 w-72 rounded-2xl border border-[#E3E8F2] bg-white p-2 shadow-[0_16px_40px_rgba(15,23,42,0.14)]">
-          <div className="flex items-center gap-3 px-3 py-3.5">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#E4ECFB] text-base font-bold text-[#08439B]">{initials(name)}</span>
-            <div className="min-w-0">
-              <p className="truncate text-[15px] font-bold">{name || "Patient"}</p>
-              <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-slate-600">
-                <Phone className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                {phone}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => router.post("/patient/logout")}
-            className="flex w-full items-center gap-2.5 rounded-xl border-t border-[#EEF1F7] px-3 py-3 text-sm font-semibold text-[#B42346] hover:bg-[#FDECEF]"
-          >
-            <LogOut className="h-4 w-4" aria-hidden />
-            Log out
-          </button>
+    <div className="flex items-start justify-between gap-4">
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+          <Icon className="h-5 w-5" aria-hidden />
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold leading-tight">{title}</h2>
+          {meta ? <p className="mt-1 truncate text-[13px] text-slate-500">{meta}</p> : null}
         </div>
-      ) : null}
+      </div>
+      {action}
     </div>
   );
+}
+
+export function DateTile({ value, muted = false }: { value: string; muted?: boolean }) {
+  const { day, month } = dateParts(value);
+
+  return (
+    <span className={cn("flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl leading-none", muted ? "bg-slate-100 text-slate-700" : "bg-brand-50 text-brand-700")}>
+      <span className="text-lg font-semibold">{day}</span>
+      <span className="mt-1 text-[11px] font-medium uppercase tracking-wide">{month}</span>
+    </span>
+  );
+}
+
+const statuses: Record<string, { label: string; className: string }> = {
+  pending: { label: "Pending", className: "bg-amber-50 text-amber-700 ring-amber-200" },
+  confirmed: { label: "Confirmed", className: "bg-brand-50 text-brand-700 ring-brand-200" },
+  completed: { label: "Completed", className: "bg-emerald-50 text-emerald-700 ring-emerald-200" },
+  cancelled: { label: "Cancelled", className: "bg-rose-50 text-rose-700 ring-rose-200" },
+};
+
+export function StatusBadge({ status }: { status: string }) {
+  const style = statuses[status];
+
+  return (
+    <span className={cn("inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset", style?.className ?? "bg-slate-100 text-slate-600 ring-slate-200")}>
+      {style?.label ?? status}
+    </span>
+  );
+}
+
+export function EmptyState({ icon: Icon, title, text }: { icon: LucideIcon; title: string; text?: string }) {
+  return (
+    <div className="flex flex-col items-center px-6 py-12 text-center">
+      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+        <Icon className="h-5 w-5" aria-hidden />
+      </span>
+      <p className="mt-4 text-[15px] font-medium">{title}</p>
+      {text ? <p className="mt-1 max-w-sm text-sm text-slate-500">{text}</p> : null}
+    </div>
+  );
+}
+
+export function relativeDay(days: number): string {
+  return days === 0 ? "Today" : days === 1 ? "Tomorrow" : `In ${days} days`;
 }

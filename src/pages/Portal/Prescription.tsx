@@ -1,7 +1,7 @@
 import { Link } from "@inertiajs/react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Printer } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { PortalLayout } from "@/components/portal/portal-layout";
+import { PageHeader, PortalLayout } from "@/components/portal/portal-layout";
 import { PrescriptionPad } from "@/components/prescription/pad";
 import { paperDims, type SheetDoctor } from "@/components/prescription/sheet";
 import { camel } from "@/lib/api/client";
@@ -54,24 +54,28 @@ export default function Prescription({ phone, sheet }: SheetProps) {
 
   return (
     <PortalLayout title={sheet.document.number ?? "Prescription"} phone={phone} active="prescriptions">
-      <Link href="/patient/prescriptions" className="inline-flex items-center gap-1.5 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900">
+      <Link href="/patient/prescriptions" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-slate-900 print:hidden">
         <ArrowLeft className="h-4 w-4" aria-hidden />
-        Back to prescriptions
+        All prescriptions
       </Link>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold leading-tight tracking-tight md:text-[28px]">Prescription from {formatDay(sheet.document.date)}</h1>
-          <p className="mt-1.5 text-[15px] text-slate-600">
-            {[sheet.doctor.name, patient.name, sheet.document.number].filter(Boolean).join(" · ")}
-          </p>
-        </div>
-        <button type="button" onClick={() => window.print()} className="h-11 rounded-xl bg-[#0A5BD3] px-5 text-sm font-bold text-white hover:bg-[#08439B]">
-          Print or save as PDF
-        </button>
+      <div className="mt-4 print:hidden">
+        <PageHeader
+          title={`Prescription · ${formatDay(sheet.document.date)}`}
+          description={[sheet.doctor.name, patient.name, sheet.document.number].filter(Boolean).join(" · ")}
+        >
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex h-11 items-center gap-2 rounded-full bg-brand-600 px-5 text-sm font-medium text-white transition-colors hover:bg-brand-700"
+          >
+            <Printer className="h-4 w-4" aria-hidden />
+            Print or save as PDF
+          </button>
+        </PageHeader>
       </div>
 
-      <div ref={frame} className="mt-6 flex justify-center overflow-hidden rounded-[20px] bg-[#E7ECF5] px-3 py-6 md:py-10 print:bg-transparent print:p-0">
+      <div ref={frame} className="mt-7 flex justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 px-3 py-6 md:py-10 print:bg-transparent print:p-0">
         <div className="rx-portal shadow-[0_2px_4px_rgba(15,23,42,0.06),0_24px_48px_rgba(15,23,42,0.14)] [&_.rx-no-print]:!hidden">
           <PrescriptionPad
             doctor={sheet.doctor}
