@@ -25,6 +25,7 @@ Route::middleware(['auth', 'role:admin', 'inertia'])->prefix('admin')->name('adm
     Route::get('doctors', [DoctorController::class, 'index'])->name('doctors.index');
     Route::get('doctors/{id}/edit', [DoctorController::class, 'edit'])->whereNumber('id')->name('doctors.edit');
     Route::put('doctors/{id}', [DoctorController::class, 'update'])->whereNumber('id')->name('doctors.update');
+    Route::get('doctors/{id}/bmdc-certificate', [DoctorController::class, 'bmdcCertificate'])->whereNumber('id')->name('doctors.bmdc-certificate');
     Route::post('doctors/{id}/photo', [DoctorController::class, 'photo'])->whereNumber('id')->name('doctors.photo');
     Route::post('doctors/{id}/chambers', [DoctorController::class, 'storeChamber'])->whereNumber('id')->name('doctors.chambers.store');
     Route::put('doctors/{id}/chambers/{chamber}', [DoctorController::class, 'updateChamber'])->whereNumber(['id', 'chamber'])->name('doctors.chambers.update');

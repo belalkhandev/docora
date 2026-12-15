@@ -7,6 +7,7 @@ import { getDoctorFullName } from "@/lib/doctors/helpers";
 import { formatDate } from "@/lib/utils";
 import type { DoctorSummary } from "@/types/doctor";
 import { StatusBadge } from "./status-badge";
+import { TypeBadge } from "./type-badge";
 
 const headCell = "px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500";
 const cell = "px-5 py-3.5 text-sm text-slate-600";
@@ -50,12 +51,15 @@ export function DoctorTable({ doctors }: { doctors: DoctorSummary[] }) {
                     src={doctor.profilePhotoUrl}
                   />
                   <div className="min-w-0">
-                    <Link
-                      href={routes.adminDoctorEdit(doctor.id)}
-                      className="block truncate font-medium text-slate-900 hover:text-brand-700"
-                    >
-                      {getDoctorFullName(doctor)}
-                    </Link>
+                    <div className="flex items-center gap-2">
+                      <Link
+                        href={routes.adminDoctorEdit(doctor.id)}
+                        className="block truncate font-medium text-slate-900 hover:text-brand-700"
+                      >
+                        {getDoctorFullName(doctor)}
+                      </Link>
+                      <TypeBadge type={doctor.type} />
+                    </div>
                     <p className="truncate text-xs text-slate-500">{doctor.email}</p>
                   </div>
                 </div>

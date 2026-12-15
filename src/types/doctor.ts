@@ -4,6 +4,10 @@ export const DOCTOR_STATUSES = ["published", "pending", "draft", "suspended"] as
 
 export type DoctorStatus = (typeof DOCTOR_STATUSES)[number];
 
+export const DOCTOR_TYPES = ["medical", "dental"] as const;
+
+export type DoctorType = (typeof DOCTOR_TYPES)[number];
+
 export const WEEKDAYS = [
   "saturday",
   "sunday",
@@ -137,6 +141,7 @@ export interface Doctor {
   rating: number;
   reviewCount: number;
   status: DoctorStatus;
+  type: DoctorType;
   createdAt: string;
   updatedAt: string;
 }
@@ -154,6 +159,7 @@ export type DoctorSummary = Pick<
   | "email"
   | "profilePhotoUrl"
   | "status"
+  | "type"
   | "rating"
   | "reviewCount"
   | "yearsOfExperience"
@@ -220,4 +226,5 @@ export type DoctorUpdateInput = Pick<
   | "social"
 > & {
   status?: DoctorStatus;
+  type?: DoctorType;
 };

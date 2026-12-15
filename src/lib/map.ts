@@ -101,6 +101,7 @@ interface ApiProfile {
   profile_photo_url: string | null;
   slug: string;
   status: Doctor["status"];
+  type: Doctor["type"];
 }
 
 export interface SpecialtyRef {
@@ -136,6 +137,7 @@ export function mapDoctor(raw: ApiProfile, specialties: SpecialtyRef[], chambers
     rating: extra.rating ?? 0,
     reviewCount: extra.reviewCount ?? 0,
     status: raw.status,
+    type: raw.type,
     createdAt: "",
     updatedAt: "",
   };

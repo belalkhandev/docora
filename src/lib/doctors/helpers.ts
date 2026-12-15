@@ -27,6 +27,7 @@ export function toDoctorFormValues(doctor: Doctor): DoctorUpdateInput {
     bn: doctor.bn,
     social: doctor.social,
     status: doctor.status,
+    type: doctor.type,
   };
 }
 
