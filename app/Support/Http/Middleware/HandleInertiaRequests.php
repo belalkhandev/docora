@@ -17,6 +17,15 @@ final class HandleInertiaRequests extends Middleware
 
     public function __construct(private readonly PanelService $panel) {}
 
+    public function rootView(Request $request): string
+    {
+        if ($request->routeIs('portal.*') && ! $request->routeIs('portal.login', 'portal.send', 'portal.verify', 'portal.verify.check')) {
+            return 'portal';
+        }
+
+        return $this->rootView;
+    }
+
     public function share(Request $request): array
     {
         $user = $request->user();
@@ -31,6 +40,7 @@ final class HandleInertiaRequests extends Middleware
             'routes' => [
                 'logout' => locale_route('logout'),
                 'home' => locale_route('home'),
+                'doctors' => locale_route('doctors.index'),
             ],
         ];
     }

@@ -1,6 +1,8 @@
+import { CalendarDays, Clock, Hash, MapPin, Stethoscope } from "lucide-react";
 import { useState } from "react";
-import { PersonTabs, PortalLayout, type PortalPerson } from "@/components/portal/portal-layout";
-import { daysFromToday, firstName, formatDay, formatShort, formatTime } from "@/lib/portal";
+import { DateTile, EmptyState, PageHeader, PersonTabs, PortalLayout, StatusBadge, cardClass, relativeDay, type PortalPerson } from "@/components/portal/portal-layout";
+import { daysFromToday, firstName, formatShort, formatTime } from "@/lib/portal";
+import { cn } from "@/lib/utils";
 
 interface Item {
   id: number;
@@ -13,13 +15,6 @@ interface Item {
   status: "pending" | "confirmed" | "completed" | "cancelled";
 }
 
-const statusStyle: Record<Item["status"], { label: string; className: string }> = {
-  pending: { label: "Pending", className: "text-[#8A5A00]" },
-  confirmed: { label: "Confirmed", className: "text-[#08439B]" },
-  completed: { label: "Completed", className: "text-[#0B6B49]" },
-  cancelled: { label: "Cancelled", className: "text-[#B42346]" },
-};
-
 export default function Appointments({ phone, people, upcoming, history }: { phone: string; people: PortalPerson[]; upcoming: Item[]; history: Item[] }) {
   const [who, setWho] = useState("all");
   const multiple = people.length > 1;
@@ -29,56 +24,67 @@ export default function Appointments({ phone, people, upcoming, history }: { pho
 
   return (
     <PortalLayout title="Appointments" phone={phone} active="appointments">
-      <h1 className="text-[28px] font-bold leading-tight tracking-tight md:text-4xl">Appointments</h1>
+      <PageHeader title="Appointments" description="Upcoming visits and your history with each doctor.">
+        {multiple ? (
+          <PersonTabs
+            options={[{ key: "all", label: "Everyone" }, ...people.map((item) => ({ key: item.name, label: firstName(item.name) }))]}
+            value={who}
+            onChange={setWho}
+          />
+        ) : null}
+      </PageHeader>
 
-      {multiple ? (
-        <PersonTabs
-          options={[{ key: "all", label: "Everyone" }, ...people.map((item) => ({ key: item.name, label: firstName(item.name) }))]}
-          value={who}
-          onChange={setWho}
-        />
+      {next.length > 0 ? (
+        <div className="mt-7 grid gap-4 md:grid-cols-2">
+          {next.map((item) => (
+            <section key={item.id} className="relative overflow-hidden rounded-2xl bg-brand-700 p-6 text-white shadow-lg shadow-brand-900/15">
+              <span className="pointer-events-none absolute -right-14 -top-14 h-44 w-44 rounded-full bg-white/10" aria-hidden />
+              <div className="relative">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm font-medium text-brand-100">Upcoming{multiple ? ` · ${firstName(item.patient)}` : ""}</p>
+                  <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-medium">{relativeDay(daysFromToday(item.date))}</span>
+                </div>
+                <p className="mt-4 text-2xl font-semibold leading-none md:text-3xl">{formatShort(item.date)}</p>
+                <div className="mt-5 grid gap-2.5 text-sm text-brand-50 sm:grid-cols-2">
+                  {item.time ? <Detail icon={Clock}>{formatTime(item.time)}</Detail> : null}
+                  {item.serial ? <Detail icon={Hash}>Serial {item.serial}</Detail> : null}
+                  {item.doctor ? <Detail icon={Stethoscope}>{item.doctor}</Detail> : null}
+                  {item.chamber ? <Detail icon={MapPin}>{item.chamber}</Detail> : null}
+                </div>
+                <p className="mt-5 border-t border-white/20 pt-4 text-[13px] font-medium">{item.status === "confirmed" ? "Confirmed" : "Awaiting confirmation"}</p>
+              </div>
+            </section>
+          ))}
+        </div>
       ) : null}
 
-      {next.map((item) => {
-        const days = daysFromToday(item.date);
-
-        return (
-          <div key={item.id} className="mt-7 flex flex-wrap items-center justify-between gap-5 rounded-[20px] bg-[#0A5BD3] p-6 text-white md:p-7">
-            <div>
-              <p className="text-[13px] font-bold opacity-85">Upcoming appointment{multiple ? ` · ${firstName(item.patient)}` : ""}</p>
-              <p className="mt-3 text-2xl font-bold leading-tight tracking-tight md:text-3xl">
-                {formatShort(item.date)}
-                {item.time ? ` · ${formatTime(item.time)}` : ""}
-              </p>
-              <p className="mt-2 text-[15px] opacity-90">
-                {[item.doctor, item.chamber].filter(Boolean).join(", ")}
-                {item.serial ? ` · Serial ${item.serial}` : ""}
-              </p>
-            </div>
-            <span className="rounded-full bg-white px-4 py-2 text-[13px] font-bold text-[#08439B]">
-              {item.status === "confirmed" ? "Confirmed" : "Awaiting confirmation"} · {days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`}
-            </span>
-          </div>
-        );
-      })}
-
-      <h2 className="mt-8 text-xl font-bold tracking-tight">History</h2>
-      <div className="mt-3 rounded-[20px] bg-white px-5 py-1 md:px-7">
-        {past.length === 0 ? <p className="py-10 text-center text-sm text-slate-600">No appointments yet.</p> : null}
-        {past.map((item) => (
-          <div key={item.id} className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-[#EEF1F7] py-5 first:border-t-0">
-            <span className="w-[104px] shrink-0 text-sm font-bold text-[#5B6779]">{formatDay(item.date)}</span>
-            <div className="min-w-0 flex-[1_1_240px]">
-              <p className="text-base font-bold">{item.doctor ?? "Doctor"}</p>
-              <p className="mt-0.5 text-sm text-slate-600">
-                {[item.chamber, item.serial ? `Serial ${item.serial}` : ""].filter(Boolean).join(" · ")}
-              </p>
-            </div>
-            {multiple ? <span className="text-[13px] font-semibold text-[#5B6779]">For {firstName(item.patient)}</span> : null}
-            <span className={`w-24 text-right text-[13px] font-bold ${statusStyle[item.status].className}`}>{statusStyle[item.status].label}</span>
-          </div>
-        ))}
+      <h2 className="mt-10 text-lg font-semibold">History</h2>
+      <div className={cn(cardClass, "mt-4 overflow-hidden")}>
+        {past.length === 0 ? <EmptyState icon={CalendarDays} title="No appointments yet" text="Visits you book with a doctor show up here." /> : null}
+        <ul className="divide-y divide-slate-100">
+          {past.map((item) => (
+            <li key={item.id} className="flex items-center gap-4 px-4 py-4 md:px-6">
+              <DateTile value={item.date} muted />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">{item.doctor ?? "Doctor"}</p>
+                <p className="mt-0.5 truncate text-sm text-slate-500">
+                  {[multiple ? `For ${firstName(item.patient)}` : "", item.chamber, item.serial ? `Serial ${item.serial}` : ""].filter(Boolean).join(" · ")}
+                </p>
+              </div>
+              <StatusBadge status={item.status} />
+            </li>
+          ))}
+        </ul>
       </div>
     </PortalLayout>
+  );
+}
+
+function Detail({ icon: Icon, children }: { icon: typeof Clock; children: React.ReactNode }) {
+  return (
+    <p className="flex min-w-0 items-center gap-2.5">
+      <Icon className="h-4 w-4 shrink-0" aria-hidden />
+      <span className="truncate">{children}</span>
+    </p>
   );
 }

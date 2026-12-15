@@ -6,6 +6,7 @@ namespace App\Modules\Portal\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
 final class EnsurePatientSession
@@ -15,7 +16,7 @@ final class EnsurePatientSession
     public function handle(Request $request, Closure $next): Response
     {
         if (! $request->session()->has(self::KEY)) {
-            return redirect()->route('portal.login');
+            return $request->header('X-Inertia') ? Inertia::location(route('portal.login')) : redirect()->route('portal.login');
         }
 
         return $next($request);
