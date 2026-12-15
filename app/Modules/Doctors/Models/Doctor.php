@@ -9,6 +9,7 @@ use App\Modules\Catalog\Models\Specialty;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Database\Factories\DoctorFactory;
 use App\Modules\Doctors\Enums\DoctorStatus;
+use App\Modules\Doctors\Enums\DoctorType;
 use App\Modules\Doctors\Services\DoctorDegrees;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -28,6 +29,8 @@ class Doctor extends Model
 
     protected $guarded = [];
 
+    protected $hidden = ['bmdc_certificate_path'];
+
     protected $casts = [
         'languages' => 'array',
         'services' => 'array',
@@ -37,12 +40,16 @@ class Doctor extends Model
         'social' => 'array',
         'rating' => 'float',
         'status' => DoctorStatus::class,
+        'type' => DoctorType::class,
         'accepts_appointments' => 'boolean',
         'notification_settings' => 'array',
         'published_at' => 'datetime',
         'profile_paid_at' => 'datetime',
         'appointments_until' => 'datetime',
         'prescriptions_until' => 'datetime',
+        'trial_requested_at' => 'datetime',
+        'trial_started_at' => 'datetime',
+        'trial_days' => 'integer',
     ];
 
     protected static function booted(): void

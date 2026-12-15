@@ -61,6 +61,7 @@ final class RxDefaults
 
     public static function expose(array $content): array
     {
+        $content = self::fill($content);
         $custom = $content['custom'] ?? null;
 
         return [...$content, 'custom' => (object) (is_array($custom) ? $custom : [])];

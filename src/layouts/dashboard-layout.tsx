@@ -2,6 +2,7 @@ import { usePage } from "@inertiajs/react";
 import {
   BadgePercent,
   Bot,
+  Building,
   Building2,
   CreditCard,
   FileText,
@@ -45,10 +46,11 @@ interface PanelDoctor {
 }
 
 interface Panel {
-  kind: "doctor" | "assistant" | "admin";
+  kind: "doctor" | "assistant" | "admin" | "organization";
   doctor: PanelDoctor | null;
   assistant: { name: string; email: string } | null;
-  pending?: { invoices: number; smsPurchases: number };
+  pending?: { invoices: number; smsPurchases: number; orgInvoices?: number };
+  orgInvites?: number;
 }
 
 const icon = "h-5 w-5 shrink-0";
@@ -99,7 +101,10 @@ const adminNav: PanelNavItem[] = [
   { href: routes.admin, label: "Overview", icon: <LayoutDashboard className={icon} />, exact: true },
   { href: routes.adminDoctors, label: "Doctors", icon: <Users className={icon} />, section: "People" },
   { href: routes.adminUsers, label: "Users", icon: <UsersRound className={icon} />, section: "People" },
+  { href: routes.adminOrganizations, label: "Organizations", icon: <Building className={icon} />, section: "People" },
   { href: routes.adminInvoices, label: "Invoices", icon: <CreditCard className={icon} />, section: "Billing" },
+  { href: routes.adminOrgInvoices, label: "Org invoices", icon: <Building className={icon} />, section: "Billing" },
+  { href: routes.adminOrgPricing, label: "Org seat prices", icon: <BadgePercent className={icon} />, section: "Billing" },
   { href: routes.adminPricing, label: "Pricing", icon: <BadgePercent className={icon} />, section: "Billing" },
   { href: routes.adminCampaigns, label: "Campaigns", icon: <Megaphone className={icon} />, section: "Billing" },
   { href: routes.adminSms, label: "SMS", icon: <MessageSquareText className={icon} />, section: "Billing" },
@@ -121,7 +126,7 @@ async function logout() {
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   const panel = usePage<{ panel: Panel | null }>().props.panel;
 
-  if (!panel) return <>{children}</>;
+  if (!panel || panel.kind === "organization") return <>{children}</>;
 
   const toaster = <AppToaster />;
 
@@ -131,7 +136,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     return (
       <PanelShell
         homeHref={routes.admin}
-        navItems={adminNav.map((item) => ({ ...item, badge: item.href === routes.adminInvoices ? panel.pending?.invoices : item.href === routes.adminSms ? panel.pending?.smsPurchases : undefined }))}
+        navItems={adminNav.map((item) => ({ ...item, badge: item.href === routes.adminInvoices ? panel.pending?.invoices : item.href === routes.adminSms ? panel.pending?.smsPurchases : item.href === routes.adminOrgInvoices ? panel.pending?.orgInvoices : undefined }))}
         account={{
           name: "Super Admin",
           caption: "Platform administrator",

@@ -4,6 +4,7 @@ import { patientCellStyle, patientFieldsOf, patientGapOf, patientLabelOf, patien
 import { genericStyle, medicineMarker, medicineName, medicineOptions } from "@/lib/prescription/medicine-options";
 import { customItemParts, customItems, customOptions, isCustomKey } from "@/lib/prescription/custom-sections";
 import { DEFAULT_SECTION_STYLE } from "@/lib/prescription/defaults";
+import { RX_STEP_TRACKS, RxStepLine } from "@/components/prescription/step-line";
 import type {
   RxBullet,
   RxContent,
@@ -60,7 +61,7 @@ function List({ bullet, children }: { bullet: RxBullet; children: ReactNode }) {
   );
 }
 
-function PadSection({ section, content }: { section: RxSectionLayout; content: RxContent }) {
+function PadSection({ section, content, date }: { section: RxSectionLayout; content: RxContent; date: string }) {
   const style = sectionStyle(section);
 
   if (section.key === "medicines") {
@@ -74,14 +75,19 @@ function PadSection({ section, content }: { section: RxSectionLayout; content: R
         <p style={{ color: style.color, fontSize: "2em" }} className="font-serif font-bold leading-none">
           ℞
         </p>
-        <ol className="mt-[0.7em]">
+        {/* Columns: the number, the dose line tracks, the rest of the width. */}
+        <ol className="mt-[0.7em] grid" style={{ gridTemplateColumns: `auto ${RX_STEP_TRACKS} 1fr` }}>
           {content.medicines.map((medicine, index) => (
-            <li key={index} className="flex items-start gap-[0.5em] py-[0.5em] first:pt-0">
-              {medicineSettings.bullet === "none" ? null : (
-                <span style={{ color: MUTED }}>{medicineMarker(medicineSettings.bullet, index)}</span>
+            <li key={index} className="col-span-full grid grid-cols-subgrid items-start py-[0.5em] first:pt-0">
+              {medicineSettings.bullet === "none" ? (
+                <span />
+              ) : (
+                <span className="pr-[0.5em]" style={{ color: MUTED }}>
+                  {medicineMarker(medicineSettings.bullet, index)}
+                </span>
               )}
-              <div className="flex-1">
-                <p className="font-semibold">
+              <div className="col-span-4 grid grid-cols-subgrid">
+                <p className="col-span-full font-semibold">
                   {medicineName(medicine, medicineSettings.showForm)}{" "}
                   {medicineSettings.showGeneric && medicine.generic ? (
                     <span style={genericStyle(medicineSettings, MUTED)}>({medicine.generic})</span>
@@ -90,12 +96,10 @@ function PadSection({ section, content }: { section: RxSectionLayout; content: R
                 {medicine.steps
                   .filter((step) => stepText(step))
                   .map((step, stepIndex) => (
-                    <p key={stepIndex} style={{ color: MUTED }}>
-                      {stepText(step)}
-                    </p>
+                    <RxStepLine key={stepIndex} step={step} style={{ color: MUTED }} />
                   ))}
                 {medicine.note ? (
-                  <p style={{ color: MUTED }} className="italic">
+                  <p style={{ color: MUTED }} className="col-span-full italic">
                     {medicine.note}
                   </p>
                 ) : null}
@@ -222,7 +226,7 @@ function PadSection({ section, content }: { section: RxSectionLayout; content: R
     empty = !content.specialNote.trim();
     body = empty ? null : <li className="whitespace-pre-line">{content.specialNote}</li>;
   } else if (section.key === "followUp") {
-    const text = followUpText(content.followUp);
+    const text = followUpText(content.followUp, date);
     const advices = content.followUp.advices.filter((advice) => advice.trim() !== "");
     empty = !text && advices.length === 0;
     body = empty ? null : (
@@ -342,7 +346,7 @@ export function PrescriptionPad({
                 <div className="flex flex-1">
                   <div style={{ width: single ? "100%" : `${layout.leftWidth}%` }} className={single ? "" : "pr-[1.2em]"}>
                     {left.map((section) => (
-                      <PadSection key={section.key} section={section} content={content} />
+                      <PadSection key={section.key} section={section} content={content} date={date} />
                     ))}
                   </div>
                   {!single && layout.divider ? <div style={{ background: MUTED }} className="mb-[1em] w-px shrink-0 self-stretch" /> : null}
@@ -350,7 +354,7 @@ export function PrescriptionPad({
                     <div className="flex flex-1 flex-col pl-[1.4em]">
                       <div>
                         {right.map((section) => (
-                          <PadSection key={section.key} section={section} content={content} />
+                          <PadSection key={section.key} section={section} content={content} date={date} />
                         ))}
                       </div>
                       <SheetSignature doctor={doctor} print={print} line={layout.signatureLine} />

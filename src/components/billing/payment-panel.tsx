@@ -64,7 +64,7 @@ export function PaymentPanel(props: PaymentPanelProps) {
     <div className={variant === "split" ? "flex flex-col gap-5 bg-slate-50 p-6 sm:p-7" : "flex flex-col gap-4"}>
       <div className={variant === "stack" ? "flex items-baseline justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 px-5 py-4" : ""}>
         <p className={cn("text-xs font-bold uppercase tracking-wider", variant === "stack" ? "text-brand-900" : "text-slate-500")}>Send exactly</p>
-        <p className={cn("font-extrabold tracking-tight", variant === "stack" ? "text-3xl text-brand-900" : "mt-1.5 text-4xl text-slate-900")}>{formatTaka(total)}</p>
+        <p className={cn("font-bold tracking-tight", variant === "stack" ? "text-3xl text-brand-900" : "mt-1.5 text-4xl text-slate-900")}>{formatTaka(total)}</p>
       </div>
       {variant === "split" && lines.length > 0 ? (
         <dl className="space-y-2">

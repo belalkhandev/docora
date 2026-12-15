@@ -332,7 +332,7 @@ it('saves the sender type and message templates', function (): void {
     [$user, $doctor] = smsDoctor(10);
 
     $this->actingAs($user)->get('/dashboard/settings/sms')->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('Dashboard/Settings/Sms')->where('type', 'non_masking')->has('templates.system', 5)->where('templates.system.0.body', null));
+        ->assertInertia(fn (Assert $page) => $page->component('Dashboard/Settings/Sms')->where('type', 'non_masking')->has('templates.system', 6)->where('templates.system.0.body', null));
 
     $this->actingAs($user)->put('/dashboard/settings/sms', ['type' => 'masking'])->assertSessionHasNoErrors();
     $this->actingAs($user)->put('/dashboard/settings/sms', ['type' => 'free'])->assertSessionHasErrors('type');

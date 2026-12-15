@@ -42,6 +42,17 @@ return [
         'non_masking_sender' => env('SMS_NON_MASKING_SENDER'),
     ],
 
+    'otp' => [
+        'daily_per_phone' => (int) env('OTP_DAILY_PER_PHONE', 8),
+        'daily_per_ip' => (int) env('OTP_DAILY_PER_IP', 60),
+    ],
+
+    'booking' => [
+        'otp_required' => (bool) env('BOOKING_OTP_REQUIRED', false),
+        'daily_per_phone' => (int) env('BOOKING_DAILY_PER_PHONE', 3),
+        'daily_per_ip' => (int) env('BOOKING_DAILY_PER_IP', 30),
+    ],
+
     'ai' => [
         'gemini' => [
             'key' => env('GEMINI_API_KEY'),

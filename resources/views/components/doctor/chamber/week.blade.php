@@ -1,6 +1,11 @@
 @props(['c', 'compact' => false])
 
-<div class="grid grid-cols-7 gap-1 sm:gap-1.5" role="list" aria-label="{{ ui('doctorSite.chambers.weekly') }}">
+<div class="sm:hidden">
+    <x-doctor.chamber.dots :c="$c" />
+    <div class="mt-2"><x-doctor.chamber.hours :c="$c" /></div>
+</div>
+
+<div class="hidden grid-cols-7 gap-1.5 sm:grid" role="list" aria-label="{{ ui('doctorSite.chambers.weekly') }}">
     @foreach ($c['weekly'] as $d)
         <div role="listitem" :class="today === '{{ $d['day'] }}' && 'ring-2 ring-inset ring-brand-600'"
             class="flex flex-col items-center gap-px rounded-[10px] px-0.5 pb-2.5 pt-2 text-center text-[0.65rem] leading-tight sm:text-xs {{ $compact ? 'min-h-[3.875rem]' : 'min-h-[4.75rem]' }} {{ $d['on'] ? 'bg-brand-50' : 'justify-start border border-dashed border-slate-200 text-slate-400' }}">

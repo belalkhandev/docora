@@ -4,6 +4,10 @@ export const DOCTOR_STATUSES = ["published", "pending", "draft", "suspended"] as
 
 export type DoctorStatus = (typeof DOCTOR_STATUSES)[number];
 
+export const DOCTOR_TYPES = ["medical", "dental"] as const;
+
+export type DoctorType = (typeof DOCTOR_TYPES)[number];
+
 export const WEEKDAYS = [
   "saturday",
   "sunday",
@@ -73,9 +77,20 @@ export interface Chamber {
   slotMinutes: number;
   schedule: ScheduleDay[];
   isActive: boolean;
+  /** An organization letterhead the doctor chose for this chamber's prescriptions. */
+  letterhead?: ChamberLetterhead | null;
 }
 
-export type ChamberInput = Omit<Chamber, "id">;
+export interface ChamberLetterhead {
+  name: string;
+  subtitle: string;
+  address: string;
+  phone: string;
+  email: string;
+  logo: string | null;
+}
+
+export type ChamberInput = Omit<Chamber, "id" | "letterhead">;
 
 export interface SocialLinks {
   facebook: string;
@@ -126,6 +141,7 @@ export interface Doctor {
   rating: number;
   reviewCount: number;
   status: DoctorStatus;
+  type: DoctorType;
   createdAt: string;
   updatedAt: string;
 }
@@ -143,6 +159,7 @@ export type DoctorSummary = Pick<
   | "email"
   | "profilePhotoUrl"
   | "status"
+  | "type"
   | "rating"
   | "reviewCount"
   | "yearsOfExperience"
@@ -209,4 +226,5 @@ export type DoctorUpdateInput = Pick<
   | "social"
 > & {
   status?: DoctorStatus;
+  type?: DoctorType;
 };

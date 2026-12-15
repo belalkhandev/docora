@@ -1,4 +1,4 @@
-export type SmsKind = "received" | "confirmed" | "cancelled" | "rescheduled" | "follow_up";
+export type SmsKind = "received" | "confirmed" | "cancelled" | "rescheduled" | "reminder" | "prescription" | "follow_up";
 
 export interface SmsMessage {
   id: number;

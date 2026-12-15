@@ -25,6 +25,7 @@ final class PrescriptionSummaryData extends Data
         public ?int $follow_up_of_id,
         public ?string $follow_up_of_number,
         public ?int $follow_up_id,
+        public ?string $submitted_at = null,
     ) {}
 
     public static function fromModel(Prescription $prescription, bool $withChamber = false, ?int $followUpId = null): self
@@ -50,6 +51,7 @@ final class PrescriptionSummaryData extends Data
             follow_up_of_id: $prescription->follow_up_of_id,
             follow_up_of_number: $prescription->relationLoaded('followUpOf') ? $prescription->followUpOf?->number : null,
             follow_up_id: $followUpId,
+            submitted_at: $prescription->submitted_at?->toIso8601String(),
         );
     }
 }

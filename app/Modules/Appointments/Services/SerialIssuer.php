@@ -22,12 +22,16 @@ final readonly class SerialIssuer
             ->max('serial') + 1;
 
         $appointment->serial = $serial;
+        $appointment->called_at = null;
+        $appointment->reminded_at = null;
         $appointment->expected_time = $this->calendar->expectedTime($chamber, $date, $this->seated($chamber->id, $date, $session, $appointment->id) + 1, $session);
     }
 
     public function clear(Appointment $appointment): void
     {
         $appointment->serial = null;
+        $appointment->called_at = null;
+        $appointment->reminded_at = null;
         $appointment->expected_time = null;
     }
 

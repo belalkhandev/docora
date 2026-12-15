@@ -4,17 +4,15 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Services;
 
+use App\Modules\Organizations\Services\OrganizationDirectory;
+use App\Modules\Prescriptions\Enums\AgeBand;
 use App\Modules\Prescriptions\Enums\CatalogKind;
-use App\Modules\Prescriptions\Enums\RxStatus;
 use App\Modules\Prescriptions\Models\Drug;
 use App\Modules\Prescriptions\Models\DrugGeneric;
-use App\Modules\Prescriptions\Models\Prescription;
-use App\Modules\Prescriptions\Models\PrescriptionMedicine;
 use App\Modules\Prescriptions\Repositories\CatalogRepository;
-use App\Modules\Prescriptions\Support\Duration;
-use App\Modules\Prescriptions\Support\Label;
+use App\Modules\Prescriptions\Repositories\DrugRepository;
+use App\Modules\Prescriptions\Support\DrugKey;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Cache;
 
 final class DrugService
 {
@@ -29,18 +27,29 @@ final class DrugService
         'dose' => [CatalogKind::Frequency],
     ];
 
-    private const USAGE_PRESCRIPTIONS = 400;
+    private const array PUBLIC_FIELDS = ['brand', 'generic', 'form', 'strength', 'classes'];
 
-    private const USAGE_TTL_MINUTES = 10;
+    private const array COLUMNS = ['brand', 'generic', 'form', 'strength', 'classes', 'company', 'display_name', 'doctor_id', 'organization_id'];
 
-    public function __construct(private readonly CatalogRepository $catalog) {}
+    private const int ALTERNATIVES_PER_PAGE = 20;
 
-    public function search(?string $term, int $limit = 8, ?int $doctorId = null): array
+    public function __construct(
+        private readonly CatalogRepository $catalog,
+        private readonly OrganizationDirectory $organizations,
+        private readonly DrugRepository $drugRepository,
+        private readonly DosageSuggestionService $dosages,
+    ) {}
+
+    public function search(?string $term, int $limit = 8, ?int $doctorId = null, ?int $age = null): array
     {
         $term = trim((string) $term);
         $tokens = $this->tokens($term);
 
-        $query = Drug::query();
+        $organizationIds = $doctorId === null ? [] : $this->organizations->catalogOrgIdsFor($doctorId);
+
+        $query = $doctorId === null
+            ? Drug::query()->where('is_active', true)->whereNull('doctor_id')->whereNull('organization_id')
+            : Drug::query()->visibleTo($doctorId, $organizationIds);
 
         if ($tokens !== []) {
             foreach ($tokens as $token) {
@@ -54,7 +63,7 @@ final class DrugService
 
             $prefix = fn (string $value): string => addcslashes($value, '%_\\').'%';
             $first = $tokens[0];
-            $score = ["(CONCAT(brand, ' ', strength) LIKE ?) * 1000", "(brand = ?) * 300", "(brand LIKE ?) * 100"];
+            $score = ["(CONCAT(brand, ' ', strength) LIKE ?) * 1000", '(brand = ?) * 300', '(brand LIKE ?) * 100'];
             $bindings = [$prefix(implode(' ', $tokens)), $first, $prefix($first)];
 
             foreach ($tokens as $token) {
@@ -62,28 +71,105 @@ final class DrugService
                 array_push($bindings, $prefix($token), $prefix($token), $prefix($token), $prefix($token));
             }
 
+            $priorityIds = $this->organizations->priorityCatalogOrgIds($organizationIds);
+
+            // A small lift so a hospital's or clinic's brand comes before an equally good global match, never above a better one.
+            if ($priorityIds !== []) {
+                $score[] = 'COALESCE(organization_id IN ('.implode(',', array_fill(0, count($priorityIds), '?')).'), 0) * 5';
+                array_push($bindings, ...$priorityIds);
+            }
+
             $query->orderByRaw('('.implode(' + ', $score).') DESC', $bindings);
         }
+
+        $names = $this->organizations->names($organizationIds);
 
         $results = $query
             ->orderBy('brand')
             ->orderByRaw('CHAR_LENGTH(strength)')
             ->limit($limit)
-            ->get(['brand', 'generic', 'form', 'strength', 'classes'])
-            ->map(fn (Drug $drug): array => $drug->only(['brand', 'generic', 'form', 'strength', 'classes']))
-            ->all();
+            ->get(self::COLUMNS);
 
-        if ($doctorId === null || $results === []) {
-            return $results;
+        if ($doctorId === null) {
+            return $results->map(fn (Drug $drug): array => $drug->only(self::PUBLIC_FIELDS))->all();
         }
 
-        $usage = $this->usageFor($doctorId);
+        $rows = $this->present($doctorId, $results, $names, $age);
+        $counts = $this->dosages->usedCounts($doctorId);
+        $isUsed = fn (Drug $drug): bool => isset($counts[$this->dosages->nameKey($drug->display_name)]);
 
-        return array_map(function (array $drug) use ($usage): array {
-            $drug['suggestion'] = $usage[$this->usageKey("{$drug['form']} {$drug['brand']} {$drug['strength']}")] ?? null;
+        // The doctor's own usage always ranks above any organization brand (stable within each group).
+        $used = $results->keys()->filter(fn (int $index): bool => $isUsed($results[$index]));
+        $unused = $results->keys()->reject(fn (int $index): bool => $isUsed($results[$index]));
 
-            return $drug;
-        }, $results);
+        return $used->concat($unused)->map(fn (int $index): array => $rows[$index])->values()->all();
+    }
+
+    public function alternatives(int $doctorId, string $name, ?string $term, int $page, ?int $age): array
+    {
+        $none = ['items' => [], 'total' => 0, 'has_more' => false];
+        $drug = $this->drugRepository->findByName($doctorId, $name);
+
+        if (! $drug instanceof Drug) {
+            return $none;
+        }
+
+        $key = DrugKey::for($drug);
+
+        if (! DrugKey::isComparable($key)) {
+            return $none;
+        }
+
+        $organizationIds = $this->organizations->catalogOrgIdsFor($doctorId);
+        $counts = $this->dosages->usedCounts($doctorId);
+        $needle = mb_strtolower(trim((string) $term));
+        $brand = fn (Drug $item): string => $this->dosages->nameKey($item->brand);
+        $used = fn (Drug $item): int => $counts[$this->dosages->nameKey($item->display_name)] ?? 0;
+
+        $priorityIds = $this->organizations->priorityCatalogOrgIds($organizationIds);
+        $hasPriority = fn (Drug $item): bool => in_array((int) $item->organization_id, $priorityIds, true);
+
+        $matches = Drug::query()
+            ->visibleTo($doctorId, $organizationIds)
+            ->where('generic', $drug->generic)
+            ->whereRaw("REPLACE(strength, ' ', '') = ?", [str_replace(' ', '', $drug->strength)])
+            ->orderBy('brand')
+            ->orderBy('id')
+            ->get(self::COLUMNS)
+            ->filter(fn (Drug $item): bool => DrugKey::for($item) === $key && $brand($item) !== $brand($drug))
+            ->sortBy([
+                fn (Drug $a, Drug $b): int => $used($b) <=> $used($a),
+                fn (Drug $a, Drug $b): int => $hasPriority($b) <=> $hasPriority($a),
+                fn (Drug $a, Drug $b): int => strnatcasecmp($a->brand, $b->brand),
+                fn (Drug $a, Drug $b): int => ($b->company !== null) <=> ($a->company !== null),
+            ])
+            ->unique($brand)
+            ->filter(fn (Drug $item): bool => $needle === '' || str_contains(mb_strtolower("{$item->brand} {$item->company}"), $needle))
+            ->values();
+
+        $slice = $matches->forPage($page, self::ALTERNATIVES_PER_PAGE)->values();
+        $rows = $this->present($doctorId, $slice, $this->organizations->names($organizationIds), $age);
+
+        return [
+            'items' => array_map(fn (array $row, Drug $item): array => [...$row, 'company' => $item->company, 'used' => $used($item)], $rows, $slice->all()),
+            'total' => $matches->count(),
+            'has_more' => $matches->count() > $page * self::ALTERNATIVES_PER_PAGE,
+        ];
+    }
+
+    private function present(int $doctorId, Collection $drugs, array $organizationNames, ?int $age): array
+    {
+        $targets = $drugs->map(fn (Drug $drug): array => ['key' => DrugKey::for($drug), 'name' => $this->dosages->nameKey($drug->display_name)])->values()->all();
+        $suggestions = $this->dosages->forTargets($doctorId, $targets, AgeBand::fromYears($age));
+
+        return $drugs->values()->map(fn (Drug $drug, int $index): array => [
+            ...$drug->only(self::PUBLIC_FIELDS),
+            'source' => $drug->source(),
+            'org_name' => $drug->organization_id === null ? null : ($organizationNames[$drug->organization_id] ?? null),
+            'comparable' => DrugKey::isComparable($targets[$index]['key']),
+            'suggestions' => $suggestions[$index],
+            'suggestion' => $suggestions[$index] !== [] && $suggestions[$index][0]['autofill'] ? $suggestions[$index][0]['steps'][0] : null,
+        ])->all();
     }
 
     private function tokens(string $term): array
@@ -129,13 +215,13 @@ final class DrugService
         foreach ($terms as $term) {
             foreach ($medicines as $medicine) {
                 $label = (string) ($medicine['name'] ?? '') ?: (string) ($medicine['generic'] ?? '');
-                $drug = $catalog->first(fn (Drug $item): bool => $this->matches($item, $medicine));
-                $classes = $drug instanceof Drug ? ($drug->classes ?? []) : [];
+                $matched = $catalog->filter(fn (Drug $item): bool => $this->matches($item, $medicine));
+                $drugs = $matched->take(1)->merge($matched->whereNull('doctor_id'));
                 $haystack = mb_strtolower(implode(' ', array_filter([
                     $medicine['name'] ?? null,
                     $medicine['generic'] ?? null,
-                    $drug instanceof Drug ? $drug->generic : null,
-                    ...$classes,
+                    ...$drugs->pluck('generic')->all(),
+                    ...$drugs->flatMap(fn (Drug $item): array => $item->classes ?? [])->all(),
                 ])));
 
                 if (str_contains($haystack, $term)) {
@@ -148,69 +234,6 @@ final class DrugService
         }
 
         return $alerts;
-    }
-
-    private function usageFor(int $doctorId): array
-    {
-        return Cache::remember(
-            "prescriptions.drug-usage.{$doctorId}",
-            now()->addMinutes(self::USAGE_TTL_MINUTES),
-            fn (): array => $this->buildUsage($doctorId),
-        );
-    }
-
-    private function buildUsage(int $doctorId): array
-    {
-        $tally = [];
-        $position = 0;
-
-        $ids = Prescription::query()
-            ->where('doctor_id', $doctorId)
-            ->where('status', '!=', RxStatus::Voided->value)
-            ->orderByDesc('id')
-            ->limit(self::USAGE_PRESCRIPTIONS)
-            ->pluck('id');
-
-        PrescriptionMedicine::query()
-            ->join('drugs', 'drugs.id', '=', 'prescription_medicines.drug_id')
-            ->join('prescription_medicine_dosages as dosages', fn ($join) => $join
-                ->on('dosages.prescription_medicine_id', '=', 'prescription_medicines.id')
-                ->where('dosages.position', 0))
-            ->join('frequencies', 'frequencies.id', '=', 'dosages.frequency_id')
-            ->leftJoin('instructions', 'instructions.id', '=', 'dosages.instruction_id')
-            ->whereIn('prescription_medicines.prescription_id', $ids)
-            ->orderByDesc('prescription_medicines.prescription_id')
-            ->orderBy('prescription_medicines.position')
-            ->get([
-                'drugs.display_name as name',
-                'frequencies.en as frequency_en', 'frequencies.bn as frequency_bn',
-                'instructions.en as instruction_en', 'instructions.bn as instruction_bn',
-                'dosages.duration', 'dosages.duration_type', 'dosages.duration_text',
-            ])
-            ->each(function (PrescriptionMedicine $medicine) use (&$tally, &$position): void {
-                $key = $this->usageKey((string) $medicine->name);
-
-                $combo = [
-                    'frequency' => Label::pick($medicine->frequency_en, $medicine->frequency_bn),
-                    'instruction' => Label::pick($medicine->instruction_en, $medicine->instruction_bn),
-                    'duration' => Duration::fromColumns($medicine->duration, $medicine->duration_type, $medicine->duration_text)->label(),
-                ];
-                $comboKey = implode("\0", $combo);
-
-                $tally[$key][$comboKey] ??= ['count' => 0, 'position' => $position++, 'combo' => $combo];
-                $tally[$key][$comboKey]['count']++;
-            });
-
-        return array_map(function (array $combos): array {
-            uasort($combos, fn (array $a, array $b): int => [$b['count'], $a['position']] <=> [$a['count'], $b['position']]);
-
-            return array_values($combos)[0]['combo'];
-        }, $tally);
-    }
-
-    private function usageKey(string $name): string
-    {
-        return mb_strtolower(trim($name));
     }
 
     private function catalogFor(array $medicines): Collection

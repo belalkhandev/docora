@@ -67,7 +67,7 @@
                 @endif
 
                 @if ($doctors->isNotEmpty())
-                    <div data-doctor-grid class="mt-6 grid gap-5">
+                    <div data-doctor-grid class="mt-6 grid gap-5 xl:grid-cols-2">
                         @foreach ($doctors as $doctor)
                             <div class="h-full"><x-doctor.card :doctor="$doctor" /></div>
                         @endforeach

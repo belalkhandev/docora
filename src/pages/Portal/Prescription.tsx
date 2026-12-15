@@ -61,7 +61,7 @@ export default function Prescription({ phone, sheet }: SheetProps) {
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold leading-tight tracking-tight md:text-[28px]">Prescription from {formatDay(sheet.document.date)}</h1>
+          <h1 className="text-2xl font-bold leading-tight tracking-tight md:text-[28px]">Prescription from {formatDay(sheet.document.date)}</h1>
           <p className="mt-1.5 text-[15px] text-slate-600">
             {[sheet.doctor.name, patient.name, sheet.document.number].filter(Boolean).join(" · ")}
           </p>

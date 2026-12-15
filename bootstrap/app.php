@@ -1,9 +1,13 @@
 <?php
 
+use App\Modules\Assistants\Http\Middleware\EnsureAssistantPermission;
 use App\Modules\Auth\Http\Middleware\EnsureContactsVerified;
 use App\Modules\Auth\Http\Middleware\EnsureRole;
 use App\Modules\Billing\Http\Middleware\EnsureDoctorAccess;
 use App\Modules\Locale\Http\Middleware\SetLocale;
+use App\Modules\Organizations\Http\Middleware\EnsureOrgCapability;
+use App\Modules\Organizations\Http\Middleware\EnsureOrgMember;
+use App\Modules\Organizations\Http\Middleware\EnsureOrgPermission;
 use App\Support\Http\Middleware\HandleInertiaRequests;
 use App\Support\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
@@ -19,9 +23,13 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'role' => EnsureRole::class,
+            'assistant.can' => EnsureAssistantPermission::class,
             'contacts.verified' => EnsureContactsVerified::class,
             'inertia' => HandleInertiaRequests::class,
             'doctor.access' => EnsureDoctorAccess::class,
+            'org' => EnsureOrgMember::class,
+            'org.can' => EnsureOrgPermission::class,
+            'org.capability' => EnsureOrgCapability::class,
         ]);
 
         $middleware->statefulApi();

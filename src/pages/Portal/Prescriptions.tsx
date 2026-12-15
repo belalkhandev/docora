@@ -21,7 +21,7 @@ export default function Prescriptions({ phone, people, prescriptions }: { phone:
 
   return (
     <PortalLayout title="Prescriptions" phone={phone} active="prescriptions">
-      <h1 className="text-[28px] font-extrabold leading-tight tracking-tight md:text-4xl">Prescriptions</h1>
+      <h1 className="text-[28px] font-bold leading-tight tracking-tight md:text-4xl">Prescriptions</h1>
       <p className="mt-2 text-[15px] text-slate-600">
         {rows.length} {rows.length === 1 ? "prescription" : "prescriptions"} from your doctors
       </p>

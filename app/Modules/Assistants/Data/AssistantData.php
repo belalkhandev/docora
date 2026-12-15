@@ -16,6 +16,7 @@ final class AssistantData extends Data
         public ?string $phone,
         public array $chamber_ids,
         public string $created_at,
+        public array $permissions = [],
     ) {}
 
     public static function fromModel(Assistant $assistant): self
@@ -27,6 +28,7 @@ final class AssistantData extends Data
             $assistant->user->phone,
             $assistant->chambers->pluck('id')->all(),
             $assistant->created_at->toIso8601String(),
+            $assistant->grantedPermissions(),
         );
     }
 }

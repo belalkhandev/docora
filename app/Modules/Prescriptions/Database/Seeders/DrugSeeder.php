@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Database\Seeders;
 
+use App\Modules\Prescriptions\Models\Drug;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -26,5 +27,7 @@ final class DrugSeeder extends Seeder
         }
 
         DB::table('drugs')->whereNull('doctor_id')->update(['is_sanitized' => true]);
+
+        Drug::backfillUuids();
     }
 }

@@ -10,6 +10,7 @@ use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Chambers\Services\ChamberService;
 use App\Modules\Doctors\Data\DoctorProfileData;
 use App\Modules\Doctors\Enums\DoctorStatus;
+use App\Modules\Doctors\Enums\DoctorType;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Services\DoctorAdminService;
 use App\Modules\Doctors\Services\DoctorProfileService;
@@ -18,9 +19,11 @@ use App\Support\Http\Paginate;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class DoctorController extends Controller
 {
@@ -62,6 +65,7 @@ final class DoctorController extends Controller
         return Inertia::render('Admin/Doctors/Edit', [
             'doctorId' => $doctor->id,
             'profile' => $this->profiles->show($doctor),
+            'has_bmdc_certificate' => $doctor->bmdc_certificate_path !== null,
             'chambers' => $chambers->list($doctor->id),
             'specialties' => $catalog->specialties(),
             'hospitals' => $hospitals->options(),
@@ -74,11 +78,24 @@ final class DoctorController extends Controller
 
         $this->profiles->update($doctor, $data);
 
+        if ($data->type !== null) {
+            $this->doctors->setType($doctor, DoctorType::from($data->type));
+        }
+
         if ($data->status !== null) {
             $this->doctors->setStatus($doctor->refresh(), DoctorStatus::from($data->status));
         }
 
         return back()->with('status', 'Doctor updated.');
+    }
+
+    public function bmdcCertificate(int $id): StreamedResponse
+    {
+        $path = Doctor::query()->whereKey($id)->value('bmdc_certificate_path');
+
+        abort_if($path === null || ! Storage::disk('local')->exists($path), 404);
+
+        return Storage::disk('local')->response($path);
     }
 
     public function photo(int $id, Request $request): RedirectResponse
@@ -141,6 +158,7 @@ final class DoctorController extends Controller
             'profilePhotoUrl' => $doctor->profile_photo_url,
             'rating' => (float) $doctor->rating,
             'reviewCount' => $doctor->reviews_count,
+            'type' => $doctor->type->value,
             'status' => $doctor->status->value,
             'createdAt' => $doctor->created_at->toIso8601String(),
             'areas' => $doctor->chambers->map(fn (Chamber $chamber): ?string => $chamber->area?->name)->filter()->unique()->values()->all(),

@@ -4,6 +4,15 @@ import { routes } from "@/config/site";
 import type { ActionResult } from "@/types/api";
 import type { PaymentForm } from "@/types/billing";
 
+export async function startFreeMonth(): Promise<ActionResult> {
+  try {
+    await submitForm(`${routes.dashboardBilling}/trial`, "POST", new FormData());
+    return { ok: true, message: "Your free month is requested." };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
 export async function submitPayment(features: string[], months: number, form: PaymentForm): Promise<ActionResult> {
   try {
     const body = new FormData();

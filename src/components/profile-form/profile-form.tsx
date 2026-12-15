@@ -29,7 +29,9 @@ import { capitalize, cn } from "@/lib/utils";
 import type { ActionResult } from "@/types/api";
 import {
   DOCTOR_STATUSES,
+  DOCTOR_TYPES,
   type DoctorStatus,
+  type DoctorType,
   type DoctorUpdateInput,
 } from "@/types/doctor";
 import { BanglaFields } from "./bangla-fields";
@@ -43,6 +45,7 @@ interface ProfileFormProps {
   action: (values: DoctorUpdateInput) => Promise<ActionResult>;
   specialties: { name: string }[];
   canEditStatus?: boolean;
+  canEditType?: boolean;
 }
 
 type TabKey =
@@ -76,6 +79,7 @@ function tabOf(field: string): TabKey {
   if (
     [
       "specialty",
+      "type",
       "registrationNumber",
       "yearsOfExperience",
       "degrees",
@@ -115,6 +119,7 @@ export function ProfileForm({
   action,
   specialties,
   canEditStatus = false,
+  canEditType = false,
 }: ProfileFormProps) {
   const [values, setValues] = useState(initialValues);
   const [result, setResult] = useState<ActionResult | null>(null);
@@ -360,6 +365,23 @@ export function ProfileForm({
                 ))}
               </Select>
             </Field>
+            {canEditType ? (
+              <Field label="Doctor type" htmlFor="type" error={errors.type}>
+                <Select
+                  id="type"
+                  value={values.type}
+                  onChange={(event) =>
+                    set("type", event.target.value as DoctorType)
+                  }
+                >
+                  {DOCTOR_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {capitalize(type)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            ) : null}
             <Field
               label="Registration number"
               htmlFor="registrationNumber"

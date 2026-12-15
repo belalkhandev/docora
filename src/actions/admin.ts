@@ -20,7 +20,7 @@ export const reviewSmsPurchase = (id: number, action: "approve" | "reject", note
 export const adjustSmsBalance = (doctorId: number, amount: number, note: string) =>
   run(() => submit("/admin/sms/credit", "POST", { doctor_id: doctorId, amount, note }), "Balance adjusted.");
 
-export const saveSmsPricing = (values: { rateNonMasking: string; rateMasking: string; minPurchase: string; paymentNote: string }) =>
+export const saveSmsPricing = (values: { rateNonMasking: string; rateMasking: string; minPurchase: string; paymentNote: string; bookingOtpRequired: boolean }) =>
   run(
     () =>
       submit("/admin/sms/settings", "PUT", {
@@ -28,8 +28,9 @@ export const saveSmsPricing = (values: { rateNonMasking: string; rateMasking: st
         rate_masking: values.rateMasking,
         min_purchase: values.minPurchase,
         payment_note: values.paymentNote,
+        booking_otp_required: values.bookingOtpRequired,
       }),
-    "SMS pricing saved.",
+    "SMS settings saved.",
   );
 
 export interface PricingForm {
@@ -187,3 +188,59 @@ export const saveAiSettings = (values: AiSettingsInput) =>
       }),
     "AI assistant settings saved.",
   );
+
+export interface OrganizationValues {
+  type: string;
+  name: string;
+  nameBn: string;
+  phone: string;
+  email: string;
+  address: string;
+  tradeLicenseNo: string;
+  dgdaLicenseNo: string;
+  ownerName: string;
+  ownerEmail: string;
+  ownerPhone: string;
+  verified: boolean;
+}
+
+export const createOrganization = (values: OrganizationValues) =>
+  run(
+    () =>
+      submit("/admin/organizations", "POST", {
+        type: values.type,
+        name: values.name,
+        name_bn: values.nameBn || null,
+        phone: values.phone,
+        email: values.email || null,
+        address: values.address || null,
+        trade_license_no: values.tradeLicenseNo || null,
+        dgda_license_no: values.dgdaLicenseNo || null,
+        owner_name: values.ownerName,
+        owner_email: values.ownerEmail,
+        owner_phone: values.ownerPhone,
+        verified: values.verified,
+      }),
+    "Organization created. The owner gets their login by SMS.",
+  );
+
+export const setOrganizationStatus = (id: number, status: "active" | "suspended") =>
+  run(() => submit(`/admin/organizations/${id}/status`, "PATCH", { status }), status === "active" ? "Organization approved." : "Organization suspended.");
+
+export const reviewOrgInvoice = (id: number, action: "approve" | "reject", note: string) =>
+  run(() => submit(`/admin/org-invoices/${id}`, "PATCH", { action, note }), action === "approve" ? "Payment approved. The seats are active." : "Payment rejected.");
+
+export const saveOrgPricing = (tiers: Record<string, { minSeats: number; pricePerSeat: number }[]>) =>
+  run(
+    () =>
+      submit("/admin/org-pricing", "PUT", {
+        tiers: Object.fromEntries(Object.entries(tiers).map(([product, rows]) => [product, rows.map((row) => ({ min_seats: row.minSeats, price_per_seat: row.pricePerSeat }))])),
+      }),
+    "Seat prices saved.",
+  );
+
+export const unpublishOrganizationPage = (id: number, reason: string) =>
+  run(() => submit(`/admin/organizations/${id}/unpublish`, "PATCH", { reason }), "Page unpublished.");
+
+export const linkOrganizationHospital = (id: number, hospital: string | null) =>
+  run(() => submit(`/admin/organizations/${id}/hospital`, "PATCH", { hospital }), hospital ? "Hospital linked." : "Link removed.");

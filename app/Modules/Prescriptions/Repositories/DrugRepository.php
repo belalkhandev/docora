@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Repositories;
 
+use App\Modules\Organizations\Services\OrganizationDirectory;
 use App\Modules\Prescriptions\Models\Drug;
+use Illuminate\Support\Str;
 
-final class DrugRepository
+final readonly class DrugRepository
 {
+    public function __construct(private OrganizationDirectory $organizations) {}
+
     public function resolve(int $doctorId, array $medicines): array
     {
         $names = array_values(array_unique(array_map(fn (array $medicine): string => $this->displayName($medicine), $medicines)));
@@ -25,12 +29,21 @@ final class DrugRepository
         return $this->lookup($doctorId, $names);
     }
 
+    public function findByName(int $doctorId, string $name): ?Drug
+    {
+        $id = $this->lookup($doctorId, [trim($name)])[$this->key($name)] ?? null;
+
+        return $id === null ? null : Drug::query()->find($id);
+    }
+
     private function lookup(int $doctorId, array $names): array
     {
+        // Global first, then organization, then the doctor's custom rows, so free-typed names resolve to a real catalog row.
         return Drug::query()
-            ->visibleTo($doctorId)
+            ->visibleTo($doctorId, $this->organizations->catalogOrgIdsFor($doctorId))
             ->whereIn('display_name', $names)
-            ->orderByRaw('doctor_id IS NULL DESC')
+            ->orderByRaw('CASE WHEN organization_id IS NULL AND doctor_id IS NULL THEN 0 WHEN organization_id IS NOT NULL THEN 1 ELSE 2 END')
+            ->orderBy('id')
             ->get(['id', 'display_name'])
             ->reduce(function (array $map, Drug $drug): array {
                 $map[$this->key($drug->display_name)] ??= $drug->id;
@@ -46,12 +59,12 @@ final class DrugRepository
         $prefixed = $form !== '' && str_starts_with(mb_strtolower($name), mb_strtolower($form.' '));
 
         return [
+            'uuid' => (string) Str::uuid(),
             'brand' => mb_substr($prefixed ? trim(mb_substr($name, mb_strlen($form))) : $name, 0, 150),
             'generic' => mb_substr(trim((string) ($medicine['generic'] ?? '')), 0, 255),
             'form' => $prefixed ? mb_substr($form, 0, 80) : '',
             'strength' => '',
             'classes' => '[]',
-            'source' => 'doctor',
             'doctor_id' => $doctorId,
             'is_sanitized' => false,
             'created_at' => $now,

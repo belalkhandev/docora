@@ -15,22 +15,27 @@ final class DoctorScopeResolver
     {
         abort_if($user === null, 401);
 
-        $scope = match ($user->role) {
-            UserRole::Doctor => $this->forDoctor($user),
-            UserRole::Assistant => $this->forAssistant($user),
-            default => null,
-        };
+        $scope = $this->find($user);
 
         abort_if($scope === null, 403);
 
         return $scope;
     }
 
+    public function find(User $user): ?DoctorScope
+    {
+        return match ($user->role) {
+            UserRole::Doctor => $this->forDoctor($user),
+            UserRole::Assistant => $this->forAssistant($user),
+            default => null,
+        };
+    }
+
     private function forDoctor(User $user): ?DoctorScope
     {
         $id = Doctor::query()->where('user_id', $user->id)->value('id');
 
-        return $id ? new DoctorScope($id) : null;
+        return $id ? new DoctorScope($id, userId: $user->id) : null;
     }
 
     private function forAssistant(User $user): ?DoctorScope
@@ -38,7 +43,7 @@ final class DoctorScopeResolver
         $assistant = Assistant::query()->where('user_id', $user->id)->with('chambers:id')->first();
 
         return $assistant
-            ? new DoctorScope($assistant->doctor_id, $assistant->chambers->pluck('id')->all())
+            ? new DoctorScope($assistant->doctor_id, $assistant->chambers->pluck('id')->all(), $assistant->grantedPermissions(), $user->id)
             : null;
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Appointments\Http\Controllers\Web;
 
 use App\Modules\Appointments\Services\AppointmentService;
+use App\Modules\Appointments\Services\BookingGuard;
 use App\Modules\Doctors\Services\DoctorDirectoryService;
 use App\Modules\Seo\Services\SeoBuilder;
 use Illuminate\Http\RedirectResponse;
@@ -14,7 +15,7 @@ use Illuminate\View\View;
 
 final class BookingController extends Controller
 {
-    public function show(string $doctor, Request $request, DoctorDirectoryService $directory, AppointmentService $appointments, SeoBuilder $seo): View|RedirectResponse
+    public function show(string $doctor, Request $request, DoctorDirectoryService $directory, AppointmentService $appointments, SeoBuilder $seo, BookingGuard $guard): View|RedirectResponse
     {
         $profile = $directory->profile($doctor);
 
@@ -42,6 +43,7 @@ final class BookingController extends Controller
             'doctor' => $profile,
             'chambers' => $chambers->all(),
             'initial' => $chambers->firstWhere('id', $requested)['id'] ?? $chambers->first()['id'] ?? null,
+            'otpRequired' => $guard->otpRequired(),
         ]);
     }
 }

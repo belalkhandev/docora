@@ -242,8 +242,19 @@ final readonly class OverviewService
     private function alerts(DoctorScope $scope, Doctor $doctor): array
     {
         $alerts = [];
+        $trial = $this->access->trial($doctor);
 
-        foreach (Feature::cases() as $feature) {
+        if ($trial['feeOwed'] && $trial['status'] !== 'pending') {
+            $left = $trial['daysLeft'];
+
+            if ($trial['status'] === 'ended') {
+                $alerts[] = ['kind' => 'subscription', 'tone' => 'danger', 'message' => 'Your free month has ended. Pay to keep your profile and tools.', 'href' => '/dashboard/billing', 'action' => 'Pay now'];
+            } elseif ($left !== null && $left <= (int) config('billing.renewal_window_days')) {
+                $alerts[] = ['kind' => 'subscription', 'tone' => 'warning', 'message' => "Your free month ends in {$left} ".($left === 1 ? 'day' : 'days').'. Pay to keep your profile and tools.', 'href' => '/dashboard/billing', 'action' => 'Pay now'];
+            }
+        }
+
+        foreach ($trial['feeOwed'] ? [] : Feature::cases() as $feature) {
             $state = $this->access->featureState($doctor, $feature);
             $daysLeft = $state['daysLeft'];
 

@@ -83,6 +83,7 @@ it('registers a doctor with only the basics, pending and awaiting verification',
         'email' => 'nadia@example.com',
         'phone' => '01912345678',
         'gender' => 'female',
+        'doctor_type' => 'medical',
         'registration_number' => 'A-1234',
         'password' => 'secret-pass',
         'password_confirmation' => 'secret-pass',
@@ -108,7 +109,7 @@ it('registers a doctor with only the basics, pending and awaiting verification',
 it('accepts a six character password and rejects a shorter one', function (): void {
     $payload = [
         'title' => 'Dr.', 'full_name' => 'Nadia Karim', 'email' => 'n@example.com', 'phone' => '01912345678', 'gender' => 'female',
-        'registration_number' => 'A-9', 'password' => 'abc12', 'password_confirmation' => 'abc12',
+        'doctor_type' => 'medical', 'registration_number' => 'A-9', 'password' => 'abc12', 'password_confirmation' => 'abc12',
     ];
 
     $this->post('/register', $payload)->assertSessionHasErrors('password');
@@ -117,12 +118,12 @@ it('accepts a six character password and rejects a shorter one', function (): vo
 });
 
 it('validates the registration fields', function (): void {
-    $this->post('/register', [])->assertSessionHasErrors(['title', 'full_name', 'email', 'phone', 'gender', 'registration_number', 'password']);
+    $this->post('/register', [])->assertSessionHasErrors(['title', 'full_name', 'email', 'phone', 'gender', 'doctor_type', 'registration_number', 'password']);
 
     $this->post('/register', [
         'title' => 'Dr.',
         'title' => 'Dr.', 'full_name' => 'Nadia Karim', 'email' => 'n@example.com', 'phone' => '01912345678', 'gender' => 'female',
-        'registration_number' => 'A-1', 'password' => 'secret-pass', 'password_confirmation' => 'different',
+        'doctor_type' => 'medical', 'registration_number' => 'A-1', 'password' => 'secret-pass', 'password_confirmation' => 'different',
     ])->assertSessionHasErrors('password');
 });
 
@@ -133,6 +134,7 @@ it('registers a doctor through the api and returns a token', function (): void {
         'email' => 'apidoc@example.com',
         'phone' => '01612345678',
         'gender' => 'male',
+        'doctor_type' => 'medical',
         'registration_number' => 'A-4321',
         'password' => 'secret-pass',
         'password_confirmation' => 'secret-pass',

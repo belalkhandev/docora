@@ -8,7 +8,9 @@ use App\Modules\Auth\Mail\VerificationCodeMail;
 use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Models\VerificationCode;
 use App\Modules\Sms\Enums\SmsKind;
+use App\Modules\Sms\Services\PhoneOtpService;
 use App\Modules\Sms\Services\SmsService;
+use App\Modules\Sms\Support\OtpCode;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
 
@@ -25,15 +27,11 @@ final class ContactVerificationService
 
     private const int RESEND_AFTER_SECONDS = 60;
 
-    private const string FIXED_CODE = '123456';
-
-    public function __construct(private readonly SmsService $sms) {}
+    public function __construct(private readonly SmsService $sms, private readonly PhoneOtpService $phoneOtp) {}
 
     public function issue(User $user): void
     {
-        $code = app()->isProduction()
-            ? str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT)
-            : self::FIXED_CODE;
+        $code = OtpCode::generate();
 
         VerificationCode::query()->updateOrCreate(
             ['user_id' => $user->id, 'channel' => self::CHANNEL],
@@ -49,6 +47,10 @@ final class ContactVerificationService
             Mail::to($user->email)->send(new VerificationCodeMail($user->name, $code, self::TTL_MINUTES));
         } catch (Throwable $exception) {
             report($exception);
+        }
+
+        if (! $this->phoneOtp->allowSend((string) $user->phone)) {
+            return;
         }
 
         try {

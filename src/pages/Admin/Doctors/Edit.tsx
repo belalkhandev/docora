@@ -18,9 +18,10 @@ interface Props {
   chambers: Parameters<typeof mapDoctor>[2];
   specialties: SpecialtyRef[];
   hospitals: HospitalOption[];
+  has_bmdc_certificate: boolean;
 }
 
-export default function AdminDoctorEdit({ doctorId, profile, chambers, specialties, hospitals }: Props) {
+export default function AdminDoctorEdit({ doctorId, profile, chambers, specialties, hospitals, has_bmdc_certificate: hasCertificate }: Props) {
   const doctor = mapDoctor(profile, specialties, chambers, { id: doctorId });
   const base = `${routes.adminDoctors}/${doctorId}`;
 
@@ -55,13 +56,23 @@ export default function AdminDoctorEdit({ doctorId, profile, chambers, specialti
           completeness={getProfileCompleteness(doctor)}
           rows={[
             { label: "BMDC reg.", value: doctor.registrationNumber },
+            {
+              label: "Certificate",
+              value: hasCertificate ? (
+                <a href={`${base}/bmdc-certificate`} target="_blank" rel="noreferrer" className="text-brand-700 hover:underline">
+                  View BMDC certificate
+                </a>
+              ) : (
+                "No certificate uploaded"
+              ),
+            },
             { label: "Experience", value: `${doctor.yearsOfExperience} years` },
             { label: "Email", value: doctor.email },
             { label: "Phone", value: doctor.phone },
           ]}
         />
         <div className="min-w-0 space-y-8">
-          <ProfileForm initialValues={toDoctorFormValues(doctor)} action={(values) => updateDoctorAsAdmin(doctorId, values, specialties)} specialties={specialties} canEditStatus />
+          <ProfileForm initialValues={toDoctorFormValues(doctor)} action={(values) => updateDoctorAsAdmin(doctorId, values, specialties)} specialties={specialties} canEditStatus canEditType />
           <section aria-labelledby="admin-chambers" className="-mt-12 space-y-4 pb-20">
             <h2 id="admin-chambers" className="font-display text-lg font-bold text-slate-900">
               Chambers

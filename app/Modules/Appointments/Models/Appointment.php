@@ -9,6 +9,7 @@ use App\Modules\Appointments\Enums\AppointmentStatus;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Desktop\Concerns\Syncable;
 use App\Modules\Doctors\Models\Doctor;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -26,11 +27,21 @@ class Appointment extends Model
         'patient_weight' => 'float',
         'patient_height' => 'float',
         'status' => AppointmentStatus::class,
+        'called_at' => 'datetime',
     ];
 
     protected static function newFactory(): AppointmentFactory
     {
         return AppointmentFactory::new();
+    }
+
+    public function scopeQueueable(Builder $query, int $chamberId, string $date): void
+    {
+        $query
+            ->where('chamber_id', $chamberId)
+            ->where('date', $date)
+            ->whereNotNull('serial')
+            ->whereIn('status', [AppointmentStatus::Confirmed->value, AppointmentStatus::Completed->value]);
     }
 
     public function doctor(): BelongsTo

@@ -11,4 +11,5 @@ Route::middleware(['auth', 'role:doctor', 'contacts.verified', 'inertia'])
     ->group(function (): void {
         Route::get('/', [BillingController::class, 'index'])->name('index');
         Route::post('/', [BillingController::class, 'store'])->name('store');
+        Route::post('/trial', [BillingController::class, 'startTrial'])->name('trial');
     });

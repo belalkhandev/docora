@@ -111,6 +111,10 @@ final readonly class SyncService
             return [...$base, 'status' => 'rejected', 'record' => null, 'message' => 'Unknown type.'];
         }
 
+        if (! $type->pushable()) {
+            return [...$base, 'status' => 'rejected', 'record' => null, 'message' => 'This record is read-only on devices.'];
+        }
+
         $syncer = $this->syncers->for($type);
 
         try {

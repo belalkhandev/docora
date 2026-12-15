@@ -28,6 +28,7 @@ final class PrescriptionData extends Data
         public ?int $amends_id,
         public ?int $follow_up_of_id,
         public bool $locked,
+        public ?string $submitted_at = null,
     ) {}
 
     public static function fromModel(Prescription $prescription): self
@@ -49,6 +50,7 @@ final class PrescriptionData extends Data
             amends_id: $prescription->amends_id,
             follow_up_of_id: $prescription->follow_up_of_id,
             locked: $prescription->isLocked(),
+            submitted_at: $prescription->submitted_at?->toIso8601String(),
         );
     }
 }

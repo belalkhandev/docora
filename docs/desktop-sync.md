@@ -13,6 +13,10 @@ devices, hands out the data needed to sign in offline, and exchanges changes in 
   that use the `Syncable` trait (Patient, Appointment, Prescription, RxTemplate, RxSetting) get a `uuid` and write a row on every
   save or delete, so changes made on the website, by the API and by other devices all reach the desktop through one feed.
 * Query level updates do not fire model events, so code that changes synced records must update models, not query builders.
+* `appointments.called_at` is live queue state that lives on the server only. It is not part of the appointment payload and
+  `QueueService` writes it with a query level update on purpose, so calling a patient never adds a change log row and never
+  moves `updated_at` (which would turn a device's pending edit into a false conflict). `SerialIssuer` resets it whenever a
+  serial is issued or cleared.
 
 ## API (`/api/v1/desktop`)
 

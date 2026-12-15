@@ -20,6 +20,7 @@ function registerDoctor(): array
         'email' => 'nadia@example.com',
         'phone' => '01912345678',
         'gender' => 'female',
+        'doctor_type' => 'medical',
         'registration_number' => 'A-1234',
         'password' => 'secret-pass',
         'password_confirmation' => 'secret-pass',
@@ -114,7 +115,7 @@ it('signs a browser in through the api and returns where to go next', function (
     Mail::fake();
     $payload = [
         'title' => 'Dr.', 'full_name' => 'Nadia Karim', 'email' => 'nadia@example.com', 'phone' => '01912345678', 'gender' => 'female',
-        'registration_number' => 'A-1234', 'password' => 'secret-pass', 'password_confirmation' => 'secret-pass',
+        'doctor_type' => 'medical', 'registration_number' => 'A-1234', 'password' => 'secret-pass', 'password_confirmation' => 'secret-pass',
     ];
 
     $this->postJson('/api/v1/doctor/register', $payload, ['Origin' => 'http://localhost'])

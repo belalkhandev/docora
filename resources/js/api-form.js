@@ -35,6 +35,18 @@ function addMessage(form, field, text) {
     return true;
 }
 
+function jsonPayload(data) {
+    const payload = {};
+
+    data.forEach((value, key) => {
+        if (!(value instanceof File)) {
+            payload[key] = value;
+        }
+    });
+
+    return payload;
+}
+
 function alertBox(form, text) {
     const note = document.createElement('p');
     note.dataset.apiError = '';
@@ -64,22 +76,20 @@ export function apiForm({ url = '' } = {}) {
             let redirecting = false;
 
             try {
-                const payload = {};
-                new FormData(form).forEach((value, key) => {
-                    payload[key] = value;
-                });
-                delete payload._token;
+                const data = new FormData(form);
+                data.delete('_token');
+                const multipart = [...data.values()].some((value) => value instanceof File && value.name !== '');
 
                 const response = await fetch(form.dataset.api || url, {
                     method: 'POST',
                     credentials: 'same-origin',
                     headers: {
                         Accept: 'application/json',
-                        'Content-Type': 'application/json',
+                        ...(multipart ? {} : { 'Content-Type': 'application/json' }),
                         'X-CSRF-TOKEN': csrf(),
                         'X-Requested-With': 'XMLHttpRequest',
                     },
-                    body: JSON.stringify(payload),
+                    body: multipart ? data : JSON.stringify(jsonPayload(data)),
                 });
                 const json = await response.json().catch(() => ({}));
 
@@ -101,6 +111,8 @@ export function apiForm({ url = '' } = {}) {
                     }
 
                     window.dispatchEvent(new CustomEvent('api-form-error', { detail: { form } }));
+                } else if (response.status === 413) {
+                    alertBox(form, 'The file is too large. Choose a smaller one and try again.');
                 } else if (response.status === 429) {
                     alertBox(form, 'Too many attempts. Please wait a moment and try again.');
                 } else if (response.status === 419) {

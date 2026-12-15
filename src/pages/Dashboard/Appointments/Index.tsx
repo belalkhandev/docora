@@ -1,7 +1,7 @@
 import { Head, Link } from "@inertiajs/react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { CalendarCheck, CalendarClock, CalendarDays, Hourglass, Plus } from "lucide-react";
+import { CalendarCheck, CalendarClock, CalendarDays, Hourglass, Plus, Tv } from "lucide-react";
 import { AppointmentFilters } from "@/components/dashboard/appointment-filters";
 import { AppointmentList } from "@/components/dashboard/appointment-list";
 import { AppointmentModal } from "@/components/dashboard/appointment-modal";
@@ -21,11 +21,12 @@ import { APPOINTMENT_VIEWS, type AppointmentView } from "@/types/appointment";
 interface Props {
   appointments: unknown[];
   pagination: PaginationMeta;
-  stats: { today: number; pending: number; upcoming: number; completed: number };
+  stats: { today: number; pending: number; upcoming: number; completed: number } | null;
   filters: { view: AppointmentView; search: string | null; chamber_id: number | null; status: AppointmentQuery["status"] | null; from: string | null; to: string | null; page: number };
   chambers: Parameters<typeof mapChamber>[0][];
   sms: unknown[];
   canPrescribe: boolean;
+  canRunQueue: boolean;
 }
 
 const emptyLabels: Record<AppointmentView, string> = {
@@ -35,7 +36,7 @@ const emptyLabels: Record<AppointmentView, string> = {
   all: "No appointments yet.",
 };
 
-export default function AppointmentsIndex({ appointments, pagination, stats, filters, chambers, sms, canPrescribe }: Props) {
+export default function AppointmentsIndex({ appointments, pagination, stats, filters, chambers, sms, canPrescribe, canRunQueue }: Props) {
   const [adding, setAdding] = useState(false);
   const bookable = chambers.map(mapChamber).filter((chamber) => chamber.isActive);
   const query: AppointmentQuery = {
@@ -49,12 +50,14 @@ export default function AppointmentsIndex({ appointments, pagination, stats, fil
   };
   const ranged = Boolean(query.from || query.to);
   const filtered = Boolean(query.search || query.chamberId || query.status || ranged);
-  const cards = [
-    { label: "Today", value: stats.today, icon: CalendarDays },
-    { label: "Awaiting confirmation", value: stats.pending, icon: Hourglass },
-    { label: "Upcoming", value: stats.upcoming, icon: CalendarClock },
-    { label: "Completed", value: stats.completed, icon: CalendarCheck },
-  ];
+  const cards = stats
+    ? [
+        { label: "Today", value: stats.today, icon: CalendarDays },
+        { label: "Awaiting confirmation", value: stats.pending, icon: Hourglass },
+        { label: "Upcoming", value: stats.upcoming, icon: CalendarClock },
+        { label: "Completed", value: stats.completed, icon: CalendarCheck },
+      ]
+    : [];
 
   return (
     <>
@@ -62,29 +65,39 @@ export default function AppointmentsIndex({ appointments, pagination, stats, fil
       <PageHeader
         title="Appointments"
         actions={
-          <button type="button" onClick={() => (bookable.length > 0 ? setAdding(true) : toast.error("Switch on a chamber first to book appointments."))} className={buttonStyles()}>
-            <Plus className="h-4 w-4" />
-            Add appointment
-          </button>
+          <div className="flex items-center gap-2">
+            {canRunQueue ? (
+              <Link href={routes.dashboardQueue} className={buttonStyles({ variant: "secondary" })}>
+                <Tv className="h-4 w-4" />
+                Live queue
+              </Link>
+            ) : null}
+            <button type="button" onClick={() => (bookable.length > 0 ? setAdding(true) : toast.error("Switch on a chamber first to book appointments."))} className={buttonStyles()}>
+              <Plus className="h-4 w-4" />
+              Add appointment
+            </button>
+          </div>
         }
       />
 
       {adding ? <AppointmentModal open chambers={bookable} onClose={() => setAdding(false)} /> : null}
 
       <div className="space-y-5">
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-          {cards.map(({ label, value, icon: Icon }) => (
-            <Card key={label} className="flex items-center gap-3 p-4">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
-                <Icon className="h-5 w-5" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-2xl font-semibold leading-7 text-slate-900">{value}</p>
-                <p className="truncate text-xs text-slate-500">{label}</p>
-              </div>
-            </Card>
-          ))}
-        </div>
+        {cards.length > 0 ? (
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+            {cards.map(({ label, value, icon: Icon }) => (
+              <Card key={label} className="flex items-center gap-3 p-4">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
+                  <Icon className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-2xl font-semibold leading-7 text-slate-900">{value}</p>
+                  <p className="truncate text-xs text-slate-500">{label}</p>
+                </div>
+              </Card>
+            ))}
+          </div>
+        ) : null}
 
         <Card>
           <nav aria-label="Appointment views" className="flex gap-1 overflow-x-auto border-b border-slate-100 p-2">

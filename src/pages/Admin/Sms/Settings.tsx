@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/field";
+import { Switch } from "@/components/ui/switch";
 import { camel } from "@/lib/api/client";
 import { toastAction } from "@/lib/toast";
 import type { ActionResult } from "@/types/api";
@@ -18,19 +19,20 @@ export default function AdminSmsSettings({ values: raw }: { values: unknown }) {
     rateMasking: String(saved.rateMasking),
     minPurchase: String(saved.minPurchase),
     paymentNote: saved.paymentNote ?? "",
+    bookingOtpRequired: saved.bookingOtpRequired,
   });
   const [result, setResult] = useState<ActionResult | null>(null);
   const [isPending, startTransition] = useTransition();
   const errors = result && !result.ok ? result.fieldErrors : {};
 
-  function set(key: keyof typeof form, value: string) {
+  function set<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {
     setForm((current) => ({ ...current, [key]: value }));
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     startTransition(async () => {
-      setResult(await toastAction(saveSmsPricing(form), "Saving pricing…"));
+      setResult(await toastAction(saveSmsPricing(form), "Saving settings…"));
     });
   }
 
@@ -73,9 +75,24 @@ export default function AdminSmsSettings({ values: raw }: { values: unknown }) {
           </CardBody>
         </Card>
 
+        <Card>
+          <CardHeader title="Online booking" />
+          <CardBody>
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-sm font-medium text-slate-900">Require an SMS code to book online</p>
+                <p className="mt-1 text-sm text-slate-500">
+                  Patients enter a code sent to their mobile before a booking is accepted. The platform pays for these messages, and any mobile app must send the code too. Daily booking limits apply either way.
+                </p>
+              </div>
+              <Switch label="Require an SMS code to book online" checked={form.bookingOtpRequired} onChange={(on) => set("bookingOtpRequired", on)} />
+            </div>
+          </CardBody>
+        </Card>
+
         <div className="flex justify-end">
           <Button type="submit" disabled={isPending} className="h-11 px-6">
-            Save pricing
+            Save settings
           </Button>
         </div>
       </form>

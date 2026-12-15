@@ -9,6 +9,7 @@ use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Appointments\Queries\ScopedAppointments;
 use App\Modules\Appointments\Services\AppointmentNotifier;
 use App\Modules\Appointments\Services\SerialIssuer;
+use App\Modules\Assistants\Enums\AssistantPermission;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Support\DoctorScope;
 use App\Modules\Sms\Enums\SmsKind;
@@ -23,6 +24,8 @@ final readonly class ChangeAppointmentStatusAction
 
     public function handle(DoctorScope $scope, int $id, AppointmentStatus $status): Appointment
     {
+        abort_unless($scope->can($status === AppointmentStatus::Cancelled ? AssistantPermission::AppointmentsBook : AssistantPermission::AppointmentsStatus), 403);
+
         return DB::transaction(function () use ($scope, $id, $status): Appointment {
             $appointment = ScopedAppointments::for($scope)->lockForUpdate()->findOrFail($id);
 
@@ -37,6 +40,10 @@ final readonly class ChangeAppointmentStatusAction
         }
 
         $appointment->status = $status;
+
+        if ($status === AppointmentStatus::Cancelled) {
+            $appointment->called_at = null;
+        }
 
         match ($status) {
             AppointmentStatus::Confirmed => $this->confirm($appointment),

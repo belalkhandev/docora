@@ -37,7 +37,7 @@ export function StatusHero({ mode, invoice }: StatusHeroProps) {
           <Icon className="h-7 w-7" />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="font-display text-xl font-extrabold tracking-tight text-brand-900">{title}</h2>
+          <h2 className="font-display text-xl font-bold tracking-tight text-brand-900">{title}</h2>
           <p className="mt-1.5 text-[15px] leading-6 text-brand-900">{body}</p>
         </div>
         <Link href={routes.dashboardProfile} className={buttonStyles({ variant: "secondary", className: "h-11 shrink-0 border-brand-300 text-brand-800" })}>
@@ -69,7 +69,7 @@ export function StatusHero({ mode, invoice }: StatusHeroProps) {
               </dl>
               <div className="flex items-baseline justify-between border-t border-slate-200 py-5">
                 <span className="text-sm font-semibold text-slate-500">Total {invoice.status === "paid" ? "paid" : "sent"}</span>
-                <span className="text-3xl font-extrabold tracking-tight text-slate-900">{formatTaka(invoice.total)}</span>
+                <span className="text-3xl font-bold tracking-tight text-slate-900">{formatTaka(invoice.total)}</span>
               </div>
             </div>
             <dl className="space-y-4 border-t border-slate-200 bg-slate-50 px-6 py-5 md:border-l md:border-t-0">

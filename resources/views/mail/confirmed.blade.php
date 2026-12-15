@@ -5,14 +5,14 @@
 <td width="{{ $data['time'] ? '50%' : '100%' }}" valign="top" style="padding-right:{{ $data['time'] ? '6px' : '0' }}">
 <div style="padding:18px 20px;border-radius:10px;background:#eff7ff">
 <div style="font-size:12px;font-weight:600;color:#475569">{{ __('mail.labels.serial') }}</div>
-<div style="margin-top:4px;font-size:40px;line-height:1;font-weight:800;color:#0066d1">{{ $data['serial'] }}</div>
+<div style="margin-top:4px;font-size:40px;line-height:1;font-weight:700;color:#0066d1">{{ $data['serial'] }}</div>
 </div>
 </td>
 @if ($data['time'])
 <td width="50%" valign="top" style="padding-left:6px">
 <div style="padding:18px 20px;border-radius:10px;background:#eff7ff">
 <div style="font-size:12px;font-weight:600;color:#475569">{{ __('mail.labels.expected') }}</div>
-<div style="margin-top:4px;font-size:40px;line-height:1;font-weight:800;color:#0066d1">{{ $data['time'] }}</div>
+<div style="margin-top:4px;font-size:40px;line-height:1;font-weight:700;color:#0066d1">{{ $data['time'] }}</div>
 </div>
 </td>
 @endif

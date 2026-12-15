@@ -11,9 +11,15 @@ use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Services\ContactVerificationService;
 use App\Modules\Doctors\Data\RegisterDoctorData;
 use App\Modules\Doctors\Enums\DoctorStatus;
+use App\Modules\Doctors\Enums\DoctorType;
 use App\Modules\Doctors\Models\Doctor;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
+use Throwable;
 
 final readonly class RegisterDoctorAction
 {
@@ -27,7 +33,7 @@ final readonly class RegisterDoctorAction
     {
         [$firstName, $lastName] = $data->nameParts();
 
-        $user = DB::transaction(function () use ($data, $firstName, $lastName): User {
+        [$user, $doctor] = DB::transaction(function () use ($data, $firstName, $lastName): array {
             $user = $this->register->handle(
                 new RegisterData(
                     name: trim("{$data->title} {$firstName} {$lastName}"),
@@ -50,6 +56,7 @@ final readonly class RegisterDoctorAction
                 'email' => $data->email,
                 'phone' => $data->phone,
                 'registration_number' => $data->registration_number,
+                'type' => DoctorType::from($data->doctor_type),
                 'languages' => ['Bangla', 'English'],
                 'services' => [],
                 'education' => [],
@@ -60,12 +67,44 @@ final readonly class RegisterDoctorAction
 
             $this->index->handle($doctor);
 
-            return $user;
+            return [$user, $doctor];
         });
+
+        if ($data->bmdc_certificate !== null) {
+            $this->attachCertificate($user, $doctor, $data->bmdc_certificate);
+        }
 
         $this->verification->issue($user);
 
         return $user;
+    }
+
+    private function attachCertificate(User $user, Doctor $doctor, UploadedFile $certificate): void
+    {
+        $path = false;
+
+        try {
+            $path = $certificate->store("doctors/{$doctor->id}/bmdc", 'local');
+
+            if ($path === false) {
+                throw new RuntimeException('The BMDC certificate could not be stored.');
+            }
+
+            $doctor->update(['bmdc_certificate_path' => $path]);
+        } catch (Throwable $exception) {
+            report($exception);
+
+            DB::transaction(function () use ($user, $doctor): void {
+                $doctor->delete();
+                $user->delete();
+            });
+
+            if ($path !== false) {
+                Storage::disk('local')->delete($path);
+            }
+
+            throw ValidationException::withMessages(['bmdc_certificate' => 'We could not save your certificate. Please try again.']);
+        }
     }
 
     private function uniqueSlug(string $firstName, string $lastName): string

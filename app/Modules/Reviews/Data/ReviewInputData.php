@@ -13,6 +13,7 @@ final class ReviewInputData extends Data
         public string $phone,
         public int $rating,
         public ?string $comment = null,
+        public ?string $code = null,
     ) {}
 
     public static function rules(): array
@@ -22,6 +23,7 @@ final class ReviewInputData extends Data
             'phone' => ['required', 'regex:/^\+?[0-9\s\-]{10,18}$/'],
             'rating' => ['required', 'integer', 'between:1,5'],
             'comment' => ['nullable', 'string', 'max:1000'],
+            'code' => ['nullable', 'string', 'max:10'],
         ];
     }
 

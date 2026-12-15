@@ -158,6 +158,7 @@ export interface SmsRateValues {
   rateMasking: number;
   minPurchase: number;
   paymentNote: string;
+  bookingOtpRequired: boolean;
 }
 
 export type BillingProduct = "profile" | "appointments" | "prescriptions";
@@ -205,3 +206,20 @@ export interface Campaign {
 }
 
 export type AdminPage<T> = Paginated<T>;
+
+export type OrganizationStatus = "pending" | "active" | "suspended";
+
+export interface AdminOrganizationRow {
+  id: number;
+  name: string;
+  type: string;
+  typeLabel: string;
+  status: OrganizationStatus;
+  phone: string;
+  verifiedAt: string | null;
+  createdAt: string | null;
+  owner: { id: number; name: string; email: string; phone: string } | null;
+  slug: string;
+  pagePublished: boolean;
+  hospital: string | null;
+}

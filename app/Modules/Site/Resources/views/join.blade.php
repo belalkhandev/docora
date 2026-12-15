@@ -171,12 +171,21 @@
     </x-landing.section>
 
     <x-landing.section id="pricing" :eyebrow="$copy['plans']['eyebrow']" :title="$copy['plans']['title']" :description="$copy['plans']['description']" class="border-t border-slate-200 bg-paper">
+        @isset($copy['plans']['trial'])
+            <div class="mb-8 flex items-start gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-6">
+                <x-lucide-gift class="mt-1 h-6 w-6 shrink-0 text-emerald-700" />
+                <div>
+                    <p class="font-display text-xl font-bold text-emerald-900">{{ $copy['plans']['trial']['title'] }}</p>
+                    <p class="mt-1 text-base leading-7 text-emerald-900">{{ $copy['plans']['trial']['description'] }}</p>
+                </div>
+            </div>
+        @endisset
         <div data-stagger class="grid gap-6 md:grid-cols-3">
             @foreach ($copy['plans']['items'] as $plan)
                 @php($featured = $loop->last)
                 <article data-stagger-item @class(['relative flex flex-col overflow-hidden rounded-2xl bg-white p-7', 'border-2 border-brand-600 shadow-xl shadow-brand-600/10' => $featured, 'border border-slate-200' => ! $featured])>
                     @isset($plan['off'])
-                        <span class="absolute -right-14 top-8 w-52 rotate-45 bg-[#E11D48] py-2 text-center text-base font-extrabold uppercase tracking-wide text-white shadow-md shadow-[#E11D48]/30">{{ $plan['off'] }}</span>
+                        <span class="absolute -right-14 top-8 w-52 rotate-45 bg-[#E11D48] py-2 text-center text-base font-bold uppercase tracking-wide text-white shadow-md shadow-[#E11D48]/30">{{ $plan['off'] }}</span>
                     @endisset
                     <span class="text-sm font-bold text-brand-700">{{ $plan['tag'] }}</span>
                     <h3 @class(['mt-3 font-display text-2xl font-bold leading-snug text-slate-900', 'pr-10' => isset($plan['off'])])>{{ $plan['name'] }}</h3>

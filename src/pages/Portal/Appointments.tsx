@@ -29,7 +29,7 @@ export default function Appointments({ phone, people, upcoming, history }: { pho
 
   return (
     <PortalLayout title="Appointments" phone={phone} active="appointments">
-      <h1 className="text-[28px] font-extrabold leading-tight tracking-tight md:text-4xl">Appointments</h1>
+      <h1 className="text-[28px] font-bold leading-tight tracking-tight md:text-4xl">Appointments</h1>
 
       {multiple ? (
         <PersonTabs
@@ -46,7 +46,7 @@ export default function Appointments({ phone, people, upcoming, history }: { pho
           <div key={item.id} className="mt-7 flex flex-wrap items-center justify-between gap-5 rounded-[20px] bg-[#0A5BD3] p-6 text-white md:p-7">
             <div>
               <p className="text-[13px] font-bold opacity-85">Upcoming appointment{multiple ? ` · ${firstName(item.patient)}` : ""}</p>
-              <p className="mt-3 text-2xl font-extrabold leading-tight tracking-tight md:text-3xl">
+              <p className="mt-3 text-2xl font-bold leading-tight tracking-tight md:text-3xl">
                 {formatShort(item.date)}
                 {item.time ? ` · ${formatTime(item.time)}` : ""}
               </p>
@@ -55,14 +55,14 @@ export default function Appointments({ phone, people, upcoming, history }: { pho
                 {item.serial ? ` · Serial ${item.serial}` : ""}
               </p>
             </div>
-            <span className="rounded-full bg-white px-4 py-2 text-[13px] font-extrabold text-[#08439B]">
+            <span className="rounded-full bg-white px-4 py-2 text-[13px] font-bold text-[#08439B]">
               {item.status === "confirmed" ? "Confirmed" : "Awaiting confirmation"} · {days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`}
             </span>
           </div>
         );
       })}
 
-      <h2 className="mt-8 text-xl font-extrabold tracking-tight">History</h2>
+      <h2 className="mt-8 text-xl font-bold tracking-tight">History</h2>
       <div className="mt-3 rounded-[20px] bg-white px-5 py-1 md:px-7">
         {past.length === 0 ? <p className="py-10 text-center text-sm text-slate-600">No appointments yet.</p> : null}
         {past.map((item) => (

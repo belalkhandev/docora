@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { Fragment, useRef } from "react";
 
 export function OtpInput({ value, onChange, onComplete, invalid }: { value: string; onChange: (code: string) => void; onComplete?: (code: string) => void; invalid?: boolean }) {
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
@@ -16,12 +16,12 @@ export function OtpInput({ value, onChange, onComplete, invalid }: { value: stri
   };
 
   return (
-    <div className="flex items-center justify-center gap-2" role="group" aria-label="Verification code" onPaste={(event) => {
+    <div className="flex w-full items-center justify-center gap-1.5 sm:gap-2" role="group" aria-label="Verification code" onPaste={(event) => {
       event.preventDefault();
       fill(0, event.clipboardData.getData("text"));
     }}>
       {digits.map((digit, index) => (
-        <div key={index} className="flex items-center gap-2">
+        <Fragment key={index}>
           <input
             ref={(element) => {
               boxes.current[index] = element;
@@ -55,10 +55,10 @@ export function OtpInput({ value, onChange, onComplete, invalid }: { value: stri
               } else if (event.key === "ArrowLeft" && index > 0) boxes.current[index - 1]?.focus();
               else if (event.key === "ArrowRight" && index < 5) boxes.current[index + 1]?.focus();
             }}
-            className={`h-14 w-11 rounded-xl border bg-white text-center text-xl font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0A5BD3]/20 sm:w-12 ${invalid ? "border-rose-400" : "border-slate-300 focus:border-[#0A5BD3]"}`}
+            className={`h-14 w-0 min-w-0 max-w-12 flex-1 rounded-xl border bg-white text-center text-xl font-bold text-slate-900 focus:outline-none focus:ring-4 focus:ring-[#0A5BD3]/15 ${invalid ? "border-rose-400" : "border-slate-300 focus:border-[#0A5BD3]"}`}
           />
-          {index % 2 === 1 && index < 5 ? <span className="h-1.5 w-1.5 rounded-full bg-slate-400" aria-hidden /> : null}
-        </div>
+          {index % 2 === 1 && index < 5 ? <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-slate-300" aria-hidden /> : null}
+        </Fragment>
       ))}
     </div>
   );

@@ -14,6 +14,7 @@ final class JoinController extends Controller
 {
     public function __invoke(SeoBuilder $seo, PricingService $pricing): View
     {
+        $trialDays = max(0, (int) config('billing.trial_days'));
         $term = $pricing->quote(Product::Profile)->term === 'yearly' ? 'yearly' : 'lifetime';
 
         $copy = trans('site::join', [
@@ -22,7 +23,12 @@ final class JoinController extends Controller
             'profile' => $this->money($pricing->quote(Product::Profile)->final),
             'appointments' => $this->money($pricing->quote(Product::Appointments)->final),
             'prescriptions' => $this->money($pricing->quote(Product::Prescriptions)->final),
+            'days' => ui_number($trialDays, 0),
         ]);
+
+        if ($trialDays === 0) {
+            unset($copy['plans']['trial']);
+        }
 
         $copy['plans']['items'][0]['period'] = $copy['terms'][$term]['period'];
 

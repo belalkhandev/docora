@@ -8,6 +8,9 @@ import type {
   RxContent,
   RxCustomSuggestion,
   RxDocument,
+  RxDoseSuggestion,
+  RxDrugAlternatives,
+  RxMedicineStep,
   RxLayout,
   RxListParams,
   RxPatient,
@@ -115,13 +118,45 @@ export async function searchCustomSuggestions(section: string, query: string): P
   }
 }
 
-export async function searchRxDrugs(query: string): Promise<CatalogDrug[]> {
+export async function searchRxDrugs(query: string, age: number | null = null): Promise<CatalogDrug[]> {
   try {
-    return (await api<{ data: CatalogDrug[] }>(`${RX}/drugs`, { query: { q: query.slice(0, 60) } })).data;
+    return (await api<{ data: CatalogDrug[] }>(`${RX}/drugs`, { query: { q: query.slice(0, 60), age } })).data;
   } catch {
     return [];
   }
 }
+
+export async function fetchRxDosage(name: string, age: number | null): Promise<RxDoseSuggestion[] | null> {
+  try {
+    return (await api<{ data: { suggestions: RxDoseSuggestion[] } }>(`${RX}/dosage`, { query: { name: name.slice(0, 300), age } })).data.suggestions;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchRxAlternatives(name: string, query: string, page: number, age: number | null): Promise<RxDrugAlternatives | null> {
+  try {
+    return (
+      await api<{ data: RxDrugAlternatives }>(`${RX}/drugs/alternatives`, {
+        query: { name: name.slice(0, 300), q: query.slice(0, 60), page, age },
+      })
+    ).data;
+  } catch {
+    return null;
+  }
+}
+
+export const saveRxDosageDefault = (name: string, steps: RxMedicineStep[], age: number | null): Promise<ActionResult<number>> =>
+  guard(async () => {
+    const saved = await api<{ data: { id: number } }>(`${RX}/dosage-defaults`, { method: "PUT", body: { name, steps, age } });
+    return { ok: true, message: "Default dose saved.", data: saved.data.id };
+  });
+
+export const removeRxDosageDefault = (id: number): Promise<ActionResult> =>
+  guard(async () => {
+    await api(`${RX}/dosage-defaults/${id}`, { method: "DELETE", raw: true });
+    return { ok: true, message: "Default dose removed." };
+  });
 
 export async function searchPatients(query: string): Promise<RxPatient[]> {
   try {

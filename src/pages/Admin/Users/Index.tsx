@@ -22,9 +22,9 @@ interface Props {
   filters: { search: string | null; role: string | null };
 }
 
-const homeFor = (role: string) => (role === "admin" ? "/admin" : role === "patient" ? "/" : "/dashboard");
+const homeFor = (role: string) => (role === "admin" ? "/admin" : role === "patient" ? "/" : role === "organization" ? "/org" : "/dashboard");
 
-const roles = ["admin", "doctor", "assistant", "patient"].map((role) => ({ value: role, label: capitalize(role) }));
+const roles = ["admin", "doctor", "assistant", "patient", "organization"].map((role) => ({ value: role, label: capitalize(role) }));
 
 export default function AdminUsers({ users: raw, selfId, filters }: Props) {
   const users = camel<Paginated<AdminUser>>(raw);

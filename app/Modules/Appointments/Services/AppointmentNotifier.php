@@ -35,6 +35,11 @@ final readonly class AppointmentNotifier
         }
     }
 
+    public function remind(Appointment $appointment, Doctor $doctor, Chamber $chamber): bool
+    {
+        return $this->sms->queue($appointment->patient_phone, SmsKind::Reminder, $this->smsBody(SmsKind::Reminder, $appointment, $doctor, $chamber), $appointment->id, $doctor->id)->status !== 'blocked';
+    }
+
     private function smsBody(SmsKind $kind, Appointment $appointment, Doctor $doctor, Chamber $chamber): string
     {
         $time = $appointment->expected_time
@@ -50,6 +55,7 @@ final readonly class AppointmentNotifier
             'serial' => $appointment->serial,
             'time' => $time,
             'ref' => $appointment->reference,
+            'track' => $this->trackUrl($appointment),
         ]);
 
         return $this->templates->render($doctor->id, $kind, [
@@ -60,7 +66,13 @@ final readonly class AppointmentNotifier
             'serial' => $appointment->serial ?? '',
             'time' => $appointment->expected_time ? substr($appointment->expected_time, 0, 5) : '',
             'ref' => $appointment->reference,
+            'track' => $this->trackUrl($appointment),
         ], $default);
+    }
+
+    private function trackUrl(Appointment $appointment): string
+    {
+        return route('queue.patient', $appointment->reference);
     }
 
     private function mailData(SmsKind $kind, Appointment $appointment, Doctor $doctor, Chamber $chamber): array

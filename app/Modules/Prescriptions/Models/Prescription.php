@@ -31,6 +31,7 @@ class Prescription extends Model
         'finalized_at' => 'datetime',
         'follow_up_date' => 'date:Y-m-d',
         'follow_up_reminded_at' => 'datetime',
+        'submitted_at' => 'datetime',
     ];
 
     private ?array $pendingContent = null;

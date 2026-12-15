@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Doctors\Data;
 
+use App\Modules\Doctors\Enums\DoctorType;
 use App\Modules\Doctors\Models\Doctor;
+use Illuminate\Validation\Rule;
 use Spatie\LaravelData\Data;
 
 final class DoctorProfileData extends Data
@@ -31,6 +33,7 @@ final class DoctorProfileData extends Data
         public ?string $profile_photo_url = null,
         public ?string $slug = null,
         public ?string $status = null,
+        public ?string $type = null,
     ) {}
 
     public static function rules(): array
@@ -46,6 +49,7 @@ final class DoctorProfileData extends Data
             'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'regex:/^\+?[0-9\s\-]{10,18}$/'],
             'registration_number' => ['nullable', 'string', 'max:40'],
+            'type' => ['nullable', Rule::enum(DoctorType::class)],
             'years_of_experience' => ['required', 'integer', 'between:0,70'],
             'languages' => ['required', 'array', 'min:1', 'max:10'],
             'languages.*' => ['string', 'max:40'],
@@ -113,6 +117,7 @@ final class DoctorProfileData extends Data
             profile_photo_url: $doctor->profile_photo_url,
             slug: $doctor->slug,
             status: $doctor->status->value,
+            type: $doctor->type->value,
         );
     }
 }

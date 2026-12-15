@@ -11,12 +11,12 @@
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f1f5f9">
 <tr>
 <td align="center" style="padding:32px 16px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;font-family:'Plus Jakarta Sans','Anek Bangla',Arial,Helvetica,sans-serif;color:#0f172a">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;font-family:'Poppins','Baloo Da 2',Arial,Helvetica,sans-serif;color:#0f172a">
 <tr>
 <td style="padding:22px 32px;border-bottom:1px solid #e2e8f0">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
 <tr>
-<td align="left" style="font-size:20px;font-weight:800;color:#0066d1"><img src="{{ asset('images/logo.svg') }}" alt="{{ config('app.name') }}" height="28" style="height:28px;width:auto;display:block;border:0"></td>
+<td align="left" style="font-size:20px;font-weight:700;color:#0066d1"><img src="{{ asset('images/logo.svg') }}" alt="{{ config('app.name') }}" height="28" style="height:28px;width:auto;display:block;border:0"></td>
 <td align="right" style="font-size:12px;font-weight:600;color:#64748b">{{ $label }}</td>
 </tr>
 </table>

@@ -6,6 +6,7 @@ namespace App\Modules\Doctors\Database\Factories;
 
 use App\Modules\Catalog\Models\Specialty;
 use App\Modules\Doctors\Enums\DoctorStatus;
+use App\Modules\Doctors\Enums\DoctorType;
 use App\Modules\Doctors\Models\Doctor;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
@@ -31,6 +32,7 @@ final class DoctorFactory extends Factory
             'email' => fake()->unique()->safeEmail(),
             'phone' => fake()->numerify('01#########'),
             'registration_number' => 'A-'.fake()->unique()->numerify('#####'),
+            'type' => DoctorType::Medical,
             'years_of_experience' => fake()->numberBetween(2, 30),
             'currency' => 'BDT',
             'languages' => ['Bangla', 'English'],
@@ -54,6 +56,11 @@ final class DoctorFactory extends Factory
     public function unpaid(): static
     {
         return $this->state(['profile_paid_at' => null, 'appointments_until' => null, 'prescriptions_until' => null, 'status' => DoctorStatus::Pending, 'accepts_appointments' => false]);
+    }
+
+    public function dental(): static
+    {
+        return $this->state(['type' => DoctorType::Dental]);
     }
 
     public function status(DoctorStatus $status): static

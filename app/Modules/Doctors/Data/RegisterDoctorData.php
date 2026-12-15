@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Doctors\Data;
 
+use App\Modules\Doctors\Enums\DoctorType;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 use Spatie\LaravelData\Data;
 
@@ -23,9 +25,11 @@ final class RegisterDoctorData extends Data
         public string $email,
         public string $phone,
         public string $gender,
+        public string $doctor_type,
         public string $registration_number,
         public string $password,
         public ?string $device_name = null,
+        public ?UploadedFile $bmdc_certificate = null,
     ) {}
 
     public static function rules(): array
@@ -36,9 +40,11 @@ final class RegisterDoctorData extends Data
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'phone' => ['required', 'regex:/^\+?[0-9\s\-]{10,18}$/', 'unique:users,phone'],
             'gender' => ['required', 'in:'.implode(',', self::GENDERS)],
+            'doctor_type' => ['required', Rule::enum(DoctorType::class)],
             'registration_number' => ['required', 'string', 'max:40', 'unique:doctors,registration_number'],
             'password' => ['required', 'string', 'min:6', 'max:255', 'confirmed'],
             'device_name' => ['nullable', 'string', 'max:100'],
+            'bmdc_certificate' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
         ];
     }
 

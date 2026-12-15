@@ -6,6 +6,7 @@ namespace App\Modules\Assistants\Services;
 
 use App\Modules\Assistants\Data\AssistantData;
 use App\Modules\Assistants\Data\AssistantInputData;
+use App\Modules\Assistants\Enums\AssistantPermission;
 use App\Modules\Assistants\Models\Assistant;
 use App\Modules\Auth\Enums\UserRole;
 use App\Modules\Auth\Models\User;
@@ -47,7 +48,11 @@ final class AssistantService
                 'role' => UserRole::Assistant,
             ]);
 
-            $assistant = Assistant::query()->create(['doctor_id' => $scope->doctorId, 'user_id' => $user->id]);
+            $assistant = Assistant::query()->create([
+                'doctor_id' => $scope->doctorId,
+                'user_id' => $user->id,
+                'permissions' => AssistantPermission::resolve($data->permissions),
+            ]);
             $assistant->chambers()->sync($chamberIds);
 
             $this->sms->queue(
@@ -73,6 +78,10 @@ final class AssistantService
                 'phone' => $data->phone,
                 'password' => $data->password,
             ]))->save();
+
+            if ($data->permissions !== null) {
+                $assistant->update(['permissions' => AssistantPermission::resolve($data->permissions)]);
+            }
 
             $assistant->chambers()->sync($chamberIds);
 

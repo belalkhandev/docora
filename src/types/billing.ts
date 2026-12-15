@@ -12,11 +12,25 @@ export interface BillingFeatureState {
   daysLeft: number | null;
   opensOn: string | null;
   graceEndsOn: string | null;
+  /** Organization name when one of its seats gives the later date; null when the doctor pays. */
+  paidBy?: string | null;
+}
+
+export type BillingTrialStatus = "none" | "pending" | "running" | "ended";
+
+export interface BillingTrial {
+  eligible: boolean;
+  days: number;
+  status: BillingTrialStatus;
+  endsAt: string | null;
+  daysLeft: number | null;
+  feeOwed: boolean;
 }
 
 export interface BillingAccess {
   stage: BillingStage;
   profilePaid: boolean;
+  trial: BillingTrial;
   features: Record<BillingFeatureKey, BillingFeatureState>;
 }
 

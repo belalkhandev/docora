@@ -8,9 +8,11 @@ use App\Modules\Appointments\Data\AppointmentFilterData;
 use App\Modules\Appointments\Enums\AppointmentStatus;
 use App\Modules\Appointments\Enums\AppointmentView;
 use App\Modules\Appointments\Services\AppointmentService;
+use App\Modules\Chambers\Data\ChamberData;
 use App\Modules\Chambers\Services\ChamberService;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Support\DoctorScope;
+use App\Modules\Organizations\Services\OrganizationDirectory;
 use App\Modules\Prescriptions\Data\PatientData;
 use App\Modules\Prescriptions\Data\PatientFilterData;
 use App\Modules\Prescriptions\Data\PrescriptionData;
@@ -175,6 +177,19 @@ final class PrescriptionPageController extends Controller
         ]);
     }
 
+    /**
+     * Chambers plus the organization letterhead the doctor chose for each, so every pad prints the right header.
+     *
+     * @param  list<ChamberData>  $chambers
+     * @return list<array<string, mixed>>
+     */
+    private function withLetterheads(int $doctorId, array $chambers): array
+    {
+        $letterheads = app(OrganizationDirectory::class)->letterheadsFor($doctorId);
+
+        return array_map(fn (ChamberData $chamber): array => [...$chamber->toArray(), 'letterhead' => $letterheads[$chamber->id] ?? null], $chambers);
+    }
+
     private function context(DoctorScope $scope): array
     {
         $doctor = Doctor::query()->with('specialty:id,name')->findOrFail($scope->doctorId);
@@ -183,7 +198,7 @@ final class PrescriptionPageController extends Controller
             'settings' => $this->settings->get($scope),
             'packs' => $packs = $this->packs->for($scope->doctorId),
             'findings' => in_array('gynecology', $packs, true) ? $this->findings->for($scope->doctorId) : (object) [],
-            'chambers' => $this->chambers->list($scope->doctorId),
+            'chambers' => $this->withLetterheads($scope->doctorId, $this->chambers->list($scope->doctorId)),
             'doctor' => [
                 'name' => $doctor->fullName(),
                 'degrees' => $doctor->degrees,

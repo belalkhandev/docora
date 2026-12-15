@@ -10,6 +10,7 @@ use App\Modules\Auth\Support\PhoneNumber;
 use App\Modules\Chambers\Services\ChamberService;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Support\DoctorScope;
+use App\Modules\Organizations\Services\OrganizationDirectory;
 use App\Modules\Prescriptions\Data\PatientData;
 use App\Modules\Prescriptions\Enums\RxStatus;
 use App\Modules\Prescriptions\Models\Patient;
@@ -147,7 +148,10 @@ final readonly class PortalRecords
                 'specialty' => $doctor->specialty->name,
                 'registrationNumber' => (string) $doctor->registration_number,
             ],
-            'chamber' => $prescription->chamber_id === null ? null : $this->chambers->find($doctor->id, $prescription->chamber_id)->toArray(),
+            'chamber' => $prescription->chamber_id === null ? null : [
+                ...$this->chambers->find($doctor->id, $prescription->chamber_id)->toArray(),
+                'letterhead' => app(OrganizationDirectory::class)->letterheadsFor($doctor->id)[$prescription->chamber_id] ?? null,
+            ],
             'settings' => ['layout' => $settings['layout'], 'print' => $settings['print']],
             'patient' => $patient,
             'document' => [

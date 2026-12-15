@@ -9,17 +9,18 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('chambers/{chamber}/availability', [BookingController::class, 'availability'])->whereNumber('chamber')->name('chambers.availability');
 Route::post('appointments', [BookingController::class, 'store'])->middleware('throttle:20,1')->name('appointments.store');
+Route::post('appointments/otp', [BookingController::class, 'code'])->middleware('throttle:6,1')->name('appointments.otp');
 
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('me/appointments', [PatientAppointmentController::class, 'index'])->name('me.appointments.index');
     Route::post('me/appointments/{reference}/cancel', [PatientAppointmentController::class, 'cancel'])->name('me.appointments.cancel');
 
     Route::middleware('role:doctor,assistant')->prefix('doctor/appointments')->name('doctor.appointments.')->group(function (): void {
-        Route::get('/', [DoctorAppointmentController::class, 'index'])->name('index');
-        Route::get('stats', [DoctorAppointmentController::class, 'stats'])->name('stats');
-        Route::post('/', [DoctorAppointmentController::class, 'store'])->name('store');
-        Route::get('{id}', [DoctorAppointmentController::class, 'show'])->whereNumber('id')->name('show');
-        Route::put('{id}', [DoctorAppointmentController::class, 'update'])->whereNumber('id')->name('update');
-        Route::patch('{id}/status', [DoctorAppointmentController::class, 'status'])->whereNumber('id')->name('status');
+        Route::get('/', [DoctorAppointmentController::class, 'index'])->middleware('assistant.can:appointments.view')->name('index');
+        Route::get('stats', [DoctorAppointmentController::class, 'stats'])->middleware('assistant.can:stats.view')->name('stats');
+        Route::post('/', [DoctorAppointmentController::class, 'store'])->middleware('assistant.can:appointments.book')->name('store');
+        Route::get('{id}', [DoctorAppointmentController::class, 'show'])->whereNumber('id')->middleware('assistant.can:appointments.view')->name('show');
+        Route::put('{id}', [DoctorAppointmentController::class, 'update'])->whereNumber('id')->middleware('assistant.can:appointments.book')->name('update');
+        Route::patch('{id}/status', [DoctorAppointmentController::class, 'status'])->whereNumber('id')->middleware('assistant.can:appointments.book,appointments.status')->name('status');
     });
 });

@@ -34,6 +34,18 @@ final readonly class DoctorDirectoryService
             ->all();
     }
 
+    public function newest(int $limit = 8): array
+    {
+        return $this->search->builder(new DoctorSearchData(per_page: $limit))
+            ->with($this->search->relations())
+            ->reorder('doctors.published_at', 'desc')
+            ->orderByDesc('doctors.id')
+            ->limit($limit)
+            ->get()
+            ->map(DoctorSummaryData::fromModel(...))
+            ->all();
+    }
+
     public function profile(string $slug): DoctorDetailData
     {
         $locale = app()->getLocale();

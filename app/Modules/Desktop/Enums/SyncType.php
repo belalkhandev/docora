@@ -6,6 +6,7 @@ namespace App\Modules\Desktop\Enums;
 
 use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Prescriptions\Models\DoctorPatient;
+use App\Modules\Prescriptions\Models\Drug;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\RxSetting;
 use App\Modules\Prescriptions\Models\RxTemplate;
@@ -18,6 +19,8 @@ enum SyncType: string
     case Prescription = 'prescription';
     case RxTemplate = 'rx_template';
     case RxSetting = 'rx_setting';
+    // Server-to-device only: organization medicines reaching member doctors. A delete means hide from search, keep for old prescriptions.
+    case Drug = 'drug';
 
     public function model(): string
     {
@@ -27,7 +30,14 @@ enum SyncType: string
             self::Prescription => Prescription::class,
             self::RxTemplate => RxTemplate::class,
             self::RxSetting => RxSetting::class,
+            self::Drug => Drug::class,
         };
+    }
+
+    /** Whether devices may push changes of this type. */
+    public function pushable(): bool
+    {
+        return $this !== self::Drug;
     }
 
     public static function forModel(Model $model): self

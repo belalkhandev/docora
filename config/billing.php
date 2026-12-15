@@ -10,6 +10,7 @@ return [
     'methods' => ['bkash', 'nagad', 'bank'],
     'renewal_window_days' => 7,
     'grace_days' => 7,
+    'trial_days' => (int) env('BILLING_TRIAL_DAYS', 30),
     'accounts' => [
         'bkash' => env('BILLING_BKASH_NUMBER', '01XXXXXXXXX'),
         'nagad' => env('BILLING_NAGAD_NUMBER', '01XXXXXXXXX'),

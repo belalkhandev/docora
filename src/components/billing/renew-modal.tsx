@@ -81,7 +81,7 @@ export function RenewModal({ open, initial, onClose, access, prices, methods, ac
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-sm text-slate-500">{summary || "Pick at least one plan"}</p>
-            <p className="text-2xl font-extrabold text-slate-900">{formatTaka(total)}</p>
+            <p className="text-2xl font-bold text-slate-900">{formatTaka(total)}</p>
           </div>
           <div className="flex items-center gap-3">
             <button type="button" onClick={onClose} className={buttonStyles({ variant: "secondary", className: "h-11 px-5 text-[15px] font-bold" })}>

@@ -8,7 +8,9 @@
         'chambers' => $chambers,
         'initialChamberId' => $initial,
         'apiUrl' => url('/api/v1/appointments'),
-        'copy' => [...$copy, 'networkError' => 'Something went wrong. Please try again.'],
+        'otpUrl' => url('/api/v1/appointments/otp'),
+        'otpRequired' => $otpRequired,
+        'copy' => [...$copy, 'networkError' => 'Something went wrong. Please try again.', 'resendIn' => __('appointments::messages.resend_in'), 'codeSent' => __('appointments::messages.code_sent')],
     ];
 @endphp
 
@@ -152,6 +154,25 @@
                             </div>
                         </div>
                     </section>
+
+                    <div class="absolute -left-[9999px]" aria-hidden="true">
+                        <label for="booking-website">Website</label>
+                        <input id="booking-website" type="text" tabindex="-1" autocomplete="off" x-model="values.website">
+                    </div>
+
+                    <template x-if="otpRequired">
+                        <section class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+                            <label for="booking-code" class="block text-sm font-medium text-slate-700">{{ __('appointments::messages.code_label') }}</label>
+                            <div class="mt-2 flex flex-wrap items-center gap-3">
+                                <input id="booking-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" x-model="values.otp_code" :aria-invalid="!!errors.otp_code" class="{{ $control }} h-10 max-w-[12rem]">
+                                <button type="button" @click="sendCode()" :disabled="wait > 0 || sendingCode || !values.patient_phone.trim()" class="inline-flex h-10 items-center rounded-md border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:border-brand-500 disabled:pointer-events-none disabled:opacity-60">
+                                    <span x-text="wait > 0 ? copy.resendIn.replace(':seconds', number(wait)) : @js(__('appointments::messages.send_code'))"></span>
+                                </button>
+                            </div>
+                            <p x-show="codeNote" x-cloak class="mt-2 text-xs text-slate-500" x-text="codeNote"></p>
+                            <p x-show="errors.otp_code" x-cloak class="mt-2 text-xs text-rose-600" x-text="errors.otp_code"></p>
+                        </section>
+                    </template>
 
                     <div class="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
                         <div class="min-w-0 text-sm">
