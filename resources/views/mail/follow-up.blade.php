@@ -2,7 +2,7 @@
 <x-mail.heading tone="brand" :pill="trans_choice('mail.follow_up.pill', $data['days'], ['days' => $data['days_label']])" :title="__('mail.follow_up.title')" :intro="__('mail.follow_up.intro', ['patient' => $data['patient'], 'doctor' => $data['doctor']])" />
 <div style="margin-top:22px;padding:18px 20px;border-radius:10px;background:#eff7ff">
 <div style="font-size:12px;font-weight:600;color:#475569">{{ __('mail.labels.follow_up_date') }}</div>
-<div style="margin-top:4px;font-size:28px;line-height:1.2;font-weight:800;color:#0066d1">{{ $data['date'] }}</div>
+<div style="margin-top:4px;font-size:28px;line-height:1.2;font-weight:700;color:#0066d1">{{ $data['date'] }}</div>
 </div>
 <x-mail.rows :rows="[
     __('mail.labels.doctor') => $data['doctor'],

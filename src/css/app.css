@@ -1,19 +1,14 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/dm-sans';
-@import '@fontsource-variable/anek-bangla';
-@import '@fontsource-variable/geist-mono';
-
-@font-face {
-    font-family: 'Li Ador Noirrit';
-    src: url('/fonts/li-ador-noirrit-vr.woff2') format('woff2');
-    font-weight: 100 900;
-    font-display: swap;
-}
+@import '@fontsource/poppins/400.css';
+@import '@fontsource/poppins/500.css';
+@import '@fontsource/poppins/600.css';
+@import '@fontsource/poppins/700.css';
+@import '@fontsource-variable/baloo-da-2';
 
 @theme {
-    --font-sans: 'DM Sans Variable', 'Anek Bangla Variable', system-ui, sans-serif;
-    --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
-    --font-display: 'DM Sans Variable', 'Li Ador Noirrit', 'Anek Bangla Variable', sans-serif;
+    --font-sans: 'Poppins', 'Baloo Da 2 Variable', sans-serif;
+    --font-mono: 'Poppins', 'Baloo Da 2 Variable', sans-serif;
+    --font-display: 'Poppins', 'Baloo Da 2 Variable', sans-serif;
 }
 
 @source '../';

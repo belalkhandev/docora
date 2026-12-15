@@ -73,7 +73,7 @@ export default function Home({ phone, people, person_id, person, last, alerts, n
 
   return (
     <PortalLayout title="Home" phone={phone} active="home">
-      <h1 className="text-[28px] font-extrabold leading-tight tracking-tight md:text-4xl">
+      <h1 className="text-[28px] font-bold leading-tight tracking-tight md:text-4xl">
         {greeting()}, {firstName(person ?? "")}
       </h1>
 
@@ -92,7 +92,7 @@ export default function Home({ phone, people, person_id, person, last, alerts, n
                   <span className={cn("flex h-10 w-10 items-center justify-center rounded-xl", tone.chip, tone.ink)}>
                     <tone.icon className="h-5 w-5" aria-hidden />
                   </span>
-                  <span className={cn("text-xs font-extrabold uppercase tracking-wider", tone.ink)}>{tone.label}</span>
+                  <span className={cn("text-xs font-bold uppercase tracking-wider", tone.ink)}>{tone.label}</span>
                 </div>
                 <div>
                   <p className="text-[17px] font-bold leading-snug">{alert.title}</p>
@@ -111,7 +111,7 @@ export default function Home({ phone, people, person_id, person, last, alerts, n
         {last ? (
           <section className="min-w-0 flex-[999_1_600px] rounded-[20px] bg-white p-5 md:p-7">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-xl font-extrabold tracking-tight">Your last prescription</h2>
+              <h2 className="text-xl font-bold tracking-tight">Your last prescription</h2>
               <Link href={`/patient/prescriptions/${last.id}`} className="text-sm font-bold text-[#0A5BD3]">
                 Open prescription
               </Link>
@@ -152,7 +152,7 @@ export default function Home({ phone, people, person_id, person, last, alerts, n
 
             {last.advices.length > 0 ? (
               <div className="mt-6 rounded-2xl bg-[#F4F6FB] px-5 py-4">
-                <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[#5B6779]">Doctor's advice</p>
+                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[#5B6779]">Doctor's advice</p>
                 <ul className="list-disc space-y-1 pl-[18px] text-sm leading-relaxed text-slate-700">
                   {last.advices.map((advice, index) => (
                     <li key={index}>{advice}</li>
@@ -173,7 +173,7 @@ export default function Home({ phone, people, person_id, person, last, alerts, n
           ) : last_appointment ? (
             <div className="rounded-[20px] bg-white p-7">
               <p className="text-[13px] font-bold text-[#5B6779]">Last appointment</p>
-              <p className="mt-3 text-2xl font-extrabold leading-tight tracking-tight">{formatShort(last_appointment.date)}</p>
+              <p className="mt-3 text-2xl font-bold leading-tight tracking-tight">{formatShort(last_appointment.date)}</p>
               <p className="mt-1.5 text-[15px] font-semibold">
                 {last_appointment.serial ? `Serial ${last_appointment.serial} · ` : ""}
                 <span className="capitalize">{last_appointment.status}</span>
@@ -217,7 +217,7 @@ function NextCard({ appointment, showPerson }: { appointment: Appointment; showP
   return (
     <div className="rounded-[20px] bg-[#0A5BD3] p-7 text-white">
       <p className="text-[13px] font-bold opacity-85">Next appointment</p>
-      <p className="mt-3.5 text-3xl font-extrabold leading-none tracking-tight">{formatShort(appointment.date)}</p>
+      <p className="mt-3.5 text-3xl font-bold leading-none tracking-tight">{formatShort(appointment.date)}</p>
       <p className="mt-1.5 text-[15px] font-semibold">
         {[formatTime(appointment.time), appointment.serial ? `Serial ${appointment.serial}` : ""].filter(Boolean).join(" · ")}
       </p>
@@ -235,7 +235,7 @@ function NextCard({ appointment, showPerson }: { appointment: Appointment; showP
 function SideList({ title, href, action, empty, children }: { title: string; href: string; action: string; empty: string; children: ReactNode[] }) {
   return (
     <section className="overflow-hidden rounded-[20px] bg-white">
-      <h2 className="px-5 pb-2 pt-5 text-base font-extrabold tracking-tight">{title}</h2>
+      <h2 className="px-5 pb-2 pt-5 text-base font-bold tracking-tight">{title}</h2>
       <div className="divide-y divide-[#EEF1F7] border-t border-[#EEF1F7]">
         {children.length === 0 ? <p className="px-5 py-6 text-center text-sm text-slate-600">{empty}</p> : children}
       </div>

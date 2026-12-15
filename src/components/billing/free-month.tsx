@@ -28,7 +28,7 @@ function Panel({ tone, icon: Icon, title, children }: { tone: "brand" | "success
         <Icon className="h-7 w-7" />
       </span>
       <div className="min-w-0 flex-1">
-        <h2 className="font-display text-xl font-extrabold tracking-tight">{title}</h2>
+        <h2 className="font-display text-xl font-bold tracking-tight">{title}</h2>
         <div className="mt-1.5 space-y-1.5 text-[15px] leading-6">{children}</div>
       </div>
     </section>
@@ -50,7 +50,7 @@ export function StartFreeMonth({ trial }: { trial: BillingTrial }) {
         <Gift className="h-7 w-7" />
       </span>
       <div className="min-w-0 flex-1 text-emerald-900">
-        <h2 className="font-display text-xl font-extrabold tracking-tight">Start your free month</h2>
+        <h2 className="font-display text-xl font-bold tracking-tight">Start your free month</h2>
         <p className="mt-1.5 text-[15px] leading-6">
           Everything is free for {trial.days} days after your profile is published: your doctor profile, Prescriptions and Appointments. You do not need to pay anything to start.
           After our team reviews your profile, your {trial.days} days begin on the day it goes live.

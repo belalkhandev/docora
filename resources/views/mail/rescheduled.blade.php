@@ -16,7 +16,7 @@
 <td width="{{ $data['previous'] ? '50%' : '100%' }}" valign="top" style="padding-left:{{ $data['previous'] ? '6px' : '0' }}">
 <div style="padding:16px 18px;border-radius:10px;background:#eff7ff">
 <div style="font-size:12px;font-weight:600;color:#475569">{{ __('mail.labels.now') }}</div>
-<div style="margin-top:6px;font-weight:800;font-size:16px;color:#0066d1">{{ $data['short_date'] }}</div>
+<div style="margin-top:6px;font-weight:700;font-size:16px;color:#0066d1">{{ $data['short_date'] }}</div>
 <div style="margin-top:6px;font-weight:600;color:#0f172a">{{ $data['line'] }}</div>
 </div>
 </td>

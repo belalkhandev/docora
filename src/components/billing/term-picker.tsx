@@ -29,7 +29,7 @@ export function TermPicker({ months, onChange, monthly, max, columns = 4 }: Term
             )}
           >
             <span className="flex items-baseline gap-1.5">
-              <span className="text-2xl font-extrabold leading-none text-slate-900">{term}</span>
+              <span className="text-2xl font-bold leading-none text-slate-900">{term}</span>
               <span className="text-sm font-semibold text-slate-600">{term === 1 ? "month" : "months"}</span>
             </span>
             <span className="mt-2.5 block text-sm font-bold text-brand-700">{monthly > 0 ? formatTaka(monthly * term) : "No plan picked"}</span>

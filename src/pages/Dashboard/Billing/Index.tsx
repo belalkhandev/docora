@@ -152,7 +152,7 @@ function Setup({ prices, methods, accounts, intro = defaultIntro }: Pick<Props, 
                   )}
                 >
                   {off ? (
-                    <span className="absolute -right-11 top-5 w-40 rotate-45 bg-[#E11D48] py-1.5 text-center text-sm font-extrabold uppercase tracking-wide text-white shadow">{off}</span>
+                    <span className="absolute -right-11 top-5 w-40 rotate-45 bg-[#E11D48] py-1.5 text-center text-sm font-bold uppercase tracking-wide text-white shadow">{off}</span>
                   ) : null}
                   <input
                     type="checkbox"
@@ -169,7 +169,7 @@ function Setup({ prices, methods, accounts, intro = defaultIntro }: Pick<Props, 
                     <span className="mt-0.5 block text-sm text-slate-500">{card.pitch}</span>
                     <span className="mt-4 flex flex-wrap items-baseline gap-x-1.5">
                       {off ? <span className="text-base text-slate-400 line-through">{formatTaka(original)}</span> : null}
-                      <span className="text-[26px] font-extrabold text-slate-900">{included ? "Included" : formatTaka(price)}</span>
+                      <span className="text-[26px] font-bold text-slate-900">{included ? "Included" : formatTaka(price)}</span>
                       <span className="text-sm text-slate-500">{period}</span>
                     </span>
                     <span className="mt-3.5 space-y-2">
@@ -204,7 +204,7 @@ function Setup({ prices, methods, accounts, intro = defaultIntro }: Pick<Props, 
           <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-5">
             <div>
               <p className="text-sm text-slate-500">Total to pay now</p>
-              <p className="text-2xl font-extrabold text-slate-900">{formatTaka(total)}</p>
+              <p className="text-2xl font-bold text-slate-900">{formatTaka(total)}</p>
             </div>
             <Button type="button" onClick={() => setStep(2)} className="h-11 px-7 text-[15px] font-bold">
               Continue to payment

@@ -61,7 +61,7 @@ export function PlanCards({ access, prices, onRenew, disabled = false }: PlanCar
             {phase === "active" || phase === "ending" ? (
               <div>
                 <div className="flex items-baseline justify-between gap-3">
-                  <p className="text-3xl font-extrabold tracking-tight text-slate-900">
+                  <p className="text-3xl font-bold tracking-tight text-slate-900">
                     {left} <span className="text-[15px] font-semibold text-slate-500">{left === 1 ? "day left" : "days left"}</span>
                   </p>
                   <p className="text-sm text-slate-500">

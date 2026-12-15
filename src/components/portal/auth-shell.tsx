@@ -35,7 +35,7 @@ export function AuthShell({ title, icon: Icon, heading, description, children }:
                   <Icon className="h-7 w-7" aria-hidden />
                 </span>
               ) : null}
-              <h1 className="text-[1.75rem] font-extrabold tracking-tight">{heading}</h1>
+              <h1 className="text-[1.75rem] font-bold tracking-tight">{heading}</h1>
               <p className="mx-auto mt-2 max-w-[320px] text-[15px] leading-6 text-slate-600">{description}</p>
             </div>
             <div className="mt-8">{children}</div>

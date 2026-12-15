@@ -136,14 +136,14 @@ function AccountMenu({ phone }: { phone: string }) {
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="flex h-10 w-10 items-center justify-center rounded-full bg-[#E4ECFB] text-sm font-extrabold text-[#08439B] ring-2 ring-transparent transition hover:ring-[#BFD4F8] focus-visible:ring-[#0A5BD3] aria-expanded:ring-[#BFD4F8]"
+        className="flex h-10 w-10 items-center justify-center rounded-full bg-[#E4ECFB] text-sm font-bold text-[#08439B] ring-2 ring-transparent transition hover:ring-[#BFD4F8] focus-visible:ring-[#0A5BD3] aria-expanded:ring-[#BFD4F8]"
       >
         {initials(name)}
       </button>
       {open ? (
         <div role="menu" className="absolute right-0 top-[calc(100%+10px)] z-40 w-72 rounded-2xl border border-[#E3E8F2] bg-white p-2 shadow-[0_16px_40px_rgba(15,23,42,0.14)]">
           <div className="flex items-center gap-3 px-3 py-3.5">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#E4ECFB] text-base font-extrabold text-[#08439B]">{initials(name)}</span>
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#E4ECFB] text-base font-bold text-[#08439B]">{initials(name)}</span>
             <div className="min-w-0">
               <p className="truncate text-[15px] font-bold">{name || "Patient"}</p>
               <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-slate-600">
