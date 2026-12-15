@@ -14,6 +14,8 @@ export default function doctorDeck({ count, interval = 4000 }) {
         parked: [],
         exits: {},
         hovering: false,
+        tiltX: 0,
+        tiltY: 0,
         focused: false,
         timer: null,
         onVisibility: null,
@@ -59,8 +61,23 @@ export default function doctorDeck({ count, interval = 4000 }) {
             }, DURATION);
         },
 
+        tilt(event) {
+            if (reduced.matches || event.pointerType !== 'mouse') {
+                return;
+            }
+
+            const box = this.$root.getBoundingClientRect();
+            this.tiltY = ((event.clientX - box.left) / box.width - 0.5) * 12;
+            this.tiltX = ((event.clientY - box.top) / box.height - 0.5) * -8;
+        },
+
         hover(inside) {
             this.hovering = inside;
+
+            if (!inside) {
+                this.tiltX = 0;
+                this.tiltY = 0;
+            }
             this.schedule();
         },
 

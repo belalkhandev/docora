@@ -11,7 +11,7 @@
     <div data-auto-locate='@json($centres)' hidden></div>
 
     <section class="relative -mt-16 border-b border-slate-200 bg-white md:-mt-[5.25rem]">
-        <div class="mx-auto max-w-site px-4 pb-18 pt-36 sm:px-6 sm:pb-22 sm:pt-40 lg:px-8">
+        <div class="mx-auto max-w-site px-4 pb-10 pt-28 sm:px-6 sm:pb-14 sm:pt-32 lg:px-8">
             <div class="grid items-center gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-14">
                 <div class="min-w-0">
                     <div data-reveal data-immediate data-delay="0.08">
@@ -52,7 +52,7 @@
 
                 @if ($showDeck)
                     <div data-reveal data-immediate data-delay="0.2" data-y="24" class="hidden lg:block">
-                        <x-landing.doctor-deck :doctors="$newest" />
+                        <x-landing.doctor-deck :doctors="$newest" class="translate-y-8" />
                     </div>
                 @endif
             </div>

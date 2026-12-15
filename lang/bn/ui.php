@@ -174,6 +174,7 @@ return [
             'deck' => [
                 'label' => 'নতুন যুক্ত হওয়া ডাক্তার',
                 'new' => 'নতুন',
+                'viewProfile' => 'প্রোফাইল দেখুন',
             ],
         ],
         'specialties' => [

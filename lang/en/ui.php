@@ -174,6 +174,7 @@ return [
             'deck' => [
                 'label' => 'Newly joined doctors',
                 'new' => 'New',
+                'viewProfile' => 'View profile',
             ],
         ],
         'specialties' => [
