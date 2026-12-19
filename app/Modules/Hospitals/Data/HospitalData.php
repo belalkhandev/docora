@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Hospitals\Data;
 
 use App\Modules\Hospitals\Models\Hospital;
+use App\Support\RichText;
 use Spatie\LaravelData\Data;
 
 final class HospitalData extends Data
@@ -26,6 +27,7 @@ final class HospitalData extends Data
         public array $departments,
         public int $doctors_count,
         public string $url,
+        public ?string $about_html = null,
     ) {}
 
     public static function fromModel(Hospital $hospital): self
@@ -43,7 +45,7 @@ final class HospitalData extends Data
             website: $hospital->website,
             established: $hospital->established,
             beds: $hospital->beds,
-            about: $hospital->localizedAbout(),
+            about: (string) RichText::plain($hospital->localizedAbout()),
             departments: $hospital->departments,
             doctors_count: (int) ($hospital->doctors_count ?? 0),
             url: locale_route('hospitals.show', ['hospital' => $hospital->slug]),

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Modules\Auth\Models\User;
 use App\Modules\Catalog\Database\Seeders\CatalogSeeder;
-use App\Modules\Catalog\Models\Specialty;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Prescriptions\Models\Catalog\Advice;
@@ -77,7 +76,7 @@ function savedDraft(User $user, array $content): array
 function storageDoctor(): array
 {
     $user = User::factory()->create();
-    $doctor = Doctor::factory()->create(['user_id' => $user->id, 'specialty_id' => Specialty::query()->where('slug', 'cardiology')->value('id')]);
+    $doctor = Doctor::factory()->withSpecialties('cardiology')->create(['user_id' => $user->id]);
     Chamber::factory()->create(['doctor_id' => $doctor->id]);
 
     return [$user, $doctor];
@@ -277,7 +276,7 @@ it('stores referrals with optional name and note and a special note', function (
 function gynaeDoctor(): array
 {
     $user = User::factory()->create();
-    $doctor = Doctor::factory()->create(['user_id' => $user->id, 'specialty_id' => Specialty::query()->where('slug', 'gynecology')->value('id')]);
+    $doctor = Doctor::factory()->withSpecialties('medicine', 'gynecology')->create(['user_id' => $user->id]);
     Chamber::factory()->create(['doctor_id' => $doctor->id]);
 
     return [$user, $doctor];

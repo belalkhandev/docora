@@ -5,7 +5,7 @@
         <div class="mx-auto max-w-site px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
             <p class="text-xs font-semibold uppercase tracking-[0.16em] text-brand-700">{{ $copy['eyebrow'] }}</p>
             <h1 class="mt-3 max-w-3xl font-display text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">{{ ui('doctorSite.articles.title', ['name' => $doctor->name]) }}</h1>
-            <p class="mt-4 max-w-2xl text-lg leading-8 text-slate-600">{{ ui('doctorSite.articles.description', ['specialty' => mb_strtolower($doctor->specialty->name)]) }}</p>
+            <p class="mt-4 max-w-2xl text-lg leading-8 text-slate-600">{{ ui('doctorSite.articles.description', ['specialty' => mb_strtolower($doctor->specialtyNames())]) }}</p>
         </div>
     </section>
 

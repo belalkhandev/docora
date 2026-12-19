@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DOCTOR_STATUSES, SLOT_DURATIONS, WEEKDAYS } from "@/types/doctor";
+import { DOCTOR_STATUSES, MAX_SPECIALTIES, SLOT_DURATIONS, WEEKDAYS } from "@/types/doctor";
 import { email, phone, required, time } from "./shared";
 
 const link = z
@@ -28,7 +28,7 @@ export const doctorProfileSchema = z.object({
   title: z.string().trim().max(20),
   firstName: required(60),
   lastName: required(60),
-  specialty: required(80),
+  specialties: z.array(required(80)).min(1, "Add at least one specialty").max(MAX_SPECIALTIES, `Add at most ${MAX_SPECIALTIES} specialties`),
   degrees: required(160),
   headline: required(160),
   bio: z.string().trim().min(40, "Write at least 40 characters").max(2000),

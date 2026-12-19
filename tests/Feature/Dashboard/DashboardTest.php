@@ -8,7 +8,6 @@ use App\Modules\Auth\Enums\UserRole;
 use App\Modules\Auth\Models\User;
 use App\Modules\Catalog\Database\Seeders\CatalogSeeder;
 use App\Modules\Catalog\Models\Area;
-use App\Modules\Catalog\Models\Specialty;
 use App\Modules\Chambers\Database\Factories\ChamberFactory;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Enums\DoctorStatus;
@@ -54,7 +53,7 @@ function profilePayload(Doctor $doctor, array $overrides = []): array
         'title' => 'Dr.',
         'first_name' => 'Updated',
         'last_name' => 'Name',
-        'specialty' => Specialty::query()->where('slug', 'neurology')->value('slug'),
+        'specialties' => ['neurology'],
         'degrees' => 'MBBS, MD',
         'headline' => 'A fresh headline',
         'bio' => 'A longer biography.',
@@ -95,7 +94,7 @@ it('registers a doctor with only the basics, pending and awaiting verification',
         ->and($doctor->first_name)->toBe('Nadia Rahman')
         ->and($doctor->last_name)->toBe('Karim')
         ->and($doctor->gender)->toBe('female')
-        ->and($doctor->specialty_id)->toBeNull()
+        ->and($doctor->specialties()->count())->toBe(0)
         ->and($doctor->degrees)->toBe('')
         ->and($doctor->user->role)->toBe(UserRole::Doctor)
         ->and($doctor->title)->toBe('Prof. Dr.')
@@ -240,14 +239,14 @@ it('updates the profile, translation, index and photo', function (): void {
 
     $this->actingAs($user)->put('/dashboard/profile', profilePayload($doctor))->assertSessionHasNoErrors();
 
-    $doctor->refresh()->load('translations', 'specialty');
+    $doctor->refresh()->load('translations', 'specialties');
     expect($doctor->first_name)->toBe('Updated')
-        ->and($doctor->specialty->slug)->toBe('neurology')
+        ->and($doctor->specialties->sole()->slug)->toBe('neurology')
         ->and($doctor->translations->first()->full_name)->toBe('ডা. আপডেট')
         ->and($doctor->search_text)->toContain('Updated')->toContain('EEG');
 
-    $this->actingAs($user)->put('/dashboard/profile', profilePayload($doctor, ['bn' => null, 'specialty' => 'nope']))
-        ->assertSessionHasErrors('specialty');
+    $this->actingAs($user)->put('/dashboard/profile', profilePayload($doctor, ['bn' => null, 'specialties' => ['nope']]))
+        ->assertSessionHasErrors('specialties.0');
 
     $this->actingAs($user)->put('/dashboard/profile', profilePayload($doctor, ['bn' => null]))->assertSessionHasNoErrors();
     expect($doctor->translations()->count())->toBe(0);

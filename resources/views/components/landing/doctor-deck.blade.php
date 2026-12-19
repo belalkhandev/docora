@@ -37,7 +37,7 @@
                         <a href="{{ $doctor->url }}" @if ($deck && ! $loop->first) tabindex="-1" @endif @if ($deck) :tabindex="current === {{ $loop->index }} ? null : -1" @endif class="group/link absolute inset-x-2.5 bottom-2.5 flex items-center gap-3 rounded-2xl bg-white/55 py-2.5 pl-3 pr-2.5 shadow-sm ring-1 ring-white/50 backdrop-blur-md transition-colors hover:bg-white/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
                             <span class="min-w-0 flex-1">
                                 <span class="block truncate text-base font-semibold text-slate-900">{{ $doctor->name }}</span>
-                                <span class="mt-0.5 block truncate text-xs text-slate-600">{{ collect([$doctor->specialty->name, $doctor->city])->filter()->implode(' · ') }}</span>
+                                <span class="mt-0.5 block truncate text-xs text-slate-600">{{ collect([$doctor->specialtyNames(), $doctor->city])->filter()->implode(' · ') }}</span>
                             </span>
                             <span class="flex h-9 w-9 shrink-0 scale-75 items-center justify-center rounded-full bg-brand-600 text-white opacity-0 shadow-sm transition-[opacity,scale,background-color] duration-300 group-hover:scale-100 group-hover:opacity-100 group-hover/link:bg-brand-700 group-focus-visible/link:scale-100 group-focus-visible/link:opacity-100 motion-reduce:transition-none">
                                 <x-lucide-arrow-right class="h-4 w-4 transition-transform group-hover/link:translate-x-0.5 motion-reduce:transition-none" />
@@ -63,7 +63,7 @@
                         @endif
                         <span class="absolute inset-x-2.5 bottom-2.5 block rounded-2xl bg-white/55 py-2.5 pl-3 pr-2.5 ring-1 ring-white/50 backdrop-blur-md">
                             <span class="block truncate text-base font-semibold text-slate-900">{{ $doctor->name }}</span>
-                            <span class="mt-0.5 block truncate text-xs text-slate-600">{{ collect([$doctor->specialty->name, $doctor->city])->filter()->implode(' · ') }}</span>
+                            <span class="mt-0.5 block truncate text-xs text-slate-600">{{ collect([$doctor->specialtyNames(), $doctor->city])->filter()->implode(' · ') }}</span>
                         </span>
                     </div>
                 @endforeach

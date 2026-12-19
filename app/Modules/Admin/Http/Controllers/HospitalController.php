@@ -9,6 +9,7 @@ use App\Modules\Hospitals\Data\HospitalInputData;
 use App\Modules\Hospitals\Models\Hospital;
 use App\Modules\Hospitals\Services\HospitalAdminService;
 use App\Support\Http\Paginate;
+use App\Support\RichText;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -61,8 +62,8 @@ final class HospitalController extends Controller
                 'website' => $hospital->website,
                 'established' => $hospital->established,
                 'beds' => $hospital->beds,
-                'about' => $hospital->about,
-                'about_bn' => $hospital->about_bn,
+                'about' => RichText::html($hospital->about),
+                'about_bn' => RichText::html($hospital->about_bn),
                 'departments' => implode(', ', $hospital->departments ?? []),
                 'featured' => (bool) $hospital->featured,
             ],

@@ -192,7 +192,7 @@ final class PrescriptionPageController extends Controller
 
     private function context(DoctorScope $scope): array
     {
-        $doctor = Doctor::query()->with('specialty:id,name')->findOrFail($scope->doctorId);
+        $doctor = Doctor::query()->with('specialties:id,name')->findOrFail($scope->doctorId);
 
         return [
             'settings' => $this->settings->get($scope),
@@ -202,7 +202,7 @@ final class PrescriptionPageController extends Controller
             'doctor' => [
                 'name' => $doctor->fullName(),
                 'degrees' => $doctor->degrees,
-                'specialty' => $doctor->specialty->name,
+                'specialty' => $doctor->specialtyNames(),
                 'registrationNumber' => (string) $doctor->registration_number,
             ],
         ];

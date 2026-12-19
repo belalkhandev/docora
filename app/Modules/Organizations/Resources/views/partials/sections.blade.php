@@ -14,11 +14,7 @@
     @if ($section === 'about' && $page['about'])
         <section id="about" class="py-10">
             <h2 class="{{ $heading }}">{{ $t('about') }}</h2>
-            <div class="mt-4 max-w-3xl space-y-4 text-base leading-7 text-slate-600">
-                @foreach (preg_split("/\n{2,}/", trim($page['about'])) as $paragraph)
-                    <p>{{ $paragraph }}</p>
-                @endforeach
-            </div>
+            <div class="article-body article-body-compact mt-4 max-w-3xl break-words">{!! $page['about_html'] !!}</div>
             @if ($page['established'] || $page['beds'] || $page['accreditation'])
                 <ul class="mt-5 flex flex-wrap gap-2 text-sm text-slate-700">
                     @if ($page['established'])<li class="rounded-md border border-slate-200 bg-white px-3 py-1.5">{{ $t('established', ['year' => $page['established']]) }}</li>@endif

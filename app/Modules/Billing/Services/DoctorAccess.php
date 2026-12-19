@@ -120,8 +120,8 @@ final readonly class DoctorAccess
         $gaps = [];
 
         foreach (config('billing.profile_requirements') as $key => $label) {
-            $missing = $key === 'chambers'
-                ? ! $doctor->chambers()->exists()
+            $missing = in_array($key, ['chambers', 'specialties'], true)
+                ? ! $doctor->{$key}()->exists()
                 : trim((string) $doctor->getAttribute($key)) === '';
 
             if ($missing) {

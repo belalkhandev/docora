@@ -97,7 +97,7 @@
             <div class="mx-auto grid max-w-site gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1.2fr_2fr] lg:px-8">
                 <div>
                     <p class="font-display text-2xl font-bold text-white">{{ $doctor->name }}</p>
-                    <p class="mt-1 text-sm text-brand-300">{{ $doctor->specialty->name }} · {{ $doctor->degrees }}</p>
+                    <p class="mt-1 text-sm text-brand-300">{{ $doctor->specialtyNames() }} · {{ $doctor->degrees }}</p>
                     <p class="mt-4 text-xs text-brand-400">{{ ui('doctorSite.footer.bmdc') }} {{ $doctor->registration_number }}</p>
                 </div>
                 <ul class="grid gap-8 sm:grid-cols-2">

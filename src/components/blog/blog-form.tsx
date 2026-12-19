@@ -4,7 +4,7 @@ import { useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LoaderCircle } from "lucide-react";
-import { saveBlog } from "@/actions/blogs";
+import { saveBlog, uploadArticleImage } from "@/actions/blogs";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
@@ -13,7 +13,7 @@ import { toastAction } from "@/lib/toast";
 import { capitalize } from "@/lib/utils";
 import type { ActionFailure } from "@/types/api";
 import { BLOG_STATUSES, type BlogInput, type BlogStatus } from "@/types/blog";
-import { RichTextEditor } from "./rich-text-editor";
+import { RichTextEditor } from "@/components/forms/rich-text-editor";
 
 interface BlogFormProps {
   id: number | null;
@@ -76,9 +76,11 @@ export function BlogForm({ id, initialValues }: BlogFormProps) {
         <div>
           <p className="mb-2 text-sm font-medium text-slate-700">Article</p>
           <RichTextEditor
+            label="Article content"
             value={values.contentHtml}
             onChange={(html) => set("contentHtml", html)}
             invalid={Boolean(errors.contentHtml)}
+            onUploadImage={uploadArticleImage}
           />
           {errors.contentHtml ? (
             <p className="mt-1.5 text-xs text-rose-600">{errors.contentHtml}</p>

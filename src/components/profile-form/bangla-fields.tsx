@@ -3,13 +3,14 @@
 import { useState, useTransition } from "react";
 import { LoaderCircle, Sparkles } from "lucide-react";
 import { generateBanglaProfile } from "@/actions/ai";
+import { RichTextEditor } from "@/components/forms/rich-text-editor";
 import { TagInput } from "@/components/forms/tag-input";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { Field, Input, Textarea } from "@/components/ui/field";
+import { Field, Input } from "@/components/ui/field";
 import { FaqFields } from "./faq-fields";
 import { toastAction } from "@/lib/toast";
-import { cn } from "@/lib/utils";
+import { cn, textLength } from "@/lib/utils";
 import type { FieldErrors } from "@/types/api";
 import type { DoctorLocalized, DoctorUpdateInput } from "@/types/doctor";
 
@@ -34,7 +35,7 @@ export function BanglaFields({ source, errors, onChange }: BanglaFieldsProps) {
         title: source.title,
         firstName: source.firstName,
         lastName: source.lastName,
-        specialty: source.specialty,
+        specialties: source.specialties,
         headline: source.headline,
         bio: source.bio,
         yearsOfExperience: source.yearsOfExperience,
@@ -93,14 +94,17 @@ export function BanglaFields({ source, errors, onChange }: BanglaFieldsProps) {
           label="Biography in Bangla"
           htmlFor="bn-bio"
           error={errors["bn.bio"]}
+          hint={`${textLength(value.bio)}/3000 characters`}
           className="sm:col-span-2"
         >
-          <Textarea
+          <RichTextEditor
             id="bn-bio"
+            label="Biography in Bangla"
             lang="bn"
-            rows={5}
+            compact
             value={value.bio}
-            onChange={(event) => set("bio", event.target.value)}
+            onChange={(bio) => set("bio", bio)}
+            invalid={Boolean(errors["bn.bio"])}
           />
         </Field>
         <Field

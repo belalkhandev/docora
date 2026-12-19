@@ -9,6 +9,7 @@ use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Hospitals\Data\HospitalInputData;
 use App\Modules\Hospitals\Models\Hospital;
 use App\Modules\Seo\Services\SitemapCache;
+use App\Support\RichText;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Str;
 
@@ -48,8 +49,8 @@ final readonly class HospitalAdminService
             'website' => $data->website,
             'established' => $data->established,
             'beds' => $data->beds,
-            'about' => $data->about,
-            'about_bn' => $data->about_bn,
+            'about' => RichText::html($data->about) ?? '',
+            'about_bn' => RichText::html($data->about_bn),
             'departments' => $data->departmentList(),
         ])->save();
 

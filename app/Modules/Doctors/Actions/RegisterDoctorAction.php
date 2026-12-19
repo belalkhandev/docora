@@ -47,7 +47,6 @@ final readonly class RegisterDoctorAction
             $doctor = Doctor::query()->create([
                 'user_id' => $user->id,
                 'slug' => $this->uniqueSlug($firstName, $lastName),
-                'specialty_id' => null,
                 'title' => $data->title,
                 'first_name' => $firstName,
                 'last_name' => $lastName,

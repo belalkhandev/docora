@@ -133,7 +133,7 @@ final readonly class PortalRecords
     public function sheet(Collection $family, int $id): array
     {
         $prescription = $this->completed($family)->findOrFail($id);
-        $doctor = Doctor::query()->with('specialty:id,name')->findOrFail($prescription->doctor_id);
+        $doctor = Doctor::query()->with('specialties:id,name')->findOrFail($prescription->doctor_id);
         $settings = $this->settings->get(new DoctorScope($doctor->id));
         $patient = PatientData::fromModel($prescription->patientRecord())->toArray();
 
@@ -145,7 +145,7 @@ final readonly class PortalRecords
             'doctor' => [
                 'name' => $doctor->fullName(),
                 'degrees' => $doctor->degrees,
-                'specialty' => $doctor->specialty->name,
+                'specialty' => $doctor->specialtyNames(),
                 'registrationNumber' => (string) $doctor->registration_number,
             ],
             'chamber' => $prescription->chamber_id === null ? null : [

@@ -13,7 +13,7 @@
         ['wallet', 'bg-violet-50 text-violet-700', $doctor->min_fee !== null ? ui_currency($doctor->min_fee, $doctor->currency) : '—', $copy['stats']['feeFrom'], null],
     ];
     $details = [
-        [$copy['details']['specialty'], $doctor->specialty->name],
+        [$copy['details']['specialty'], $doctor->specialtyNames()],
         [$copy['details']['qualifications'], $doctor->degrees],
         [$copy['details']['languages'], collect($doctor->languages)->map(fn ($language) => ui_label('languages', $language))->implode(', ')],
         [$copy['bmdc'], $doctor->registration_number],
@@ -101,7 +101,7 @@
             <div data-reveal data-immediate data-y="20" class="min-w-0 max-lg:flex max-lg:flex-col max-lg:gap-4">
                 <p class="inline-flex items-center gap-2 rounded bg-brand-50 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-brand-700 max-lg:order-3 max-lg:self-start">
                     <x-lucide-badge-check class="h-4 w-4 shrink-0" />
-                    {{ ui('doctorSite.specialist', ['specialty' => $doctor->specialty->name]) }}
+                    {{ ui('doctorSite.specialist', ['specialty' => $doctor->specialtyNames()]) }}
                 </p>
                 <h1 class="mt-6 break-words font-display text-[2rem] font-bold leading-[1.12] tracking-[-0.03em] text-slate-900 sm:text-6xl xl:text-7xl max-lg:order-1 max-lg:mt-0">{{ $name }}</h1>
                 <p class="mt-4 text-lg font-medium text-slate-500 max-lg:order-2 max-lg:-mt-2 max-lg:text-base">{{ $doctor->degrees }}</p>
@@ -220,7 +220,7 @@
 
     <x-doctor.site-section id="about" :eyebrow="$copy['about']['eyebrow']" :title="ui('doctorSite.about.title', ['name' => $name])" class="border-t border-slate-200 bg-white max-lg:order-3">
         <div class="grid gap-8 sm:gap-10 lg:grid-cols-[1.5fr_1fr] lg:gap-16">
-            <p class="whitespace-pre-line break-words text-base leading-7 text-slate-700 sm:text-lg sm:leading-8">{{ $doctor->bio }}</p>
+            <div class="article-body article-body-compact article-body-fluid min-w-0 break-words">{!! $doctor->bio_html !!}</div>
             <dl class="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
                 @foreach ($details as [$label, $value])
                     <div class="px-4 py-3.5 sm:px-6 sm:py-4">

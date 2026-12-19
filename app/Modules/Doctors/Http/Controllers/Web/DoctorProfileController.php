@@ -20,8 +20,9 @@ final class DoctorProfileController extends Controller
     public function __invoke(string $doctor, Request $request, DoctorDirectoryService $directory, ReviewService $reviews, BlogService $blogs, SeoBuilder $seo, OrgPublicPages $organizations): View
     {
         $profile = $directory->profile($doctor);
+        $first = $profile->specialties[0] ?? null;
 
-        $seo->title("{$profile->name} – {$profile->specialty->name}")
+        $seo->title("{$profile->name} – {$profile->specialtyNames()}")
             ->description($profile->headline ?? $profile->bio ?? '')
             ->image($profile->photo_url)
             ->type('profile')
@@ -29,7 +30,7 @@ final class DoctorProfileController extends Controller
             ->breadcrumbs([
                 ['name' => __('site::messages.home'), 'url' => locale_route('home')],
                 ['name' => __('doctors::messages.doctors'), 'url' => locale_route('doctors.index')],
-                ['name' => $profile->specialty->name, 'url' => locale_route('specialties.show', ['specialty' => $profile->specialty->slug])],
+                ...($first !== null ? [['name' => $first->name, 'url' => locale_route('specialties.show', ['specialty' => $first->slug])]] : []),
                 ['name' => $profile->name, 'url' => $profile->url],
             ]);
 

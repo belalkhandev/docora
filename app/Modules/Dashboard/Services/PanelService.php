@@ -88,7 +88,7 @@ final class PanelService
     private function doctorPanel(User $user): ?array
     {
         $doctor = Doctor::query()
-            ->with(['specialty:id,name', 'chambers' => fn ($query) => $query->select(['id', 'doctor_id', 'name', 'area_id'])->with('area:id,name')])
+            ->with(['specialties:id,name', 'chambers' => fn ($query) => $query->select(['id', 'doctor_id', 'name', 'area_id'])->with('area:id,name')])
             ->where('user_id', $user->id)
             ->first();
 
@@ -109,7 +109,7 @@ final class PanelService
     private function assistantPanel(User $user): ?array
     {
         $assistant = Assistant::query()
-            ->with(['user:id,name,email', 'doctor.specialty:id,name', 'chambers' => fn ($query) => $query->select(['chambers.id', 'name', 'area_id'])->with('area:id,name')])
+            ->with(['user:id,name,email', 'doctor.specialties:id,name', 'chambers' => fn ($query) => $query->select(['chambers.id', 'name', 'area_id'])->with('area:id,name')])
             ->where('user_id', $user->id)
             ->first();
 
@@ -132,7 +132,7 @@ final class PanelService
             'fullName' => $doctor->fullName(),
             'firstName' => $doctor->first_name,
             'lastName' => $doctor->last_name,
-            'specialty' => $doctor->specialty->name,
+            'specialty' => $doctor->specialtyNames(),
             'email' => (string) $doctor->email,
             'phone' => (string) $doctor->phone,
             'registrationNumber' => (string) $doctor->registration_number,

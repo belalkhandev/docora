@@ -44,6 +44,8 @@ export interface ScheduleSession {
 
 export const MAX_SESSIONS = 3;
 
+export const MAX_SPECIALTIES = 5;
+
 export interface ScheduleDay {
   day: Weekday;
   isOpen: boolean;
@@ -120,7 +122,7 @@ export interface Doctor {
   title: string;
   firstName: string;
   lastName: string;
-  specialty: string;
+  specialties: string[];
   degrees: string;
   headline: string;
   bio: string;
@@ -153,7 +155,6 @@ export type DoctorSummary = Pick<
   | "title"
   | "firstName"
   | "lastName"
-  | "specialty"
   | "degrees"
   | "headline"
   | "email"
@@ -167,6 +168,7 @@ export type DoctorSummary = Pick<
   | "createdAt"
   | "social"
 > & {
+  specialty: string;
   areas: string[];
   city: string;
   minFee: number | null;
@@ -209,7 +211,7 @@ export type DoctorUpdateInput = Pick<
   | "title"
   | "firstName"
   | "lastName"
-  | "specialty"
+  | "specialties"
   | "degrees"
   | "headline"
   | "bio"

@@ -155,7 +155,7 @@ components:
         id: { type: integer }
         slug: { type: string }
         name: { type: string }
-        specialty: { $ref: '#/components/schemas/Specialty' }
+        specialties: { type: array, items: { $ref: '#/components/schemas/Specialty' } }
         degrees: { type: string }
         headline: { type: string, nullable: true }
         photo_url: { type: string, nullable: true }
@@ -199,7 +199,8 @@ components:
         - $ref: '#/components/schemas/DoctorSummary'
         - type: object
           properties:
-            bio: { type: string, nullable: true }
+            bio: { type: string, nullable: true, description: Plain text }
+            bio_html: { type: string, nullable: true, description: Sanitised HTML }
             registration_number: { type: string, nullable: true }
             languages: { type: array, items: { type: string } }
             services: { type: array, items: { type: string } }
@@ -222,7 +223,8 @@ components:
         website: { type: string, nullable: true }
         established: { type: integer, nullable: true }
         beds: { type: integer, nullable: true }
-        about: { type: string }
+        about: { type: string, description: Plain text }
+        about_html: { type: string, nullable: true, description: Sanitised HTML, only on the hospital detail }
         departments: { type: array, items: { type: string } }
         url: { type: string }
     Availability:

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Prescriptions\Services;
 
-use App\Modules\Doctors\Models\Doctor;
+use Illuminate\Support\Facades\DB;
 
 final class SpecialtyPacks
 {
@@ -22,11 +22,12 @@ final class SpecialtyPacks
 
     private function resolve(int $doctorId): array
     {
-        $slug = Doctor::query()
-            ->whereKey($doctorId)
-            ->join('specialties', 'specialties.id', '=', 'doctors.specialty_id')
-            ->value('specialties.slug');
+        $slugs = DB::table('doctor_specialty')
+            ->join('specialties', 'specialties.id', '=', 'doctor_specialty.specialty_id')
+            ->where('doctor_specialty.doctor_id', $doctorId)
+            ->orderBy('doctor_specialty.position')
+            ->pluck('specialties.slug');
 
-        return $slug === null ? [] : (array) config("docora.specialty_packs.{$slug}", []);
+        return $slugs->flatMap(fn (string $slug): array => (array) config("docora.specialty_packs.{$slug}", []))->unique()->values()->all();
     }
 }

@@ -13,7 +13,8 @@ use App\Modules\Organizations\Enums\OrganizationType;
 use App\Modules\Organizations\Models\Organization;
 use App\Modules\Organizations\Models\OrganizationDoctor;
 use App\Modules\Organizations\Models\OrganizationPage;
-use App\Modules\Organizations\Support\WebpImage;
+use App\Support\RichText;
+use App\Support\WebpImage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Cache;
@@ -176,7 +177,8 @@ final readonly class OrgPublicPages
             ],
             'page' => [
                 'tagline' => $page->localized('tagline'),
-                'about' => $page->localized('about'),
+                'about' => RichText::plain($page->localized('about')),
+                'about_html' => RichText::html($page->localized('about')),
                 'established' => $page->established,
                 'beds' => $page->beds,
                 'accreditation' => $page->accreditation,
@@ -207,6 +209,6 @@ final readonly class OrgPublicPages
 
     private function key(int $organizationId, string $locale): string
     {
-        return "b2b.page.{$organizationId}.{$locale}";
+        return "b2b.page.v2.{$organizationId}.{$locale}";
     }
 }

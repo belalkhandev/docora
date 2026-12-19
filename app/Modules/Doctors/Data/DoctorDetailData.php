@@ -7,6 +7,7 @@ namespace App\Modules\Doctors\Data;
 use App\Modules\Catalog\Data\SpecialtyData;
 use App\Modules\Chambers\Data\ChamberData;
 use App\Modules\Doctors\Models\Doctor;
+use App\Support\RichText;
 use Spatie\LaravelData\Attributes\DataCollectionOf;
 use Spatie\LaravelData\Data;
 
@@ -17,10 +18,12 @@ final class DoctorDetailData extends Data
         public string $slug,
         public string $name,
         public string $initials,
-        public SpecialtyData $specialty,
+        #[DataCollectionOf(SpecialtyData::class)]
+        public array $specialties,
         public string $degrees,
         public ?string $headline,
         public ?string $bio,
+        public ?string $bio_html,
         public ?string $photo_url,
         public float $rating,
         public int $reviews_count,
@@ -43,16 +46,18 @@ final class DoctorDetailData extends Data
     public static function fromModel(Doctor $doctor): self
     {
         $chambers = $doctor->activeChambers;
+        $bio = RichText::html($doctor->localizedBio());
 
         return new self(
             id: $doctor->id,
             slug: $doctor->slug,
             name: $doctor->localizedName(),
             initials: strtoupper(mb_substr($doctor->first_name, 0, 1).mb_substr($doctor->last_name, 0, 1)),
-            specialty: SpecialtyData::fromModel($doctor->specialty),
+            specialties: $doctor->specialties->map(SpecialtyData::fromModel(...))->all(),
             degrees: $doctor->degrees,
             headline: $doctor->localizedHeadline(),
-            bio: $doctor->localizedBio(),
+            bio: RichText::plain($bio),
+            bio_html: $bio,
             photo_url: $doctor->profile_photo_url,
             rating: $doctor->rating,
             reviews_count: $doctor->reviews_count,
@@ -70,5 +75,10 @@ final class DoctorDetailData extends Data
             url: locale_route('doctors.show', ['doctor' => $doctor->slug]),
             accepts_appointments: (bool) ($doctor->accepts_appointments ?? true),
         );
+    }
+
+    public function specialtyNames(): string
+    {
+        return implode(', ', array_column($this->specialties, 'name'));
     }
 }

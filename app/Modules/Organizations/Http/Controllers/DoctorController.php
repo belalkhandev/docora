@@ -108,7 +108,7 @@ final class DoctorController extends Controller
             'first_name' => $doctor->first_name,
             'last_name' => $doctor->last_name,
             'photo' => $doctor->profile_photo_url,
-            'specialty' => $doctor->specialty?->name,
+            'specialty' => $doctor->specialtyNames(),
             'registration_number' => $doctor->registration_number,
             'phone' => $doctor->phone,
             'profile_status' => $doctor->status->value,

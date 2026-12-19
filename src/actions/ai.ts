@@ -4,7 +4,7 @@ import type { ActionResult } from "@/types/api";
 import type { DoctorLocalized } from "@/types/doctor";
 
 export async function generateBanglaProfile(source: BanglaProfileSource): Promise<ActionResult<DoctorLocalized>> {
-  if (!source.firstName.trim() || !source.specialty.trim()) {
+  if (!source.firstName.trim() || source.specialties.length === 0) {
     return { ok: false, message: "Add your name and specialty before generating the Bangla version.", fieldErrors: {} };
   }
 

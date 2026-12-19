@@ -2,8 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Organizations\Support;
+namespace App\Support;
 
+use GdImage;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -22,6 +23,7 @@ final class WebpImage
             throw ValidationException::withMessages(['image' => 'This file could not be read as an image.']);
         }
 
+        $source = self::upright($source, $file);
         $width = imagesx($source);
         $height = imagesy($source);
         $scale = min(1, $max / max($width, $height));
@@ -42,6 +44,16 @@ final class WebpImage
         Storage::disk('public')->put($path, $bytes, 'public');
 
         return $path;
+    }
+
+    private static function upright(GdImage $image, UploadedFile $file): GdImage
+    {
+        $orientation = $file->getMimeType() === 'image/jpeg' && function_exists('exif_read_data')
+            ? (@exif_read_data($file->getRealPath())['Orientation'] ?? 1)
+            : 1;
+        $angle = [3 => 180, 6 => -90, 8 => 90][$orientation] ?? 0;
+
+        return $angle === 0 ? $image : (imagerotate($image, $angle, 0) ?: $image);
     }
 
     public static function delete(?string $path): void

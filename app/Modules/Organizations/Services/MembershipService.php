@@ -34,7 +34,7 @@ final readonly class MembershipService
     public function forOrganization(OrgScope $scope): Collection
     {
         return OrganizationDoctor::query()
-            ->with(['doctor' => fn ($query) => $query->select(['id', 'slug', 'title', 'first_name', 'last_name', 'phone', 'registration_number', 'specialty_id', 'status', 'profile_photo_url'])->with('specialty:id,name')])
+            ->with(['doctor' => fn ($query) => $query->select(['id', 'slug', 'title', 'first_name', 'last_name', 'phone', 'registration_number', 'status', 'profile_photo_url'])->with('specialties:id,name')])
             ->where('organization_id', $scope->organizationId())
             ->where('status', MembershipStatus::Active->value)
             ->latest('joined_at')

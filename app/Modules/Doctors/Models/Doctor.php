@@ -23,7 +23,7 @@ class Doctor extends Model
     use HasFactory;
 
     public const array LISTING_COLUMNS = [
-        'id', 'slug', 'specialty_id', 'title', 'first_name', 'last_name', 'gender', 'degrees', 'headline',
+        'id', 'slug', 'title', 'first_name', 'last_name', 'gender', 'degrees', 'headline',
         'profile_photo_url', 'social', 'rating', 'reviews_count', 'years_of_experience', 'currency', 'min_fee', 'status', 'accepts_appointments',
     ];
 
@@ -58,11 +58,6 @@ class Doctor extends Model
             if ($doctor->wasRecentlyCreated || $doctor->wasChanged('degrees')) {
                 app(DoctorDegrees::class)->sync($doctor);
             }
-
-            if (($doctor->wasRecentlyCreated || $doctor->wasChanged('specialty_id')) && $doctor->specialty_id !== null) {
-                $doctor->specialties()->newPivotStatement()->where('doctor_id', $doctor->id)->update(['is_primary' => false]);
-                $doctor->specialties()->syncWithoutDetaching([$doctor->specialty_id => ['is_primary' => true, 'position' => 0]]);
-            }
         });
     }
 
@@ -81,14 +76,23 @@ class Doctor extends Model
         return $this->belongsTo(User::class);
     }
 
-    public function specialty(): BelongsTo
-    {
-        return $this->belongsTo(Specialty::class)->withDefault(['slug' => '', 'name' => '', 'name_bn' => '']);
-    }
-
     public function specialties(): BelongsToMany
     {
-        return $this->belongsToMany(Specialty::class, 'doctor_specialty')->withPivot('is_primary', 'position')->orderByPivot('position');
+        return $this->belongsToMany(Specialty::class, 'doctor_specialty')->withPivot('position')->orderByPivot('position');
+    }
+
+    public function syncSpecialties(array $ids): void
+    {
+        $this->specialties()->sync(collect(array_values(array_unique($ids)))
+            ->mapWithKeys(fn (int $id, int $position): array => [$id => ['position' => $position]])
+            ->all());
+
+        $this->unsetRelation('specialties');
+    }
+
+    public function specialtyNames(): string
+    {
+        return $this->specialties->implode('name', ', ');
     }
 
     public function degreeList(): BelongsToMany

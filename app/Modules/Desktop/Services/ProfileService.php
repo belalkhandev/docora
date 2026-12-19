@@ -19,7 +19,8 @@ final readonly class ProfileService
 
     public function for(User $user, Doctor $doctor): array
     {
-        $doctor->loadMissing(['specialty', 'translations']);
+        $doctor->loadMissing(['specialties', 'translations']);
+        $slugs = $doctor->specialties->pluck('slug');
 
         return [
             'user' => AuthUserData::fromModel($user)->toArray(),
@@ -27,7 +28,8 @@ final readonly class ProfileService
                 ...$this->profiles->show($doctor)->toArray(),
                 'id' => $doctor->id,
                 'full_name' => $doctor->fullName(),
-                'specialty_name' => $doctor->specialty->name,
+                'specialty' => $slugs->first(fn (string $slug): bool => config("docora.specialty_packs.{$slug}") !== null) ?? $slugs->first() ?? '',
+                'specialty_name' => $doctor->specialtyNames(),
             ],
             'chambers' => collect($this->chambers->list($doctor->id))->map(fn ($chamber) => $chamber->toArray())->all(),
         ];

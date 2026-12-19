@@ -26,10 +26,26 @@ return [
     'settings' => [
         'default' => [
             'HTML.Doctype' => 'HTML 4.01 Transitional',
-            'HTML.Allowed' => 'h2,h3,h4,p,br,b,strong,i,em,u,s,a[href|title],ul,ol,li,blockquote,hr',
-            'CSS.AllowedProperties' => 'font,font-size,font-weight,font-style,font-family,text-decoration,padding-left,color,background-color,text-align',
+            'HTML.Allowed' => 'h2[style],h3[style],h4[style],p[style],br,b,strong,i,em,u,a[href|title],ul,ol,li,blockquote,hr,span[style]',
+            'CSS.AllowedProperties' => 'color,text-align',
             'AutoFormat.AutoParagraph' => true,
             'AutoFormat.RemoveEmpty' => true,
+            'AutoFormat.RemoveSpansWithoutAttributes' => true,
+        ],
+        'article' => [
+            'HTML.Doctype' => 'HTML 4.01 Transitional',
+            'HTML.Allowed' => 'h2[style],h3[style],h4[style],p[style],br,b,strong,i,em,u,a[href|title],ul,ol,li,blockquote,hr,span[style],img[src|alt]',
+            'CSS.AllowedProperties' => 'color,text-align',
+            'AutoFormat.AutoParagraph' => true,
+            'AutoFormat.RemoveEmpty' => true,
+            'AutoFormat.RemoveSpansWithoutAttributes' => true,
+            'URI.DisableExternalResources' => true,
+        ],
+        'print' => [
+            'HTML.Doctype' => 'HTML 4.01 Transitional',
+            'HTML.Allowed' => 'h1[style],h2[style],h3[style],p[style],br,strong,em,u,ul,ol,li,span[style]',
+            'CSS.AllowedProperties' => 'color,text-align',
+            'AutoFormat.RemoveSpansWithoutAttributes' => true,
         ],
         'test' => [
             'Attr.EnableID' => 'true',

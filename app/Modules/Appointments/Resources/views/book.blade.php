@@ -20,7 +20,7 @@
             <x-doctor.avatar :src="$doctor->photo_url" :initials="$doctor->initials" :alt="$doctor->name" size="lg" />
             <div class="min-w-0">
                 <h1 class="truncate font-display text-3xl font-bold tracking-tight text-slate-900">{{ ui('booking.title', ['name' => $doctor->name]) }}</h1>
-                <p class="truncate text-sm text-slate-500">{{ $doctor->specialty->name }} · {{ $doctor->degrees }}</p>
+                <p class="truncate text-sm text-slate-500">{{ $doctor->specialtyNames() }} · {{ $doctor->degrees }}</p>
             </div>
         </div>
 

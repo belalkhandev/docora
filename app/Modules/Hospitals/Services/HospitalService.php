@@ -6,6 +6,7 @@ namespace App\Modules\Hospitals\Services;
 
 use App\Modules\Hospitals\Data\HospitalData;
 use App\Modules\Hospitals\Models\Hospital;
+use App\Support\RichText;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -71,8 +72,10 @@ final class HospitalService
 
     public function find(string $slug): HospitalData
     {
-        return HospitalData::fromModel(
-            $this->withDoctorCount()->with(self::RELATIONS)->where('slug', $slug)->firstOrFail()
-        );
+        $hospital = $this->withDoctorCount()->with(self::RELATIONS)->where('slug', $slug)->firstOrFail();
+        $data = HospitalData::fromModel($hospital);
+        $data->about_html = RichText::html($hospital->localizedAbout());
+
+        return $data;
     }
 }

@@ -49,7 +49,7 @@ export default function AdminDoctorEdit({ doctorId, profile, chambers, specialti
           firstName={doctor.firstName}
           lastName={doctor.lastName}
           name={getDoctorFullName(doctor)}
-          specialty={doctor.specialty}
+          specialty={doctor.specialties.join(", ")}
           status={doctor.status}
           photoUrl={doctor.profilePhotoUrl}
           photoEndpoint={`${base}/photo`}

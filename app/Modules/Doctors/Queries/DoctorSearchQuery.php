@@ -46,7 +46,7 @@ final class DoctorSearchQuery
     public function relations(): array
     {
         $relations = [
-            'specialty:id,slug,name,name_bn',
+            'specialties:id,slug,name,name_bn',
             'activeChambers:id,doctor_id,area_id,position,schedule,is_active',
             'activeChambers.area:id,city_id,slug,name,name_bn',
             'activeChambers.area.city:id,slug,name,name_bn',

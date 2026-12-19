@@ -2,37 +2,80 @@
 
 declare(strict_types=1);
 
-use App\Modules\Catalog\Actions\RefreshCatalogCountsAction;
+use App\Modules\Auth\Models\User;
+use App\Modules\Billing\Services\DoctorAccess;
 use App\Modules\Catalog\Database\Seeders\CatalogSeeder;
 use App\Modules\Catalog\Models\Specialty;
-use App\Modules\Doctors\Enums\DoctorStatus;
+use App\Modules\Desktop\Services\ProfileService;
 use App\Modules\Doctors\Models\Doctor;
 
-beforeEach(fn () => $this->seed(CatalogSeeder::class));
+function specialtiesPayload(array $specialties): array
+{
+    return [
+        'title' => 'Dr.', 'first_name' => 'Nadia', 'last_name' => 'Karim', 'specialties' => $specialties, 'degrees' => 'MBBS',
+        'years_of_experience' => 5, 'languages' => ['Bangla'], 'services' => [], 'education' => [], 'experience' => [], 'social' => [],
+    ];
+}
 
-it('keeps the main specialty as the primary row in doctor_specialty', function (): void {
-    [$first, $second] = Specialty::query()->limit(2)->get()->all();
-    $doctor = Doctor::factory()->create(['specialty_id' => $first->id]);
-
-    expect($doctor->specialties->pluck('id')->all())->toBe([$first->id])
-        ->and((bool) $doctor->specialties->first()->pivot->is_primary)->toBeTrue();
-
-    $doctor->update(['specialty_id' => $second->id]);
-
-    $rows = $doctor->refresh()->specialties->keyBy('id');
-    expect($rows)->toHaveCount(2)
-        ->and((bool) $rows[$second->id]->pivot->is_primary)->toBeTrue()
-        ->and((bool) $rows[$first->id]->pivot->is_primary)->toBeFalse();
+beforeEach(function (): void {
+    $this->seed(CatalogSeeder::class);
+    $this->user = User::factory()->create();
+    $this->doctor = Doctor::factory()->withSpecialties('cardiology')->create(['user_id' => $this->user->id, 'slug' => 'dr-many']);
 });
 
-it('finds and counts a doctor under every specialty they hold', function (): void {
-    [$first, $second] = Specialty::query()->limit(2)->get()->all();
-    $doctor = Doctor::factory()->create(['specialty_id' => $first->id, 'status' => DoctorStatus::Published]);
-    $doctor->specialties()->attach($second->id, ['position' => 1]);
+it('saves several specialties in the order the doctor picked', function (): void {
+    $this->actingAs($this->user)->put('/dashboard/profile', specialtiesPayload(['neurology', 'cardiology', 'medicine']))->assertSessionHasNoErrors();
 
-    app(RefreshCatalogCountsAction::class)->handle();
+    expect($this->doctor->refresh()->specialties->pluck('slug')->all())->toBe(['neurology', 'cardiology', 'medicine'])
+        ->and($this->doctor->search_text)->toContain('Neurology')->toContain('Cardiology')->toContain('Medicine');
 
-    expect($second->refresh()->doctors_count)->toBe(1)->and($first->refresh()->doctors_count)->toBe(1);
+    foreach (['neurology', 'cardiology', 'medicine'] as $slug) {
+        $this->getJson("/api/v1/doctors?specialty={$slug}")->assertOk()->assertJsonPath('data.0.slug', 'dr-many');
+        expect(Specialty::query()->where('slug', $slug)->value('doctors_count'))->toBe(1);
+    }
 
-    $this->getJson("/api/v1/doctors?specialty={$second->slug}")->assertOk()->assertJsonFragment(['slug' => $doctor->slug]);
+    $this->get('/doctors/dr-many')->assertOk()->assertSee('স্নায়ুরোগ, হৃদরোগ, মেডিসিন');
+});
+
+it('drops a removed specialty from search and counts', function (): void {
+    $this->actingAs($this->user)->put('/dashboard/profile', specialtiesPayload(['cardiology', 'medicine']))->assertSessionHasNoErrors();
+    $this->actingAs($this->user)->put('/dashboard/profile', specialtiesPayload(['medicine']))->assertSessionHasNoErrors();
+
+    expect($this->doctor->refresh()->specialties->pluck('slug')->all())->toBe(['medicine'])
+        ->and(Specialty::query()->where('slug', 'cardiology')->value('doctors_count'))->toBe(0);
+
+    $this->getJson('/api/v1/doctors?specialty=cardiology')->assertOk()->assertJsonCount(0, 'data');
+});
+
+it('rejects an invalid specialty list', function (array $specialties, string $field): void {
+    $this->actingAs($this->user)->put('/dashboard/profile', specialtiesPayload($specialties))->assertSessionHasErrors($field);
+
+    expect($this->doctor->refresh()->specialties->pluck('slug')->all())->toBe(['cardiology']);
+})->with([
+    'empty' => [[], 'specialties'],
+    'duplicate' => [['medicine', 'medicine'], 'specialties.0'],
+    'unknown' => [['medicine', 'nope'], 'specialties.1'],
+    'too many' => [['medicine', 'cardiology', 'neurology', 'gynecology', 'psychiatry', 'dermatology'], 'specialties'],
+]);
+
+it('keeps the single specialty fields the desktop app reads', function (): void {
+    $this->doctor->syncSpecialties(Specialty::idsFor(['medicine', 'gynecology']));
+
+    expect(app(ProfileService::class)->for($this->user, $this->doctor->refresh())['doctor'])
+        ->toMatchArray(['specialty' => 'gynecology', 'specialty_name' => 'Medicine, Gynecology', 'specialties' => ['medicine', 'gynecology']]);
+});
+
+it('asks for a specialty before the profile counts as complete', function (): void {
+    expect(app(DoctorAccess::class)->gaps($this->doctor))->not->toHaveKey('specialties');
+
+    $this->doctor->syncSpecialties([]);
+
+    expect(app(DoctorAccess::class)->gaps($this->doctor))->toHaveKey('specialties', 'Specialty');
+});
+
+it('shows the public profile of a doctor without a specialty', function (): void {
+    $this->doctor->syncSpecialties([]);
+
+    $this->get('/doctors/dr-many')->assertOk();
+    $this->get('/doctors')->assertOk();
 });

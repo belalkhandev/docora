@@ -45,7 +45,7 @@ final class BlogController extends Controller
 
         $this->seo
             ->title('Articles by '.$profile->name)
-            ->description(ui('doctorSite.articles.description', ['specialty' => mb_strtolower($profile->specialty->name)]))
+            ->description(ui('doctorSite.articles.description', ['specialty' => mb_strtolower($profile->specialtyNames())]))
             ->canonical($url)
             ->breadcrumbs([
                 ['name' => __('site::messages.home'), 'url' => locale_route('home')],

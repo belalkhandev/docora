@@ -9,12 +9,16 @@ use App\Modules\Blogs\Data\BlogPostData;
 use App\Modules\Blogs\Models\BlogPost;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Support\DoctorScope;
+use App\Support\WebpImage;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Str;
 use Mews\Purifier\Facades\Purifier;
 
 final class BlogService
 {
+    private const string IMAGES = '/storage/articles';
+
     private const array LIST_COLUMNS = ['id', 'slug', 'title', 'excerpt', 'category', 'cover_image_url', 'read_minutes', 'status', 'published_at'];
 
     public function publicList(string $doctorSlug, int $page = 1, int $perPage = 9): LengthAwarePaginator
@@ -152,7 +156,18 @@ final class BlogService
 
     public function clean(string $html): string
     {
-        return (string) Purifier::clean($html);
+        $html = str_replace('src="'.url(self::IMAGES), 'src="'.self::IMAGES, $html);
+
+        return (string) preg_replace_callback(
+            '~<img [^>]*>~',
+            fn (array $match): string => preg_match('~ src="'.self::IMAGES.'/\d+/[A-Za-z0-9]+\.webp"~', $match[0]) === 1 ? $match[0] : '',
+            (string) Purifier::clean($html, 'article'),
+        );
+    }
+
+    public function storeImage(DoctorScope $scope, UploadedFile $file): string
+    {
+        return '/storage/'.WebpImage::store($file, "articles/{$scope->doctorId}");
     }
 
     public function readMinutes(string $html): int

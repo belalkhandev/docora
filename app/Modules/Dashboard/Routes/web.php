@@ -80,6 +80,7 @@ Route::middleware(['auth', 'role:doctor,assistant', 'contacts.verified', 'inerti
                 Route::get('/', [BlogController::class, 'index'])->name('index');
                 Route::get('new', [BlogController::class, 'create'])->name('create');
                 Route::post('/', [BlogController::class, 'store'])->name('store');
+                Route::post('images', [BlogController::class, 'image'])->middleware('throttle:30,1')->name('image');
                 Route::get('{id}/edit', [BlogController::class, 'edit'])->whereNumber('id')->name('edit');
                 Route::put('{id}', [BlogController::class, 'update'])->whereNumber('id')->name('update');
                 Route::delete('{id}', [BlogController::class, 'destroy'])->whereNumber('id')->name('destroy');

@@ -10,7 +10,7 @@ use App\Modules\Organizations\Enums\OrganizationStatus;
 use App\Modules\Organizations\Enums\OrganizationType;
 use App\Modules\Organizations\Enums\OrgCapability;
 use App\Modules\Organizations\Enums\OrgRole;
-use App\Modules\Organizations\Support\WebpImage;
+use App\Support\WebpImage;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;

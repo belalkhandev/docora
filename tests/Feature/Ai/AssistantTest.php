@@ -9,7 +9,6 @@ use App\Modules\Auth\Enums\UserRole;
 use App\Modules\Auth\Models\User;
 use App\Modules\Catalog\Database\Seeders\CatalogSeeder;
 use App\Modules\Catalog\Models\Area;
-use App\Modules\Catalog\Models\Specialty;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Actions\SyncDoctorIndexAction;
 use App\Modules\Doctors\Enums\DoctorStatus;
@@ -20,8 +19,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 function assistantDoctor(string $specialty = 'cardiology', string $area = 'dhanmondi', array $attributes = []): Doctor
 {
-    $doctor = Doctor::factory()->create([
-        'specialty_id' => Specialty::query()->where('slug', $specialty)->value('id'),
+    $doctor = Doctor::factory()->withSpecialties($specialty)->create([
         'status' => DoctorStatus::Published,
         ...$attributes,
     ]);

@@ -13,7 +13,7 @@ use App\Modules\Locale\Services\LocaleService;
 function faqPayload(array $overrides = []): array
 {
     return [
-        'title' => 'Dr.', 'first_name' => 'Zakaria', 'last_name' => 'Mamun', 'specialty' => 'neurology', 'degrees' => 'MBBS',
+        'title' => 'Dr.', 'first_name' => 'Zakaria', 'last_name' => 'Mamun', 'specialties' => ['neurology'], 'degrees' => 'MBBS',
         'years_of_experience' => 5, 'languages' => ['Bangla'], 'services' => [], 'education' => [], 'experience' => [], 'social' => [],
         ...$overrides,
     ];

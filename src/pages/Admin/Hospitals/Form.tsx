@@ -3,12 +3,14 @@ import Link from "next/link";
 import { useState, useTransition, type FormEvent } from "react";
 import { toast } from "sonner";
 import { saveHospital, type HospitalValues } from "@/actions/admin";
+import { RichTextEditor } from "@/components/forms/rich-text-editor";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
 import { camel } from "@/lib/api/client";
+import { textLength } from "@/lib/utils";
 import type { ActionResult } from "@/types/api";
 import type { AdminHospitalForm, AreaOption } from "@/types/admin";
 
@@ -111,11 +113,11 @@ export default function AdminHospitalForm({ hospital: raw, areas }: Props) {
             <Field label="Address" htmlFor="h-address" error={errors.address}>
               <Input id="h-address" value={values.address} onChange={(event) => set("address", event.target.value)} aria-invalid={Boolean(errors.address)} />
             </Field>
-            <Field label="About" htmlFor="h-about" error={errors.about}>
-              <Textarea id="h-about" rows={4} value={values.about} onChange={(event) => set("about", event.target.value)} aria-invalid={Boolean(errors.about)} />
+            <Field label="About" htmlFor="h-about" error={errors.about} hint={`${textLength(values.about)}/2000 characters`}>
+              <RichTextEditor id="h-about" label="About" compact value={values.about} onChange={(about) => set("about", about)} invalid={Boolean(errors.about)} />
             </Field>
-            <Field label="About (বাংলা)" htmlFor="h-about-bn" error={errors.aboutBn}>
-              <Textarea id="h-about-bn" rows={3} value={values.aboutBn} onChange={(event) => set("aboutBn", event.target.value)} />
+            <Field label="About (বাংলা)" htmlFor="h-about-bn" error={errors.aboutBn} hint={`${textLength(values.aboutBn)}/2000 characters`}>
+              <RichTextEditor id="h-about-bn" label="About in Bangla" lang="bn" compact value={values.aboutBn} onChange={(aboutBn) => set("aboutBn", aboutBn)} invalid={Boolean(errors.aboutBn)} />
             </Field>
             <Field label="Departments (comma or line separated)" htmlFor="h-departments" error={errors.departments}>
               <Textarea id="h-departments" rows={3} value={values.departments} onChange={(event) => set("departments", event.target.value)} aria-invalid={Boolean(errors.departments)} />

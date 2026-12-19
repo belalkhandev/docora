@@ -41,7 +41,7 @@ final readonly class SpecialtyAdminService
     {
         $specialty = Specialty::query()->findOrFail($id);
 
-        if (Doctor::query()->where('specialty_id', $id)->exists()) {
+        if (Doctor::query()->whereHas('specialties', fn ($query) => $query->whereKey($id))->exists()) {
             throw ValidationException::withMessages(['specialty' => 'This specialty is used by doctors and cannot be deleted.']);
         }
 

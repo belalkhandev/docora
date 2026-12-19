@@ -8,6 +8,7 @@ use App\Modules\Blogs\Data\BlogInputData;
 use App\Modules\Blogs\Services\BlogService;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Support\DoctorScope;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -36,6 +37,13 @@ final class BlogController extends Controller
         $this->blogs->create($scope, $data);
 
         return redirect()->route('dashboard.blogs.index')->with('success', __('dashboard::messages.blog_saved'));
+    }
+
+    public function image(Request $request, DoctorScope $scope): JsonResponse
+    {
+        $request->validate(['image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120', 'dimensions:max_width=8000,max_height=8000']]);
+
+        return response()->json(['url' => $this->blogs->storeImage($scope, $request->file('image'))]);
     }
 
     public function edit(int $id, DoctorScope $scope): Response

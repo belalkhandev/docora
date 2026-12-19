@@ -14,10 +14,7 @@ use Illuminate\Support\Facades\DB;
 
 function makeDoctor(string $specialty, string $area, array $attributes = []): Doctor
 {
-    $doctor = Doctor::factory()->create([
-        'specialty_id' => Specialty::query()->where('slug', $specialty)->value('id'),
-        ...$attributes,
-    ]);
+    $doctor = Doctor::factory()->withSpecialties($specialty)->create($attributes);
 
     $areaModel = Area::query()->where('slug', $area)->first();
 
@@ -122,7 +119,7 @@ it('exposes the directory through the versioned api', function (): void {
         ->assertOk()
         ->assertJsonPath('meta.total', 1)
         ->assertJsonPath('data.0.slug', 'dr-api')
-        ->assertJsonPath('data.0.specialty.slug', 'cardiology');
+        ->assertJsonPath('data.0.specialties.0.slug', 'cardiology');
 
     $this->getJson('/api/v1/doctors/dr-api')->assertOk()->assertJsonPath('data.chambers.0.area.slug', 'dhanmondi');
     $this->getJson('/api/v1/doctors/missing')->assertNotFound();
