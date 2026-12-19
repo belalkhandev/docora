@@ -1,6 +1,7 @@
 import type { Chamber } from "@/types/doctor";
 import type { RxPaper, RxPrintLayout } from "@/types/prescription";
-import { PadCells, hasSignatureCell, type PadContext } from "./cells";
+import { signatureAlign } from "@/lib/prescription/cell-text";
+import { PadCells, type PadContext } from "./cells";
 
 export interface SheetDoctor {
   name: string;
@@ -132,10 +133,12 @@ export function SheetFooter({
   // eslint-disable-next-line @next/next/no-img-element
   if (print.footerBanner) return <img src={print.footerBanner} alt="" className="mt-[1.5em] block h-auto w-full" />;
   if (print.footerCells.length > 0) {
+    const signature = signatureAlign(print.footerCells);
+
     return (
       <footer className="mt-[1.5em]">
-        {hasSignatureCell(print.footerCells) ? (
-          <div className="flex justify-end pb-[0.8em]">
+        {signature ? (
+          <div style={{ justifyContent: signature }} className="flex pb-[0.8em]">
             <p
               style={{ borderTop: signatureLine ? `1px solid ${INK}` : undefined, color: INK }}
               className="min-w-[13em] pt-[0.3em] text-center font-medium"

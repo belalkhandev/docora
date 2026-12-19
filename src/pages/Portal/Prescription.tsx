@@ -18,7 +18,7 @@ interface SheetProps {
     chamber: Parameters<typeof mapChamber>[0] | null;
     settings: Pick<RxSettings, "layout" | "print">;
     patient: unknown;
-    document: { number: string | null; date: string; content: unknown };
+    document: { number: string | null; ref: string; verify_url: string; date: string; content: unknown };
   };
 }
 
@@ -85,6 +85,8 @@ export default function Prescription({ phone, sheet }: SheetProps) {
             patient={patient}
             date={sheet.document.date}
             number={sheet.document.number}
+            reference={sheet.document.ref}
+            verifyUrl={sheet.document.verify_url}
             content={content}
             zoom={zoom}
           />

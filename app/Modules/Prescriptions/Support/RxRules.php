@@ -260,6 +260,7 @@ final class RxRules
             'headerSpace' => ['required', 'numeric', 'between:0,120'],
             'footerSpace' => ['nullable', 'numeric', 'between:0,120'],
             'headerCells' => ['present', 'array', 'max:6'],
+            ...self::cells('headerCells'),
             'headerBanner' => ['nullable', 'string', 'max:500000'],
             'patientFields' => ['required', 'array', 'max:9'],
             'patientFields.*' => ['in:'.implode(',', self::PATIENT_FIELDS)],
@@ -281,9 +282,23 @@ final class RxRules
             'genderFormat' => ['nullable', 'in:full,short'],
             'showFooter' => ['required', 'boolean'],
             'footerCells' => ['present', 'array', 'max:6'],
+            ...self::cells('footerCells'),
             'footerBanner' => ['nullable', 'string', 'max:500000'],
             'footerText' => ['nullable', 'string', 'max:300'],
             'showSignature' => ['required', 'boolean'],
+        ];
+    }
+
+    private static function cells(string $key): array
+    {
+        return [
+            "{$key}.*.width" => ['required', 'numeric', 'between:0,100'],
+            "{$key}.*.type" => ['nullable', 'in:text,image,barcode,qrcode'],
+            "{$key}.*.content" => ['nullable', 'string', 'max:2000'],
+            "{$key}.*.html" => ['nullable', 'string', 'max:10000'],
+            "{$key}.*.image" => ['nullable', 'string', 'max:400000', 'regex:~^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]++={0,2}$~D'],
+            "{$key}.*.imageHeight" => ['nullable', 'integer', 'between:8,40'],
+            "{$key}.*.align" => ['nullable', 'in:left,center,right'],
         ];
     }
 

@@ -16,6 +16,7 @@ use App\Modules\Prescriptions\Enums\RxStatus;
 use App\Modules\Prescriptions\Models\Patient;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Services\RxSettingsService;
+use App\Modules\Prescriptions\Support\MedicineLines;
 use App\Modules\Prescriptions\Support\RxDefaults;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -156,6 +157,8 @@ final readonly class PortalRecords
             'patient' => $patient,
             'document' => [
                 'number' => $prescription->number,
+                'ref' => $prescription->getAttribute('ref'),
+                'verify_url' => $prescription->verifyUrl(),
                 'date' => $prescription->date->toDateString(),
                 'content' => RxDefaults::expose($prescription->content),
             ],
@@ -172,18 +175,7 @@ final readonly class PortalRecords
             'date' => $prescription->date->toDateString(),
             'doctor' => $prescription->doctor?->fullName(),
             'diagnoses' => $this->lines($content['diagnoses'] ?? []),
-            'medicines' => array_map(fn (array $medicine): array => [
-                'name' => (string) ($medicine['name'] ?? ''),
-                'generic' => (string) ($medicine['generic'] ?? ''),
-                'schedule' => implode('; ', array_filter(array_map(
-                    fn (array $step): string => implode(' · ', array_filter([
-                        trim((string) ($step['frequency'] ?? '')),
-                        trim((string) ($step['instruction'] ?? '')),
-                        trim((string) ($step['duration'] ?? '')),
-                    ])),
-                    array_values($medicine['steps'] ?? []),
-                ))),
-            ], array_values($content['medicines'] ?? [])),
+            'medicines' => MedicineLines::from($content['medicines'] ?? []),
             'tests' => $this->lines($content['investigations'] ?? []),
             'advices' => $this->lines($content['advices'] ?? []),
         ];

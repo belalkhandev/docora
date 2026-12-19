@@ -57,6 +57,16 @@ final class PrescriptionPageController extends Controller
         ]);
     }
 
+    public function find(Request $request, DoctorScope $scope): RedirectResponse
+    {
+        $code = trim((string) $request->validate(['code' => ['required', 'string', 'max:200']])['code']);
+        $id = $this->prescriptions->idForCode($scope, $code);
+
+        return $id === null
+            ? redirect()->route('dashboard.prescriptions.index', ['search' => mb_substr($code, 0, 100)])
+            : redirect()->route('dashboard.prescriptions.write.show', $id);
+    }
+
     public function write(Request $request, DoctorScope $scope): Response|RedirectResponse
     {
         if ($request->filled('appointment')) {

@@ -41,6 +41,8 @@ interface PadProps {
   patient: RxPatient | null;
   date: string;
   number?: string | null;
+  reference?: string | null;
+  verifyUrl?: string | null;
   content: RxContent;
   hideChrome?: boolean;
   zoom?: number;
@@ -265,6 +267,8 @@ export function PrescriptionPad({
   patient,
   date,
   number = null,
+  reference = null,
+  verifyUrl = null,
   content,
   hideChrome = false,
   zoom,
@@ -275,7 +279,7 @@ export function PrescriptionPad({
   const left = single ? visible : visible.filter((section) => section.column === "left");
   const right = single ? [] : visible.filter((section) => section.column === "right");
   const { margins } = print;
-  const context: PadContext = { doctor, chamber, number, dated: date };
+  const context: PadContext = { doctor, chamber, number, reference, verifyUrl, dated: date };
 
   const header = hideChrome ? (
     <div style={{ height: `${print.headerSpace}mm` }} />
@@ -324,7 +328,7 @@ export function PrescriptionPad({
                       return (
                         <div key={field} style={cell.slot} className="min-w-0">
                           <div style={cell.box} className={cell.fixed ? "break-words" : "whitespace-nowrap"}>
-                            <b>{patientLabelOf(print, field)}:</b> {patientValue(field, patient, date, number, print) || "—"}
+                            <span className="font-semibold">{patientLabelOf(print, field)}:</span> {patientValue(field, patient, date, number, print) || "—"}
                           </div>
                         </div>
                       );

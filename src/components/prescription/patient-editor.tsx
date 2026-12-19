@@ -629,7 +629,7 @@ function PatientPagePreview({
                       style={{ ...cell.box, background: hasSides(spacing.padding) ? "#6ee7b755" : "#fff" }}
                       className={cell.fixed ? "break-words" : "whitespace-nowrap"}
                     >
-                      <b>{patientLabelOf(print, key)}:</b> {testValue(print, key) || "—"}
+                      <span className="font-semibold">{patientLabelOf(print, key)}:</span> {testValue(print, key) || "—"}
                     </div>
 
                     {badge(spacing.margin.top, "margin", { top: 0, left: "50%", transform: "translateX(-50%)" })}

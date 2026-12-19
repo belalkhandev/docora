@@ -105,8 +105,11 @@ export const rxLayoutSchema = z
 
 const cell = z.object({
   width: z.number().min(0).max(100),
-  type: z.enum(["text", "image", "barcode"]).optional(),
-  content: z.string().max(1000).nullable().optional(),
+  type: z.enum(["text", "image", "barcode", "qrcode"]).optional(),
+  content: z.string().max(2000).nullable().optional(),
+  html: z.string().max(10_000).nullable().optional(),
+  image: z.string().max(400_000).nullable().optional(),
+  imageHeight: z.number().int().min(8).max(40).optional(),
   align: z.enum(["left", "center", "right"]).optional(),
 });
 

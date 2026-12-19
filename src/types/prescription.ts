@@ -113,12 +113,15 @@ export interface RxPatientSpacing {
 
 export type RxGenderFormat = "full" | "short";
 
-export type RxCellType = "text" | "image" | "barcode";
+export type RxCellType = "text" | "image" | "barcode" | "qrcode";
 
 export interface RxCell {
   width: number;
   type?: RxCellType;
   content?: string | null;
+  html?: string | null;
+  image?: string | null;
+  imageHeight?: number;
   align?: "left" | "center" | "right";
 }
 
@@ -386,6 +389,8 @@ export interface RxDocument {
   voidReason: string | null;
   amendsId: number | null;
   followUpOfId: number | null;
+  ref: string;
+  verifyUrl: string;
   locked: boolean;
 }
 

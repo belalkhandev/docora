@@ -11,11 +11,14 @@ import { Select } from "@/components/ui/select";
 const input =
   "rounded-sm border border-gray-200 bg-white px-4 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 transition";
 
+const SCANNED = /^[2-9A-HJKMNP-Z]{8}$|^RX-\d+(-R\d+)?$|\/rx\/[0-9a-f-]{36}/i;
+
 export function PrescriptionFilters({ values }: { values: RxListParams }) {
   const router = useRouter();
   const pathname = usePathname();
   const [search, setSearch] = useState(values.search ?? "");
   const first = useRef(true);
+  const timer = useRef(0);
 
   function apply(next: Partial<RxListParams>) {
     router.replace(`${pathname}${buildRxListQuery({ ...values, ...next, page: 1 })}`);
@@ -26,13 +29,20 @@ export function PrescriptionFilters({ values }: { values: RxListParams }) {
       first.current = false;
       return;
     }
-    const timer = window.setTimeout(() => {
+    timer.current = window.setTimeout(() => {
       router.replace(`${pathname}${buildRxListQuery({ ...values, search: search.trim() || undefined, page: 1 })}`);
     }, 300);
 
-    return () => window.clearTimeout(timer);
+    return () => window.clearTimeout(timer.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
+
+  function openScanned() {
+    const code = search.trim();
+    if (!SCANNED.test(code)) return;
+    window.clearTimeout(timer.current);
+    router.push(`${pathname}/find?code=${encodeURIComponent(code)}`);
+  }
 
   return (
     <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
@@ -42,7 +52,8 @@ export function PrescriptionFilters({ values }: { values: RxListParams }) {
           type="text"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search prescription no, patient or mobile…"
+          onKeyDown={(event) => event.key === "Enter" && openScanned()}
+          placeholder="Search or scan ref, prescription no, patient or mobile"
           aria-label="Search prescriptions"
           className={`${input} w-full pl-9 pr-8`}
         />

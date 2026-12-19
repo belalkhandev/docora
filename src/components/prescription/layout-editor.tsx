@@ -243,7 +243,7 @@ export function LayoutEditor({ doctor, chamber, settings }: LayoutEditorProps) {
 
   const dims = paperDims(print);
   const pageWidthIn = (dims.width - print.margins.left - print.margins.right) / 25.4;
-  const context: PadContext = { doctor, chamber, number: null, dated: formatPadDate(new Date().toISOString().slice(0, 10)) };
+  const context: PadContext = { doctor, chamber, number: null, reference: null, verifyUrl: null, dated: formatPadDate(new Date().toISOString().slice(0, 10)) };
 
   const update = (key: ItemKey, patch: Partial<Item>) =>
     setItems((list) => list.map((item) => (item.key === key ? { ...item, ...patch } : item)));

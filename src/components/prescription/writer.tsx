@@ -503,7 +503,7 @@ export function PrescriptionWriter({
     chambers.find((item) => String(item.id) === storedChamber)?.id ?? chambers[0]?.id ?? null;
   const chamberId = doc?.chamberId ?? defaultChamber;
   const chamber = chambers.find((item) => item.id === chamberId) ?? null;
-  const padContext: PadContext = { doctor, chamber, number: doc?.number ?? null, dated: formatPadDate(date) };
+  const padContext: PadContext = { doctor, chamber, number: doc?.number ?? null, reference: doc?.ref ?? null, verifyUrl: doc?.verifyUrl ?? null, dated: formatPadDate(date) };
   const serials: PatientSerial[] = appointments
     .filter(
       (appointment) =>
@@ -1240,6 +1240,8 @@ export function PrescriptionWriter({
           patient={patient}
           date={date}
           number={doc?.number ?? null}
+          reference={doc?.ref ?? null}
+          verifyUrl={doc?.verifyUrl ?? null}
           content={content}
           hideChrome={hideChrome}
         />
