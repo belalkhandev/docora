@@ -6,6 +6,7 @@ import {
   Building,
   Building2,
   CalendarDays,
+  ContactRound,
   CreditCard,
   ExternalLink,
   FilePenLine,
@@ -65,9 +66,10 @@ const navItems: PanelNavItem[] = [
     href: routes.rxList,
     label: "Prescriptions",
     icon: <FileText className={icon} />,
-    match: (path) => path.startsWith(routes.rxList) && !isPrescriptionSettingsPath(path),
+    match: (path) => path.startsWith(routes.rxList) && !path.startsWith(routes.rxPatients) && !isPrescriptionSettingsPath(path),
   },
   { href: routes.dashboardAppointments, label: "Appointments", icon: <CalendarDays className={icon} /> },
+  { href: routes.rxPatients, label: "Patients", icon: <ContactRound className={icon} /> },
   { href: routes.dashboardChambers, label: "Chambers", icon: <Building2 className={icon} />, section: "Manage" },
   { href: routes.dashboardAssistants, label: "Assistants", icon: <UsersRound className={icon} />, section: "Manage" },
   { href: routes.dashboardSms, label: "SMS", icon: <MessageSquareText className={icon} />, section: "Manage" },
@@ -92,7 +94,7 @@ function doctorNav(access?: BillingAccess): PanelNavItem[] {
 
   return navItems.filter((item) => {
     if (item.href === routes.dashboardAppointments) return access.features.appointments.active;
-    if (item.href === routes.rxList) return access.features.prescriptions.active;
+    if (item.href === routes.rxList || item.href === routes.rxPatients) return access.features.prescriptions.active;
     return true;
   });
 }
