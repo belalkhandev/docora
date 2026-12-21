@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonStyles } from "@/components/ui/button";
 import { formatSmsTime, formatTaka, isUnicodeSms, smsCost, smsKindLabel, smsLength, smsSegments } from "@/lib/sms";
 import { useSmsPanel } from "@/lib/sms-paths";
+import { cn } from "@/lib/utils";
 import type { SmsAccount, SmsLogRow, SmsStatus } from "@/types/sms";
 
 const statusTone: Record<SmsStatus, "neutral" | "success" | "danger" | "warning"> = {
@@ -76,34 +77,58 @@ export function LowBalanceNotice({ account }: { account: SmsAccount }) {
   );
 }
 
+/** Shared by the header and every row, so the columns line up. Narrow places stack each SMS instead. */
+const logColumns = "@4xl:grid-cols-[7.5rem_8rem_minmax(0,1fr)_8rem_5.5rem_7rem] @4xl:gap-x-4";
+
 export function SmsLogList({ logs, empty }: { logs: SmsLogRow[]; empty: string }) {
   if (logs.length === 0) return <p className="px-5 py-8 text-center text-sm text-slate-500 sm:px-6">{empty}</p>;
 
   return (
-    <ul className="divide-y divide-slate-100">
-      {logs.map((log) => (
-        <li key={log.id} className="flex flex-wrap items-start gap-x-4 gap-y-1 px-5 py-3.5 sm:px-6">
-          <div className="min-w-0 flex-1 basis-64">
-            <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-slate-900">
+    <div role="table" aria-label="SMS list" className="@container">
+      <div role="rowgroup" className="hidden border-b border-slate-200 bg-slate-50 @4xl:block">
+        <div role="row" className={cn("grid px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500 sm:px-6", logColumns)}>
+          <span role="columnheader">Mobile</span>
+          <span role="columnheader">Type</span>
+          <span role="columnheader">Message</span>
+          <span role="columnheader">Status</span>
+          <span role="columnheader" className="text-right">
+            Cost
+          </span>
+          <span role="columnheader" className="text-right">
+            Sent at
+          </span>
+        </div>
+      </div>
+      <div role="rowgroup" className="divide-y divide-slate-100">
+        {logs.map((log) => (
+          <div
+            key={log.id}
+            role="row"
+            className={cn("grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 px-5 py-3.5 text-sm text-slate-600 sm:px-6", logColumns)}
+          >
+            <span role="cell" className="order-1 font-medium tabular-nums text-slate-900 @4xl:order-none">
               {log.to}
-              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                {smsKindLabel[log.kind] ?? log.kind}
-              </span>
+            </span>
+            <span role="cell" className="order-4 text-xs @4xl:order-none @4xl:text-sm">
+              {smsKindLabel[log.kind] ?? log.kind}
+            </span>
+            <span role="cell" className="order-3 col-span-2 min-w-0 break-words @4xl:order-none @4xl:col-span-1">
+              {log.body}
+            </span>
+            <span role="cell" className="order-2 @4xl:order-none">
               <SmsStatusBadge status={log.status} />
-            </p>
-            <p className="mt-0.5 break-words text-sm text-slate-600">{log.body}</p>
+            </span>
+            <span role="cell" className="order-6 col-span-2 text-xs text-slate-500 @4xl:order-none @4xl:col-span-1 @4xl:text-right">
+              <span className="font-semibold tabular-nums text-slate-800 @4xl:block @4xl:text-sm">{formatTaka(log.cost)}</span>{" "}
+              {log.segments} {log.segments === 1 ? "part" : "parts"}
+              {log.refunded ? <span className="@4xl:block"> Refunded</span> : null}
+            </span>
+            <span role="cell" className="order-5 text-right text-xs text-slate-500 @4xl:order-none">
+              {formatSmsTime(log.sentAt)}
+            </span>
           </div>
-          <div className="shrink-0 text-right text-xs text-slate-500">
-            <p className="font-semibold tabular-nums text-slate-800">
-              {log.refunded ? <span className="font-normal text-slate-500">Refunded </span> : null}
-              {formatTaka(log.cost)}
-            </p>
-            <p>
-              {log.segments} {log.segments === 1 ? "part" : "parts"} · {formatSmsTime(log.sentAt)}
-            </p>
-          </div>
-        </li>
-      ))}
-    </ul>
+        ))}
+      </div>
+    </div>
   );
 }
