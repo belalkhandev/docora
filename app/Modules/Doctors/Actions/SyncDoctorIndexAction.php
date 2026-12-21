@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Doctors\Actions;
 
 use App\Modules\Doctors\Models\Doctor;
@@ -10,14 +8,13 @@ final class SyncDoctorIndexAction
 {
     public function handle(Doctor $doctor): void
     {
-        $doctor->load(['specialty', 'activeChambers.area.city', 'translations']);
+        $doctor->load(['specialties', 'activeChambers.area.city', 'translations']);
         $chambers = $doctor->activeChambers;
 
         $parts = [
             $doctor->first_name,
             $doctor->last_name,
-            $doctor->specialty->name,
-            $doctor->specialty->name_bn,
+            ...$doctor->specialties->flatMap(fn ($specialty): array => [$specialty->name, $specialty->name_bn])->all(),
             $doctor->degrees,
             $doctor->headline,
             ...$doctor->services,

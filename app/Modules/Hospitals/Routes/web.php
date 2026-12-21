@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Hospitals\Http\Controllers\Web\HospitalController;
 use App\Modules\Hospitals\Http\Controllers\Web\ServiceController;
 use Illuminate\Support\Facades\Route;

@@ -15,7 +15,7 @@
                 <x-doctor.avatar :src="$doctor->photo_url" :initials="$doctor->initials" :alt="$doctor->name" size="md" />
                 <div class="min-w-0 text-sm">
                     <a href="{{ $doctor->url }}" class="font-semibold text-slate-900 hover:text-brand-700">{{ $doctor->name }}</a>
-                    <p class="text-slate-500">{{ $doctor->specialty->name }} · {{ ui_date($post->published_at) }} · {{ ui('common.minRead', ['count' => ui_number($post->read_minutes)]) }}</p>
+                    <p class="text-slate-500">{{ $doctor->specialtyNames() }} · {{ ui_date($post->published_at) }} · {{ ui('common.minRead', ['count' => ui_number($post->read_minutes)]) }}</p>
                 </div>
             </div>
 

@@ -1,9 +1,8 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Prescriptions\Models;
 
+use App\Modules\Prescriptions\Concerns\HasCatalogOwner;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -11,6 +10,8 @@ use Illuminate\Support\Str;
 
 class Drug extends Model
 {
+    use HasCatalogOwner;
+
     protected $guarded = ['owner_key'];
 
     protected $casts = ['classes' => 'array', 'is_sanitized' => 'boolean', 'is_active' => 'boolean'];
@@ -38,6 +39,13 @@ class Drug extends Model
     public function isCustom(): bool
     {
         return $this->doctor_id !== null;
+    }
+
+    /** Whether any prescription points to this row, so its printed name must stay as it is. */
+    public function isUsed(): bool
+    {
+        return DB::table('prescription_medicines')->where('drug_id', $this->id)->exists()
+            || DB::table('rx_history_medications')->where('drug_id', $this->id)->exists();
     }
 
     public function source(): string

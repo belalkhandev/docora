@@ -1,10 +1,9 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Sms\Services;
 
 use App\Modules\Sms\Models\SmsLog;
+use App\Modules\Sms\Support\SmsOwner;
 use Carbon\CarbonImmutable;
 use Illuminate\Pagination\LengthAwarePaginator;
 
@@ -43,10 +42,10 @@ final class SmsReportService
         return ['mode' => $mode, 'from' => $start, 'to' => $end, 'previous' => $previous->toDateString(), 'next' => $next->toDateString()];
     }
 
-    public function stats(int $doctorId, CarbonImmutable $from, CarbonImmutable $to): array
+    public function stats(SmsOwner|int $owner, CarbonImmutable $from, CarbonImmutable $to): array
     {
         $rows = SmsLog::query()
-            ->where('doctor_id', $doctorId)
+            ->where(SmsOwner::of($owner)->attributes())
             ->where('status', '!=', 'blocked')
             ->whereNull('refunded_at')
             ->whereBetween('created_at', [$from->startOfDay(), $to->endOfDay()])
@@ -77,12 +76,12 @@ final class SmsReportService
         ];
     }
 
-    public function logs(int $doctorId, int $page, ?string $status, ?string $search, int $perPage = 30): LengthAwarePaginator
+    public function logs(SmsOwner|int $owner, int $page, ?string $status, ?string $search, int $perPage = 30): LengthAwarePaginator
     {
         $search = trim((string) $search);
 
         return SmsLog::query()
-            ->where('doctor_id', $doctorId)
+            ->where(SmsOwner::of($owner)->attributes())
             ->when(in_array($status, self::STATUSES, true), fn ($query) => $query->where('status', $status))
             ->when($search !== '', fn ($query) => $query->where('recipient', 'like', '%'.addcslashes($search, '%_\\').'%'))
             ->orderByDesc('id')
@@ -90,10 +89,10 @@ final class SmsReportService
             ->through(fn (SmsLog $log): array => $this->row($log));
     }
 
-    public function recent(int $doctorId, int $limit = 8): array
+    public function recent(SmsOwner|int $owner, int $limit = 8): array
     {
         return SmsLog::query()
-            ->where('doctor_id', $doctorId)
+            ->where(SmsOwner::of($owner)->attributes())
             ->orderByDesc('id')
             ->limit($limit)
             ->get()

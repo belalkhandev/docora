@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Auth\Enums\UserRole;
 use App\Modules\Auth\Models\User;
 use App\Modules\Catalog\Database\Seeders\CatalogSeeder;
@@ -209,4 +207,22 @@ it('keeps the editor to page editors', function (): void {
     $this->organization->members()->create(['user_id' => $viewer->id, 'role' => 'viewer']);
     $this->actingAs($viewer)->get('/org/page')->assertForbidden();
     $this->actingAs($viewer)->put('/org/page', pagePayload())->assertForbidden();
+});
+
+it('formats the about text and strips unsafe html', function (): void {
+    $about = '<h2>Who we are</h2><p>Open <strong>24 hours</strong>.</p><script>alert(1)</script>';
+    $this->actingAs($this->owner)->put('/org/page', pagePayload(['about' => $about, 'about_bn' => '<p>সবসময় <em>খোলা</em></p>']))->assertSessionHasNoErrors();
+
+    $page = OrganizationPage::query()->sole();
+    expect($page->about)->toContain('<h2>Who we are</h2>', '<strong>24 hours</strong>')->not->toContain('alert')
+        ->and($page->about_bn)->toBe('<p>সবসময় <em>খোলা</em></p>');
+
+    $this->actingAs($this->owner)->withUnencryptedCookie('locale', 'en')->get('/organizations/green-life?preview=1')->assertOk()
+        ->assertSee('<strong>24 hours</strong>', false)->assertDontSee('alert(1)', false);
+
+    $page->update(['about' => "Old <b>text</b>\n\nSecond"]);
+    $this->actingAs($this->owner)->get('/org/page')->assertInertia(fn (Assert $inertia) => $inertia
+        ->where('page.about', '<p>Old &lt;b&gt;text&lt;/b&gt;</p><p>Second</p>'));
+
+    $this->actingAs($this->owner)->put('/org/page', pagePayload(['about' => '<p>'.str_repeat('a', 5001).'</p>']))->assertSessionHasErrors('about');
 });

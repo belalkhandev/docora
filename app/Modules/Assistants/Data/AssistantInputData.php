@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Assistants\Data;
 
 use App\Modules\Assistants\Enums\AssistantPermission;

@@ -1,12 +1,12 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Auth\Models\User;
 use App\Modules\Blogs\Models\BlogPost;
 use App\Modules\Catalog\Database\Seeders\CatalogSeeder;
 use App\Modules\Doctors\Models\Doctor;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 function articlePayload(array $overrides = []): array
@@ -41,6 +41,38 @@ it('creates sanitized articles with unique slugs and publishing dates', function
         ->and($posts[0]->read_minutes)->toBeGreaterThanOrEqual(1);
 
     $this->actingAs($this->user)->post('/dashboard/blogs', ['title' => ''])->assertSessionHasErrors(['title', 'excerpt', 'content_html']);
+});
+
+it('uploads article images and keeps only its own pictures', function (): void {
+    Storage::fake('public');
+    $this->actingAs($this->user);
+
+    $url = $this->postJson('/dashboard/blogs/images', ['image' => UploadedFile::fake()->image('clinic.jpg', 2400, 1200)])->assertOk()->json('url');
+    expect($url)->toMatch("~^/storage/articles/{$this->doctor->id}/[A-Za-z0-9]{32}\\.webp$~");
+    Storage::disk('public')->assertExists(substr($url, strlen('/storage/')));
+
+    $html = '<p style="text-align: center"><img src="'.$url.'" alt="Our clinic" onerror="alert(1)"></p><p><img src="'.url($url).'" alt="Second"></p>'
+        .'<p>Text that is long enough.<img src="https://tracker.test/a.gif"><img src="/logout"></p>';
+    $this->post('/dashboard/blogs', articlePayload(['content_html' => $html]))->assertSessionHasNoErrors();
+
+    $saved = BlogPost::query()->firstOrFail();
+    expect(substr_count($saved->content_html, '<img '))->toBe(2)
+        ->and(substr_count($saved->content_html, 'src="'.$url.'"'))->toBe(2)
+        ->and($saved->content_html)->toContain('alt="Our clinic"', 'text-align:center')->not->toContain('onerror', 'tracker.test', '/logout');
+
+    $this->get("/doctors/dr-writer/blogs/{$saved->slug}")->assertOk()->assertSee('src="'.$url.'"', false);
+    $this->getJson("/api/v1/doctors/dr-writer/blogs/{$saved->slug}")->assertOk()->assertSee(trim((string) json_encode(url($url)), '"'), false);
+});
+
+it('refuses article uploads that are not safe images', function (): void {
+    Storage::fake('public');
+
+    $this->postJson('/dashboard/blogs/images', ['image' => UploadedFile::fake()->image('a.jpg')])->assertUnauthorized();
+    $this->actingAs($this->user);
+
+    foreach ([UploadedFile::fake()->create('a.pdf', 20, 'application/pdf'), UploadedFile::fake()->createWithContent('a.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>'), UploadedFile::fake()->image('big.jpg')->size(6000)] as $file) {
+        $this->postJson('/dashboard/blogs/images', ['image' => $file])->assertJsonValidationErrors('image');
+    }
 });
 
 it('serves public listing and article pages with article structured data', function (): void {

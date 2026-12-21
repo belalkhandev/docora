@@ -27,7 +27,7 @@
         <div class="mt-10 grid gap-10 lg:grid-cols-[1.4fr_1fr]">
             <div>
                 <h2 class="font-display text-2xl font-bold text-slate-900">{{ $copy['about'] }}</h2>
-                <p class="mt-3 max-w-2xl text-base leading-7 text-slate-600">{{ $hospital->about }}</p>
+                <div class="article-body article-body-compact mt-3 max-w-2xl break-words">{!! $hospital->about_html !!}</div>
 
                 <h2 class="mt-10 font-display text-2xl font-bold text-slate-900">{{ $copy['departments'] }}</h2>
                 <ul class="mt-4 flex flex-wrap gap-2">

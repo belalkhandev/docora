@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 return [
     'title' => 'রোগীদের রিভিউ',
     'write' => 'রিভিউ লিখুন',

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Doctors\Enums;
 
 enum DoctorStatus: string

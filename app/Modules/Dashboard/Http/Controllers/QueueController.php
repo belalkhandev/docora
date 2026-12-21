@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Dashboard\Http\Controllers;
 
 use App\Modules\Appointments\Services\QueueService;
@@ -36,9 +34,11 @@ final class QueueController extends Controller
         ]);
     }
 
-    public function next(int $chamber, DoctorScope $scope): RedirectResponse
+    public function next(int $chamber, Request $request, DoctorScope $scope): RedirectResponse
     {
-        $this->queue->callNext($scope, $chamber);
+        $data = $request->validate(['series' => ['nullable', 'in:regular,report']]);
+
+        $this->queue->callNext($scope, $chamber, $data['series'] ?? null);
 
         return back();
     }

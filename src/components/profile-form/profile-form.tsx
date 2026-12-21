@@ -23,13 +23,14 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { Field, Input, Select } from "@/components/ui/field";
 import { toastAction } from "@/lib/toast";
-import { capitalize, cn } from "@/lib/utils";
+import { capitalize, cn, textLength } from "@/lib/utils";
 import type { ActionResult } from "@/types/api";
 import {
   DOCTOR_STATUSES,
   DOCTOR_TYPES,
+  MAX_SPECIALTIES,
   type DoctorStatus,
   type DoctorType,
   type DoctorUpdateInput,
@@ -38,6 +39,8 @@ import { BanglaFields } from "./bangla-fields";
 import { EducationFields } from "./education-fields";
 import { ExperienceFields } from "./experience-fields";
 import { FaqFields } from "./faq-fields";
+import { SpecialtyPicker } from "./specialty-picker";
+import { RichTextEditor } from "@/components/forms/rich-text-editor";
 import { TagInput } from "@/components/forms/tag-input";
 
 interface ProfileFormProps {
@@ -76,9 +79,9 @@ function tabOf(field: string): TabKey {
   if (field.startsWith("faqs")) return "faq";
   if (field.startsWith("social")) return "social";
   if (field.startsWith("bn")) return "bangla";
+  if (field.startsWith("specialties")) return "professional";
   if (
     [
-      "specialty",
       "type",
       "registrationNumber",
       "yearsOfExperience",
@@ -125,6 +128,9 @@ export function ProfileForm({
   const [result, setResult] = useState<ActionResult | null>(null);
   const [isPending, startTransition] = useTransition();
   const errors = result && !result.ok ? result.fieldErrors : {};
+  const specialtyError = Object.entries(errors).find(([field]) =>
+    field.startsWith("specialties"),
+  )?.[1];
   const tabs = TABS.filter(
     (item) => item.key !== "visibility" || canEditStatus,
   );
@@ -296,14 +302,16 @@ export function ProfileForm({
               label="Biography"
               htmlFor="bio"
               error={errors.bio}
-              hint={`${values.bio.length}/2000 characters`}
+              hint={`${textLength(values.bio)}/3000 characters`}
               className="sm:col-span-6"
             >
-              <Textarea
+              <RichTextEditor
                 id="bio"
-                rows={8}
+                label="Biography"
+                compact
                 value={values.bio}
-                onChange={(event) => set("bio", event.target.value)}
+                onChange={(bio) => set("bio", bio)}
+                invalid={Boolean(errors.bio)}
               />
             </Field>
             <Field
@@ -346,24 +354,18 @@ export function ProfileForm({
           />
           <CardBody className="grid gap-4 sm:grid-cols-2">
             <Field
-              label="Specialty"
-              htmlFor="specialty"
-              error={errors.specialty}
+              label="Specialties"
+              htmlFor="specialties"
+              error={specialtyError}
+              hint={`Add every specialty you practise, up to ${MAX_SPECIALTIES}. Patients can find you under each one.`}
             >
-              <Select
-                id="specialty"
-                value={values.specialty}
-                onChange={(event) => set("specialty", event.target.value)}
-                searchPlaceholder="Search specialty…"
-                aria-invalid={Boolean(errors.specialty)}
-              >
-                <option value="">Select specialty</option>
-                {specialties.map((specialty) => (
-                  <option key={specialty.name} value={specialty.name}>
-                    {specialty.name}
-                  </option>
-                ))}
-              </Select>
+              <SpecialtyPicker
+                id="specialties"
+                value={values.specialties}
+                options={specialties.map((specialty) => specialty.name)}
+                invalid={Boolean(specialtyError)}
+                onChange={(next) => set("specialties", next)}
+              />
             </Field>
             {canEditType ? (
               <Field label="Doctor type" htmlFor="type" error={errors.type}>
@@ -383,7 +385,7 @@ export function ProfileForm({
               </Field>
             ) : null}
             <Field
-              label="Registration number"
+              label="BMDC registration number"
               htmlFor="registrationNumber"
               error={errors.registrationNumber}
             >

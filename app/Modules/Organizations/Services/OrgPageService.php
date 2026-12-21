@@ -1,17 +1,16 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Organizations\Services;
 
 use App\Modules\Organizations\Enums\PageSection;
 use App\Modules\Organizations\Models\Organization;
 use App\Modules\Organizations\Models\OrganizationPage;
 use App\Modules\Organizations\Support\OrgScope;
-use App\Modules\Organizations\Support\WebpImage;
 use App\Modules\Seo\Services\SitemapCache;
 use App\Modules\Sms\Enums\SmsKind;
 use App\Modules\Sms\Services\SmsService;
+use App\Support\RichText;
+use App\Support\WebpImage;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
 
@@ -47,7 +46,8 @@ final readonly class OrgPageService
         $type = $scope->organization->type;
 
         $page->fill([
-            ...collect($data)->only(['tagline', 'tagline_bn', 'about', 'about_bn', 'established', 'beds', 'accreditation', 'meta_title', 'meta_description'])->all(),
+            ...collect($data)->only(['tagline', 'tagline_bn', 'established', 'beds', 'accreditation', 'meta_title', 'meta_description'])->all(),
+            ...collect($data)->only(['about', 'about_bn'])->map(fn (?string $value): ?string => RichText::html($value))->all(),
             'services' => PageSection::Services->allowedFor($type) ? $this->rows($data['services'] ?? [], ['name', 'name_bn', 'description', 'price'], 'name') : [],
             'tests' => PageSection::Tests->allowedFor($type) ? $this->rows($data['tests'] ?? [], ['name', 'sample', 'report_time', 'price'], 'name') : [],
             'locations' => $this->rows($data['locations'] ?? [], ['name', 'address', 'area', 'phone', 'emergency_phone', 'hours', 'map_url'], 'address'),

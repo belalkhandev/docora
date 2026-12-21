@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 return [
     'register_hint' => 'Create your doctor profile. Our team reviews every registration before it goes live.',
     'first_name' => 'First name',

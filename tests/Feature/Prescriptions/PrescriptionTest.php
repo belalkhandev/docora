@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Auth\Enums\UserRole;
 use App\Modules\Auth\Models\User;
@@ -887,4 +885,27 @@ it('renders the patient page with their prescriptions', function (): void {
         ->component('Dashboard/Prescriptions/PatientShow')
         ->where('patient.name', 'Page Patient')
         ->has('prescriptions', 0));
+});
+
+it('saves a prescription that has any one item', function (string $section): void {
+    [$user] = rxDoctor();
+    $this->actingAs($user);
+    $patient = $this->postJson('/dashboard/rx-api/patients', ['name' => 'Rahela', 'gender' => 'female'])->json('data');
+    $draft = $this->postJson('/dashboard/rx-api/prescriptions', ['patient_id' => $patient['id']])->json('data');
+    $rows = rxContent(['investigations' => [['text' => 'Complete Blood Count', 'note' => '']]])[$section];
+
+    $this->putJson("/dashboard/rx-api/prescriptions/{$draft['id']}", draftPayload($draft, [...RxDefaults::content(), $section => $rows]))->assertOk();
+    $this->postJson("/dashboard/rx-api/prescriptions/{$draft['id']}/finalize")->assertOk()->assertJsonPath('data.status', 'finalized');
+})->with(['complaints', 'diagnoses', 'medicines', 'investigations']);
+
+it('stores section heights and rejects one taller than the page', function (): void {
+    [$user] = rxDoctor();
+    $this->actingAs($user);
+    $layout = rxLayout();
+    $layout['sections'][0]['height'] = 42.5;
+
+    $this->putJson('/dashboard/rx-api/settings/layout', $layout)->assertOk()->assertJsonPath('data.layout.sections.0.height', 42.5);
+
+    $layout['sections'][0]['height'] = 251;
+    $this->putJson('/dashboard/rx-api/settings/layout', $layout)->assertJsonValidationErrors('sections.0.height');
 });

@@ -1,5 +1,5 @@
 import type { Locale } from "@/i18n/config";
-import { capitalize, formatTime } from "@/lib/utils";
+import { capitalize, formatTime, textLength } from "@/lib/utils";
 import type { Doctor, DoctorUpdateInput, ScheduleDay } from "@/types/doctor";
 
 export function getDoctorFullName(doctor: Pick<Doctor, "title" | "firstName" | "lastName">) {
@@ -11,7 +11,7 @@ export function toDoctorFormValues(doctor: Doctor): DoctorUpdateInput {
     title: doctor.title,
     firstName: doctor.firstName,
     lastName: doctor.lastName,
-    specialty: doctor.specialty,
+    specialties: doctor.specialties,
     degrees: doctor.degrees,
     headline: doctor.headline,
     bio: doctor.bio,
@@ -64,7 +64,7 @@ export function getMinFee(doctor: Pick<Doctor, "chambers">) {
 export function getProfileCompleteness(doctor: Doctor) {
   const checks = [
     { label: "Add a headline", done: doctor.headline.length > 0 },
-    { label: "Write your biography", done: doctor.bio.length >= 80 },
+    { label: "Write your biography", done: textLength(doctor.bio) >= 80 },
     { label: "Upload a profile photo", done: doctor.profilePhotoUrl !== null },
     { label: "Add your degrees", done: doctor.degrees.length > 0 },
     { label: "List your services", done: doctor.services.length > 0 },

@@ -26,7 +26,7 @@ Database/     migrations, factories, seeders
 
 Modules: Locale · Seo · Auth · Catalog · Hospitals · Doctors · Chambers · Assistants · Sms · Appointments · Prescriptions · Reviews · Blogs · Ai · Admin · Site · Dashboard.
 
-Rules followed throughout: no code comments, strict types, controllers only call services, one Data class serves both the website and the API, and every list query selects explicit columns with constant-size eager loading.
+Rules followed throughout: no code comments, controllers only call services, one Data class serves both the website and the API, and every list query selects explicit columns with constant-size eager loading.
 
 ## Local setup
 

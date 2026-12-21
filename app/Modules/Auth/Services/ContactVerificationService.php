@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Auth\Services;
 
 use App\Modules\Auth\Mail\VerificationCodeMail;

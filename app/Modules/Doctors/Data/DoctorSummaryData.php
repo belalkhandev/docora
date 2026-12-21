@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Doctors\Data;
 
 use App\Modules\Catalog\Data\AreaData;
@@ -17,7 +15,8 @@ final class DoctorSummaryData extends Data
         public string $slug,
         public string $name,
         public string $initials,
-        public SpecialtyData $specialty,
+        #[DataCollectionOf(SpecialtyData::class)]
+        public array $specialties,
         public string $degrees,
         public ?string $headline,
         public ?string $photo_url,
@@ -46,7 +45,7 @@ final class DoctorSummaryData extends Data
             slug: $doctor->slug,
             name: $doctor->localizedName(),
             initials: strtoupper(mb_substr($doctor->first_name, 0, 1).mb_substr($doctor->last_name, 0, 1)),
-            specialty: SpecialtyData::fromModel($doctor->specialty),
+            specialties: $doctor->specialties->map(SpecialtyData::fromModel(...))->all(),
             degrees: $doctor->degrees,
             headline: $doctor->localizedHeadline(),
             photo_url: $doctor->profile_photo_url,
@@ -66,5 +65,10 @@ final class DoctorSummaryData extends Data
             url: locale_route('doctors.show', ['doctor' => $doctor->slug]),
             accepts_appointments: (bool) ($doctor->accepts_appointments ?? true),
         );
+    }
+
+    public function specialtyNames(): string
+    {
+        return implode(', ', array_column($this->specialties, 'name'));
     }
 }

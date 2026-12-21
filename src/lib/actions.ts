@@ -7,7 +7,7 @@ export function failure(error: unknown): ActionFailure {
       (errors, [key, messages]) => ({ ...errors, [key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase())]: messages[0] }),
       {},
     );
-    return { ok: false, message: error.message, fieldErrors };
+    return { ok: false, message: error.message, fieldErrors, status: error.status };
   }
 
   return { ok: false, message: "Something went wrong. Please try again.", fieldErrors: {} };

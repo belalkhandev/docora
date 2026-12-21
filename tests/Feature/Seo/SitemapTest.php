@@ -1,10 +1,7 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Catalog\Database\Seeders\CatalogSeeder;
 use App\Modules\Catalog\Models\Area;
-use App\Modules\Catalog\Models\Specialty;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Models\Doctor;
 use Illuminate\Support\Facades\Cache;
@@ -13,7 +10,7 @@ it('builds a sitemap index and per-source sitemaps', function (): void {
     Cache::flush();
     $this->seed(CatalogSeeder::class);
 
-    $doctor = Doctor::factory()->create(['slug' => 'dr-sitemap', 'specialty_id' => Specialty::query()->value('id')]);
+    $doctor = Doctor::factory()->create(['slug' => 'dr-sitemap']);
     Chamber::factory()->create(['doctor_id' => $doctor->id, 'area_id' => Area::query()->value('id')]);
 
     $this->get('/sitemap.xml')

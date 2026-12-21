@@ -2,13 +2,14 @@ import { Head } from "@inertiajs/react";
 import { ArrowDown, ArrowUp, ExternalLink, ImagePlus, Plus, Trash2 } from "lucide-react";
 import { useState, useTransition, type ChangeEvent, type ReactNode } from "react";
 import { publishPage, removeGalleryPhoto, savePage, uploadPageImage } from "@/actions/org";
+import { RichTextEditor } from "@/components/forms/rich-text-editor";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { toastAction } from "@/lib/toast";
-import { cn } from "@/lib/utils";
+import { cn, textLength } from "@/lib/utils";
 
 type Row = Record<string, string>;
 
@@ -257,8 +258,8 @@ export default function OrgPageEdit(props: Props) {
         <Card>
           <CardHeader title="About" />
           <CardBody className="space-y-4">
-            <Field label={bn ? "About (বাংলা)" : "About"} htmlFor="p-about" hint="Leave a blank line between paragraphs.">
-              <Textarea id="p-about" rows={6} value={(bn ? values.about_bn : values.about) ?? ""} onChange={(event) => set(bn ? "about_bn" : "about", event.target.value)} />
+            <Field label={bn ? "About (বাংলা)" : "About"} htmlFor="p-about" hint={`${textLength((bn ? values.about_bn : values.about) ?? "")}/5000 characters`}>
+              <RichTextEditor key={lang} id="p-about" label={bn ? "About in Bangla" : "About"} lang={lang} compact value={(bn ? values.about_bn : values.about) ?? ""} onChange={(about) => set(bn ? "about_bn" : "about", about)} />
             </Field>
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label="Established (year)" htmlFor="p-est">

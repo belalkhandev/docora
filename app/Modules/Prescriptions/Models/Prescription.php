@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Prescriptions\Models;
 
 use App\Modules\Appointments\Models\Appointment;
@@ -11,6 +9,7 @@ use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Prescriptions\Enums\RxStatus;
 use App\Modules\Prescriptions\Services\PrescriptionComposer;
 use App\Modules\Prescriptions\Support\FollowUpDate;
+use App\Modules\Prescriptions\Support\PrescriptionRef;
 use App\Modules\Prescriptions\Support\RxDefaults;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
@@ -38,6 +37,10 @@ class Prescription extends Model
 
     protected static function booted(): void
     {
+        static::creating(function (self $prescription): void {
+            $prescription->setAttribute('ref', PrescriptionRef::unused());
+        });
+
         static::saving(function (self $prescription): void {
             if ($prescription->pendingContent === null) {
                 return;
@@ -194,6 +197,11 @@ class Prescription extends Model
     public function doctor(): BelongsTo
     {
         return $this->belongsTo(Doctor::class);
+    }
+
+    public function verifyUrl(): string
+    {
+        return route('prescriptions.verify', $this->getAttribute('uuid'));
     }
 
     public function isLocked(): bool

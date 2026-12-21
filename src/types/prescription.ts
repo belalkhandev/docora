@@ -69,6 +69,7 @@ export interface RxSectionLayout {
   visible: boolean;
   column: RxColumn;
   print?: boolean;
+  height?: number | null;
   style?: RxSectionStyle;
   custom?: RxCustomOptions;
   medicine?: RxMedicineOptions;
@@ -113,12 +114,15 @@ export interface RxPatientSpacing {
 
 export type RxGenderFormat = "full" | "short";
 
-export type RxCellType = "text" | "image" | "barcode";
+export type RxCellType = "text" | "image" | "barcode" | "qrcode";
 
 export interface RxCell {
   width: number;
   type?: RxCellType;
   content?: string | null;
+  html?: string | null;
+  image?: string | null;
+  imageHeight?: number;
   align?: "left" | "center" | "right";
 }
 
@@ -169,21 +173,21 @@ export interface RxPatient {
   id: number;
   code: string;
   name: string;
-  phone: string;
-  age: string;
+  phone: string | null;
+  age: string | null;
   gender: Gender;
-  weight: string;
-  bloodGroup: string;
+  weight: string | null;
+  bloodGroup: string | null;
   dateOfBirth: string | null;
-  height: string;
+  height: string | null;
   allergies: string[];
   conditions: string[];
-  email: string;
-  city: string;
-  address: string;
-  guardianName: string;
-  guardianPhone: string;
-  notes: string;
+  email: string | null;
+  city: string | null;
+  address: string | null;
+  guardianName: string | null;
+  guardianPhone: string | null;
+  notes: string | null;
 }
 
 export interface RxComplaint {
@@ -386,6 +390,8 @@ export interface RxDocument {
   voidReason: string | null;
   amendsId: number | null;
   followUpOfId: number | null;
+  ref: string;
+  verifyUrl: string;
   locked: boolean;
 }
 

@@ -1,8 +1,7 @@
 import { failure } from "@/lib/actions";
 import { submit } from "@/lib/api/client";
-import { routes } from "@/config/site";
 import type { ActionResult } from "@/types/api";
-import type { SmsType } from "@/types/sms";
+import type { SmsSwitches, SmsType } from "@/types/sms";
 
 async function run(task: () => Promise<void>, message: string): Promise<ActionResult> {
   try {
@@ -13,10 +12,10 @@ async function run(task: () => Promise<void>, message: string): Promise<ActionRe
   }
 }
 
-export const sendSms = (patientIds: number[], numbers: string[], body: string, count: number) =>
+export const sendSms = (path: string, patientIds: number[], numbers: string[], body: string, count: number) =>
   run(
     () =>
-      submit(routes.dashboardSmsSend, "POST", {
+      submit(path, "POST", {
         patient_ids: patientIds,
         numbers,
         body,
@@ -24,10 +23,10 @@ export const sendSms = (patientIds: number[], numbers: string[], body: string, c
     count === 1 ? "SMS queued." : `${count.toLocaleString("en")} SMS queued.`,
   );
 
-export const requestSmsPurchase = (amount: number, method: string, reference: string) =>
+export const requestSmsPurchase = (path: string, amount: number, method: string, reference: string) =>
   run(
     () =>
-      submit(routes.dashboardSmsBuy, "POST", {
+      submit(path, "POST", {
         amount,
         method,
         transaction_ref: reference,
@@ -35,30 +34,33 @@ export const requestSmsPurchase = (amount: number, method: string, reference: st
     "Request sent. Credit is added after we verify the payment.",
   );
 
-export const saveSmsType = (type: SmsType) => run(() => submit(routes.dashboardSmsSettings, "PUT", { type }), "Sender type saved.");
+export const saveSmsType = (path: string, type: SmsType) => run(() => submit(path, "PUT", { type }), "Sender type saved.");
 
-export const saveSmsTemplate = (kind: string, body: string | null) =>
+export const saveSmsSwitches = (path: string, changes: Partial<SmsSwitches>, message: string) =>
+  run(() => submit(`${path}/switches`, "PATCH", { ...changes }), message);
+
+export const saveSmsTemplate = (path: string, kind: string, body: string | null) =>
   run(
     () =>
-      submit(`${routes.dashboardSmsSettings}/templates/${kind}`, "PUT", {
+      submit(`${path}/templates/${kind}`, "PUT", {
         body,
       }),
     body === null ? "Template reset to the default." : "Template saved.",
   );
 
-export const saveCustomSmsTemplate = (id: number | null, name: string, body: string) =>
+export const saveCustomSmsTemplate = (path: string, id: number | null, name: string, body: string) =>
   run(
     () =>
       id === null
-        ? submit(`${routes.dashboardSmsSettings}/custom`, "POST", {
+        ? submit(`${path}/custom`, "POST", {
             name,
             body,
           })
-        : submit(`${routes.dashboardSmsSettings}/custom/${id}`, "PUT", {
+        : submit(`${path}/custom/${id}`, "PUT", {
             name,
             body,
           }),
     "Template saved.",
   );
 
-export const deleteCustomSmsTemplate = (id: number) => run(() => submit(`${routes.dashboardSmsSettings}/custom/${id}`, "DELETE"), "Template removed.");
+export const deleteCustomSmsTemplate = (path: string, id: number) => run(() => submit(`${path}/custom/${id}`, "DELETE"), "Template removed.");

@@ -45,13 +45,17 @@ import {
   type RxBuiltinSectionKey,
   type RxCustomOptions,
   type RxMedicineOptions,
+  type RxPrintLayout,
   type RxSectionStyle,
   type RxSettings,
 } from "@/types/prescription";
 import { useAnchoredPanel, useOutside, type PanelOffset } from "./editor/ui";
 import { formatPadDate, type PadContext } from "./cells";
 import { ScreenHeader } from "./screen";
-import { MUTED, paperDims, type SheetDoctor } from "./sheet";
+import { LENGTH_UNITS, type LengthUnit } from "@/lib/prescription/units";
+import { LengthField } from "./length-field";
+import { MUTED, isOwnPad, paperDims, type SheetDoctor } from "./sheet";
+import { SpaceInput } from "./space-input";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 
@@ -144,6 +148,12 @@ export function LayoutEditor({ doctor, chamber, settings }: LayoutEditorProps) {
   const [leftWidth, setLeftWidth] = useState(layout.leftWidth);
   const [signatureLine, setSignatureLine] = useState(layout.signatureLine);
   const [separator, setSeparator] = useState(layout.divider);
+  const [pad, setPad] = useState(() => ({
+    own: isOwnPad(print),
+    showFooter: print.showFooter,
+    headerSpace: print.headerSpace,
+    footerSpace: print.footerSpace ?? 0,
+  }));
   const [selected, setSelected] = useState<ItemKey | null>(null);
   const [fresh, setFresh] = useState<ItemKey | null>(null);
   const [unit, setUnit] = useState("%");
@@ -152,6 +162,13 @@ export function LayoutEditor({ doctor, chamber, settings }: LayoutEditorProps) {
   const dragging = useRef(false);
   const initial = useRef(layoutToItems(layout, print.showSignature));
 
+  const padPrint: RxPrintLayout = {
+    ...print,
+    showHeader: !pad.own,
+    showFooter: pad.showFooter,
+    headerSpace: pad.headerSpace,
+    footerSpace: pad.footerSpace,
+  };
   const body = items.filter((item) => item.key !== "signature");
   const signature = items.find((item) => item.key === "signature");
   const twoColumns = body.some((item) => item.column === 0) && body.some((item) => item.column === 1);
@@ -191,7 +208,7 @@ export function LayoutEditor({ doctor, chamber, settings }: LayoutEditorProps) {
     const sections = itemsToSections(items, builtinName);
     const [layoutResult, printResult] = await Promise.all([
       saveRxLayout({ sections, leftWidth, divider: separator, signatureLine }),
-      saveRxPrintLayout({ ...print, showSignature: signature?.visible ?? true }),
+      saveRxPrintLayout({ ...padPrint, showSignature: signature?.visible ?? true }),
     ]);
     setSaving(false);
 
@@ -243,7 +260,7 @@ export function LayoutEditor({ doctor, chamber, settings }: LayoutEditorProps) {
 
   const dims = paperDims(print);
   const pageWidthIn = (dims.width - print.margins.left - print.margins.right) / 25.4;
-  const context: PadContext = { doctor, chamber, number: null, dated: formatPadDate(new Date().toISOString().slice(0, 10)) };
+  const context: PadContext = { doctor, chamber, number: null, reference: null, verifyUrl: null, dated: formatPadDate(new Date().toISOString().slice(0, 10)) };
 
   const update = (key: ItemKey, patch: Partial<Item>) =>
     setItems((list) => list.map((item) => (item.key === key ? { ...item, ...patch } : item)));
@@ -301,9 +318,9 @@ export function LayoutEditor({ doctor, chamber, settings }: LayoutEditorProps) {
         <div className="overflow-x-auto rounded-2xl bg-white p-3 ring-1 ring-gray-100 sm:p-6 lg:p-8">
           <div className="min-w-[560px] select-none">
             <div className="rounded-md border border-dashed border-slate-200 px-5 py-4">
-              <ScreenHeader doctor={doctor} chamber={chamber} print={print} context={context} />
+              <ScreenHeader doctor={doctor} chamber={chamber} print={padPrint} context={context} />
               <p className="mt-3 border-t border-dashed border-slate-200 pt-2 text-[10px] uppercase tracking-[0.08em] text-slate-300">
-                Letterhead - change it from your print layout
+                {pad.own ? "Printed on your own pad" : "Letterhead - change it from your print layout"}
               </p>
             </div>
 
@@ -342,6 +359,7 @@ export function LayoutEditor({ doctor, chamber, settings }: LayoutEditorProps) {
                     <SectionBlock
                       key={section.key}
                       section={section}
+                      height={pad.own ? section.height : null}
                       signatureLine={signatureLine}
                       active={selected === section.key}
                       onSelect={() => select(section.key)}
@@ -453,6 +471,43 @@ export function LayoutEditor({ doctor, chamber, settings }: LayoutEditorProps) {
           </div>
 
           <div className="rounded-2xl bg-white p-4 ring-1 ring-gray-100">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">Printing on</p>
+            <div className="grid grid-cols-2 gap-1 rounded-md bg-slate-100 p-1">
+              {[
+                { own: false, label: "Blank paper" },
+                { own: true, label: "Own pad" },
+              ].map((option) => (
+                <button
+                  key={option.label}
+                  type="button"
+                  aria-pressed={pad.own === option.own}
+                  onClick={() => setPad((current) => ({ ...current, own: option.own, showFooter: !option.own }))}
+                  className={cn(
+                    "h-8 rounded text-xs font-medium transition",
+                    pad.own === option.own ? "bg-white text-[#136AFB] shadow-sm" : "text-slate-600 hover:text-slate-900",
+                  )}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            {pad.own ? (
+              <div className="mt-4 space-y-4">
+                <SpaceInput label="Header height" mm={pad.headerSpace} onChange={(headerSpace) => setPad((current) => ({ ...current, headerSpace }))} />
+                {pad.showFooter ? null : (
+                  <SpaceInput label="Footer height" mm={pad.footerSpace} onChange={(footerSpace) => setPad((current) => ({ ...current, footerSpace }))} />
+                )}
+                <SectionHeights
+                  sections={body.filter((item) => item.visible)}
+                  onHeight={(key, height) => update(key, { height })}
+                />
+              </div>
+            ) : (
+              <p className="mt-3 text-xs text-slate-500">Docora prints the header and footer, and each section takes the space its text needs.</p>
+            )}
+          </div>
+
+          <div className="rounded-2xl bg-white p-4 ring-1 ring-gray-100">
             <p className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">Page</p>
             {twoColumns ? (
               <>
@@ -500,6 +555,55 @@ export function LayoutEditor({ doctor, chamber, settings }: LayoutEditorProps) {
             </div>
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+const MAX_SECTION_INCHES = 250 / 25.4;
+
+function SectionHeights({ sections, onHeight }: { sections: Item[]; onHeight: (key: ItemKey, height: number | null) => void }) {
+  const [unit, setUnit] = useState<LengthUnit>("in");
+
+  return (
+    <div className="border-t border-slate-100 pt-4">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm font-medium text-slate-700">Section heights</p>
+        <div className="w-20">
+          <Select
+            bare
+            value={unit}
+            onChange={(event) => setUnit(event.target.value as LengthUnit)}
+            aria-label="Section height unit"
+            className="h-7 w-full rounded-sm border border-gray-200 px-1.5 text-xs text-slate-700 focus:border-blue-500 focus:outline-none"
+          >
+            {LENGTH_UNITS.map((item) => (
+              <option key={item.key} value={item.key}>
+                {item.label}
+              </option>
+            ))}
+          </Select>
+        </div>
+      </div>
+      <p className="mt-1 text-xs text-slate-500">
+        The space stays reserved even when a section is empty. Leave it empty to fit the text. Long investigation lists print in two columns.
+      </p>
+      <div className="mt-3 space-y-2">
+        {sections.map((section) => (
+          <div key={section.key} className="flex items-center gap-3">
+            <span className="min-w-0 flex-1 truncate text-sm text-slate-700">{itemName(section)}</span>
+            <LengthField
+              value={section.height === null ? null : section.height / 25.4}
+              onChange={(inches) => onHeight(section.key, inches ? Math.round(inches * 254) / 10 : null)}
+              unit={unit}
+              max={MAX_SECTION_INCHES}
+              placeholder="Auto"
+              ariaLabel={`${itemName(section)} height`}
+              allowEmpty
+              className="w-28 shrink-0"
+            />
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -589,6 +693,7 @@ function Toggle({ label, value, onChange }: { label: string; value: boolean; onC
 
 function SectionBlock({
   section,
+  height,
   signatureLine,
   active,
   onSelect,
@@ -598,6 +703,7 @@ function SectionBlock({
   children,
 }: {
   section: Item;
+  height: number | null;
   signatureLine: boolean;
   active: boolean;
   onSelect: () => void;
@@ -616,6 +722,7 @@ function SectionBlock({
     <div className={cn("relative", isSignature && "mt-auto")} style={{ marginBottom: style.gap }}>
       <div
         onClick={onSelect}
+        style={height ? { minHeight: `${height}mm` } : undefined}
         className={cn(
           "group cursor-pointer rounded-md border-l-2 py-1 pl-3 pr-2 transition",
           active ? "border-[#136AFB] bg-blue-50/40" : "border-transparent hover:border-slate-200 hover:bg-slate-50/60",

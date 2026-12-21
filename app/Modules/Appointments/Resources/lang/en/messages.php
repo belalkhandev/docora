@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 return [
     'book_with' => 'Book an appointment with :doctor',
     'requested' => 'Appointment requested',
@@ -45,6 +43,7 @@ return [
         'patient_title' => 'Your place in the queue',
         'now_serving' => 'Now serving',
         'next' => 'Next serials',
+        'next_reports' => 'Reports and follow-ups',
         'waiting' => 'Waiting',
         'no_one_waiting' => 'No one is waiting.',
         'not_started' => 'Not started yet',

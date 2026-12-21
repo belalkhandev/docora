@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Prescriptions\Data;
 
 use App\Modules\Prescriptions\Enums\RxStatus;
@@ -29,6 +27,8 @@ final class PrescriptionData extends Data
         public ?int $follow_up_of_id,
         public bool $locked,
         public ?string $submitted_at = null,
+        public ?string $ref = null,
+        public ?string $verify_url = null,
     ) {}
 
     public static function fromModel(Prescription $prescription): self
@@ -51,6 +51,8 @@ final class PrescriptionData extends Data
             follow_up_of_id: $prescription->follow_up_of_id,
             locked: $prescription->isLocked(),
             submitted_at: $prescription->submitted_at?->toIso8601String(),
+            ref: $prescription->getAttribute('ref'),
+            verify_url: $prescription->verifyUrl(),
         );
     }
 }

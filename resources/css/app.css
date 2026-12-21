@@ -198,6 +198,54 @@ html:lang(bn) * {
   font-weight: 600;
 }
 
+.article-body img {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.75rem;
+}
+
+.rich-editor .ProseMirror img.ProseMirror-selectednode {
+  outline: 3px solid var(--color-brand-600);
+  outline-offset: 2px;
+}
+
+.article-body span[style] :is(a, strong) {
+  color: inherit;
+}
+
+.article-body-compact {
+  font-size: 1rem;
+  line-height: 1.75rem;
+}
+
+.article-body-compact > p:first-child {
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.article-body-compact h2 {
+  margin-top: 1.75rem;
+  font-size: 1.25rem;
+}
+
+.article-body-compact h3 {
+  margin-top: 1.5rem;
+  font-size: 1.125rem;
+}
+
+.article-body-compact > :first-child {
+  margin-top: 0;
+}
+
+@media (width >= 40rem) {
+  .article-body-fluid {
+    font-size: 1.125rem;
+    line-height: 2rem;
+  }
+}
+
 .rich-editor .ProseMirror {
   min-height: 20rem;
   padding: 1.25rem;
@@ -209,6 +257,51 @@ html:lang(bn) * {
 .rich-editor .ProseMirror > p:first-child {
   font-size: 1rem;
   line-height: 1.75rem;
+}
+
+.rich-editor-compact .ProseMirror {
+  min-height: 12rem;
+}
+
+.rich-editor-inline .ProseMirror {
+  min-height: 10rem;
+  max-height: 40vh;
+  overflow-y: auto;
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  line-height: 1.5rem;
+}
+
+.rich-editor-inline .ProseMirror > * + * {
+  margin-top: 0;
+}
+
+.rich-editor-inline .ProseMirror > p:first-child {
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.rich-editor-inline .ProseMirror :is(h1, h2, h3) {
+  margin-top: 0;
+  color: var(--color-slate-900);
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.75rem;
+}
+
+.rich-editor-inline .ProseMirror h1 {
+  font-size: 1.5rem;
+  line-height: 2rem;
+}
+
+.rich-editor-inline .ProseMirror h3 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.rich-editor-inline .ProseMirror li + li {
+  margin-top: 0;
 }
 
 .rich-editor .ProseMirror h2 {

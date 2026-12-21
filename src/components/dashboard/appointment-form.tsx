@@ -19,8 +19,8 @@ import { sessionsOn } from "@/lib/appointments/booking";
 import { toastAction } from "@/lib/toast";
 import { capitalize, formatCurrency, formatTime } from "@/lib/utils";
 import type { ActionFailure } from "@/types/api";
-import { APPOINTMENT_STATUSES } from "@/types/appointment";
-import type { AppointmentStatus } from "@/types/appointment";
+import { APPOINTMENT_STATUSES, VISIT_TYPES, visitTypeLabel } from "@/types/appointment";
+import type { AppointmentStatus, VisitType } from "@/types/appointment";
 import type { Chamber } from "@/types/doctor";
 
 export interface AppointmentFormValues {
@@ -30,6 +30,7 @@ export interface AppointmentFormValues {
   status: AppointmentStatus;
   patientEmail: string;
   session: number | null;
+  visitType: VisitType;
 }
 
 interface AppointmentFormProps {
@@ -37,7 +38,8 @@ interface AppointmentFormProps {
   chambers: Pick<Chamber, "id" | "name" | "area" | "fee" | "schedule">[];
   currency: string;
   initialValues: AppointmentFormValues;
-  serial?: number | null;
+  serial?: number | string | null;
+  basePath?: string;
 }
 
 export function AppointmentForm({
@@ -46,6 +48,7 @@ export function AppointmentForm({
   currency,
   initialValues,
   serial = null,
+  basePath = routes.dashboardAppointments,
 }: AppointmentFormProps) {
   const router = useRouter();
   const [values, setValues] = useState(initialValues);
@@ -82,10 +85,11 @@ export function AppointmentForm({
           status: values.status,
           patientEmail: values.patientEmail.trim() || null,
           session,
-        }),
+          visitType: values.visitType,
+        }, basePath),
         id === null ? "Adding appointment…" : "Saving appointment…",
       );
-      if (result.ok) router.push(`${routes.dashboardAppointments}?view=all`);
+      if (result.ok) router.push(`${basePath}?view=all`);
       else setFailure(result);
     });
   }
@@ -140,6 +144,15 @@ export function AppointmentForm({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Visit type" htmlFor="apt-type" error={errors.visitType} hint="Follow-ups and reports have their own serial: R-1, R-2…">
+              <Select id="apt-type" value={values.visitType} onChange={(event) => set("visitType", event.target.value as VisitType)}>
+                {VISIT_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {visitTypeLabel[type]}
+                  </option>
+                ))}
+              </Select>
+            </Field>
             {sessions.length > 1 ? (
               <Field label="Session" htmlFor="apt-session" error={errors.session}>
                 <Select
@@ -174,7 +187,7 @@ export function AppointmentForm({
 
           <p className="rounded-md bg-slate-50 px-4 py-3 text-xs text-slate-600">
             {serial
-              ? `Serial No. ${serial} is already issued for this appointment. Moving it to another date or session issues a new serial and the patient is notified.`
+              ? `Serial No. ${serial} is already issued for this appointment. Moving it to another date or session, or between new visits and follow-ups, issues a new serial and the patient is notified.`
               : "The serial number is issued when the appointment is confirmed, and the patient is notified."}
           </p>
 

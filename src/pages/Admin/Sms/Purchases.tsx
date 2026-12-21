@@ -20,16 +20,17 @@ import type { SmsPurchaseRow } from "@/types/admin";
 
 interface Props {
   purchases: unknown;
-  balances: Record<string, number>;
+  balances: { doctors: Record<string, number>; organizations: Record<string, number> };
   filters: { status: string | null };
   doctors: { id: number; name: string }[];
+  organizations: { id: number; name: string }[];
 }
 
 const tone = { pending: "warning", paid: "success", approved: "success", rejected: "danger" } as const;
 
-export default function AdminSmsPurchases({ purchases: raw, balances, filters, doctors }: Props) {
+export default function AdminSmsPurchases({ purchases: raw, balances, filters, doctors, organizations }: Props) {
   const purchases = camel<Paginated<SmsPurchaseRow>>(raw);
-  const [doctorId, setDoctorId] = useState("");
+  const [owner, setOwner] = useState("");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [result, setResult] = useState<ActionResult | null>(null);
@@ -38,8 +39,9 @@ export default function AdminSmsPurchases({ purchases: raw, balances, filters, d
 
   function adjust(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const [kind, id] = owner.split(":");
     startTransition(async () => {
-      const response = await toastAction(adjustSmsBalance(Number(doctorId), Number(amount), note.trim()), "Applying adjustment…");
+      const response = await toastAction(adjustSmsBalance(kind === "organization" ? "organization" : "doctor", Number(id), Number(amount), note.trim()), "Applying adjustment…");
       setResult(response);
       if (response.ok) {
         setAmount("");
@@ -73,7 +75,7 @@ export default function AdminSmsPurchases({ purchases: raw, balances, filters, d
             />
           </div>
           <DataTable
-            headers={[{ label: "Date" }, { label: "Doctor" }, { label: "Amount", align: "right" }, { label: "Payment" }, { label: "Status" }, { label: "Review" }]}
+            headers={[{ label: "Date" }, { label: "Account" }, { label: "Amount", align: "right" }, { label: "Payment" }, { label: "Status" }, { label: "Review" }]}
             minWidth={860}
             isEmpty={purchases.data.length === 0}
             empty="No purchase requests."
@@ -82,9 +84,11 @@ export default function AdminSmsPurchases({ purchases: raw, balances, filters, d
               <tr key={purchase.id} className="align-top">
                 <td className={`${cell} whitespace-nowrap`}>{formatDateTime(purchase.createdAt)}</td>
                 <td className={cell}>
-                  <p className="font-medium text-slate-900">{purchase.doctorName}</p>
+                  <p className="font-medium text-slate-900">{purchase.ownerName}</p>
                   <p className="text-xs text-slate-500">
-                    {purchase.phone} · balance {formatAmount(balances[String(purchase.doctorId)] ?? 0)}
+                    {purchase.organizationId ? "Organization · " : ""}
+                    {purchase.phone} · balance{" "}
+                    {formatAmount((purchase.organizationId ? balances.organizations[String(purchase.organizationId)] : balances.doctors[String(purchase.doctorId)]) ?? 0)}
                   </p>
                 </td>
                 <td className={`${cell} text-right font-semibold tabular-nums text-slate-900`}>{formatAmount(purchase.amount)}</td>
@@ -117,12 +121,17 @@ export default function AdminSmsPurchases({ purchases: raw, balances, filters, d
           <CardHeader title="Adjust a balance" description="Add credit by hand, or use a negative amount to take credit back." />
           <CardBody>
             <form onSubmit={adjust} noValidate className="space-y-4">
-              <Field label="Doctor" htmlFor="credit-doctor" error={errors.doctorId}>
-                <Select id="credit-doctor" value={doctorId} onChange={(event) => setDoctorId(event.target.value)} searchable aria-invalid={Boolean(errors.doctorId)}>
-                  <option value="">Choose a doctor</option>
+              <Field label="Account" htmlFor="credit-owner" error={errors.doctorId ?? errors.organizationId}>
+                <Select id="credit-owner" value={owner} onChange={(event) => setOwner(event.target.value)} searchable aria-invalid={Boolean(errors.doctorId ?? errors.organizationId)}>
+                  <option value="">Choose a doctor or organization</option>
                   {doctors.map((doctor) => (
-                    <option key={doctor.id} value={doctor.id}>
+                    <option key={`doctor:${doctor.id}`} value={`doctor:${doctor.id}`}>
                       {doctor.name}
+                    </option>
+                  ))}
+                  {organizations.map((organization) => (
+                    <option key={`organization:${organization.id}`} value={`organization:${organization.id}`}>
+                      {organization.name} (organization)
                     </option>
                   ))}
                 </Select>
@@ -133,7 +142,7 @@ export default function AdminSmsPurchases({ purchases: raw, balances, filters, d
               <Field label="Reason" htmlFor="credit-note" error={errors.note}>
                 <Input id="credit-note" maxLength={255} value={note} onChange={(event) => setNote(event.target.value)} aria-invalid={Boolean(errors.note)} />
               </Field>
-              <Button type="submit" disabled={isPending || !doctorId || !amount} className="w-full">
+              <Button type="submit" disabled={isPending || !owner || !amount} className="w-full">
                 Apply adjustment
               </Button>
             </form>

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 return [
     'locales' => [
         'bn' => ['name' => 'বাংলা', 'short' => 'বাং', 'og' => 'bn_BD'],

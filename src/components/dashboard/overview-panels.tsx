@@ -28,6 +28,7 @@ import { formatAge } from "@/lib/patient";
 import { toastAction } from "@/lib/toast";
 import { capitalize, cn, formatDay, formatTime, parseISODate, toISODate } from "@/lib/utils";
 import type { Appointment, AppointmentStatus } from "@/types/appointment";
+import { visitTypeLabel } from "@/types/appointment";
 
 export interface OverviewAlert {
   kind: string;
@@ -365,7 +366,7 @@ export function UpcomingSchedule({ appointments, canPrescribe }: { appointments:
         <ul className="divide-y divide-slate-100 border-t border-slate-100">
           {rows.map((appointment) => (
             <li key={appointment.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 sm:px-6">
-              <span className="flex h-10 min-w-10 items-center justify-center rounded-lg bg-brand-50 px-2 text-sm font-bold text-brand-700">{appointment.serial ?? "–"}</span>
+              <span className="flex h-10 min-w-10 items-center justify-center rounded-lg bg-brand-50 px-2 text-sm font-bold text-brand-700">{appointment.serialLabel ?? "–"}</span>
               <div className="min-w-0 flex-1 basis-44">
                 <p className="truncate text-sm font-semibold text-slate-900">{appointment.patientName}</p>
                 <p className="truncate text-xs text-slate-500">
@@ -374,7 +375,7 @@ export function UpcomingSchedule({ appointments, canPrescribe }: { appointments:
                 </p>
               </div>
               <div className="basis-36 text-xs">
-                <p className="font-medium text-slate-900">{appointment.expectedTime ? `~ ${formatTime(appointment.expectedTime)}` : "Awaiting serial"}</p>
+                <p className="font-medium text-slate-900">{appointment.expectedTime ? `~ ${formatTime(appointment.expectedTime)}` : appointment.serial ? visitTypeLabel[appointment.visitType] : "Awaiting serial"}</p>
                 <p className="truncate text-slate-500">{appointment.chamberName}</p>
               </div>
               <AppointmentStatusBadge status={appointment.status} />

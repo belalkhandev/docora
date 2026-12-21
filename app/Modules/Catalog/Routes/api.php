@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Catalog\Http\Controllers\Api\V1\CatalogController;
 use Illuminate\Support\Facades\Route;
 

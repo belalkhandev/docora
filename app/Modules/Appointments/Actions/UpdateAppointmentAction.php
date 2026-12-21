@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Appointments\Actions;
 
 use App\Modules\Appointments\Data\AppointmentInputData;
@@ -36,24 +34,29 @@ final readonly class UpdateAppointmentAction
             $chamber = Chamber::query()->where('doctor_id', $scope->doctorId)->lockForUpdate()->findOrFail($data->chamber_id);
 
             $moved = $chamber->id !== $appointment->chamber_id || $data->date !== $appointment->date->toDateString();
+            $type = $data->visit_type ?? $appointment->visit_type;
+            $otherSeries = $type->series() !== $appointment->visit_type->series();
 
             if ($moved) {
                 $this->writer->assertNotPast($data->date);
-                $this->writer->assertNoDuplicate($chamber->id, $data->date, $data->normalizedPhone(), $appointment->id);
+            }
+
+            if ($moved || $otherSeries) {
+                $this->writer->assertNoDuplicate($chamber->id, $data->date, $data->normalizedPhone(), $type, $appointment->id);
             }
 
             $current = (int) ($appointment->session ?? 0);
             $data->session = $data->session === null && ! $moved
                 ? $current
                 : $this->calendar->resolveSession($chamber, $data->date, $data->session);
-            $moved = $moved || $data->session !== $current;
+            $moved = $moved || $otherSeries || $data->session !== $current;
 
             $before = $appointment->status;
             $status = $data->status ?? $before;
 
             abort_if($status !== $before && $status !== AppointmentStatus::Cancelled && ! $scope->can(AssistantPermission::AppointmentsStatus), 403);
 
-            $appointment->fill([...$data->toModelAttributes(), 'status' => $status]);
+            $appointment->fill([...$data->toModelAttributes(), 'status' => $status, 'visit_type' => $type]);
             $appointment->setRelation('chamber', $chamber);
 
             $this->reconcile($appointment, $chamber, $before, $status, $moved);

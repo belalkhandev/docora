@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 return [
     'profile_fee' => 1000,
     'appointments_monthly' => 500,
@@ -17,7 +15,7 @@ return [
         'bank' => env('BILLING_BANK_ACCOUNT', 'XXXX XXXX XXXX'),
     ],
     'profile_requirements' => [
-        'specialty_id' => 'Specialty',
+        'specialties' => 'Specialty',
         'degrees' => 'Degrees',
         'registration_number' => 'BMDC registration number',
         'phone' => 'Phone number',

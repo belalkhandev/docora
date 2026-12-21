@@ -7,8 +7,8 @@ import { LowBalanceNotice, SmsLogList } from "@/components/sms/sms-parts";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { DatePicker } from "@/components/ui/date-picker";
-import { routes } from "@/config/site";
 import { formatTaka, smsTypeLabel } from "@/lib/sms";
+import { useSmsPanel } from "@/lib/sms-paths";
 import { cn, formatDay } from "@/lib/utils";
 import type { SmsAccount, SmsLogRow, SmsStats } from "@/types/sms";
 
@@ -37,17 +37,18 @@ function rangeLabel(stats: SmsStats, mode: Mode) {
 }
 
 export default function SmsOverview({ account, recent, stats, period }: Props) {
+  const { paths, suffix } = useSmsPanel();
   const [from, setFrom] = useState(stats.from);
   const [to, setTo] = useState(stats.to);
   const visit = (query: Record<string, string>) =>
-    router.get(routes.dashboardSms, query, { preserveScroll: true, preserveState: true, replace: true });
+    router.get(paths.overview, query, { preserveScroll: true, preserveState: true, replace: true });
   const peak = Math.max(...stats.buckets.map((bucket) => bucket.cost), 0);
   const rate = account.rates[account.type];
   const dense = stats.buckets.length > 14;
 
   return (
     <>
-      <Head title="SMS · Dashboard" />
+      <Head title={`SMS · ${suffix}`} />
       <PageHeader title="SMS" actions={<SmsMenu />} />
       <div className="space-y-5">
         <LowBalanceNotice account={account} />
@@ -81,18 +82,18 @@ export default function SmsOverview({ account, recent, stats, period }: Props) {
                 </div>
               </dl>
               <div className="flex flex-wrap gap-2">
-                <Link href={routes.dashboardSmsBuy} className={buttonStyles({ className: "flex-1" })}>
+                <Link href={paths.buy} className={buttonStyles({ className: "flex-1" })}>
                   <ShoppingCart className="h-4 w-4" />
                   Buy SMS
                 </Link>
-                <Link href={routes.dashboardSmsSend} className={buttonStyles({ variant: "secondary", className: "flex-1" })}>
+                <Link href={paths.send} className={buttonStyles({ variant: "secondary", className: "flex-1" })}>
                   <Send className="h-4 w-4" />
                   Send SMS
                 </Link>
               </div>
               <p className="text-xs text-slate-500">
                 You pay only for the SMS you send. A long or Bangla message can use more than one part.{" "}
-                <Link href={routes.dashboardSmsSettings} className="font-medium text-brand-700 hover:underline">
+                <Link href={paths.settings} className="font-medium text-brand-700 hover:underline">
                   SMS settings
                 </Link>
               </p>
@@ -218,7 +219,7 @@ export default function SmsOverview({ account, recent, stats, period }: Props) {
             title="Recently sent"
             description="The latest SMS sent from your account."
             action={
-              <Link href={routes.dashboardSmsLogs} className={buttonStyles({ variant: "secondary", size: "sm" })}>
+              <Link href={paths.logs} className={buttonStyles({ variant: "secondary", size: "sm" })}>
                 View all
               </Link>
             }

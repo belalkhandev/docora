@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Hospitals\Database\Seeders;
 
 use App\Modules\Catalog\Models\Area;

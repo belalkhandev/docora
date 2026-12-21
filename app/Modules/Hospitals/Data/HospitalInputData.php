@@ -1,9 +1,8 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Hospitals\Data;
 
+use App\Support\RichText;
 use Spatie\LaravelData\Data;
 
 final class HospitalInputData extends Data
@@ -40,8 +39,8 @@ final class HospitalInputData extends Data
             'website' => ['nullable', 'url', 'max:255'],
             'established' => ['nullable', 'integer', 'between:1800,2100'],
             'beds' => ['nullable', 'integer', 'between:0,20000'],
-            'about' => ['required', 'string', 'max:2000'],
-            'about_bn' => ['nullable', 'string', 'max:2000'],
+            'about' => ['required', 'string', 'max:20000', RichText::max(2000)],
+            'about_bn' => ['nullable', 'string', 'max:20000', RichText::max(2000)],
             'departments' => ['required', 'string', 'max:1000'],
             'featured' => ['nullable', 'boolean'],
         ];

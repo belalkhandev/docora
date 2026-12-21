@@ -1,10 +1,9 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Organizations\Schemas;
 
 use App\Modules\Doctors\Data\DoctorSummaryData;
+use App\Modules\Doctors\Schemas\PhysicianSchema;
 
 final class OrganizationSchema
 {
@@ -42,12 +41,12 @@ final class OrganizationSchema
                 'addressLocality' => ($location['area'] ?? '') ?: null,
                 'addressCountry' => 'BD',
             ]) : null,
-            'member' => array_map(fn (DoctorSummaryData $doctor): array => [
+            'member' => array_map(fn (DoctorSummaryData $doctor): array => array_filter([
                 '@type' => 'Physician',
                 'name' => $doctor->name,
                 'url' => $doctor->url,
-                'medicalSpecialty' => $doctor->specialty->name,
-            ], $view['doctors']) ?: null,
+                'medicalSpecialty' => PhysicianSchema::specialty($doctor->specialties),
+            ], fn (mixed $value): bool => $value !== null), $view['doctors']) ?: null,
         ], fn (mixed $value): bool => $value !== null && $value !== '');
     }
 

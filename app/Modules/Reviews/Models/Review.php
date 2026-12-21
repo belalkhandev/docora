@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Reviews\Models;
 
 use App\Modules\Doctors\Models\Doctor;

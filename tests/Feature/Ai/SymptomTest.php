@@ -1,10 +1,7 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Catalog\Database\Seeders\CatalogSeeder;
 use App\Modules\Catalog\Models\Area;
-use App\Modules\Catalog\Models\Specialty;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Actions\SyncDoctorIndexAction;
 use App\Modules\Doctors\Models\Doctor;
@@ -15,7 +12,7 @@ beforeEach(function (): void {
     config(['docora.ai.key' => null]);
 
     foreach (['neurology' => 'dr-neuro', 'medicine' => 'dr-gp'] as $specialty => $slug) {
-        $doctor = Doctor::factory()->create(['slug' => $slug, 'specialty_id' => Specialty::query()->where('slug', $specialty)->value('id')]);
+        $doctor = Doctor::factory()->withSpecialties($specialty)->create(['slug' => $slug]);
         Chamber::factory()->create(['doctor_id' => $doctor->id, 'area_id' => Area::query()->value('id')]);
         app(SyncDoctorIndexAction::class)->handle($doctor);
     }

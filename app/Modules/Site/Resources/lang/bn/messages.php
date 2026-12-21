@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 return [
     'home' => 'হোম',
     'hero_title' => 'আপনার কাছের বিশ্বস্ত ডাক্তার খুঁজুন',

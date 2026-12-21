@@ -1,17 +1,16 @@
 "use client";
 
-import { router, usePage } from "@inertiajs/react";
+import { Link, router, usePage } from "@inertiajs/react";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { routes } from "@/config/site";
 import { printTabFromUrl, printTabHref, type PrintTab } from "@/config/settings-nav";
 import {
   AlignCenter,
   AlignLeft,
   AlignRight,
-  Bold,
   FileText,
   GripVertical,
   ImagePlus,
-  Italic,
   LoaderCircle,
   PanelBottom,
   PanelTop,
@@ -20,14 +19,16 @@ import {
   Printer,
   RefreshCw,
   Trash2,
-  Underline,
   UserRound,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { saveRxPrintLayout } from "@/actions/prescriptions";
+import { RichTextEditor } from "@/components/forms/rich-text-editor";
 import { SettingsHeader } from "@/components/settings/settings-header";
 import { sampleContent, samplePatient } from "@/lib/prescription/content";
+import { cellHtml, textCell } from "@/lib/prescription/cell-text";
+import { LOGO_HEIGHT, readLogo } from "@/lib/prescription/logo";
 import { patientFieldsOf } from "@/lib/prescription/patient";
 import { cn } from "@/lib/utils";
 import type { Chamber } from "@/types/doctor";
@@ -37,19 +38,27 @@ import {
   type RxPrintLayout,
   type RxSettings,
 } from "@/types/prescription";
-import { FOOTER_TOKENS, HEADER_TOKENS, PadCells, type PadContext } from "./cells";
+import { FOOTER_TOKENS, HEADER_TOKENS, PadCells, isCodeCell, type PadContext } from "./cells";
 import { LENGTH_UNITS, toUnit, type LengthUnit } from "@/lib/prescription/units";
 import { LengthField } from "./length-field";
 import { MarginBox } from "./margin-box";
+import { SpaceInput } from "./space-input";
 import { MarginPreview } from "./margin-preview";
 import { PatientEditor } from "./patient-editor";
 import { PrescriptionPad } from "./pad";
-import { paperDims, type SheetDoctor } from "./sheet";
+import { isOwnPad, paperDims, type SheetDoctor } from "./sheet";
 import { Select } from "@/components/ui/select";
 
 type Tab = PrintTab;
 
+const CODE_HINTS = {
+  barcode: "Prints a ref that belongs to only one prescription. Scan it in the search box on All prescriptions to open the prescription.",
+  qrcode: "Prints a private link. Anyone with the paper can scan it to check that the prescription is genuine.",
+};
+
 const FONT_SIZES = [8, 8.5, 9, 9.5, 10, 10.5, 11, 12];
+const SAMPLE_REF = "7K4M9XQ2";
+const SAMPLE_VERIFY_PATH = "/rx/00000000-0000-4000-8000-000000000000";
 const MAX_BYTES = 3 * 1024 * 1024;
 
 const toIn = (mm: number) => Math.round((mm / 25.4) * 100) / 100;
@@ -105,8 +114,9 @@ export function PrintLayoutEditor({ doctor, chamber, settings }: PrintLayoutEdit
   const width = toIn(paper.width);
   const height = toIn(paper.height);
   const margins = print.margins;
-  const padMode = !print.showHeader && !print.showFooter;
-  const context: PadContext = { doctor, chamber, number: "RX-000123", dated: "17-09-2026" };
+  const padMode = isOwnPad(print);
+  const sampleVerifyUrl = `${window.location.origin}${SAMPLE_VERIFY_PATH}`;
+  const context: PadContext = { doctor, chamber, number: "RX-000123", reference: SAMPLE_REF, verifyUrl: sampleVerifyUrl, dated: "17-09-2026" };
 
   const tabs: { key: Tab; label: string; hint: string; icon: typeof FileText }[] = [
     { key: "setup", label: "Page Setup", hint: "Paper, pad and margins", icon: FileText },
@@ -189,7 +199,7 @@ export function PrintLayoutEditor({ doctor, chamber, settings }: PrintLayoutEdit
                 margins={margins}
                 active={activeMargin}
                 reservedTop={padMode ? print.headerSpace : undefined}
-                reservedBottom={padMode ? (print.footerSpace ?? 0) : undefined}
+                reservedBottom={print.showFooter ? undefined : (print.footerSpace ?? 0)}
               />
             </div>
 
@@ -253,15 +263,24 @@ export function PrintLayoutEditor({ doctor, chamber, settings }: PrintLayoutEdit
                 {padMode ? (
                   <div className="mt-4 grid gap-4 sm:grid-cols-2">
                     <SpaceInput
-                      label="Space left for your pad's header"
+                      label="Header height of your pad"
                       mm={print.headerSpace}
                       onChange={(headerSpace) => set({ headerSpace })}
                     />
-                    <SpaceInput
-                      label="Space left for your pad's footer"
-                      mm={print.footerSpace ?? 0}
-                      onChange={(footerSpace) => set({ footerSpace })}
-                    />
+                    {print.showFooter ? null : (
+                      <SpaceInput
+                        label="Footer height of your pad"
+                        mm={print.footerSpace ?? 0}
+                        onChange={(footerSpace) => set({ footerSpace })}
+                      />
+                    )}
+                    <p className="text-sm text-slate-500 sm:col-span-2">
+                      Both areas stay blank on the printed page. Set a height for each section in{" "}
+                      <Link href={routes.rxLayout} className="font-medium text-[#136AFB] hover:underline">
+                        Writing layout
+                      </Link>
+                      .
+                    </p>
                   </div>
                 ) : null}
               </section>
@@ -390,6 +409,11 @@ export function PrintLayoutEditor({ doctor, chamber, settings }: PrintLayoutEdit
             tokens={FOOTER_TOKENS}
             signatureLine={layout.signatureLine}
             standardNote="Using the standard footer: a short note and your signature on the right."
+            hiddenExtra={
+              <div className="mt-4 max-w-sm">
+                <SpaceInput label="Blank space" mm={print.footerSpace ?? 0} onChange={(footerSpace) => set({ footerSpace })} />
+              </div>
+            }
             standardExtra={
               <label className="mx-auto mt-4 block max-w-md text-left text-xs font-semibold text-slate-600">
                 Footer note
@@ -404,7 +428,7 @@ export function PrintLayoutEditor({ doctor, chamber, settings }: PrintLayoutEdit
           />
         ) : null}
 
-                {tab === "patient" ? <PatientEditor print={print} onChange={set} /> : null}
+        {tab === "patient" ? <PatientEditor print={print} onChange={set} /> : null}
       </div>
 
       <div className="hidden print:block">
@@ -416,6 +440,8 @@ export function PrintLayoutEditor({ doctor, chamber, settings }: PrintLayoutEdit
           patient={samplePatient()}
           date="2026-09-17"
           number="RX-000123"
+          reference={SAMPLE_REF}
+          verifyUrl={sampleVerifyUrl}
           content={sampleContent()}
         />
       </div>
@@ -429,68 +455,6 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       {label}
       <div className="mt-1.5">{children}</div>
     </label>
-  );
-}
-
-const SPACE_UNITS = [
-  { key: "in", label: "Inch", perMm: 1 / 25.4, digits: 2 },
-  { key: "cm", label: "cm", perMm: 1 / 10, digits: 1 },
-  { key: "mm", label: "mm", perMm: 1, digits: 0 },
-  { key: "px", label: "px", perMm: 96 / 25.4, digits: 0 },
-] as const;
-
-type SpaceUnit = (typeof SPACE_UNITS)[number]["key"];
-
-const MAX_SPACE_MM = 80;
-
-function SpaceInput({ label, mm, onChange }: { label: string; mm: number; onChange: (mm: number) => void }) {
-  const [unit, setUnit] = useState<SpaceUnit>("in");
-  const definition = SPACE_UNITS.find((item) => item.key === unit) ?? SPACE_UNITS[0];
-  const shown = (value: number) => String(Number((value * definition.perMm).toFixed(definition.digits)));
-  const [text, setText] = useState(() => shown(mm));
-  const typing = useRef(false);
-
-  useEffect(() => {
-    if (!typing.current) setText(shown(mm));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mm, unit]);
-
-  return (
-    <div>
-      <label htmlFor={`space-${label}`} className="block text-sm font-medium text-slate-700">
-        {label}
-      </label>
-      <div className="mt-1.5 flex gap-2">
-        <input
-          id={`space-${label}`}
-          type="number"
-          min={0}
-          step={definition.digits === 0 ? 1 : 0.1}
-          value={text}
-          onFocus={() => (typing.current = true)}
-          onBlur={() => {
-            typing.current = false;
-            setText(shown(mm));
-          }}
-          onChange={(event) => {
-            setText(event.target.value);
-            const value = Number(event.target.value);
-            if (Number.isFinite(value)) onChange(Math.round(Math.min(MAX_SPACE_MM, Math.max(0, value / definition.perMm)) * 10) / 10);
-          }}
-          className={cn(inputClass, "min-w-0 flex-1")}
-        />
-        <div className="w-24 shrink-0">
-          <Select bare value={unit} onChange={(event) => setUnit(event.target.value as SpaceUnit)} className={inputClass} aria-label="Unit">
-            {SPACE_UNITS.map((item) => (
-              <option key={item.key} value={item.key}>
-                {item.label}
-              </option>
-            ))}
-          </Select>
-        </div>
-      </div>
-      <p className="mt-1 text-xs text-slate-500">Up to {shown(MAX_SPACE_MM)} {unit}</p>
-    </div>
   );
 }
 
@@ -566,10 +530,94 @@ function BannerPicker({ value, onChange }: { value: string | null; onChange: (va
   );
 }
 
+function LogoPicker({
+  value,
+  height,
+  onChange,
+  onHeight,
+}: {
+  value: string | null;
+  height: number;
+  onChange: (value: string | null) => void;
+  onHeight: (height: number) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+
+  async function choose(file: File) {
+    try {
+      onChange(await readLogo(file));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "This file could not be read as an image");
+    }
+  }
+
+  return (
+    <div className="space-y-3">
+      {value ? (
+        <>
+          <div className="flex min-h-32 items-center justify-center rounded-md border border-slate-200 bg-white p-4">
+            <img src={value} alt="Logo preview" style={{ maxWidth: "100%", maxHeight: `${height}mm` }} />
+          </div>
+          <label className="flex items-center gap-3 text-sm text-slate-600">
+            Height
+            <input
+              type="range"
+              min={LOGO_HEIGHT.min}
+              max={LOGO_HEIGHT.max}
+              value={height}
+              onChange={(event) => onHeight(Number(event.target.value))}
+              className="flex-1 accent-[#136AFB]"
+            />
+            <span className="w-14 text-right tabular-nums">{height} mm</span>
+          </label>
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => input.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:border-[#136AFB] hover:text-[#136AFB]"
+            >
+              <RefreshCw className="h-4 w-4" /> Replace logo
+            </button>
+            <button
+              type="button"
+              onClick={() => onChange(null)}
+              className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-red-600"
+            >
+              <Trash2 className="h-4 w-4" /> Remove
+            </button>
+          </div>
+        </>
+      ) : (
+        <button
+          type="button"
+          onClick={() => input.current?.click()}
+          className="flex w-full flex-col items-center gap-2 rounded-md border border-dashed border-slate-300 px-4 py-10 text-sm text-slate-500 hover:border-[#136AFB] hover:text-[#136AFB]"
+        >
+          <ImagePlus className="h-[22px] w-[22px]" />
+          Choose your logo (PNG, JPG, WEBP or SVG)
+        </button>
+      )}
+      <input
+        ref={input}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"
+        className="hidden"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) void choose(file);
+        }}
+      />
+    </div>
+  );
+}
+
 interface Editing {
   index: number;
   type: NonNullable<RxCell["type"]>;
-  content: string;
+  html: string;
+  image: string | null;
+  imageHeight: number;
   align: NonNullable<RxCell["align"]>;
 }
 
@@ -608,27 +656,10 @@ function ColumnsEditor({
 }) {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [bannerMode, setBannerMode] = useState(!!banner);
-  const textarea = useRef<HTMLTextAreaElement>(null);
   const total = cells.reduce((sum, cell) => sum + cell.width, 0);
   const set = (index: number, patch: Partial<RxCell>) =>
     onChange(cells.map((cell, i) => (i === index ? { ...cell, ...patch } : cell)));
-  const filled = (cell: RxCell) => cell.type === "image" || cell.type === "barcode" || !!cell.content;
-
-  function wrapSelection(marker: string) {
-    const element = textarea.current;
-    if (!element || !editing) return;
-    const start = element.selectionStart;
-    const end = element.selectionEnd;
-    const selected = editing.content.slice(start, end);
-    setEditing({
-      ...editing,
-      content: `${editing.content.slice(0, start)}${marker}${selected}${marker}${editing.content.slice(end)}`,
-    });
-    requestAnimationFrame(() => {
-      element.focus();
-      element.setSelectionRange(start + marker.length, start + marker.length + selected.length);
-    });
-  }
+  const filled = (cell: RxCell) => (cell.type ?? "text") !== "text" || !!cell.content;
 
   return (
     <div>
@@ -702,18 +733,18 @@ function ColumnsEditor({
                         "group relative min-h-[150px] bg-white p-3",
                         !filled(cell) && "flex items-center justify-center",
                       )}
-                      style={{ width: `${cell.width}%` }}
+                      style={{ width: `${cell.width}%`, minWidth: isCodeCell(cell) ? "max-content" : undefined }}
                     >
                       {filled(cell) ? (
                         <PadCells
-                          cells={[{ width: 100, type: cell.type, content: cell.content, align: cell.align }]}
+                          cells={[{ ...cell, width: 100 }]}
                           context={context}
                           signatureLine={signatureLine}
                         />
                       ) : (
                         <button
                           type="button"
-                          onClick={() => setEditing({ index, type: "text", content: "", align: "left" })}
+                          onClick={() => setEditing({ index, type: "text", html: "", image: null, imageHeight: LOGO_HEIGHT.initial, align: "left" })}
                           className="flex items-center rounded-md border px-6 py-2 text-sm hover:border-[#136AFB] hover:text-[#136AFB]"
                         >
                           <Plus className="mr-1.5 h-[18px] w-[18px]" /> Click to add info
@@ -727,7 +758,9 @@ function ColumnsEditor({
                               setEditing({
                                 index,
                                 type: cell.type ?? "text",
-                                content: cell.content ?? "",
+                                html: cellHtml(cell),
+                                image: cell.image ?? null,
+                                imageHeight: cell.imageHeight ?? LOGO_HEIGHT.initial,
                                 align: cell.align ?? "left",
                               })
                             }
@@ -809,7 +842,7 @@ function ColumnsEditor({
           className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4"
           onClick={() => setEditing(null)}
         >
-          <div className="w-full max-w-2xl rounded-md bg-white" onClick={(event) => event.stopPropagation()}>
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-md bg-white" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
               <h3 className="font-semibold text-slate-800">Edit column content</h3>
               <button
@@ -823,7 +856,7 @@ function ColumnsEditor({
             </div>
             <div className="space-y-3 p-5">
               <div className="flex gap-1.5">
-                {(["text", "image", "barcode"] as const).map((type) => (
+                {(["text", "image", "barcode", "qrcode"] as const).map((type) => (
                   <button
                     key={type}
                     type="button"
@@ -833,87 +866,61 @@ function ColumnsEditor({
                       editing.type === type ? "bg-[#136AFB] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200",
                     )}
                   >
-                    {type === "image" ? "Logo" : type}
+                    {{ text: "Text", image: "Logo", barcode: "Barcode", qrcode: "QR code" }[type]}
                   </button>
                 ))}
-              </div>
-              <div className="flex items-center gap-3 rounded-md bg-slate-50 px-3 py-2">
-                {editing.type === "text" ? (
-                  <div className="flex gap-1 border-r border-slate-200 pr-3">
-                    {[
-                      { key: "bold", icon: Bold, marker: "**" },
-                      { key: "italic", icon: Italic, marker: "*" },
-                      { key: "underline", icon: Underline, marker: "~" },
-                    ].map(({ key, icon: Icon, marker }) => (
-                      <button
-                        key={key}
-                        type="button"
-                        aria-label={key}
-                        onClick={() => wrapSelection(marker)}
-                        className="rounded-md p-1.5 text-slate-600 hover:bg-slate-200"
-                      >
-                        <Icon className="h-3.5 w-3.5" />
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-                <div className="flex gap-1">
-                  {(
-                    [
-                      { key: "left", icon: AlignLeft },
-                      { key: "center", icon: AlignCenter },
-                      { key: "right", icon: AlignRight },
-                    ] as const
-                  ).map(({ key, icon: Icon }) => (
-                    <button
-                      key={key}
-                      type="button"
-                      aria-label={`Align ${key}`}
-                      onClick={() => setEditing({ ...editing, align: key })}
-                      className={cn(
-                        "rounded-md p-1.5",
-                        editing.align === key ? "bg-[#136AFB] text-white" : "text-slate-600 hover:bg-slate-200",
-                      )}
-                    >
-                      <Icon className="h-3.5 w-3.5" />
-                    </button>
-                  ))}
-                </div>
               </div>
               {editing.type === "text" ? (
                 <>
                   <p className="text-xs text-slate-500">
-                    One item per line. The first line prints bigger. Select some text, then click B / I / U to format just
-                    that part. Placeholders are filled from your profile and the chamber details.
+                    Each line prints with the heading, paragraph and alignment you give it. Placeholders are filled from your
+                    profile and the chamber details.
                   </p>
-                  <textarea
-                    ref={textarea}
-                    autoFocus
-                    rows={8}
-                    value={editing.content}
-                    onChange={(event) => setEditing({ ...editing, content: event.target.value })}
-                    className="w-full rounded-md border border-slate-200 p-3 text-sm leading-6 focus:border-[#136AFB] focus:outline-none"
+                  <RichTextEditor
+                    label="Column content"
+                    variant="inline"
+                    value={editing.html}
+                    onChange={(html) => setEditing((current) => (current ? { ...current, html } : current))}
+                    placeholders={tokens}
                   />
-                  <div className="flex flex-wrap gap-1.5 text-xs">
-                    <span className="text-slate-500">Insert:</span>
-                    {tokens.map((token) => (
-                      <button
-                        key={token}
-                        type="button"
-                        onClick={() =>
-                          setEditing({ ...editing, content: `${editing.content}${editing.content ? "\n" : ""}${token}` })
-                        }
-                        className="rounded-full bg-blue-50 px-2 py-0.5 text-[#136AFB] hover:bg-blue-100"
-                      >
-                        {token}
-                      </button>
-                    ))}
-                  </div>
                 </>
               ) : (
-                <p className="rounded-md bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
-                  {editing.type === "image" ? "Your clinic logo will print here." : "The prescription barcode will print here."}
-                </p>
+                <>
+                  <div className="flex items-center gap-3 rounded-md bg-slate-50 px-3 py-2">
+                    <div className="flex gap-1">
+                      {(
+                        [
+                          { key: "left", icon: AlignLeft },
+                          { key: "center", icon: AlignCenter },
+                          { key: "right", icon: AlignRight },
+                        ] as const
+                      ).map(({ key, icon: Icon }) => (
+                        <button
+                          key={key}
+                          type="button"
+                          aria-label={`Align ${key}`}
+                          onClick={() => setEditing({ ...editing, align: key })}
+                          className={cn(
+                            "rounded-md p-1.5",
+                            editing.align === key ? "bg-[#136AFB] text-white" : "text-slate-600 hover:bg-slate-200",
+                          )}
+                        >
+                          <Icon className="h-3.5 w-3.5" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {editing.type === "image" ? (
+                    <LogoPicker
+                      value={editing.image}
+                      height={editing.imageHeight}
+                      onChange={(image) => setEditing((current) => (current ? { ...current, image } : current))}
+                      onHeight={(imageHeight) => setEditing({ ...editing, imageHeight })}
+                    />
+                  ) : (
+                    <p className="rounded-md bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">{CODE_HINTS[editing.type]}</p>
+                  )}
+                </>
               )}
             </div>
             <div className="flex justify-end gap-2 border-t border-slate-200 px-5 py-3">
@@ -927,11 +934,19 @@ function ColumnsEditor({
               <button
                 type="button"
                 onClick={() => {
-                  set(editing.index, {
-                    type: editing.type,
-                    content: editing.type === "text" ? editing.content : null,
-                    align: editing.align,
-                  });
+                  set(
+                    editing.index,
+                    editing.type === "text"
+                      ? { ...textCell(editing.html), image: null }
+                      : {
+                          type: editing.type,
+                          content: null,
+                          html: null,
+                          image: editing.type === "image" ? editing.image : null,
+                          imageHeight: editing.imageHeight,
+                          align: editing.align,
+                        },
+                  );
                   setEditing(null);
                 }}
                 className="rounded-md bg-[#136AFB] px-5 py-2 text-sm font-semibold text-white"

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Appointments\Services\SerialIssuer;
 use App\Modules\Auth\Models\User;
@@ -117,5 +115,5 @@ it('saves the reminder and prescription SMS settings', function (): void {
     $this->actingAs($user)->put('/dashboard/settings', ['accepts_appointments' => true, 'reminder_sms' => true, 'reminder_timing' => 'same_day', 'prescription_sms' => false])->assertSessionHasNoErrors();
     $this->actingAs($user)->put('/dashboard/settings', ['accepts_appointments' => true, 'reminder_timing' => 'noon'])->assertSessionHasErrors('reminder_timing');
 
-    expect($doctor->refresh()->notification_settings)->toMatchArray(['reminder_sms' => true, 'reminder_timing' => 'same_day', 'prescription_sms' => false, 'appointment_sms' => true]);
+    expect($doctor->refresh()->notification_settings)->toMatchArray(['reminder_sms' => true, 'reminder_timing' => 'same_day', 'prescription_sms' => false, 'confirmed_sms' => true]);
 });

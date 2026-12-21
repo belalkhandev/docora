@@ -23,6 +23,7 @@ import { buttonStyles } from "@/components/ui/button";
 import {
   checkRxSafety,
   finalizeRx,
+  getRx,
   saveRxDraft,
   saveRxTemplate,
   startFollowUp,
@@ -62,7 +63,7 @@ import { setResumePath, takePendingTemplate } from "@/lib/prescription/resume";
 import { formatAge } from "@/lib/patient";
 import { toastAction } from "@/lib/toast";
 import { useStoredState } from "@/lib/use-stored-state";
-import { cn, formatDay, formatTime } from "@/lib/utils";
+import { cn, formatDay, formatTime, toISODate } from "@/lib/utils";
 import type { Appointment } from "@/types/appointment";
 import type { Chamber } from "@/types/doctor";
 import type {
@@ -98,6 +99,9 @@ import { TemplateDialog } from "./template-dialog";
 import { PrescriptionPad } from "./pad";
 import { PatientModal } from "./patient-modal";
 import { PATIENT_SEARCH_ID, PatientPicker } from "./patient-picker";
+import { AppointmentModal } from "@/components/dashboard/appointment-modal";
+import { followUpForPatient } from "@/lib/appointments/follow-up";
+import { visitTypeLabel } from "@/types/appointment";
 import { SerialPicker, type PatientSerial } from "./serial-picker";
 import {
   BulletRow,
@@ -478,6 +482,7 @@ export function PrescriptionWriter({
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [alerts, setAlerts] = useState<RxAlert[]>([]);
   const [acknowledged, setAcknowledged] = useState(false);
+  const [booking, setBooking] = useState(false);
   const [errors, setErrors] = useState<string[] | null>(null);
   const [hideChrome, setHideChrome] = useState(false);
   const [notice, setNotice] = useState("");
@@ -488,6 +493,7 @@ export function PrescriptionWriter({
   const dirty = useRef(false);
   const revision = useRef(0);
   const lock = useRef(initial?.lockVersion ?? 0);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
   const { layout, print, presets } = settings;
   const paper = paperDims(print);
   const locked = !templateMode && !!doc?.locked;
@@ -503,7 +509,7 @@ export function PrescriptionWriter({
     chambers.find((item) => String(item.id) === storedChamber)?.id ?? chambers[0]?.id ?? null;
   const chamberId = doc?.chamberId ?? defaultChamber;
   const chamber = chambers.find((item) => item.id === chamberId) ?? null;
-  const padContext: PadContext = { doctor, chamber, number: doc?.number ?? null, dated: formatPadDate(date) };
+  const padContext: PadContext = { doctor, chamber, number: doc?.number ?? null, reference: doc?.ref ?? null, verifyUrl: doc?.verifyUrl ?? null, dated: formatPadDate(date) };
   const serials: PatientSerial[] = appointments
     .filter(
       (appointment) =>
@@ -511,10 +517,11 @@ export function PrescriptionWriter({
         appointment.serial !== null &&
         !(doc?.status === "finalized" && doc.appointmentId === appointment.id),
     )
-    .sort((a, b) => (a.serial ?? 0) - (b.serial ?? 0))
+    .sort((a, b) => Number(a.visitType !== "new") - Number(b.visitType !== "new") || (a.serial ?? 0) - (b.serial ?? 0))
     .map((appointment) => ({
       id: appointment.id,
-      serial: appointment.serial ?? 0,
+      serial: appointment.serialLabel ?? 0,
+      visit: visitTypeLabel[appointment.visitType],
       name: appointment.patientName,
       time: appointment.expectedTime ? formatTime(appointment.expectedTime) : "",
       age: formatAge({
@@ -581,38 +588,107 @@ export function PrescriptionWriter({
     setSteps({ undo: true, redo: future.current.length > 0 });
   }, [apply]);
 
-  const flush = useCallback(async () => {
-    if (!doc) return false;
-    const sent = revision.current;
-    setSaveState("saving");
-    const result = await saveRxDraft(doc.id, {
-      content: contentForSave(content, layout),
-      chamberId,
-      date: doc.date,
-      lockVersion: lock.current,
+  const enqueue = useCallback(<T,>(task: () => Promise<T>): Promise<T> => {
+    const run = queue.current.then(task);
+    queue.current = run.catch(() => undefined);
+    return run;
+  }, []);
+
+  const adopt = useCallback((latest: RxDocument) => {
+    const next = normalizeContent(completeContent(latest.content));
+    lock.current = latest.lockVersion;
+    dirty.current = false;
+    revision.current += 1;
+    contentRef.current = next;
+    setDoc(latest);
+    setContent(next);
+  }, []);
+
+  const refused = useCallback(
+    async (id: number, message: string) => {
+      const latest = await getRx(id);
+      if (latest.ok && latest.data && (latest.data.locked || latest.data.status === "voided")) {
+        adopt(latest.data);
+        setSaveState("idle");
+        toast.error(message);
+        return;
+      }
+      setSaveState("conflict");
+    },
+    [adopt],
+  );
+
+  const flush = useCallback(
+    () =>
+      enqueue(async () => {
+        if (!doc || !dirty.current) return;
+        const sent = revision.current;
+        setSaveState("saving");
+        const result = await saveRxDraft(doc.id, {
+          content: contentForSave(contentRef.current, layout),
+          chamberId,
+          date: doc.date,
+          lockVersion: lock.current,
+        });
+
+        if (result.ok && result.data) {
+          lock.current = result.data.lockVersion;
+          if (revision.current === sent) dirty.current = false;
+          setSaveState("saved");
+        } else if (!result.ok && result.status === 409) {
+          await refused(doc.id, result.message);
+        } else {
+          setSaveState("error");
+        }
+      }),
+    [doc, chamberId, layout, enqueue, refused],
+  );
+
+  function resolveConflict(keep: "mine" | "latest") {
+    if (!doc) return;
+    startTransition(async () => {
+      const latest = await getRx(doc.id);
+      if (!latest.ok || !latest.data) {
+        toast.error(latest.message);
+        return;
+      }
+      if (keep === "latest") {
+        past.current.push(contentRef.current);
+        future.current = [];
+        setSteps({ undo: true, redo: false });
+        adopt(latest.data);
+        setSaveState("idle");
+        return;
+      }
+      lock.current = latest.data.lockVersion;
+      dirty.current = true;
+      if (latest.data.status === "draft") await flush();
+      else setSaveState("idle");
     });
+  }
 
-    if (result.ok && result.data) {
-      lock.current = result.data.lockVersion;
-      if (revision.current === sent) dirty.current = false;
-      setSaveState("saved");
-      return true;
-    }
+  const openedId = initial && !templateMode ? initial.id : null;
 
-    setSaveState(/changed elsewhere/.test(result.message) ? "conflict" : "error");
-    return false;
-  }, [doc, content, chamberId, layout]);
+  useEffect(() => {
+    if (openedId === null) return;
+    void enqueue(async () => {
+      const latest = await getRx(openedId);
+      if (latest.ok && latest.data && !dirty.current && latest.data.lockVersion > lock.current) adopt(latest.data);
+    });
+  }, [openedId, enqueue, adopt]);
 
   useEffect(() => {
     if (templateMode || !doc) return;
     setResumePath(doc.status === "draft" ? `${routes.rxWrite}/${doc.id}` : null);
   }, [templateMode, doc]);
 
+  const conflicted = saveState === "conflict";
+
   useEffect(() => {
-    if (!editable || !doc || doc.status !== "draft" || !dirty.current) return;
+    if (!editable || !doc || doc.status !== "draft" || !dirty.current || conflicted) return;
     const timer = window.setTimeout(() => void flush(), 900);
     return () => window.clearTimeout(timer);
-  }, [editable, doc, flush]);
+  }, [editable, doc, content, conflicted, flush]);
 
   useEffect(() => {
     if (!editable || templateMode) return;
@@ -685,10 +761,15 @@ export function PrescriptionWriter({
     if (!doc) return;
     startTransition(async () => {
       const result = await toastAction(
-        finalizeRx(
-          doc.id,
-          { content: contentForSave(content, layout), chamberId, date: doc.date, lockVersion: lock.current },
-          acknowledged,
+        enqueue(() =>
+          finalizeRx(
+            doc.id,
+            { content: contentForSave(contentRef.current, layout), chamberId, date: doc.date, lockVersion: lock.current },
+            acknowledged,
+            (lockVersion) => {
+              lock.current = lockVersion;
+            },
+          ),
         ),
         "Saving prescription…",
       );
@@ -704,8 +785,11 @@ export function PrescriptionWriter({
         if (result.fieldErrors.safety) {
           toast.error(result.message);
           window.scrollTo({ top: 0, behavior: "smooth" });
+        } else if (result.status === 409) {
+          await refused(doc.id, result.message);
         } else {
-          setErrors(Object.values(result.fieldErrors));
+          const messages = Object.values(result.fieldErrors);
+          setErrors(messages.length > 0 ? messages : [result.message]);
         }
       }
     });
@@ -1135,7 +1219,7 @@ export function PrescriptionWriter({
     saving: "Saving…",
     saved: "Draft saved",
     error: "Not saved",
-    conflict: "Changed elsewhere - reload",
+    conflict: "Updated in another tab or device",
   };
   function writeFollowUp() {
     if (!doc) return;
@@ -1233,13 +1317,15 @@ export function PrescriptionWriter({
 
       <div className="hidden print:block">
         <PrescriptionPad
-          doctor={doctor}
+          doctor={doc?.status === "finalized" ? doctor : { ...doctor, signature: null }}
           chamber={chamber}
           layout={layout}
           print={print}
           patient={patient}
           date={date}
           number={doc?.number ?? null}
+          reference={doc?.ref ?? null}
+          verifyUrl={doc?.verifyUrl ?? null}
           content={content}
           hideChrome={hideChrome}
         />
@@ -1315,9 +1401,15 @@ export function PrescriptionWriter({
               {saveState === "error" ? <CloudOff className="h-3 w-3" /> : null}
               {saveState === "conflict" ? <RefreshCw className="h-3 w-3" /> : null}
               {saveState === "conflict" ? (
-                <button type="button" onClick={() => window.location.reload()} className="hover:underline">
+                <>
                   {saveLabel.conflict}
-                </button>
+                  <button type="button" disabled={isPending} onClick={() => resolveConflict("mine")} className="ml-1 font-semibold underline underline-offset-2">
+                    Keep my copy
+                  </button>
+                  <button type="button" disabled={isPending} onClick={() => resolveConflict("latest")} className="ml-1 font-semibold underline underline-offset-2">
+                    Load the latest
+                  </button>
+                </>
               ) : (
                 saveLabel[saveState]
               )}
@@ -1353,6 +1445,11 @@ export function PrescriptionWriter({
             </>
           ) : !doc || editable ? (
             <>
+              {doc?.status === "finalized" && chamber ? (
+                <button type="button" onClick={() => setBooking(true)} className={barLink}>
+                  Book follow-up
+                </button>
+              ) : null}
               <button type="button" disabled={!doc} onClick={() => window.print()} className={barLink}>
                 Preview
               </button>
@@ -1387,6 +1484,15 @@ export function PrescriptionWriter({
           ) : null}
         </div>
       </BottomBar>
+
+      {booking && doc?.patient ? (
+        <AppointmentModal
+          open
+          chambers={chambers.filter((item) => item.isActive)}
+          prefill={followUpForPatient(doc.patient, chamberId, doc.appointmentId, content.followUp.mode === "date" && content.followUp.date >= toISODate(new Date()) ? content.followUp.date : undefined)}
+          onClose={() => setBooking(false)}
+        />
+      ) : null}
 
       <RxDialog
         open={errors !== null}

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Catalog\Database\Seeders\CatalogSeeder;
 use App\Modules\Doctors\Data\DoctorSummaryData;
 use App\Modules\Doctors\Enums\DoctorStatus;

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Auth\Enums\UserRole;
 use App\Modules\Auth\Models\User;
 use App\Modules\Billing\Services\DoctorBillingService;
@@ -77,7 +75,7 @@ it('approves a pending doctor, which publishes the profile and refreshes counts 
 
     $this->get('/doctors/dr-pending')->assertOk();
     $this->get('/sitemap-doctors.xml')->assertSee('dr-pending');
-    expect(Specialty::query()->whereKey($doctor->specialty_id)->value('doctors_count'))->toBe(1);
+    expect(Specialty::query()->whereKey($doctor->specialties()->value('specialties.id'))->value('doctors_count'))->toBe(1);
 
     $this->actingAs($this->admin)->patch("/admin/doctors/{$doctor->id}/status", ['status' => 'suspended']);
     $this->get('/doctors/dr-pending')->assertNotFound();
@@ -92,15 +90,19 @@ it('filters and edits doctors', function (): void {
         ->component('Admin/Doctors/Index')->where('doctors.meta.total', 1)->where('doctors.data.0.firstName', 'Zakaria'));
 
     $payload = [
-        'title' => 'Prof.', 'first_name' => 'Zakaria', 'last_name' => 'Mamun', 'specialty' => 'neurology', 'degrees' => 'MBBS, MD',
+        'title' => 'Prof.', 'first_name' => 'Zakaria', 'last_name' => 'Mamun', 'specialties' => ['neurology', 'medicine'], 'degrees' => 'MBBS, MD',
         'years_of_experience' => 22, 'status' => 'published', 'headline' => 'Updated', 'email' => 'z@example.com',
         'languages' => ['English'], 'services' => [], 'education' => [], 'experience' => [], 'social' => [],
     ];
 
     $this->actingAs($this->admin)->put("/admin/doctors/{$doctor->id}", $payload)->assertRedirect();
-    expect($doctor->refresh()->title)->toBe('Prof.')->and($doctor->years_of_experience)->toBe(22);
+    expect($doctor->refresh()->title)->toBe('Prof.')->and($doctor->years_of_experience)->toBe(22)
+        ->and($doctor->specialties->pluck('slug')->all())->toBe(['neurology', 'medicine']);
 
-    $this->actingAs($this->admin)->put("/admin/doctors/{$doctor->id}", [...$payload, 'specialty' => 'missing'])->assertSessionHasErrors('specialty');
+    $this->actingAs($this->admin)->get('/admin/doctors?q=zakaria&specialty=Medicine')->assertInertia(fn (Assert $page) => $page
+        ->where('doctors.meta.total', 1)->where('doctors.data.0.specialty', 'Neurology, Medicine'));
+
+    $this->actingAs($this->admin)->put("/admin/doctors/{$doctor->id}", [...$payload, 'specialties' => ['missing']])->assertSessionHasErrors('specialties.0');
 });
 
 it('moderates reviews and articles', function (): void {
@@ -131,7 +133,7 @@ it('manages specialties and protects those in use', function (): void {
     $this->actingAs($this->admin)->put("/admin/specialties/{$specialty->id}", ['name' => 'Renal medicine', 'name_bn' => 'কিডনি'])->assertRedirect();
     expect($specialty->refresh()->name)->toBe('Renal medicine')->and($specialty->slug)->toBe('nephrology');
 
-    Doctor::factory()->create(['specialty_id' => $specialty->id]);
+    Doctor::factory()->withSpecialties('medicine', 'nephrology')->create();
     $this->actingAs($this->admin)->delete("/admin/specialties/{$specialty->id}")->assertSessionHasErrors('specialty');
 
     $unused = Specialty::query()->where('slug', 'psychiatry')->firstOrFail();
@@ -160,6 +162,26 @@ it('creates, updates and deletes hospitals', function (): void {
     $chamber = Chamber::factory()->create(['doctor_id' => $doctor->id, 'hospital_id' => $hospital->id]);
     $this->actingAs($this->admin)->delete("/admin/hospitals/{$hospital->id}")->assertRedirect();
     expect($chamber->refresh()->hospital_id)->toBeNull();
+});
+
+it('formats the hospital about text and strips unsafe html', function (): void {
+    $payload = [
+        'name' => 'Rich Hospital', 'ownership' => 'Private', 'area' => 'gulshan', 'address' => 'Road 1', 'phone' => '029999999', 'departments' => 'ENT',
+        'about' => '<p>Care in <strong>Gulshan</strong></p><script>alert(1)</script>', 'about_bn' => '<p>গুলশানে <strong>সেবা</strong></p>',
+    ];
+
+    $this->actingAs($this->admin)->post('/admin/hospitals', $payload)->assertSessionHasNoErrors();
+    $hospital = Hospital::query()->sole();
+    expect($hospital->about)->toBe('<p>Care in <strong>Gulshan</strong></p>');
+
+    $this->get('/hospitals/rich-hospital')->assertOk()->assertSee('<strong>সেবা</strong>', false)
+        ->assertSee('<meta name="description" content="গুলশানে সেবা">', false);
+
+    $this->getJson('/api/v1/hospitals/rich-hospital', ['Accept-Language' => 'en'])->assertOk()
+        ->assertJsonFragment(['about' => 'Care in Gulshan', 'about_html' => '<p>Care in <strong>Gulshan</strong></p>']);
+
+    $this->actingAs($this->admin)->post('/admin/hospitals', [...$payload, 'about' => ''])->assertSessionHasErrors('about');
+    $this->actingAs($this->admin)->post('/admin/hospitals', [...$payload, 'about_bn' => '<p>'.str_repeat('a', 2001).'</p>'])->assertSessionHasErrors('about_bn');
 });
 
 it('deactivates users, revokes tokens and blocks self deactivation', function (): void {

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Auth\Enums\UserRole;
 use App\Modules\Auth\Models\User;
 use App\Modules\Catalog\Database\Seeders\CatalogSeeder;
@@ -13,7 +11,7 @@ use App\Modules\Locale\Services\LocaleService;
 function faqPayload(array $overrides = []): array
 {
     return [
-        'title' => 'Dr.', 'first_name' => 'Zakaria', 'last_name' => 'Mamun', 'specialty' => 'neurology', 'degrees' => 'MBBS',
+        'title' => 'Dr.', 'first_name' => 'Zakaria', 'last_name' => 'Mamun', 'specialties' => ['neurology'], 'degrees' => 'MBBS',
         'years_of_experience' => 5, 'languages' => ['Bangla'], 'services' => [], 'education' => [], 'experience' => [], 'social' => [],
         ...$overrides,
     ];

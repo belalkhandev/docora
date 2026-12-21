@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Doctors\Database\Seeders;
 
 use App\Modules\Auth\Enums\UserRole;
@@ -37,7 +35,6 @@ final class DoctorSeeder extends Seeder
 
             $doctor = Doctor::query()->updateOrCreate(['slug' => $row['slug']], [
                 'user_id' => $user->id,
-                'specialty_id' => $specialties[$row['specialty']],
                 'title' => $row['title'],
                 'first_name' => $row['firstName'],
                 'last_name' => $row['lastName'],
@@ -63,6 +60,8 @@ final class DoctorSeeder extends Seeder
                 'appointments_until' => $row['status'] === 'published' ? now()->addYear() : null,
                 'prescriptions_until' => $row['status'] === 'published' ? now()->addYear() : null,
             ]);
+
+            $doctor->syncSpecialties([$specialties[$row['specialty']]]);
 
             if ($row['bn']) {
                 $doctor->translations()->updateOrCreate(['locale' => 'bn'], [

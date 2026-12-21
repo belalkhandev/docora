@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Prescriptions\Services;
 
 use App\Modules\Appointments\Enums\AppointmentStatus;
@@ -46,6 +44,7 @@ final readonly class PrescriptionService
             ->when($filters->to, fn (Builder $query, string $to) => $query->where('date', '<=', $to))
             ->when($term, fn (Builder $query, string $term) => $query->where(fn (Builder $inner) => $inner
                 ->where('number', 'like', "{$term}%")
+                ->orWhere('ref', $term)
                 ->orWhereHas('patient', fn (Builder $patient) => $patient
                     ->where('name', 'like', "%{$term}%")
                     ->orWhere('phone', 'like', "{$term}%"))
@@ -235,6 +234,17 @@ final readonly class PrescriptionService
         return PrescriptionData::fromModel($this->accessible($scope, $id));
     }
 
+    public function idForCode(DoctorScope $scope, string $code): ?int
+    {
+        $uuid = preg_match('~/rx/([0-9a-f-]{36})~i', $code, $match) === 1 ? $match[1] : null;
+
+        return $this->visible($scope)
+            ->when($uuid, fn (Builder $query, string $uuid) => $query->where('uuid', $uuid), fn (Builder $query) => $query
+                ->where(fn (Builder $inner) => $inner->where('ref', $code)->orWhere('number', $code))
+                ->orderByRaw('ref = ? DESC', [$code]))
+            ->value('id');
+    }
+
     public function saveDraft(DoctorScope $scope, int $id, DraftInputData $data): PrescriptionData
     {
         abort_if($data->chamber_id !== null && ! $scope->allows($data->chamber_id), 403);
@@ -294,10 +304,8 @@ final readonly class PrescriptionService
             abort_if($prescription->isLocked(), 409, __('prescriptions::messages.locked_after_day'));
 
             $firstSave = $prescription->status === RxStatus::Draft;
-            $medicines = $prescription->content['medicines'] ?? [];
-            $diagnoses = $prescription->content['diagnoses'] ?? [];
 
-            if ($medicines === [] && $diagnoses === []) {
+            if (RxDefaults::isBlank($prescription->content)) {
                 throw ValidationException::withMessages(['content' => __('prescriptions::messages.empty')]);
             }
 

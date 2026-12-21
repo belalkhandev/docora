@@ -1,5 +1,5 @@
 import { failure } from "@/lib/actions";
-import { api, submit, submitForm } from "@/lib/api/client";
+import { api, snake, submit, submitForm } from "@/lib/api/client";
 import type { ActionResult } from "@/types/api";
 
 async function run(task: () => Promise<void>, message: string): Promise<ActionResult> {
@@ -16,6 +16,20 @@ async function run(task: () => Promise<void>, message: string): Promise<ActionRe
 export const inviteDoctor = (by: "phone" | "bmdc", value: string) =>
   run(() => submit("/org/doctors/invitations", "POST", { by, value }), "Invitation sent.");
 
+export interface NewDoctorValues {
+  title: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  gender: string;
+  doctorType: "medical" | "dental";
+  registrationNumber: string;
+  specialties: string[];
+  degrees: string;
+}
+
+export const addDoctor = (values: NewDoctorValues) => run(() => submit("/org/doctors", "POST", snake(values)), "Doctor added. The login details went to their phone.");
+
 export const resendInvitation = (id: number) => run(() => submit(`/org/doctors/invitations/${id}/resend`, "POST"), "Invitation sent again.");
 
 export const cancelInvitation = (id: number) => run(() => submit(`/org/doctors/invitations/${id}`, "DELETE"), "Invitation cancelled.");
@@ -27,11 +41,12 @@ export interface StaffValues {
   email: string;
   phone: string;
   role: string;
+  permissions: string[] | null;
 }
 
 export const addStaff = (values: StaffValues) => run(() => submit("/org/staff", "POST", values), "Staff member added.");
 
-export const setStaffRole = (id: number, role: string) => run(() => submit(`/org/staff/${id}`, "PATCH", { role }), "Role updated.");
+export const saveStaffAccess = (id: number, role: string, permissions: string[] | null) => run(() => submit(`/org/staff/${id}`, "PATCH", { role, permissions }), "Access updated.");
 
 export const removeStaff = (id: number) => run(() => submit(`/org/staff/${id}`, "DELETE"), "Staff member removed.");
 
@@ -57,58 +72,28 @@ export const switchOrganization = (organizationId: number) =>
 export interface MembershipPreferences {
   showOnOrgPage: boolean;
   catalogEnabled: boolean;
+  appointmentsEnabled: boolean;
+  appointmentChambers: number[];
 }
 
+const preferenceBody = (preferences: MembershipPreferences) => ({
+  show_on_org_page: preferences.showOnOrgPage,
+  catalog_enabled: preferences.catalogEnabled,
+  appointments_enabled: preferences.appointmentsEnabled,
+  appointment_chambers: preferences.appointmentChambers,
+});
+
 export const acceptInvitation = (id: number, preferences: MembershipPreferences) =>
-  run(
-    () =>
-      submit(`/dashboard/organizations/invitations/${id}/accept`, "POST", {
-        show_on_org_page: preferences.showOnOrgPage,
-        catalog_enabled: preferences.catalogEnabled,
-        consent: true,
-      }),
-    "Invitation accepted.",
-  );
+  run(() => submit(`/dashboard/organizations/invitations/${id}/accept`, "POST", { ...preferenceBody(preferences), consent: true }), "Invitation accepted.");
 
 export const declineInvitation = (id: number) => run(() => submit(`/dashboard/organizations/invitations/${id}/decline`, "POST"), "Invitation declined.");
 
 export const saveMembershipPreferences = (organizationId: number, preferences: MembershipPreferences) =>
-  run(
-    () =>
-      submit(`/dashboard/organizations/${organizationId}`, "PUT", {
-        show_on_org_page: preferences.showOnOrgPage,
-        catalog_enabled: preferences.catalogEnabled,
-      }),
-    "Saved.",
-  );
+  run(() => submit(`/dashboard/organizations/${organizationId}`, "PUT", preferenceBody(preferences)), "Saved.");
 
 export const leaveOrganization = (organizationId: number) => run(() => submit(`/dashboard/organizations/${organizationId}`, "DELETE"), "You left the organization.");
 
 // Medicines
-
-export interface MedicineValues {
-  brand: string;
-  generic: string;
-  form: string;
-  strength: string;
-  pack: string;
-  price: string;
-  company: string;
-}
-
-export const saveMedicine = (id: number | null, values: MedicineValues) =>
-  run(() => submit(id === null ? "/org/medicines" : `/org/medicines/${id}`, id === null ? "POST" : "PUT", values), id === null ? "Medicine added." : "Medicine saved.");
-
-export const setMedicineActive = (id: number, active: boolean) =>
-  run(() => submit(`/org/medicines/${id}/active`, "PATCH", { active }), active ? "Medicine switched on." : "Medicine switched off.");
-
-export async function searchGenerics(q: string): Promise<string[]> {
-  try {
-    return (await api<{ data: string[] }>("/org/medicines/generics", { query: { q } })).data;
-  } catch {
-    return [];
-  }
-}
 
 export interface ImportPreviewRow {
   line: number;

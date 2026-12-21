@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Prescriptions\Database\Seeders\DrugSeeder;
 use App\Modules\Prescriptions\Models\Drug;
 use Illuminate\Support\Facades\DB;

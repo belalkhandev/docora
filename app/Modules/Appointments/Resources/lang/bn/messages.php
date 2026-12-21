@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 return [
     'book_with' => ':doctor-এর সঙ্গে অ্যাপয়েন্টমেন্ট নিন',
     'requested' => 'অ্যাপয়েন্টমেন্টের অনুরোধ',
@@ -45,6 +43,7 @@ return [
         'patient_title' => 'সিরিয়ালে আপনার অবস্থান',
         'now_serving' => 'এখন চলছে',
         'next' => 'পরের সিরিয়াল',
+        'next_reports' => 'রিপোর্ট ও ফলো-আপ',
         'waiting' => 'অপেক্ষায় আছেন',
         'no_one_waiting' => 'এখন কেউ অপেক্ষায় নেই।',
         'not_started' => 'এখনো শুরু হয়নি',

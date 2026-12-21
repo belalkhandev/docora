@@ -1,13 +1,17 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Prescriptions\Http\Controllers\Web\PrescriptionPageController;
+use App\Modules\Prescriptions\Http\Controllers\Web\VerifyPrescriptionController;
 use Illuminate\Support\Facades\Route;
+
+Route::localized(function (): void {
+    Route::get('rx/{uuid}', VerifyPrescriptionController::class)->whereUuid('uuid')->middleware('throttle:60,1')->name('prescriptions.verify');
+});
 
 Route::middleware(['auth', 'role:doctor', 'doctor.access:prescriptions'])->prefix('dashboard')->group(function (): void {
     Route::middleware('inertia')->prefix('prescriptions')->name('dashboard.prescriptions.')->group(function (): void {
         Route::get('/', [PrescriptionPageController::class, 'index'])->name('index');
+        Route::get('find', [PrescriptionPageController::class, 'find'])->name('find');
         Route::get('write', [PrescriptionPageController::class, 'write'])->name('write');
         Route::get('write/{id}', [PrescriptionPageController::class, 'edit'])->whereNumber('id')->name('write.show');
         Route::get('templates', [PrescriptionPageController::class, 'templates'])->name('templates');

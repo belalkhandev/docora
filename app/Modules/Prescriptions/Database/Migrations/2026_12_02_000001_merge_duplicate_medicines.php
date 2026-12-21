@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Prescriptions\Models\RxSetting;
 use App\Modules\Prescriptions\Models\RxTemplate;
 use Illuminate\Database\Migrations\Migration;

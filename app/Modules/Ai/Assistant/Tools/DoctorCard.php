@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Ai\Assistant\Tools;
 
 use App\Modules\Doctors\Data\DoctorSummaryData;
@@ -18,7 +16,7 @@ final class DoctorCard
         return [
             'slug' => $doctor->slug,
             'name' => $doctor->name,
-            'specialty' => $doctor->specialty->name,
+            'specialty' => $doctor->specialtyNames(),
             'degrees' => $doctor->degrees,
             'rating' => $doctor->rating,
             'reviews' => $doctor->reviews_count,

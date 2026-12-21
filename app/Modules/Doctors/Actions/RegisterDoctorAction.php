@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Doctors\Actions;
 
 use App\Modules\Auth\Actions\RegisterUserAction;
@@ -29,7 +27,7 @@ final readonly class RegisterDoctorAction
         private ContactVerificationService $verification,
     ) {}
 
-    public function handle(RegisterDoctorData $data): User
+    public function handle(RegisterDoctorData $data, bool $sendCode = true): User
     {
         [$firstName, $lastName] = $data->nameParts();
 
@@ -47,7 +45,6 @@ final readonly class RegisterDoctorAction
             $doctor = Doctor::query()->create([
                 'user_id' => $user->id,
                 'slug' => $this->uniqueSlug($firstName, $lastName),
-                'specialty_id' => null,
                 'title' => $data->title,
                 'first_name' => $firstName,
                 'last_name' => $lastName,
@@ -74,7 +71,9 @@ final readonly class RegisterDoctorAction
             $this->attachCertificate($user, $doctor, $data->bmdc_certificate);
         }
 
-        $this->verification->issue($user);
+        if ($sendCode) {
+            $this->verification->issue($user);
+        }
 
         return $user;
     }

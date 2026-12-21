@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Portal;
 
 use App\Support\Modules\ModuleServiceProvider;

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Billing\Data;
 
 final readonly class PriceQuote

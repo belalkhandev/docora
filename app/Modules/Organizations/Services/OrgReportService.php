@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Organizations\Services;
 
 use App\Modules\Organizations\Enums\MembershipStatus;
@@ -53,7 +51,7 @@ final readonly class OrgReportService
     private function perDoctor(int $organizationId, CarbonImmutable $start, array $months): array
     {
         $members = OrganizationDoctor::query()
-            ->with(['doctor' => fn ($query) => $query->select(['id', 'title', 'first_name', 'last_name', 'specialty_id'])->with('specialty:id,name')])
+            ->with(['doctor' => fn ($query) => $query->select(['id', 'title', 'first_name', 'last_name'])->with('specialties:id,name')])
             ->where('organization_id', $organizationId)
             ->where('status', MembershipStatus::Active->value)
             ->get();
@@ -86,7 +84,7 @@ final readonly class OrgReportService
         return [
             'doctor_id' => $id,
             'name' => $doctor->fullName(),
-            'specialty' => $doctor->specialty?->name,
+            'specialty' => $doctor->specialtyNames(),
             'joined_at' => $membership->joined_at?->toIso8601String(),
             'months' => $series,
             'prescriptions' => array_sum(array_column($series, 'prescriptions')),

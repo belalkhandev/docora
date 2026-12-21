@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Portal\Services;
 
 use App\Modules\Appointments\Enums\AppointmentStatus;
@@ -9,6 +7,7 @@ use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Auth\Support\PhoneNumber;
 use App\Modules\Chambers\Services\ChamberService;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Services\DoctorSignature;
 use App\Modules\Doctors\Support\DoctorScope;
 use App\Modules\Organizations\Services\OrganizationDirectory;
 use App\Modules\Prescriptions\Data\PatientData;
@@ -16,6 +15,7 @@ use App\Modules\Prescriptions\Enums\RxStatus;
 use App\Modules\Prescriptions\Models\Patient;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Services\RxSettingsService;
+use App\Modules\Prescriptions\Support\MedicineLines;
 use App\Modules\Prescriptions\Support\RxDefaults;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -93,7 +93,7 @@ final readonly class PortalRecords
                 'doctor' => $appointment->doctor?->fullName(),
                 'chamber' => $appointment->chamber?->name,
                 'date' => $appointment->date->toDateString(),
-                'serial' => $appointment->serial,
+                'serial' => $appointment->serialLabel(),
                 'time' => $appointment->expected_time,
                 'status' => $appointment->status->value,
             ]);
@@ -133,7 +133,7 @@ final readonly class PortalRecords
     public function sheet(Collection $family, int $id): array
     {
         $prescription = $this->completed($family)->findOrFail($id);
-        $doctor = Doctor::query()->with('specialty:id,name')->findOrFail($prescription->doctor_id);
+        $doctor = Doctor::query()->with('specialties:id,name')->findOrFail($prescription->doctor_id);
         $settings = $this->settings->get(new DoctorScope($doctor->id));
         $patient = PatientData::fromModel($prescription->patientRecord())->toArray();
 
@@ -145,8 +145,9 @@ final readonly class PortalRecords
             'doctor' => [
                 'name' => $doctor->fullName(),
                 'degrees' => $doctor->degrees,
-                'specialty' => $doctor->specialty->name,
+                'specialty' => $doctor->specialtyNames(),
                 'registrationNumber' => (string) $doctor->registration_number,
+                'signature' => app(DoctorSignature::class)->dataUri($doctor),
             ],
             'chamber' => $prescription->chamber_id === null ? null : [
                 ...$this->chambers->find($doctor->id, $prescription->chamber_id)->toArray(),
@@ -156,6 +157,8 @@ final readonly class PortalRecords
             'patient' => $patient,
             'document' => [
                 'number' => $prescription->number,
+                'ref' => $prescription->getAttribute('ref'),
+                'verify_url' => $prescription->verifyUrl(),
                 'date' => $prescription->date->toDateString(),
                 'content' => RxDefaults::expose($prescription->content),
             ],
@@ -172,18 +175,7 @@ final readonly class PortalRecords
             'date' => $prescription->date->toDateString(),
             'doctor' => $prescription->doctor?->fullName(),
             'diagnoses' => $this->lines($content['diagnoses'] ?? []),
-            'medicines' => array_map(fn (array $medicine): array => [
-                'name' => (string) ($medicine['name'] ?? ''),
-                'generic' => (string) ($medicine['generic'] ?? ''),
-                'schedule' => implode('; ', array_filter(array_map(
-                    fn (array $step): string => implode(' · ', array_filter([
-                        trim((string) ($step['frequency'] ?? '')),
-                        trim((string) ($step['instruction'] ?? '')),
-                        trim((string) ($step['duration'] ?? '')),
-                    ])),
-                    array_values($medicine['steps'] ?? []),
-                ))),
-            ], array_values($content['medicines'] ?? [])),
+            'medicines' => MedicineLines::from($content['medicines'] ?? []),
             'tests' => $this->lines($content['investigations'] ?? []),
             'advices' => $this->lines($content['advices'] ?? []),
         ];

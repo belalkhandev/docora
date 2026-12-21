@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Admin\Http\Controllers;
 
 use App\Modules\Appointments\Models\Appointment;
@@ -23,7 +21,7 @@ final class DashboardController extends Controller
             'pending' => array_map(fn (Doctor $doctor): array => [
                 'id' => $doctor->id,
                 'name' => $doctor->fullName(),
-                'specialty' => $doctor->specialty->name,
+                'specialty' => $doctor->specialtyNames(),
                 'email' => $doctor->email,
                 'registration_number' => $doctor->registration_number,
             ], $doctors->paginate(null, 'pending', 1, 8)->items()),

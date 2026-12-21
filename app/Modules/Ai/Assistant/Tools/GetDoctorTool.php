@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Ai\Assistant\Tools;
 
 use App\Modules\Doctors\Services\DoctorDirectoryService;
@@ -52,7 +50,7 @@ final readonly class GetDoctorTool implements AssistantTool
         $summary = [
             'slug' => $doctor->slug,
             'name' => $doctor->name,
-            'specialty' => $doctor->specialty->name,
+            'specialty' => $doctor->specialtyNames(),
             'degrees' => $doctor->degrees,
             'headline' => $doctor->headline,
             'experience_years' => $doctor->years_of_experience,
@@ -68,7 +66,7 @@ final readonly class GetDoctorTool implements AssistantTool
         $card = [
             'slug' => $doctor->slug,
             'name' => $doctor->name,
-            'specialty' => $doctor->specialty->name,
+            'specialty' => $doctor->specialtyNames(),
             'degrees' => $doctor->degrees,
             'rating' => $doctor->rating,
             'reviews' => $doctor->reviews_count,

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Organizations\Services;
 
 use App\Modules\Billing\Services\DoctorBillingService;
@@ -17,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 
 final readonly class MembershipService
 {
-    public function __construct(private OrganizationDirectory $directory, private OrgActivityLogger $activity, private DoctorBillingService $billing, private OrgPublicPages $pages) {}
+    public function __construct(private OrganizationDirectory $directory, private OrgActivityLogger $activity, private DoctorBillingService $billing, private OrgPublicPages $pages, private ManagedChambers $chambers) {}
 
     /** @return Collection<int, OrganizationDoctor> */
     public function activeFor(Doctor $doctor): Collection
@@ -34,7 +32,7 @@ final readonly class MembershipService
     public function forOrganization(OrgScope $scope): Collection
     {
         return OrganizationDoctor::query()
-            ->with(['doctor' => fn ($query) => $query->select(['id', 'slug', 'title', 'first_name', 'last_name', 'phone', 'registration_number', 'specialty_id', 'status', 'profile_photo_url'])->with('specialty:id,name')])
+            ->with('doctor.specialties:id,name')
             ->where('organization_id', $scope->organizationId())
             ->where('status', MembershipStatus::Active->value)
             ->latest('joined_at')
@@ -78,16 +76,21 @@ final readonly class MembershipService
         return $membership;
     }
 
-    public function preferences(Doctor $doctor, int $organizationId, bool $showOnOrgPage, bool $catalogEnabled): OrganizationDoctor
+    /** @param  list<int>|null  $chamberIds  null leaves appointment management as it is */
+    public function preferences(Doctor $doctor, int $organizationId, bool $showOnOrgPage, bool $catalogEnabled, ?bool $appointmentsEnabled = null, ?array $chamberIds = null): OrganizationDoctor
     {
         $membership = $this->active(fn ($query) => $query->where('doctor_id', $doctor->id)->where('organization_id', $organizationId));
         $catalogChanged = $membership->catalog_enabled !== $catalogEnabled;
         $membership->update(['show_on_org_page' => $showOnOrgPage, 'catalog_enabled' => $catalogEnabled]);
 
+        if ($appointmentsEnabled !== null) {
+            DB::transaction(fn () => $this->chambers->share($membership, $appointmentsEnabled, $chamberIds ?? $membership->appointment_chambers ?? []));
+        }
+
         if ($catalogChanged) {
             OrgDrugFanout::dispatch($organizationId, $catalogEnabled ? 'upsert' : 'delete', null, [$doctor->id]);
         }
-        $this->activity->log($organizationId, $doctor->user_id, 'doctor.preferences', $membership, ['show_on_org_page' => $showOnOrgPage, 'catalog_enabled' => $catalogEnabled]);
+        $this->activity->log($organizationId, $doctor->user_id, 'doctor.preferences', $membership, ['show_on_org_page' => $showOnOrgPage, 'catalog_enabled' => $catalogEnabled, 'appointments_enabled' => $membership->appointments_enabled]);
         $this->directory->forget($doctor->id);
         $this->pages->forget($organizationId);
 

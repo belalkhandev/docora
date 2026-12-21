@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Doctors\Services;
 
 use App\Modules\Doctors\Data\DoctorDetailData;
@@ -54,7 +52,7 @@ final readonly class DoctorDirectoryService
             ->published()
             ->where('slug', $slug)
             ->with([
-                'specialty:id,slug,name,name_bn',
+                'specialties:id,slug,name,name_bn',
                 'activeChambers.area.city',
                 'activeChambers.hospital:id,slug,name,name_bn',
                 ...($locale !== config('docora.base_locale')

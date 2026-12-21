@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Auth\Models;
 
 use App\Modules\Auth\Database\Factories\UserFactory;

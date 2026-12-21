@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Auth\Actions;
 
 use App\Modules\Auth\Data\RegisterData;

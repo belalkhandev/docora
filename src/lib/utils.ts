@@ -51,3 +51,7 @@ export function parseISODate(value: string) {
 export function formatDay(value: string, options: Intl.DateTimeFormatOptions) {
   return new Intl.DateTimeFormat("en", options).format(parseISODate(value));
 }
+
+export function textLength(html: string) {
+  return html.replace(/<[^>]*>/g, "").replace(/&(?:[a-z]+|#\d+);/gi, " ").length;
+}

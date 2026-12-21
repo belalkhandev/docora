@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Dashboard\Services;
 
 use App\Modules\Assistants\Models\Assistant;
@@ -15,6 +13,7 @@ use App\Modules\Organizations\Enums\OrgPermission;
 use App\Modules\Organizations\Models\Organization;
 use App\Modules\Organizations\Models\OrganizationMember;
 use App\Modules\Organizations\Services\InvitationService;
+use App\Modules\Organizations\Services\ManagedChambers;
 use App\Modules\Organizations\Services\OrganizationDirectory;
 use App\Modules\Organizations\Services\OrgBillingService;
 use App\Modules\Organizations\Support\OrgScopeResolver;
@@ -28,6 +27,7 @@ final class PanelService
         private readonly OrganizationDirectory $directory,
         private readonly InvitationService $invitations,
         private readonly OrgBillingService $orgBilling,
+        private readonly ManagedChambers $managedChambers,
     ) {}
 
     public function for(?User $user): ?array
@@ -72,7 +72,7 @@ final class PanelService
                 'type' => $scope->organization->type->label(),
                 'status' => $scope->organization->status->value,
                 'role' => $scope->role->label(),
-                'permissions' => array_map(fn (OrgPermission $permission): string => $permission->value, $scope->role->permissions()),
+                'permissions' => array_map(fn (OrgPermission $permission): string => $permission->value, $scope->permissions()),
                 'capabilities' => $scope->organization->type->capabilities(),
             ],
             'user' => ['name' => $user->name, 'email' => $user->email],
@@ -88,7 +88,7 @@ final class PanelService
     private function doctorPanel(User $user): ?array
     {
         $doctor = Doctor::query()
-            ->with(['specialty:id,name', 'chambers' => fn ($query) => $query->select(['id', 'doctor_id', 'name', 'area_id'])->with('area:id,name')])
+            ->with(['specialties:id,name', 'chambers' => fn ($query) => $query->select(['id', 'doctor_id', 'name', 'area_id'])->with('area:id,name')])
             ->where('user_id', $user->id)
             ->first();
 
@@ -109,7 +109,7 @@ final class PanelService
     private function assistantPanel(User $user): ?array
     {
         $assistant = Assistant::query()
-            ->with(['user:id,name,email', 'doctor.specialty:id,name', 'chambers' => fn ($query) => $query->select(['chambers.id', 'name', 'area_id'])->with('area:id,name')])
+            ->with(['user:id,name,email', 'doctor.specialties:id,name', 'chambers' => fn ($query) => $query->select(['chambers.id', 'name', 'area_id'])->with('area:id,name')])
             ->where('user_id', $user->id)
             ->first();
 
@@ -132,12 +132,13 @@ final class PanelService
             'fullName' => $doctor->fullName(),
             'firstName' => $doctor->first_name,
             'lastName' => $doctor->last_name,
-            'specialty' => $doctor->specialty->name,
+            'specialty' => $doctor->specialtyNames(),
             'email' => (string) $doctor->email,
             'phone' => (string) $doctor->phone,
             'registrationNumber' => (string) $doctor->registration_number,
             'status' => $doctor->status->value,
             'access' => $this->access->summary($doctor),
+            'smsManagedBy' => $this->managedChambers->managerOf($doctor->id)?->name,
             'profilePhotoUrl' => $doctor->profile_photo_url,
             'chambers' => ($chambers ?? $doctor->chambers)->map(fn ($chamber) => [
                 'id' => $chamber->id,

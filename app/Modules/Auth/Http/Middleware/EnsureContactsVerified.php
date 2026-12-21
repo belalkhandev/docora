@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Auth\Http\Middleware;
 
 use App\Modules\Auth\Enums\UserRole;

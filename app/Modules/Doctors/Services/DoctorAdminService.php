@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Doctors\Services;
 
 use App\Modules\Billing\Services\DoctorAccess;
@@ -14,8 +12,10 @@ use App\Modules\Doctors\Enums\DoctorStatus;
 use App\Modules\Doctors\Enums\DoctorType;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Seo\Services\SitemapCache;
+use App\Support\RichText;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 final readonly class DoctorAdminService
@@ -31,19 +31,19 @@ final readonly class DoctorAdminService
     public function paginate(?string $search, ?string $status, int $page, int $perPage = 20, ?string $specialty = null): LengthAwarePaginator
     {
         return Doctor::query()
-            ->with(['specialty:id,name', 'chambers:id,doctor_id,area_id', 'chambers.area:id,name,city_id', 'chambers.area.city:id,name'])
+            ->with(['specialties:id,name', 'chambers:id,doctor_id,area_id', 'chambers.area:id,name,city_id', 'chambers.area.city:id,name'])
             ->when($status, fn (Builder $query, string $value) => $query->where('status', $value))
-            ->when($specialty, fn (Builder $query, string $value) => $query->whereHas('specialty', fn (Builder $inner) => $inner->where('name', $value)))
+            ->when($specialty, fn (Builder $query, string $value) => $query->whereHas('specialties', fn (Builder $inner) => $inner->where('name', $value)))
             ->when($search, fn (Builder $query, string $term) => $query->where(fn (Builder $inner) => $inner
                 ->where('first_name', 'like', "{$term}%")
                 ->orWhere('last_name', 'like', "{$term}%")
                 ->orWhere('email', 'like', "{$term}%")
                 ->orWhere('registration_number', 'like', "{$term}%")
                 ->orWhere('phone', 'like', "{$term}%")
-                ->orWhereHas('specialty', fn (Builder $specialtyQuery) => $specialtyQuery->where('name', 'like', "{$term}%"))))
+                ->orWhereHas('specialties', fn (Builder $specialtyQuery) => $specialtyQuery->where('name', 'like', "{$term}%"))))
             ->orderByRaw("status = 'pending' DESC")
             ->orderByDesc('id')
-            ->paginate($perPage, ['id', 'slug', 'specialty_id', 'title', 'first_name', 'last_name', 'email', 'phone', 'registration_number', 'type', 'status', 'rating', 'reviews_count', 'profile_photo_url', 'created_at'], 'page', $page);
+            ->paginate($perPage, ['id', 'slug', 'title', 'first_name', 'last_name', 'email', 'phone', 'registration_number', 'type', 'status', 'rating', 'reviews_count', 'profile_photo_url', 'created_at'], 'page', $page);
     }
 
     public function stats(): array
@@ -57,20 +57,23 @@ final readonly class DoctorAdminService
 
     public function update(Doctor $doctor, AdminDoctorData $data): Doctor
     {
-        $doctor->update([
-            'specialty_id' => Specialty::query()->where('slug', $data->specialty)->value('id'),
-            'title' => $data->title,
-            'first_name' => $data->first_name,
-            'last_name' => $data->last_name,
-            'degrees' => $data->degrees,
-            'headline' => $data->headline,
-            'bio' => $data->bio,
-            'email' => $data->email,
-            'phone' => $data->phone,
-            'registration_number' => $data->registration_number,
-            'type' => DoctorType::from($data->type),
-            'years_of_experience' => $data->years_of_experience,
-        ]);
+        DB::transaction(function () use ($doctor, $data): void {
+            $doctor->update([
+                'title' => $data->title,
+                'first_name' => $data->first_name,
+                'last_name' => $data->last_name,
+                'degrees' => $data->degrees,
+                'headline' => $data->headline,
+                'bio' => RichText::html($data->bio),
+                'email' => $data->email,
+                'phone' => $data->phone,
+                'registration_number' => $data->registration_number,
+                'type' => DoctorType::from($data->type),
+                'years_of_experience' => $data->years_of_experience,
+            ]);
+
+            $doctor->syncSpecialties(Specialty::idsFor($data->specialties));
+        });
 
         return $this->setStatus($doctor, DoctorStatus::from($data->status));
     }

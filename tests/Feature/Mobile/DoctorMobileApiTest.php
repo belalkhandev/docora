@@ -9,7 +9,6 @@ use App\Modules\Auth\Enums\UserRole;
 use App\Modules\Auth\Models\DeviceToken;
 use App\Modules\Auth\Models\User;
 use App\Modules\Catalog\Database\Seeders\CatalogSeeder;
-use App\Modules\Catalog\Models\Specialty;
 use App\Modules\Chambers\Database\Factories\ChamberFactory;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Models\Doctor;
@@ -64,7 +63,7 @@ it('reads and updates the doctor profile and photo', function (): void {
         'title' => 'Dr.',
         'first_name' => 'Mobile',
         'last_name' => 'Name',
-        'specialty' => Specialty::query()->where('slug', 'neurology')->value('slug'),
+        'specialties' => ['neurology'],
         'degrees' => 'MBBS',
         'email' => 'mobile@example.com',
         'phone' => '01812345678',
@@ -74,11 +73,11 @@ it('reads and updates the doctor profile and photo', function (): void {
         'education' => [],
         'experience' => [],
         'social' => ['facebook' => '', 'youtube' => '', 'website' => '', 'linkedin' => ''],
-    ])->assertOk()->assertJsonPath('data.first_name', 'Mobile');
+    ])->assertOk()->assertJsonPath('data.first_name', 'Mobile')->assertJsonPath('data.specialties', ['neurology']);
 
     expect($doctor->refresh()->first_name)->toBe('Mobile');
 
-    $this->putJson('/api/v1/doctor/profile', ['first_name' => 'X', 'specialty' => 'nope'])->assertUnprocessable();
+    $this->putJson('/api/v1/doctor/profile', ['first_name' => 'X', 'specialties' => ['nope']])->assertUnprocessable()->assertJsonValidationErrors('specialties.0');
 
     $this->post('/api/v1/doctor/profile/photo', ['photo' => UploadedFile::fake()->image('me.jpg', 300, 300)], ['Accept' => 'application/json'])
         ->assertOk()

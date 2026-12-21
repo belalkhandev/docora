@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Auth\Enums\UserRole;
 use App\Modules\Auth\Models\User;
 use App\Modules\Catalog\Database\Seeders\CatalogSeeder;
@@ -35,7 +33,7 @@ function adminProfilePayload(array $overrides = []): array
         'title' => 'Dr.',
         'first_name' => 'Updated',
         'last_name' => 'Name',
-        'specialty' => Specialty::query()->value('slug'),
+        'specialties' => [Specialty::query()->value('slug')],
         'degrees' => 'MBBS',
         'years_of_experience' => 5,
         'languages' => ['Bangla'],

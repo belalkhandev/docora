@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Hospitals\Http\Controllers\Api\V1;
 
 use App\Modules\Hospitals\Services\HospitalService;

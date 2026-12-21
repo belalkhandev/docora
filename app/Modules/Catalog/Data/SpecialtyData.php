@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Catalog\Data;
 
 use App\Modules\Catalog\Models\Specialty;

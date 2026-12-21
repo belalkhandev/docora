@@ -1,11 +1,10 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Doctors\Data;
 
 use App\Modules\Doctors\Enums\DoctorType;
 use App\Modules\Doctors\Models\Doctor;
+use App\Support\RichText;
 use Illuminate\Validation\Rule;
 use Spatie\LaravelData\Data;
 
@@ -15,7 +14,7 @@ final class DoctorProfileData extends Data
         public string $title,
         public string $first_name,
         public string $last_name,
-        public string $specialty,
+        public array $specialties,
         public string $degrees,
         public ?string $headline,
         public ?string $bio,
@@ -42,10 +41,11 @@ final class DoctorProfileData extends Data
             'title' => ['required', 'string', 'max:20'],
             'first_name' => ['required', 'string', 'max:60'],
             'last_name' => ['required', 'string', 'max:60'],
-            'specialty' => ['required', 'string', 'exists:specialties,slug'],
+            'specialties' => ['required', 'array', 'min:1', 'max:5'],
+            'specialties.*' => ['string', 'distinct', 'exists:specialties,slug'],
             'degrees' => ['required', 'string', 'max:255'],
             'headline' => ['nullable', 'string', 'max:255'],
-            'bio' => ['nullable', 'string', 'max:3000'],
+            'bio' => ['nullable', 'string', 'max:20000', RichText::max(3000)],
             'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'regex:/^\+?[0-9\s\-]{10,18}$/'],
             'registration_number' => ['nullable', 'string', 'max:40'],
@@ -76,7 +76,7 @@ final class DoctorProfileData extends Data
             'bn' => ['nullable', 'array'],
             'bn.full_name' => ['nullable', 'string', 'max:255'],
             'bn.headline' => ['nullable', 'string', 'max:255'],
-            'bn.bio' => ['nullable', 'string', 'max:3000'],
+            'bn.bio' => ['nullable', 'string', 'max:20000', RichText::max(3000)],
             'bn.services' => ['nullable', 'array', 'max:30'],
             'bn.services.*' => ['string', 'max:100'],
             'bn.faqs' => ['nullable', 'array', 'max:20'],
@@ -93,10 +93,10 @@ final class DoctorProfileData extends Data
             title: $doctor->title,
             first_name: $doctor->first_name,
             last_name: $doctor->last_name,
-            specialty: $doctor->specialty->slug,
+            specialties: $doctor->specialties->pluck('slug')->all(),
             degrees: $doctor->degrees,
             headline: $doctor->headline,
-            bio: $doctor->bio,
+            bio: RichText::html($doctor->bio),
             email: $doctor->email,
             phone: $doctor->phone,
             registration_number: $doctor->registration_number,
@@ -110,7 +110,7 @@ final class DoctorProfileData extends Data
             bn: $bn ? [
                 'full_name' => $bn->full_name,
                 'headline' => $bn->headline,
-                'bio' => $bn->bio,
+                'bio' => RichText::html($bn->bio),
                 'services' => $bn->services ?? [],
                 'faqs' => $bn->faqs ?? [],
             ] : null,

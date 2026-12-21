@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Doctors\Database\Factories;
 
 use App\Modules\Catalog\Models\Specialty;
@@ -11,6 +9,7 @@ use App\Modules\Doctors\Models\Doctor;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 
+/** @extends Factory<Doctor> */
 final class DoctorFactory extends Factory
 {
     protected $model = Doctor::class;
@@ -22,7 +21,6 @@ final class DoctorFactory extends Factory
 
         return [
             'slug' => Str::slug("dr {$first} {$last}").'-'.fake()->unique()->numerify('###'),
-            'specialty_id' => Specialty::query()->inRandomOrder()->value('id') ?? 1,
             'title' => 'Dr.',
             'first_name' => $first,
             'last_name' => $last,
@@ -51,6 +49,28 @@ final class DoctorFactory extends Factory
             'prescriptions_until' => now()->addYear(),
             'search_text' => '',
         ];
+    }
+
+    public function configure(): static
+    {
+        return $this->afterCreating(function (Doctor $doctor): void {
+            if ($doctor->specialties()->exists()) {
+                return;
+            }
+
+            $id = Specialty::query()->inRandomOrder()->value('id');
+
+            if ($id !== null) {
+                $doctor->syncSpecialties([$id]);
+            }
+        });
+    }
+
+    public function withSpecialties(string ...$slugs): static
+    {
+        return $this->afterCreating(function (Doctor $doctor) use ($slugs): void {
+            $doctor->syncSpecialties(Specialty::idsFor($slugs));
+        });
     }
 
     public function unpaid(): static

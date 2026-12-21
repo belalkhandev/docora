@@ -5,7 +5,7 @@ export type BanglaProfileSource = Pick<
   | "title"
   | "firstName"
   | "lastName"
-  | "specialty"
+  | "specialties"
   | "headline"
   | "bio"
   | "yearsOfExperience"

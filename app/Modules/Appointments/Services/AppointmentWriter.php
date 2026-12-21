@@ -1,11 +1,10 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Appointments\Services;
 
 use App\Modules\Appointments\Data\AppointmentInputData;
 use App\Modules\Appointments\Enums\AppointmentStatus;
+use App\Modules\Appointments\Enums\VisitType;
 use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Chambers\Models\Chamber;
 use Carbon\CarbonImmutable;
@@ -25,6 +24,8 @@ final readonly class AppointmentWriter
             'user_id' => $userId,
             'status' => $status,
             'source' => $source,
+            'visit_type' => $data->visit_type ?? VisitType::New,
+            'follow_up_of_id' => $data->follow_up_of_id,
         ]);
 
         if ($status->hasSerial()) {
@@ -36,12 +37,13 @@ final readonly class AppointmentWriter
         return $appointment;
     }
 
-    public function assertNoDuplicate(int $chamberId, string $date, string $phone, ?int $ignoreId = null): void
+    public function assertNoDuplicate(int $chamberId, string $date, string $phone, VisitType $type, ?int $ignoreId = null): void
     {
         $exists = Appointment::query()
             ->where('chamber_id', $chamberId)
             ->where('date', $date)
             ->where('patient_phone', $phone)
+            ->where('serial_series', $type->series())
             ->where('status', '!=', AppointmentStatus::Cancelled->value)
             ->when($ignoreId, fn ($query) => $query->whereKeyNot($ignoreId))
             ->exists();

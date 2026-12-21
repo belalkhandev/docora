@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Appointments\Http\Controllers\Web\BookingController;
 use App\Modules\Appointments\Http\Controllers\Web\QueueDisplayController;
 use Illuminate\Support\Facades\Route;

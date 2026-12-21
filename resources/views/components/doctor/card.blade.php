@@ -28,7 +28,7 @@
 
     <div class="flex min-w-0 flex-1 flex-col pl-4 pr-1 pt-1 max-sm:contents">
         <div class="min-w-0">
-            <p class="truncate text-xs font-semibold uppercase tracking-wide text-brand-700 max-sm:text-[0.7rem]">{{ $doctor->specialty->name }}</p>
+            <p class="truncate text-xs font-semibold uppercase tracking-wide text-brand-700 max-sm:text-[0.7rem]">{{ $doctor->specialtyNames() }}</p>
             <a href="{{ $doctor->url }}" class="mt-1 block min-w-0 max-sm:mt-0.5">
                 <h3 class="break-words font-display text-xl font-bold leading-snug text-slate-900 group-hover:text-brand-700 max-sm:line-clamp-2 max-sm:text-base sm:truncate">{{ $doctor->name }}</h3>
             </a>

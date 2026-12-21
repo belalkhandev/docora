@@ -1,12 +1,25 @@
 import type { ReactNode } from "react";
-import { Barcode } from "lucide-react";
+import { Barcode, QrCode } from "lucide-react";
 import type { RxCell, RxPatient, RxPatientField } from "@/types/prescription";
+import {
+  cellLinesOf,
+  lineText,
+  standaloneToken,
+  type CellAlign,
+  type CellBlock,
+  type CellLine,
+  type CellSegment,
+} from "@/lib/prescription/cell-text";
+import { LOGO_HEIGHT } from "@/lib/prescription/logo";
+import { BarcodeImage, QrImage } from "./codes";
 import type { SheetChamber, SheetDoctor } from "./sheet";
 
 export interface PadContext {
   doctor: SheetDoctor;
   chamber: SheetChamber | null;
   number: string | null;
+  reference: string | null;
+  verifyUrl: string | null;
   dated: string | null;
 }
 
@@ -46,11 +59,12 @@ export const HEADER_TOKENS = [
   "{prescription_id}",
   "{prescription_dated}",
   "{barcode}",
+  "{qrcode}",
 ];
 
 export const FOOTER_TOKENS = [...HEADER_TOKENS, "{signature}"];
 
-export function cellLines(content: string | null | undefined, context: PadContext): string[] {
+function filledLines(cell: RxCell, context: PadContext): CellLine[] {
   const { doctor, chamber } = context;
   const tokens: Record<string, string> = {
     "{doctor_name}": doctor.name,
@@ -64,34 +78,35 @@ export function cellLines(content: string | null | undefined, context: PadContex
     "{prescription_dated}": context.dated ?? "",
   };
 
-  return (content ?? "").split(/\r?\n/).flatMap((line) => {
-    if (line.trim() === "{signature}" || line.trim() === "{barcode}") return [line.trim()];
-    const filled = line.replace(/\{[a-z_]+\}/g, (token) => tokens[token] ?? token).trim();
-    const onlyTokens = line.replace(/\{[a-z_]+\}/g, "").trim() === "";
+  return cellLinesOf(cell).flatMap((line) => {
+    if (standaloneToken(line)) return [line];
+    const filled = {
+      ...line,
+      segments: line.segments.map((segment) => ({
+        ...segment,
+        text: segment.text.replace(/\{[a-z_]+\}/g, (token) => tokens[token] ?? token),
+      })),
+    };
+    const onlyTokens = lineText(line).replace(/\{[a-z_]+\}/g, "").trim() === "";
 
-    return onlyTokens && filled === "" ? [] : [filled];
+    return onlyTokens && lineText(filled) === "" ? [] : [filled];
   });
 }
 
-export function formatInline(line: string): ReactNode[] {
-  return line
-    .split(/(\*\*.+?\*\*|\*.+?\*|~.+?~)/g)
-    .filter(Boolean)
-    .map((part, index) => {
-      if (part.startsWith("**") && part.endsWith("**")) return <b key={index}>{part.slice(2, -2)}</b>;
-      if (part.startsWith("*") && part.endsWith("*")) return <i key={index}>{part.slice(1, -1)}</i>;
-      if (part.startsWith("~") && part.endsWith("~")) return <u key={index}>{part.slice(1, -1)}</u>;
-      return part;
-    });
-}
+function segmentNode({ text, bold, italic, underline, color }: CellSegment, index: number): ReactNode {
+  let node: ReactNode = text;
+  if (underline) node = <u>{node}</u>;
+  if (italic) node = <i>{node}</i>;
+  if (bold) node = <b>{node}</b>;
 
-export function BarcodePlaceholder() {
   return (
-    <div className="flex h-10 w-28 items-center justify-center gap-1 rounded-sm bg-slate-100 text-slate-400">
-      <Barcode className="h-4 w-4" /> <span className="text-[10px]">Barcode</span>
-    </div>
+    <span key={index} style={color ? { color } : undefined}>
+      {node}
+    </span>
   );
 }
+
+export const isCodeCell = (cell: RxCell) => cell.type === "barcode" || cell.type === "qrcode";
 
 interface PadCellsProps {
   cells: RxCell[];
@@ -101,14 +116,52 @@ interface PadCellsProps {
   hideSignature?: boolean;
 }
 
-export function hasSignatureCell(cells: RxCell[]) {
-  return cells.some((cell) => cell.type !== "image" && cell.type !== "barcode" && /^\s*\{signature\}\s*$/m.test(cell.content ?? ""));
+const BLOCK_STYLES: Record<CellBlock, { size: string; className: string }> = {
+  h1: { size: "1.55em", className: "text-xl font-bold leading-tight text-slate-800" },
+  h2: { size: "1.15em", className: "text-base font-bold text-slate-800" },
+  h3: { size: "1em", className: "text-sm font-semibold text-slate-800" },
+  p: { size: "0.85em", className: "text-xs text-slate-600" },
+};
+
+const BOX_ALIGN: Record<CellAlign, string> = { left: "mr-auto", center: "mx-auto", right: "ml-auto" };
+
+const boxAlign = (align: CellAlign | undefined, fallback: CellAlign = "left") => BOX_ALIGN[align ?? fallback];
+
+function LogoCell({ cell, print }: { cell: RxCell; print: boolean }) {
+  if (cell.image) {
+    return (
+      <img
+        src={cell.image}
+        alt="Logo"
+        className={boxAlign(cell.align)}
+        style={{ display: "block", width: "auto", height: "auto", maxWidth: "100%", maxHeight: `${cell.imageHeight ?? LOGO_HEIGHT.initial}mm` }}
+      />
+    );
+  }
+  if (print) return null;
+
+  return (
+    <div className={`flex h-12 w-24 items-center justify-center rounded-sm bg-slate-100 text-[10px] text-slate-500 ${boxAlign(cell.align)}`}>
+      No logo added
+    </div>
+  );
+}
+
+function CodeCell({ kind, context, print, className }: { kind: "barcode" | "qrcode"; context: PadContext; print: boolean; className: string }) {
+  const value = kind === "barcode" ? context.reference : context.verifyUrl;
+  if (value) return kind === "barcode" ? <BarcodeImage value={value} className={className} /> : <QrImage value={value} className={className} />;
+  if (print) return null;
+  const Icon = kind === "barcode" ? Barcode : QrCode;
+
+  return (
+    <div className={`flex h-10 w-36 items-center justify-center gap-1.5 rounded-sm bg-slate-100 text-slate-500 ${className}`}>
+      <Icon className="h-4 w-4 shrink-0" /> <span className="text-[10px]">{kind === "barcode" ? "Barcode" : "QR code"}</span>
+    </div>
+  );
 }
 
 export function PadCells({ cells, context, signatureLine = true, scale = "screen", hideSignature = false }: PadCellsProps) {
   const print = scale === "print";
-  const first = print ? { fontSize: "1.15em" } : undefined;
-  const rest = print ? { fontSize: "0.85em" } : undefined;
 
   return (
     <div className="flex w-full">
@@ -117,35 +170,48 @@ export function PadCells({ cells, context, signatureLine = true, scale = "screen
         .map((cell, index) => (
           <div
             key={index}
-            style={{ width: `${cell.width}%`, textAlign: cell.align }}
+            style={{ width: `${cell.width}%`, minWidth: isCodeCell(cell) ? "max-content" : undefined, textAlign: cell.align }}
             className="px-2 first:pl-0 last:pr-0"
           >
             {cell.type === "image" ? (
-              <div className="flex h-12 w-20 items-center justify-center rounded-sm bg-slate-100 text-[10px] text-slate-400">
-                Logo
-              </div>
-            ) : cell.type === "barcode" ? (
-              <BarcodePlaceholder />
+              <LogoCell cell={cell} print={print} />
+            ) : cell.type === "barcode" || cell.type === "qrcode" ? (
+              <CodeCell kind={cell.type} context={context} print={print} className={boxAlign(cell.align)} />
             ) : (
-              cellLines(cell.content, context).map((line, lineIndex) =>
-                line === "{signature}" ? (
+              filledLines(cell, context).map((line, lineIndex) =>
+                standaloneToken(line) === "{signature}" ? (
                   hideSignature ? null : (
                   <div
                     key={lineIndex}
-                    className={`ml-auto mt-8 w-44 pt-1 text-center text-sm text-slate-800 ${signatureLine ? "border-t border-slate-600" : ""}`}
+                    className={`${boxAlign(line.align, "right")} mt-8 w-44 pt-1 text-center text-sm text-slate-800 ${signatureLine ? "border-t border-slate-600" : ""}`}
                   >
                     {context.doctor.name}
                   </div>
                   )
-                ) : line === "{barcode}" ? (
-                  <BarcodePlaceholder key={lineIndex} />
+                ) : standaloneToken(line) ? (
+                  <CodeCell
+                    key={lineIndex}
+                    kind={standaloneToken(line) === "{barcode}" ? "barcode" : "qrcode"}
+                    context={context}
+                    print={print}
+                    className={boxAlign(line.align ?? cell.align)}
+                  />
                 ) : (
                   <p
                     key={lineIndex}
-                    style={lineIndex === 0 ? first : rest}
-                    className={lineIndex === 0 ? "text-base font-bold text-slate-800" : "text-xs text-slate-600"}
+                    style={{
+                      fontSize: print ? BLOCK_STYLES[line.block].size : undefined,
+                      textAlign: line.align,
+                      paddingLeft: line.depth ? `${line.depth * 1.2}em` : undefined,
+                    }}
+                    className={BLOCK_STYLES[line.block].className}
                   >
-                    {formatInline(line)}
+                    {line.marker ? (
+                      <span className="inline-block min-w-[1.2em] pr-[0.3em]" style={{ marginLeft: "-1.2em" }}>
+                        {line.marker}
+                      </span>
+                    ) : null}
+                    {line.segments.map(segmentNode)}
                   </p>
                 ),
               )

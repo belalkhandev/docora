@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Prescriptions\Http\Controllers\Api\PrescriptionApiController as Rx;
 use Illuminate\Support\Facades\Route;
 

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Support\Http\Middleware;
 
 use Closure;
@@ -16,7 +14,7 @@ final class SecurityHeaders
 
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
-        $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
+        $response->headers->set('Referrer-Policy', $response->headers->get('Referrer-Policy', 'strict-origin-when-cross-origin'));
         $response->headers->set('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(self)');
 
         if ($request->isSecure()) {

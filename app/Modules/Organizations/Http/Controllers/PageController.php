@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Organizations\Http\Controllers;
 
 use App\Modules\Organizations\Enums\PageSection;
@@ -9,7 +7,8 @@ use App\Modules\Organizations\Models\OrganizationPage;
 use App\Modules\Organizations\Services\OrgPageService;
 use App\Modules\Organizations\Services\OrgPublicPages;
 use App\Modules\Organizations\Support\OrgScope;
-use App\Modules\Organizations\Support\WebpImage;
+use App\Support\RichText;
+use App\Support\WebpImage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -32,6 +31,8 @@ final class PageController extends Controller
         return Inertia::render('Org/Page/Edit', [
             'page' => [
                 ...$page->only(['tagline', 'tagline_bn', 'about', 'about_bn', 'established', 'beds', 'accreditation', 'services', 'tests', 'locations', 'faqs', 'meta_title', 'meta_description', 'is_published', 'unpublished_reason']),
+                'about' => RichText::html($page->about),
+                'about_bn' => RichText::html($page->about_bn),
                 'social' => (object) $page->social,
                 'sections' => $page->sections ?: PageSection::defaultsFor($type),
                 'cover' => WebpImage::url($page->cover_path),
@@ -52,8 +53,8 @@ final class PageController extends Controller
         $data = $request->validate([
             'tagline' => ['nullable', 'string', 'max:160'],
             'tagline_bn' => ['nullable', 'string', 'max:160'],
-            'about' => ['nullable', 'string', 'max:5000'],
-            'about_bn' => ['nullable', 'string', 'max:5000'],
+            'about' => ['nullable', 'string', 'max:20000', RichText::max(5000)],
+            'about_bn' => ['nullable', 'string', 'max:20000', RichText::max(5000)],
             'established' => ['nullable', 'integer', 'min:1800', 'max:'.now()->year],
             'beds' => ['nullable', 'integer', 'min:0', 'max:100000'],
             'accreditation' => ['nullable', 'string', 'max:160'],

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Admin\Http\Controllers;
 
 use App\Modules\Catalog\Services\CatalogService;
@@ -60,7 +58,7 @@ final class DoctorController extends Controller
 
     public function edit(int $id, CatalogService $catalog, ChamberService $chambers, HospitalService $hospitals): Response
     {
-        $doctor = Doctor::query()->with(['specialty:id,slug,name', 'translations'])->findOrFail($id);
+        $doctor = Doctor::query()->with(['specialties:id,slug,name', 'translations'])->findOrFail($id);
 
         return Inertia::render('Admin/Doctors/Edit', [
             'doctorId' => $doctor->id,
@@ -153,7 +151,7 @@ final class DoctorController extends Controller
             'title' => $doctor->title,
             'firstName' => $doctor->first_name,
             'lastName' => $doctor->last_name,
-            'specialty' => $doctor->specialty->name,
+            'specialty' => $doctor->specialtyNames(),
             'email' => (string) $doctor->email,
             'profilePhotoUrl' => $doctor->profile_photo_url,
             'rating' => (float) $doctor->rating,

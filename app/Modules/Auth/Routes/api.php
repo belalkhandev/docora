@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Auth\Http\Controllers\Api\V1\AuthController;
 use App\Modules\Auth\Http\Controllers\Api\V1\DeviceController;
 use Illuminate\Support\Facades\Route;

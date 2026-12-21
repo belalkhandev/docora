@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Ai\Http\Controllers\Web\AiAssistantController;
 use Illuminate\Support\Facades\Route;
 

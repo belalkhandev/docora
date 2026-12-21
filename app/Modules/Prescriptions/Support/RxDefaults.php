@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Prescriptions\Support;
 
 final class RxDefaults
@@ -57,6 +55,37 @@ final class RxDefaults
             'followUp' => [...$defaults['followUp'], ...(is_array($clean['followUp'] ?? null) ? $clean['followUp'] : [])],
             'custom' => self::custom($clean['custom'] ?? null),
         ];
+    }
+
+    /**
+     * Weight, height and body metrics come from the patient record, so they alone do not count as something written.
+     */
+    public static function isBlank(array $content): bool
+    {
+        $lists = ['complaints', 'history', 'observations', 'examinations', 'diagnoses', 'investigations', 'medicines', 'advices', 'referrals', 'specialNote', 'custom', 'gynaeHistory', 'gynaeExam', 'breastExam'];
+        $written = array_intersect_key($content, array_flip($lists));
+        $written['vitals'] = array_diff_key($content['vitals'] ?? [], array_flip(['weight', 'height']));
+        $written['followUp'] = [
+            'mode' => ($content['followUp']['mode'] ?? 'none') === 'none' ? '' : $content['followUp']['mode'],
+            'advices' => $content['followUp']['advices'] ?? [],
+        ];
+
+        return ! self::hasValue($written);
+    }
+
+    private static function hasValue(array $values): bool
+    {
+        foreach ($values as $key => $value) {
+            if (is_string($key) && str_ends_with($key, '_unit')) {
+                continue;
+            }
+
+            if (is_array($value) ? self::hasValue($value) : filled($value) && $value !== false) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static function expose(array $content): array
