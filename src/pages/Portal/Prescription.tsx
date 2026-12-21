@@ -18,7 +18,7 @@ interface SheetProps {
     chamber: Parameters<typeof mapChamber>[0] | null;
     settings: Pick<RxSettings, "layout" | "print">;
     patient: unknown;
-    document: { number: string | null; ref: string; verify_url: string; date: string; content: unknown };
+    document: { number: string | null; ref: string; verify_url: string; date: string; content: RxContent };
   };
 }
 
@@ -28,7 +28,7 @@ export default function Prescription({ phone, sheet }: SheetProps) {
   const frame = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
   const { layout, print } = sheet.settings;
-  const content = useMemo(() => normalizeContent(completeContent(camel<RxContent>(sheet.document.content))), [sheet.document.content]);
+  const content = useMemo(() => normalizeContent(completeContent(sheet.document.content)), [sheet.document.content]);
   const patient = useMemo(() => camel<RxPatient>(sheet.patient), [sheet.patient]);
   const chamber = useMemo(() => (sheet.chamber ? mapChamber(sheet.chamber) : null), [sheet.chamber]);
   const paper = paperDims(print).width * MM_TO_PX;
