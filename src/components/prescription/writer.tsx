@@ -97,6 +97,7 @@ import { MedicinePanel } from "./editor/medicine-panel";
 import { FloatingPanel, useOutside, type FocusRequest } from "./editor/ui";
 import { TemplateDialog } from "./template-dialog";
 import { PrescriptionPad } from "./pad";
+import { PatientHistoryPanel } from "./history-panel";
 import { PatientModal } from "./patient-modal";
 import { PATIENT_SEARCH_ID, PatientPicker } from "./patient-picker";
 import { AppointmentModal } from "@/components/dashboard/appointment-modal";
@@ -488,6 +489,8 @@ export function PrescriptionWriter({
   const [notice, setNotice] = useState("");
   const [dialog, setDialog] = useState<"template" | null>(null);
   const [editingPatient, setEditingPatient] = useState(false);
+  const [showingHistory, setShowingHistory] = useState(false);
+  const closeHistory = useCallback(() => setShowingHistory(false), []);
   const [dialogError, setDialogError] = useState<string>();
   const [isPending, startTransition] = useTransition();
   const dirty = useRef(false);
@@ -1280,6 +1283,7 @@ export function PrescriptionWriter({
               print={print}
               date={date}
               number={doc?.number ?? null}
+              onHistory={doc ? () => setShowingHistory(true) : undefined}
               onEdit={doc?.status === "draft" ? () => setEditingPatient(true) : undefined}
               onChange={doc && editable && doc.revision === 1 ? () => router.push(routes.rxWriteNew) : undefined}
             />
@@ -1296,6 +1300,9 @@ export function PrescriptionWriter({
                 setEditingPatient(false);
               }}
             />
+          ) : null}
+          {doc && patient ? (
+            <PatientHistoryPanel open={showingHistory} patient={patient} currentId={doc.id} layout={layout} onClose={closeHistory} />
           ) : null}
           <ScreenColumns
             layout={layout}
