@@ -9,7 +9,6 @@ interface PdfActionsProps {
   name: string;
   /** Paper size in millimetres. */
   paper: { width: number; height: number };
-  className: string;
   /** Called on a click. Return false to stop, after telling the doctor why. */
   onStart: () => boolean;
   /** The `PrescriptionPad` to put in the file. It is only rendered while the file is being made. */
@@ -43,7 +42,7 @@ async function share(file: File) {
   }
 }
 
-export function PdfActions({ name, paper, className, onStart, children }: PdfActionsProps) {
+export function PdfActions({ name, paper, onStart, children }: PdfActionsProps) {
   const [busy, setBusy] = useState<"download" | "share" | null>(null);
   const sheet = useRef<HTMLDivElement>(null);
 
@@ -65,19 +64,23 @@ export function PdfActions({ name, paper, className, onStart, children }: PdfAct
     else await share(file);
   }
 
-  const icon = (kind: "download" | "share", Icon: typeof Download) =>
-    busy === kind ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> : <Icon className="h-4 w-4" aria-hidden />;
+  const button = (kind: "download" | "share", label: string, Icon: typeof Download) => (
+    <button
+      type="button"
+      disabled={busy !== null}
+      onClick={() => void run(kind)}
+      title={label}
+      className="inline-flex h-9 shrink-0 items-center gap-2 rounded-md border border-slate-300 bg-white px-2.5 text-sm font-medium text-slate-700 transition hover:border-[#136AFB] hover:text-[#136AFB] disabled:pointer-events-none disabled:opacity-50"
+    >
+      {busy === kind ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> : <Icon className="h-4 w-4" aria-hidden />}
+      <span className="max-2xl:sr-only">{label}</span>
+    </button>
+  );
 
   return (
     <>
-      <button type="button" disabled={busy !== null} onClick={() => void run("download")} className={className}>
-        {icon("download", Download)}
-        Download PDF
-      </button>
-      <button type="button" disabled={busy !== null} onClick={() => void run("share")} className={className}>
-        {icon("share", Share2)}
-        Share PDF
-      </button>
+      {button("download", "Download PDF", Download)}
+      {button("share", "Share PDF", Share2)}
       {busy
         ? createPortal(
             <div

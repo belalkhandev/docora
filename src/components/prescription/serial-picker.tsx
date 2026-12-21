@@ -45,6 +45,7 @@ export function SerialPicker({
         type="button"
         onClick={() => setOpen((current) => !current)}
         aria-expanded={open}
+        title="Appointment Serial"
         className={cn(
           "inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm font-medium transition",
           open
@@ -53,7 +54,7 @@ export function SerialPicker({
         )}
       >
         <ListOrdered className="h-4 w-4" />
-        Appointment Serial
+        <span className="max-xl:sr-only">Appointment Serial</span>
         <span className="font-semibold text-[#136AFB]">{serials.length}</span>
       </button>
 

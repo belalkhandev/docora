@@ -13,6 +13,7 @@ import {
   CloudOff,
   LoaderCircle,
   Lock,
+  Plus,
   Redo2,
   RefreshCw,
   Search,
@@ -141,6 +142,8 @@ const primaryButton =
   "inline-flex h-9 items-center justify-center gap-2 rounded-md bg-[#136AFB] px-4 text-sm font-medium text-white hover:bg-[#0f57d1] disabled:opacity-40 sm:px-6";
 const outlineButton =
   "inline-flex h-9 items-center justify-center rounded-md border border-[#136AFB] bg-white px-4 text-sm font-medium text-[#136AFB] hover:bg-blue-50 disabled:opacity-40 sm:px-6";
+/** Keeps the bottom bar on one row on a small laptop, and on two on a tablet. */
+const compact = "sm:max-2xl:px-4";
 const barLink =
   "text-sm text-slate-600 underline-offset-4 hover:text-[#136AFB] hover:underline disabled:pointer-events-none disabled:opacity-40";
 
@@ -166,12 +169,14 @@ function TemplateSearch({
   hasContent,
   onApply,
   onBlocked,
+  className,
 }: {
   templates: RxTemplate[];
   canApply: boolean;
   hasContent: boolean;
   onApply: (template: RxTemplate, mode: "merge" | "replace") => void;
   onBlocked?: () => void;
+  className?: string;
 }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -188,7 +193,7 @@ function TemplateSearch({
   const count = items.length;
 
   return (
-    <div ref={box} className="relative w-64 min-w-0 lg:w-[22rem]">
+    <div ref={box} className={cn("relative w-64 min-w-0 shrink-[999] sm:min-w-36 lg:w-[22rem]", className)}>
       <Search className="pointer-events-none absolute left-3 top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-slate-500" />
       <input
         value={query}
@@ -285,28 +290,35 @@ function HeaderActions({
   showNew,
   serials,
   onStartSerial,
+  children,
 }: {
   showNew: boolean;
   serials: PatientSerial[];
   onStartSerial: (id: number) => void;
+  children?: ReactNode;
 }) {
   return (
     <div className="flex items-center gap-2">
+      {children}
       <SerialPicker serials={serials} onPick={onStartSerial} />
       {showNew ? (
         <Link
           href={routes.rxWriteNew}
-          className="inline-flex h-9 shrink-0 items-center gap-2 rounded-md bg-[#136AFB] px-4 text-sm font-semibold text-white hover:bg-[#0f57d1]"
+          className="inline-flex h-9 shrink-0 items-center gap-2 rounded-md bg-[#136AFB] px-2.5 text-sm font-semibold text-white hover:bg-[#0f57d1] xl:px-4"
+          title="New Prescription"
         >
-          New Prescription
+          <Plus className="h-4 w-4 xl:hidden" aria-hidden />
+          <span className="max-xl:sr-only">New Prescription</span>
         </Link>
       ) : (
         <button
           type="button"
           disabled
-          className="inline-flex h-9 shrink-0 cursor-not-allowed items-center gap-2 rounded-md bg-[#136AFB] px-4 text-sm font-semibold text-white opacity-50"
+          className="inline-flex h-9 shrink-0 cursor-not-allowed items-center gap-2 rounded-md bg-[#136AFB] px-2.5 text-sm font-semibold text-white opacity-50 xl:px-4"
+          title="New Prescription"
         >
-          New Prescription
+          <Plus className="h-4 w-4 xl:hidden" aria-hidden />
+          <span className="max-xl:sr-only">New Prescription</span>
         </button>
       )}
       <PrescriptionSettingsMenu />
@@ -1270,8 +1282,24 @@ export function PrescriptionWriter({
     ? formatDay(doc.finalizedAt.slice(0, 10), { day: "numeric", month: "short", year: "numeric" })
     : "";
 
+  /** On the left of Save, so Save and Save & Print stay where they are when it appears. */
+  const nextButton = next ? (
+    <button
+      type="button"
+      disabled={isPending}
+      onClick={() => startNext(next)}
+      title={`Call ${next.patientName} and open their prescription`}
+      className={cn(outlineButton, "min-w-28 gap-2 sm:px-4!")}
+    >
+      <span className="max-w-[11rem] truncate sm:max-xl:max-w-[7rem]">
+        Next: {next.serialLabel} · {next.patientName}
+      </span>
+      <ArrowRight className="h-4 w-4 shrink-0" />
+    </button>
+  ) : null;
+
   return (
-    <div className={doc?.status === "finalized" ? "pb-72 sm:pb-28" : "pb-32 sm:pb-16"}>
+    <div className={doc?.status === "finalized" ? "pb-60 sm:pb-28 xl:pb-16" : "pb-32 sm:pb-16"}>
       <style>{`@page { size: ${paper.width}mm ${paper.height}mm; margin: 0; }`}</style>
 
       <PageHeader
@@ -1283,6 +1311,7 @@ export function PrescriptionWriter({
             onBlocked={patient ? undefined : nudge}
             hasContent={contentItemCount(content) > 0 || followUpText(content.followUp) !== ""}
             onApply={applyTemplate}
+            className={doc?.status === "finalized" ? "max-sm:hidden" : undefined}
           />
         }
         actions={
@@ -1291,7 +1320,14 @@ export function PrescriptionWriter({
               Cancel
             </Link>
           ) : (
-            <HeaderActions showNew={!!doc} serials={serials} onStartSerial={startFromSerial} />
+            <HeaderActions showNew={!!doc} serials={serials} onStartSerial={startFromSerial}>
+              {doc?.status === "finalized" ? (
+                <PdfActions name={[doc.number ?? "Prescription", patient?.name].filter(Boolean).join(" ")} paper={paper} onStart={savedFirst}>
+                  {/* A file has no pre-printed paper behind it, so the header is always included. */}
+                  <PrescriptionPad {...pad} print={{ ...print, showHeader: true }} />
+                </PdfActions>
+              ) : null}
+            </HeaderActions>
           )
         }
       />
@@ -1362,7 +1398,7 @@ export function PrescriptionWriter({
       ) : null}
 
       <BottomBar>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+        <div className={cn("flex flex-wrap items-center gap-x-5 gap-y-1", saveState !== "conflict" && "xl:shrink-0 xl:flex-nowrap sm:max-2xl:gap-x-3")}>
           {templateMode ? null : (
             <button
               type="button"
@@ -1440,40 +1476,14 @@ export function PrescriptionWriter({
             </span>
           ) : null}
           {doc?.status === "finalized" ? (
-            <span className="inline-flex items-center gap-1.5 text-sm text-emerald-700">
-              <CheckCircle2 className="h-3.5 w-3.5" /> Saved {finalizedDate}
-              {doc.number ? ` · ${doc.number}` : ""}
+            <span title={`Saved ${finalizedDate}`} className="inline-flex items-center gap-1.5 text-sm text-emerald-700">
+              <CheckCircle2 className="h-3.5 w-3.5" /> <span className="sm:max-2xl:sr-only">Saved {finalizedDate}</span>
             </span>
           ) : null}
           {doc?.status === "voided" ? <span className="text-sm text-slate-500">Voided</span> : null}
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          {next ? (
-            <button
-              type="button"
-              disabled={isPending}
-              onClick={() => startNext(next)}
-              title={`Call ${next.patientName} and open their prescription`}
-              className={cn(outlineButton, "max-w-full gap-2 sm:px-4")}
-            >
-              <span className="max-w-[11rem] truncate">
-                Next: {next.serialLabel} · {next.patientName}
-              </span>
-              <ArrowRight className="h-4 w-4 shrink-0" />
-            </button>
-          ) : null}
-          {doc?.status === "finalized" ? (
-            <PdfActions
-              name={[doc.number ?? "Prescription", patient?.name].filter(Boolean).join(" ")}
-              paper={paper}
-              className={cn(barLink, "inline-flex items-center gap-1.5")}
-              onStart={savedFirst}
-            >
-              {/* A file has no pre-printed paper behind it, so the header is always included. */}
-              <PrescriptionPad {...pad} print={{ ...print, showHeader: true }} />
-            </PdfActions>
-          ) : null}
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-3 xl:flex-nowrap xl:whitespace-nowrap">
           {templateMode ? (
             <>
               <button type="button" onClick={() => window.print()} className={barLink}>
@@ -1502,11 +1512,12 @@ export function PrescriptionWriter({
               <button type="button" disabled={!doc} onClick={() => window.print()} className={barLink}>
                 Preview
               </button>
+              {nextButton}
               <button
                 type="button"
                 disabled={!doc || isPending || saveState === "conflict"}
                 onClick={() => finalize(false)}
-                className={outlineButton}
+                className={cn(outlineButton, compact)}
               >
                 Save
               </button>
@@ -1514,7 +1525,7 @@ export function PrescriptionWriter({
                 type="button"
                 disabled={!doc || isPending || saveState === "conflict"}
                 onClick={() => finalize(true)}
-                className={primaryButton}
+                className={cn(primaryButton, compact)}
               >
                 {isPending ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null}
                 Save &amp; Print
@@ -1525,6 +1536,7 @@ export function PrescriptionWriter({
               <button type="button" onClick={() => window.print()} className={barLink}>
                 Preview
               </button>
+              {nextButton}
               <button type="button" disabled={isPending} onClick={writeFollowUp} className={primaryButton}>
                 {isPending ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null}
                 Write follow-up
