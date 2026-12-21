@@ -99,6 +99,7 @@ import { MedicinePanel } from "./editor/medicine-panel";
 import { FloatingPanel, useOutside, type FocusRequest } from "./editor/ui";
 import { TemplateDialog } from "./template-dialog";
 import { PrescriptionPad } from "./pad";
+import { PdfActions } from "./pdf-actions";
 import { PatientModal } from "./patient-modal";
 import { PATIENT_SEARCH_ID, PatientPicker } from "./patient-picker";
 import { AppointmentModal } from "@/components/dashboard/appointment-modal";
@@ -1227,11 +1228,23 @@ export function PrescriptionWriter({
     error: "Not saved",
     conflict: "Updated in another tab or device",
   };
+  const pad = {
+    doctor: doc?.status === "finalized" ? doctor : { ...doctor, signature: null },
+    chamber,
+    layout,
+    patient,
+    date,
+    number: doc?.number ?? null,
+    reference: doc?.ref ?? null,
+    verifyUrl: doc?.verifyUrl ?? null,
+    content,
+  };
+  function savedFirst() {
+    if (dirty.current) toast.error("You changed this prescription after saving it. Save it again first.");
+    return !dirty.current;
+  }
   function startNext(appointment: Appointment) {
-    if (dirty.current) {
-      toast.error("You changed this prescription after saving it. Save it again first.");
-      return;
-    }
+    if (!savedFirst()) return;
     startTransition(async () => {
       const result = await startFromAppointment(appointment.id);
       if (!result.ok || !result.data) {
@@ -1258,7 +1271,7 @@ export function PrescriptionWriter({
     : "";
 
   return (
-    <div className={next ? "pb-64 sm:pb-28" : "pb-32 sm:pb-16"}>
+    <div className={doc?.status === "finalized" ? "pb-72 sm:pb-28" : "pb-32 sm:pb-16"}>
       <style>{`@page { size: ${paper.width}mm ${paper.height}mm; margin: 0; }`}</style>
 
       <PageHeader
@@ -1339,19 +1352,7 @@ export function PrescriptionWriter({
       </div>
 
       <div className="hidden print:block">
-        <PrescriptionPad
-          doctor={doc?.status === "finalized" ? doctor : { ...doctor, signature: null }}
-          chamber={chamber}
-          layout={layout}
-          print={print}
-          patient={patient}
-          date={date}
-          number={doc?.number ?? null}
-          reference={doc?.ref ?? null}
-          verifyUrl={doc?.verifyUrl ?? null}
-          content={content}
-          hideChrome={hideChrome}
-        />
+        <PrescriptionPad {...pad} print={print} hideChrome={hideChrome} />
       </div>
 
       {notice ? (
@@ -1461,6 +1462,17 @@ export function PrescriptionWriter({
               </span>
               <ArrowRight className="h-4 w-4 shrink-0" />
             </button>
+          ) : null}
+          {doc?.status === "finalized" ? (
+            <PdfActions
+              name={[doc.number ?? "Prescription", patient?.name].filter(Boolean).join(" ")}
+              paper={paper}
+              className={cn(barLink, "inline-flex items-center gap-1.5")}
+              onStart={savedFirst}
+            >
+              {/* A file has no pre-printed paper behind it, so the header is always included. */}
+              <PrescriptionPad {...pad} print={{ ...print, showHeader: true }} />
+            </PdfActions>
           ) : null}
           {templateMode ? (
             <>

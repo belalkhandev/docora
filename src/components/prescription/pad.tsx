@@ -141,7 +141,7 @@ function PadSection({
         style={{ marginBottom: `${style.gap}px`, minHeight: height > 0 ? `${height}mm` : "16em" }}
         className={section.print === false ? "rx-no-print" : undefined}
       >
-        <p style={{ color: style.color, fontSize: "2em" }} className="font-serif font-bold leading-none">
+        <p data-rx-title style={{ color: style.color, fontSize: "2em" }} className="font-serif font-bold leading-none">
           ℞
         </p>
         {/* Columns: the number, the dose line tracks, the rest of the width. */}
@@ -311,6 +311,7 @@ function PadSection({
     empty ? null : (
       <>
         <p
+          data-rx-title
           style={{
             color: style.color,
             fontSize: `${style.size}pt`,
@@ -439,14 +440,14 @@ export function PrescriptionPad({
             <td style={{ padding: 0, verticalAlign: "top" }}>
               <div className="flex flex-col" style={{ height: "100%", minHeight: "100%" }}>
                 <div className="flex flex-1">
-                  <div style={{ width: single ? "100%" : `${layout.leftWidth}%` }} className={single ? "" : "pr-[1.2em]"}>
+                  <div data-rx-column style={{ width: single ? "100%" : `${layout.leftWidth}%` }} className={single ? "" : "pr-[1.2em]"}>
                     {left.map((section) => (
                       <PadSection key={section.key} section={section} content={content} date={date} box={leftBox} />
                     ))}
                   </div>
                   {!single && layout.divider ? <div style={{ background: MUTED }} className="mb-[1em] w-px shrink-0 self-stretch" /> : null}
                   {!single ? (
-                    <div className="flex flex-1 flex-col pl-[1.4em]">
+                    <div data-rx-column className="flex flex-1 flex-col pl-[1.4em]">
                       <div>
                         {right.map((section) => (
                           <PadSection key={section.key} section={section} content={content} date={date} box={rightBox} />

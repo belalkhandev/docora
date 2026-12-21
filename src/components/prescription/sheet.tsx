@@ -162,7 +162,7 @@ export function SheetFooter({
 
 function SignedName({ doctor, line }: { doctor: SheetDoctor; line: boolean }) {
   return (
-    <div className="min-w-[13em] text-center">
+    <div data-rx-keep className="min-w-[13em] text-center">
       {doctor.signature ? (
         <img src={doctor.signature} alt="" style={{ maxHeight: "14mm", maxWidth: "50mm" }} className="mx-auto block object-contain" />
       ) : null}
