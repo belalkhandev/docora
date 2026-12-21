@@ -17,22 +17,25 @@ export function followUpOf(appointment: Appointment): AppointmentPrefill {
 }
 
 export function followUpForPatient(patient: RxPatient, chamberId: number | null, appointmentId: number | null, date?: string): AppointmentPrefill {
+  // The server sends these as null when the patient record leaves them empty.
+  const age = patient.age ?? "";
+
   return {
     patient: {
       patientName: patient.name,
-      patientPhone: patient.phone,
+      patientPhone: patient.phone ?? "",
       patientGender: patient.gender,
       ageMode: patient.dateOfBirth ? "dob" : "age",
       dob: patient.dateOfBirth ?? "",
-      years: part(patient.age, "y") || (/^\d+$/.test(patient.age.trim()) ? patient.age.trim() : ""),
-      months: part(patient.age, "m"),
-      days: part(patient.age, "d"),
-      weight: patient.weight,
-      height: patient.height,
+      years: part(age, "y") || (/^\d+$/.test(age.trim()) ? age.trim() : ""),
+      months: part(age, "m"),
+      days: part(age, "d"),
+      weight: patient.weight ?? "",
+      height: patient.height ?? "",
     },
     chamberId,
     date,
-    email: patient.email,
+    email: patient.email ?? "",
     visitType: "follow_up",
     followUpOfId: appointmentId,
   };

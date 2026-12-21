@@ -173,21 +173,21 @@ export interface RxPatient {
   id: number;
   code: string;
   name: string;
-  phone: string;
-  age: string;
+  phone: string | null;
+  age: string | null;
   gender: Gender;
-  weight: string;
-  bloodGroup: string;
+  weight: string | null;
+  bloodGroup: string | null;
   dateOfBirth: string | null;
-  height: string;
+  height: string | null;
   allergies: string[];
   conditions: string[];
-  email: string;
-  city: string;
-  address: string;
-  guardianName: string;
-  guardianPhone: string;
-  notes: string;
+  email: string | null;
+  city: string | null;
+  address: string | null;
+  guardianName: string | null;
+  guardianPhone: string | null;
+  notes: string | null;
 }
 
 export interface RxComplaint {

@@ -6,6 +6,7 @@ import { saveAppointment } from "@/actions/appointments";
 import { emptyPatientValues, toPatientPayload, type PatientValues } from "@/components/patient/patient-fields";
 import { RxDialog, dialogCancel, dialogConfirm, dialogInput } from "@/components/prescription/dialog";
 import { FieldError, Label, ModeSwitch, Section } from "@/components/prescription/patient-modal";
+import { failure as failureFrom } from "@/lib/actions";
 import { sessionsOn } from "@/lib/appointments/booking";
 import { BLOOD_GROUPS, ageFromDob } from "@/lib/patient";
 import { toastAction } from "@/lib/toast";
@@ -68,24 +69,30 @@ export function AppointmentModal({ open, chambers: ownChambers = [], doctors, pr
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
-    const result = await toastAction(
-      saveAppointment(null, {
-        chamberId,
-        date,
-        ...toPatientPayload(patient),
-        status,
-        patientEmail: email.trim() || null,
-        session: activeSession,
-        visitType,
-        followUpOfId: prefill?.followUpOfId ?? null,
-      }, basePath),
-      "Adding appointment…",
-    );
-    setBusy(false);
-    if (result.ok) {
-      onSaved?.();
-      onClose();
-    } else setFailure(result);
+    try {
+      const result = await toastAction(
+        saveAppointment(null, {
+          chamberId,
+          date,
+          ...toPatientPayload(patient),
+          status,
+          patientEmail: email.trim() || null,
+          session: activeSession,
+          visitType,
+          followUpOfId: prefill?.followUpOfId ?? null,
+        }, basePath),
+        "Adding appointment…",
+      );
+      setBusy(false);
+      if (result.ok) {
+        onSaved?.();
+        onClose();
+      } else setFailure(result);
+    } catch (error) {
+      // Without this, an error before the request leaves the button spinning forever.
+      setBusy(false);
+      setFailure(failureFrom(error));
+    }
   }
 
   return (
