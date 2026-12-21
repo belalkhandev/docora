@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { calculateBodyMetrics, type BodyProfile } from "@/lib/prescription/body-metrics";
-import { RX_ACTIVITY_LEVELS, type RxBodyMetrics, type RxVitals } from "@/types/prescription";
+import { RX_ACTIVITY_LEVELS, type RxBodyMetrics, type RxVitalUnitKey, type RxVitals } from "@/types/prescription";
 import { fieldClass, unitClass } from "./ui";
 
 const ACTIVITY_LABELS: Record<string, string> = {
@@ -13,8 +13,6 @@ const ACTIVITY_LABELS: Record<string, string> = {
   very: "Very active",
   extra: "Extra active",
 };
-
-const selectClass = unitClass;
 
 export const gridClass = "grid grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] gap-3";
 
@@ -29,6 +27,19 @@ export function Field({ label, children, className }: { label: string; children:
 
 export function Suffix({ children }: { children: ReactNode }) {
   return <span className="shrink-0 whitespace-nowrap text-[11px] text-slate-400">{children}</span>;
+}
+
+const rowsClass = "max-w-md space-y-2";
+
+/** One reading per line: the label on the left, its input beside it, and the unit in a column of its own. */
+function Row({ label, unit, children }: { label: string; unit?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="w-24 shrink-0 text-sm leading-tight text-slate-700 sm:w-36">{label}</span>
+      <div className="flex min-w-0 flex-1 items-center gap-1.5">{children}</div>
+      <div className="w-[4.75rem] shrink-0">{unit}</div>
+    </div>
+  );
 }
 
 function Tile({ label, value, unit, hint }: { label: string; value: string; unit?: string; hint?: string }) {
@@ -66,16 +77,26 @@ export function VitalsFields({ vitals, onChange }: { vitals: RxVitals; onChange:
     />
   );
 
+  const unitSelect = (key: RxVitalUnitKey, label: string, options: [string, string][]) => (
+    <select value={vitals[key]} onChange={(event) => setVital(key, event.target.value)} aria-label={label} className={unitClass}>
+      {options.map(([value, text]) => (
+        <option key={value} value={value}>
+          {text}
+        </option>
+      ))}
+    </select>
+  );
+
   return (
-    <div className={gridClass}>
-      <Field label="Blood pressure">
+    <div className={rowsClass}>
+      <Row label="Blood pressure" unit={<Suffix>mmHg</Suffix>}>
         <input
           value={systolic}
           onChange={(event) => setPressure(event.target.value, diastolic)}
           placeholder="Sys"
           inputMode="numeric"
           aria-label="Systolic"
-          className={cn(fieldClass, "min-w-0")}
+          className={cn(fieldClass, "min-w-0 px-1.5! text-center")}
         />
         <span className="text-slate-400">/</span>
         <input
@@ -84,46 +105,30 @@ export function VitalsFields({ vitals, onChange }: { vitals: RxVitals; onChange:
           placeholder="Dia"
           inputMode="numeric"
           aria-label="Diastolic"
-          className={cn(fieldClass, "min-w-0")}
+          className={cn(fieldClass, "min-w-0 px-1.5! text-center")}
         />
-      </Field>
-      <Field label="Heart rate">
+      </Row>
+      <Row label="Heart rate" unit={<Suffix>BPM</Suffix>}>
         {number("pulse")}
-        <Suffix>BPM</Suffix>
-      </Field>
-      <Field label="Temperature">
+      </Row>
+      <Row label="Temperature" unit={unitSelect("temperature_unit", "Temperature unit", [["f", "°F"], ["c", "°C"]])}>
         {number("temperature")}
-        <select value={vitals.temperature_unit} onChange={(event) => setVital("temperature_unit", event.target.value)} aria-label="Temperature unit" className={selectClass}>
-          <option value="f">°F</option>
-          <option value="c">°C</option>
-        </select>
-      </Field>
-      <Field label="SpO₂">
+      </Row>
+      <Row label="SpO₂" unit={<Suffix>%</Suffix>}>
         {number("spo2")}
-        <Suffix>%</Suffix>
-      </Field>
-      <Field label="Weight">
+      </Row>
+      <Row label="Weight" unit={unitSelect("weight_unit", "Weight unit", [["kg", "kg"], ["lb", "lb"]])}>
         {number("weight")}
-        <select value={vitals.weight_unit} onChange={(event) => setVital("weight_unit", event.target.value)} aria-label="Weight unit" className={selectClass}>
-          <option value="kg">kg</option>
-          <option value="lb">lb</option>
-        </select>
-      </Field>
-      <Field label="Height">
+      </Row>
+      <Row label="Height" unit={unitSelect("height_unit", "Height unit", [["cm", "cm"], ["in", "in"]])}>
         {number("height")}
-        <select value={vitals.height_unit} onChange={(event) => setVital("height_unit", event.target.value)} aria-label="Height unit" className={selectClass}>
-          <option value="cm">cm</option>
-          <option value="in">in</option>
-        </select>
-      </Field>
-      <Field label="Respiratory rate">
+      </Row>
+      <Row label="Respiratory rate" unit={<Suffix>/min</Suffix>}>
         {number("rr")}
-        <Suffix>/min</Suffix>
-      </Field>
-      <Field label="RBS">
+      </Row>
+      <Row label="RBS" unit={<Suffix>mmol/L</Suffix>}>
         {number("rbs")}
-        <Suffix>mmol/L</Suffix>
-      </Field>
+      </Row>
     </div>
   );
 }
@@ -147,43 +152,44 @@ export function VitalsEditor({
     <div className="mb-3 space-y-4 rounded-lg bg-white p-4 ring-1 ring-slate-200">
       <VitalsFields vitals={vitals} onChange={(next) => commit(next)} />
 
-      <div className={cn(gridClass, "border-t border-slate-100 pt-3")}>
-        <Field label="Activity level">
-          <select
-            value={metrics.activity_level}
-            onChange={(event) => commit(vitals, { ...metrics, activity_level: event.target.value })}
-            aria-label="Activity level"
-            className={fieldClass}
-          >
-            <option value="">Select activity level</option>
-            {RX_ACTIVITY_LEVELS.map((level) => (
-              <option key={level} value={level}>
-                {ACTIVITY_LABELS[level]}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Extra calories">
-          <input
-            value={metrics.extra_calories}
-            onChange={(event) => commit(vitals, { ...metrics, extra_calories: event.target.value.replace(/[^\d-]/g, "") })}
-            placeholder="+/-"
-            inputMode="numeric"
-            className={cn(fieldClass, "min-w-0")}
-          />
-          <Suffix>kcal</Suffix>
-        </Field>
-        <Field label="Ideal weight unit">
-          <select
-            value={metrics.ideal_weight_unit}
-            onChange={(event) => commit(vitals, { ...metrics, ideal_weight_unit: event.target.value })}
-            aria-label="Ideal weight unit"
-            className={fieldClass}
-          >
-            <option value="kg">kg</option>
-            <option value="lb">lb</option>
-          </select>
-        </Field>
+      <div className="border-t border-slate-100 pt-4">
+        <div className={rowsClass}>
+          <Row label="Activity level">
+            <select
+              value={metrics.activity_level}
+              onChange={(event) => commit(vitals, { ...metrics, activity_level: event.target.value })}
+              aria-label="Activity level"
+              className={fieldClass}
+            >
+              <option value="">Select activity level</option>
+              {RX_ACTIVITY_LEVELS.map((level) => (
+                <option key={level} value={level}>
+                  {ACTIVITY_LABELS[level]}
+                </option>
+              ))}
+            </select>
+          </Row>
+          <Row label="Extra calories" unit={<Suffix>kcal</Suffix>}>
+            <input
+              value={metrics.extra_calories}
+              onChange={(event) => commit(vitals, { ...metrics, extra_calories: event.target.value.replace(/[^\d-]/g, "") })}
+              placeholder="+/-"
+              inputMode="numeric"
+              className={cn(fieldClass, "min-w-0")}
+            />
+          </Row>
+          <Row label="Ideal weight unit">
+            <select
+              value={metrics.ideal_weight_unit}
+              onChange={(event) => commit(vitals, { ...metrics, ideal_weight_unit: event.target.value })}
+              aria-label="Ideal weight unit"
+              className={fieldClass}
+            >
+              <option value="kg">kg</option>
+              <option value="lb">lb</option>
+            </select>
+          </Row>
+        </div>
       </div>
 
       <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-2">
