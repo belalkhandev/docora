@@ -99,7 +99,6 @@ import { MedicinePanel } from "./editor/medicine-panel";
 import { FloatingPanel, useOutside, type FocusRequest } from "./editor/ui";
 import { TemplateDialog } from "./template-dialog";
 import { PrescriptionPad } from "./pad";
-import { PdfActions } from "./pdf-actions";
 import { PatientModal } from "./patient-modal";
 import { PATIENT_SEARCH_ID, PatientPicker } from "./patient-picker";
 import { AppointmentModal } from "@/components/dashboard/appointment-modal";
@@ -107,6 +106,7 @@ import { followUpForPatient } from "@/lib/appointments/follow-up";
 import { inQueueOrder, nextWaiting } from "@/lib/appointments/next";
 import { visitTypeLabel } from "@/types/appointment";
 import { SerialPicker, type PatientSerial } from "./serial-picker";
+import { PdfActions } from "./pdf-actions";
 import {
   BulletRow,
   PatientBar,
