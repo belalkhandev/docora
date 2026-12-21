@@ -25,6 +25,7 @@ use App\Modules\Prescriptions\Services\RxSettingsService;
 use App\Modules\Prescriptions\Services\SpecialtyPacks;
 use App\Support\Http\Paginate;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -92,6 +93,22 @@ final class PrescriptionPageController extends Controller
         $request->session()->put(self::DRAFT_KEY, $id);
 
         return redirect()->route('dashboard.prescriptions.write');
+    }
+
+    /**
+     * One prescription with everything needed to read, print or save it as a PDF outside the writer.
+     */
+    public function pad(int $id, DoctorScope $scope): JsonResponse
+    {
+        $document = $this->prescriptions->find($scope, $id);
+        $context = $this->context($scope, $document);
+
+        return response()->json(['data' => [
+            'document' => $document,
+            'settings' => $context['settings'],
+            'chambers' => $context['chambers'],
+            'doctor' => $context['doctor'],
+        ]]);
     }
 
     public function templates(Request $request, DoctorScope $scope): Response

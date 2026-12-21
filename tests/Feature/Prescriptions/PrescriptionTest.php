@@ -909,3 +909,25 @@ it('stores section heights and rejects one taller than the page', function (): v
     $layout['sections'][0]['height'] = 251;
     $this->putJson('/dashboard/rx-api/settings/layout', $layout)->assertJsonValidationErrors('sections.0.height');
 });
+
+it('gives the preview panel one prescription with its print settings, only to its own doctor', function (): void {
+    [$user, $doctor] = rxDoctor();
+    [$other] = rxDoctor();
+    $this->actingAs($user);
+    $patient = $this->postJson('/dashboard/rx-api/patients', ['name' => 'Rahela', 'gender' => 'female'])->json('data');
+    $draft = $this->postJson('/dashboard/rx-api/prescriptions', ['patient_id' => $patient['id']])->json('data');
+
+    $this->putJson("/dashboard/rx-api/prescriptions/{$draft['id']}", draftPayload($draft, rxContent()))->assertOk();
+    $this->postJson("/dashboard/rx-api/prescriptions/{$draft['id']}/finalize")->assertOk();
+
+    $this->getJson("/dashboard/rx-api/prescriptions/{$draft['id']}/pad")
+        ->assertOk()
+        ->assertJsonPath('data.document.id', $draft['id'])
+        ->assertJsonPath('data.document.status', 'finalized')
+        ->assertJsonPath('data.document.patient.name', 'Rahela')
+        ->assertJsonPath('data.doctor.name', $doctor->fullName())
+        ->assertJsonStructure(['data' => ['document' => ['content', 'verify_url'], 'settings' => ['layout', 'print'], 'chambers', 'doctor' => ['signature']]]);
+
+    $this->actingAs($other)->getJson("/dashboard/rx-api/prescriptions/{$draft['id']}/pad")->assertNotFound();
+    $this->actingAs(User::factory()->role(UserRole::Assistant)->create())->getJson("/dashboard/rx-api/prescriptions/{$draft['id']}/pad")->assertForbidden();
+});

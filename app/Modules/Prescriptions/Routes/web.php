@@ -23,5 +23,6 @@ Route::middleware(['auth', 'role:doctor', 'doctor.access:prescriptions'])->prefi
         Route::get('presets', [PrescriptionPageController::class, 'presets'])->name('presets');
     });
 
+    Route::get('rx-api/prescriptions/{id}/pad', [PrescriptionPageController::class, 'pad'])->whereNumber('id')->name('dashboard.rx.pad');
     Route::prefix('rx-api')->name('dashboard.rx.')->group(require __DIR__.'/endpoints.php');
 });

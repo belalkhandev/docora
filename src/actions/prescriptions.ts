@@ -1,5 +1,6 @@
 import { failure } from "@/lib/actions";
 import { api, camel } from "@/lib/api/client";
+import { mapChamber } from "@/lib/map";
 import { formatAge } from "@/lib/patient";
 import { completeContent } from "@/lib/prescription/content";
 import { normalizeContent } from "@/lib/prescription/custom-sections";
@@ -15,9 +16,11 @@ import type {
   RxMedicineStep,
   RxLayout,
   RxListParams,
+  RxPadData,
   RxPatient,
   RxPresets,
   RxPrintLayout,
+  RxSettings,
   RxSummary,
   RxTemplateContent,
 } from "@/types/prescription";
@@ -248,6 +251,27 @@ export const getRxContent = (id: number): Promise<ActionResult<RxContent>> =>
   guard(async () => {
     const { data } = await api<{ data: { content: RxContent } }>(`${RX}/prescriptions/${id}`, { raw: true });
     return { ok: true, message: "", data: normalizeContent(completeContent(data.content)) };
+  });
+
+export const getRxPad = (id: number, storedChamber: string): Promise<ActionResult<RxPadData>> =>
+  guard(async () => {
+    const { data } = await api<{
+      data: { document: unknown; settings: RxSettings; chambers: Parameters<typeof mapChamber>[0][]; doctor: RxPadData["doctor"] };
+    }>(`${RX}/prescriptions/${id}/pad`, { raw: true });
+    const document = camel<RxDocument>(data.document);
+    const chambers = data.chambers.map(mapChamber);
+    const chamberId = document.chamberId ?? chambers.find((item) => String(item.id) === storedChamber)?.id ?? chambers[0]?.id;
+
+    return {
+      ok: true,
+      message: "",
+      data: {
+        document: { ...document, content: normalizeContent(completeContent(document.content)) },
+        settings: data.settings,
+        chamber: chambers.find((item) => item.id === chamberId) ?? null,
+        doctor: document.status === "finalized" ? data.doctor : { ...data.doctor, signature: null },
+      },
+    };
   });
 
 export async function checkRxSafety(input: SafetyInput): Promise<RxAlert[]> {

@@ -339,6 +339,10 @@ html:lang(bn) * {
     box-shadow: none !important;
     zoom: 1 !important;
   }
+
+  body:has(> .rx-print-root) > :not(.rx-print-root) {
+    display: none !important;
+  }
 }
 
 html.lenis,

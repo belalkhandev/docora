@@ -1,4 +1,6 @@
+import type { SheetDoctor } from "@/components/prescription/sheet";
 import type { Gender } from "./appointment";
+import type { Chamber } from "./doctor";
 
 export const RX_SECTION_KEYS = [
   "complaints",
@@ -393,6 +395,14 @@ export interface RxDocument {
   ref: string;
   verifyUrl: string;
   locked: boolean;
+}
+
+/** One prescription with everything needed to show, print or save it as a PDF. */
+export interface RxPadData {
+  document: RxDocument;
+  settings: RxSettings;
+  chamber: Chamber | null;
+  doctor: SheetDoctor;
 }
 
 export interface RxSummary {

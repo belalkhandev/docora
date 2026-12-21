@@ -3,6 +3,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { toast } from "sonner";
 import { prescriptionPdf } from "@/lib/prescription/pdf";
+import { cn } from "@/lib/utils";
 
 interface PdfActionsProps {
   /** The file name, without ".pdf". */
@@ -10,7 +11,9 @@ interface PdfActionsProps {
   /** Paper size in millimetres. */
   paper: { width: number; height: number };
   /** Called on a click. Return false to stop, after telling the doctor why. */
-  onStart: () => boolean;
+  onStart?: () => boolean;
+  /** Replaces the compact look of the writer's bottom bar. */
+  buttonClass?: string;
   /** The `PrescriptionPad` to put in the file. It is only rendered while the file is being made. */
   children: ReactNode;
 }
@@ -42,12 +45,12 @@ async function share(file: File) {
   }
 }
 
-export function PdfActions({ name, paper, onStart, children }: PdfActionsProps) {
+export function PdfActions({ name, paper, onStart, buttonClass, children }: PdfActionsProps) {
   const [busy, setBusy] = useState<"download" | "share" | null>(null);
   const sheet = useRef<HTMLDivElement>(null);
 
   async function run(kind: "download" | "share") {
-    if (busy || !onStart()) return;
+    if (busy || onStart?.() === false) return;
     flushSync(() => setBusy(kind));
 
     let file: File | null = null;
@@ -64,16 +67,17 @@ export function PdfActions({ name, paper, onStart, children }: PdfActionsProps) 
     else await share(file);
   }
 
+  const iconClass = buttonClass ? undefined : "max-[102rem]:h-[18px] max-[102rem]:w-[18px]";
   const button = (kind: "download" | "share", label: string, Icon: typeof Download) => (
     <button
       type="button"
       disabled={busy !== null}
       onClick={() => void run(kind)}
       title={label}
-      className="inline-flex h-8 shrink-0 items-center gap-1.5 text-sm text-slate-600 underline-offset-4 hover:text-[#136AFB] hover:underline disabled:pointer-events-none disabled:opacity-40 max-[102rem]:w-8 max-[102rem]:justify-center max-[102rem]:rounded-md max-[102rem]:hover:bg-slate-100"
+      className={buttonClass ?? "inline-flex h-8 shrink-0 items-center gap-1.5 text-sm text-slate-600 underline-offset-4 hover:text-[#136AFB] hover:underline disabled:pointer-events-none disabled:opacity-40 max-[102rem]:w-8 max-[102rem]:justify-center max-[102rem]:rounded-md max-[102rem]:hover:bg-slate-100"}
     >
-      {busy === kind ? <LoaderCircle className="h-4 w-4 animate-spin max-[102rem]:h-[18px] max-[102rem]:w-[18px]" aria-hidden /> : <Icon className="h-4 w-4 max-[102rem]:h-[18px] max-[102rem]:w-[18px]" aria-hidden />}
-      <span className="max-[102rem]:sr-only">{label}</span>
+      {busy === kind ? <LoaderCircle className={cn("h-4 w-4 animate-spin", iconClass)} aria-hidden /> : <Icon className={cn("h-4 w-4", iconClass)} aria-hidden />}
+      <span className={buttonClass ? undefined : "max-[102rem]:sr-only"}>{label}</span>
     </button>
   );
 

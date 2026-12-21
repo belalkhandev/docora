@@ -2,16 +2,14 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { buttonStyles } from "@/components/ui/button";
 import { emptyContent } from "@/lib/prescription/content";
 import { TEMPLATE_PATIENT } from "@/lib/prescription/template-patient";
 import type { RxLayout, RxPrintLayout, RxTemplate } from "@/types/prescription";
-import { PrescriptionPad } from "./pad";
-import { paperDims, type SheetChamber, type SheetDoctor } from "./sheet";
-
-const MM_TO_PX = 96 / 25.4;
+import { PadSheet } from "./pad-sheet";
+import type { SheetChamber, SheetDoctor } from "./sheet";
 
 interface TemplatePreviewProps {
   template: RxTemplate | null;
@@ -22,43 +20,6 @@ interface TemplatePreviewProps {
   patient?: string | null;
   onClose: () => void;
   onUse: (template: RxTemplate, mode: "merge" | "replace") => void;
-}
-
-function Paper({ template, doctor, chamber, layout, print }: Pick<TemplatePreviewProps, "doctor" | "chamber" | "layout" | "print"> & { template: RxTemplate }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-  const paper = paperDims(print);
-
-  useEffect(() => {
-    const node = box.current;
-    if (!node) return;
-    const measure = () => setWidth(node.clientWidth);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-
-    return () => observer.disconnect();
-  }, []);
-
-  const zoom = width > 0 ? Math.min(1, width / (paper.width * MM_TO_PX)) : 0.5;
-  const content = { ...emptyContent(), ...template.content };
-
-  return (
-    <div ref={box} className="w-full">
-      <div style={{ width: paper.width * MM_TO_PX * zoom }} className="mx-auto overflow-hidden border border-slate-200 bg-white shadow-sm">
-        <PrescriptionPad
-          doctor={doctor}
-          chamber={chamber}
-          layout={layout}
-          print={print}
-          patient={TEMPLATE_PATIENT}
-          date={new Date().toISOString().slice(0, 10)}
-          content={content}
-          zoom={zoom}
-        />
-      </div>
-    </div>
-  );
 }
 
 export function TemplatePreview({ template, doctor, chamber, layout, print, patient, onClose, onUse }: TemplatePreviewProps) {
@@ -114,7 +75,15 @@ export function TemplatePreview({ template, doctor, chamber, layout, print, pati
             </div>
 
             <div className="flex-1 overflow-y-auto bg-slate-100 p-4">
-              <Paper template={template} doctor={doctor} chamber={chamber} layout={layout} print={print} />
+              <PadSheet
+                doctor={doctor}
+                chamber={chamber}
+                layout={layout}
+                print={print}
+                patient={TEMPLATE_PATIENT}
+                date={new Date().toISOString().slice(0, 10)}
+                content={{ ...emptyContent(), ...template.content }}
+              />
             </div>
 
             {patient ? (

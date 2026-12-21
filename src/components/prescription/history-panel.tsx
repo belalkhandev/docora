@@ -1,11 +1,12 @@
 "use client";
 
-import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, ChevronRight, LoaderCircle, X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { AnimatePresence } from "framer-motion";
+import { ArrowLeft, ChevronRight, X } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { getPatientProfile, getRxContent } from "@/actions/prescriptions";
 import { FollowUpBadge } from "@/components/prescription/list/follow-up";
+import { PanelLoading, PanelMessage, SidePanel } from "@/components/ui/side-panel";
 import { stepText } from "@/lib/prescription/content";
 import { historyBlocks } from "@/lib/prescription/history";
 import { cn, formatDay } from "@/lib/utils";
@@ -36,19 +37,6 @@ function StatusTag({ status }: { status: RxStatus }) {
   return badge ? <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", badge.tone)}>{badge.label}</span> : null;
 }
 
-function Message({ children }: { children: ReactNode }) {
-  return <p className="px-6 py-12 text-center text-sm text-slate-500">{children}</p>;
-}
-
-function Loading({ label }: { label: string }) {
-  return (
-    <div role="status" className="flex justify-center py-12 text-slate-400">
-      <LoaderCircle className="h-5 w-5 animate-spin" />
-      <span className="sr-only">{label}</span>
-    </div>
-  );
-}
-
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
@@ -75,14 +63,14 @@ function Prescription({ row, layout }: { row: RxSummary; layout: RxLayout }) {
     };
   }, [row.id]);
 
-  if (error) return <Message>{error}</Message>;
-  if (!content) return <Loading label="Loading prescription" />;
+  if (error) return <PanelMessage>{error}</PanelMessage>;
+  if (!content) return <PanelLoading label="Loading prescription" />;
 
   const medicines = content.medicines.filter((medicine) => medicine.name.trim());
   const blocks = historyBlocks(content, layout, row.date);
   const [first, ...rest] = blocks[0]?.key === "diagnoses" ? blocks : [null, ...blocks];
 
-  if (medicines.length === 0 && blocks.length === 0) return <Message>Nothing was written on this prescription.</Message>;
+  if (medicines.length === 0 && blocks.length === 0) return <PanelMessage>Nothing was written on this prescription.</PanelMessage>;
 
   const renderBlock = (block: (typeof blocks)[number]) => (
     <Block key={block.key} title={block.title}>
@@ -128,7 +116,6 @@ function Prescription({ row, layout }: { row: RxSummary; layout: RxLayout }) {
 }
 
 function Panel({ patient, currentId, layout, onClose }: HistoryPanelProps) {
-  const panel = useRef<HTMLElement>(null);
   const [rows, setRows] = useState<RxSummary[] | null>(null);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<RxSummary | null>(null);
@@ -146,114 +133,75 @@ function Panel({ patient, currentId, layout, onClose }: HistoryPanelProps) {
     };
   }, [patient.id, currentId]);
 
-  useEffect(() => {
-    const opener = document.activeElement;
-    panel.current?.focus();
-
-    return () => {
-      if (opener instanceof HTMLElement) opener.focus({ preventScroll: true });
-    };
-  }, []);
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   return (
-    <div className="fixed inset-0 z-[70] print:hidden">
-      <motion.div
-        className="absolute inset-0 bg-black/40"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.2 }}
-        onClick={onClose}
-      />
-      <motion.aside
-        ref={panel}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Prescription history of ${patient.name}`}
-        className="absolute inset-y-0 right-0 flex w-full flex-col bg-white shadow-2xl outline-none sm:w-[30rem]"
-        initial={{ x: "100%" }}
-        animate={{ x: 0 }}
-        exit={{ x: "100%" }}
-        transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-      >
-        <div className="flex items-center gap-3 border-b border-slate-100 px-6 py-4">
-          {selected ? (
-            <button
-              type="button"
-              onClick={() => setSelected(null)}
-              aria-label="Back to all prescriptions"
-              className="-ml-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
-            >
-              <ArrowLeft className="h-[18px] w-[18px]" />
-            </button>
-          ) : null}
-          <div className="min-w-0 flex-1">
-            <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-              <span className="truncate">{selected ? dated(selected.date) : "Prescription history"}</span>
-              {selected ? <StatusTag status={selected.status} /> : null}
-            </h2>
-            <p className="truncate text-sm text-slate-500">
-              {[selected?.number, patient.name, selected?.chamberName].filter(Boolean).join(" · ")}
-            </p>
-          </div>
+    <SidePanel label={`Prescription history of ${patient.name}`} onClose={onClose}>
+      <div className="flex items-center gap-3 border-b border-slate-100 px-6 py-4">
+        {selected ? (
           <button
             type="button"
-            onClick={onClose}
-            aria-label="Close history"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200"
+            onClick={() => setSelected(null)}
+            aria-label="Back to all prescriptions"
+            className="-ml-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
           >
-            <X className="h-[18px] w-[18px]" />
+            <ArrowLeft className="h-[18px] w-[18px]" />
           </button>
+        ) : null}
+        <div className="min-w-0 flex-1">
+          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+            <span className="truncate">{selected ? dated(selected.date) : "Prescription history"}</span>
+            {selected ? <StatusTag status={selected.status} /> : null}
+          </h2>
+          <p className="truncate text-sm text-slate-500">
+            {[selected?.number, patient.name, selected?.chamberName].filter(Boolean).join(" · ")}
+          </p>
         </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close history"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200"
+        >
+          <X className="h-[18px] w-[18px]" />
+        </button>
+      </div>
 
-        <div className="flex-1 overflow-y-auto overscroll-contain">
-          {selected ? (
-            <Prescription key={selected.id} row={selected} layout={layout} />
-          ) : error ? (
-            <Message>{error}</Message>
-          ) : rows === null ? (
-            <Loading label="Loading history" />
-          ) : rows.length === 0 ? (
-            <Message>No other prescriptions for {patient.name} yet.</Message>
-          ) : (
-            <ul className="divide-y divide-slate-100">
-              {rows.map((row) => (
-                <li key={row.id}>
-                  <button
-                    type="button"
-                    onClick={() => setSelected(row)}
-                    className="flex w-full items-center gap-3 px-6 py-3.5 text-left transition hover:bg-blue-50/40 focus-visible:bg-blue-50/60 focus-visible:outline-none"
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-slate-900">{dated(row.date)}</span>
-                        {row.number ? <span className="text-xs text-slate-500">{row.number}</span> : null}
-                        <StatusTag status={row.status} />
-                      </span>
-                      <span className="mt-0.5 block truncate text-sm text-slate-600">
-                        {row.diagnoses.length > 0 ? row.diagnoses.join(", ") : "No diagnosis written"}
-                      </span>
-                      <FollowUpBadge row={row} />
+      <div className="flex-1 overflow-y-auto overscroll-contain">
+        {selected ? (
+          <Prescription key={selected.id} row={selected} layout={layout} />
+        ) : error ? (
+          <PanelMessage>{error}</PanelMessage>
+        ) : rows === null ? (
+          <PanelLoading label="Loading history" />
+        ) : rows.length === 0 ? (
+          <PanelMessage>No other prescriptions for {patient.name} yet.</PanelMessage>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {rows.map((row) => (
+              <li key={row.id}>
+                <button
+                  type="button"
+                  onClick={() => setSelected(row)}
+                  className="flex w-full items-center gap-3 px-6 py-3.5 text-left transition hover:bg-blue-50/40 focus-visible:bg-blue-50/60 focus-visible:outline-none"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2">
+                      <span className="text-sm font-semibold text-slate-900">{dated(row.date)}</span>
+                      {row.number ? <span className="text-xs text-slate-500">{row.number}</span> : null}
+                      <StatusTag status={row.status} />
                     </span>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </motion.aside>
-    </div>
+                    <span className="mt-0.5 block truncate text-sm text-slate-600">
+                      {row.diagnoses.length > 0 ? row.diagnoses.join(", ") : "No diagnosis written"}
+                    </span>
+                    <FollowUpBadge row={row} />
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </SidePanel>
   );
 }
 
