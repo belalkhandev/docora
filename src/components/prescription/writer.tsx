@@ -148,6 +148,16 @@ const compact = "sm:max-2xl:px-4";
 const barLink =
   "text-sm text-slate-600 underline-offset-4 hover:text-[#136AFB] hover:underline disabled:pointer-events-none disabled:opacity-40";
 
+/** Shows the spinner over the label, so the button keeps its size and the ones beside it do not move. */
+function BusyLabel({ busy, children }: { busy: boolean; children: ReactNode }) {
+  return (
+    <span className="relative inline-flex min-w-0 items-center gap-2">
+      <span className={cn("inline-flex min-w-0 items-center gap-2", busy && "opacity-0")}>{children}</span>
+      {busy ? <LoaderCircle className="absolute inset-0 m-auto h-4 w-4 animate-spin" aria-hidden /> : null}
+    </span>
+  );
+}
+
 function BottomBar({ children }: { children: ReactNode }) {
   const mounted = useSyncExternalStore(
     () => () => undefined,
@@ -507,6 +517,10 @@ export function PrescriptionWriter({
   const [editingPatient, setEditingPatient] = useState(false);
   const [dialogError, setDialogError] = useState<string>();
   const [isPending, startTransition] = useTransition();
+  const [clicked, setClicked] = useState<"save" | "print" | "next" | null>(null);
+  useEffect(() => {
+    if (!isPending) setClicked(null);
+  }, [isPending]);
   const dirty = useRef(false);
   const revision = useRef(0);
   const lock = useRef(initial?.lockVersion ?? 0);
@@ -778,6 +792,7 @@ export function PrescriptionWriter({
 
   function finalize(printAfter: boolean) {
     if (!doc) return;
+    setClicked(printAfter ? "print" : "save");
     startTransition(async () => {
       const result = await toastAction(
         enqueue(() =>
@@ -1258,6 +1273,7 @@ export function PrescriptionWriter({
   }
   function startNext(appointment: Appointment) {
     if (!savedFirst()) return;
+    setClicked("next");
     startTransition(async () => {
       const result = await startFromAppointment(appointment.id);
       if (!result.ok || !result.data) {
@@ -1308,12 +1324,14 @@ export function PrescriptionWriter({
       disabled={isPending}
       onClick={() => startNext(next)}
       title={`Call ${next.patientName} and open their prescription`}
-      className={cn(outlineButton, "min-w-28 gap-2 sm:px-4!")}
+      className={cn(outlineButton, "min-w-28 sm:px-4!")}
     >
-      <span className="max-w-[11rem] truncate sm:max-xl:max-w-[7rem]">
-        Next: {next.serialLabel} · {next.patientName}
-      </span>
-      <ArrowRight className="h-4 w-4 shrink-0" />
+      <BusyLabel busy={clicked === "next"}>
+        <span className="max-w-[11rem] truncate sm:max-xl:max-w-[7rem]">
+          Next: {next.serialLabel} · {next.patientName}
+        </span>
+        <ArrowRight className="h-4 w-4 shrink-0" />
+      </BusyLabel>
     </button>
   ) : null;
 
@@ -1354,8 +1372,7 @@ export function PrescriptionWriter({
           <Lock className="h-4 w-4 shrink-0" />
           <p className="min-w-0 flex-1">This prescription was saved on an earlier day, so it is view-only. To change anything, write a follow-up prescription.</p>
           <button type="button" disabled={isPending} onClick={writeFollowUp} className={primaryButton}>
-            {isPending ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null}
-            Write follow-up
+            <BusyLabel busy={isPending}>Write follow-up</BusyLabel>
           </button>
         </div>
       ) : null}
@@ -1521,8 +1538,7 @@ export function PrescriptionWriter({
                 }}
                 className={primaryButton}
               >
-                {isPending ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null}
-                Save template
+                <BusyLabel busy={isPending}>Save template</BusyLabel>
               </button>
             </>
           ) : !doc || editable ? (
@@ -1542,7 +1558,7 @@ export function PrescriptionWriter({
                 onClick={() => finalize(false)}
                 className={cn(outlineButton, compact)}
               >
-                Save
+                <BusyLabel busy={clicked === "save"}>Save</BusyLabel>
               </button>
               <button
                 type="button"
@@ -1550,8 +1566,7 @@ export function PrescriptionWriter({
                 onClick={() => finalize(true)}
                 className={cn(primaryButton, compact)}
               >
-                {isPending ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null}
-                Save &amp; Print
+                <BusyLabel busy={clicked === "print"}>Save &amp; Print</BusyLabel>
               </button>
             </>
           ) : locked ? (
@@ -1561,8 +1576,7 @@ export function PrescriptionWriter({
               </button>
               {nextButton}
               <button type="button" disabled={isPending} onClick={writeFollowUp} className={primaryButton}>
-                {isPending ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null}
-                Write follow-up
+                <BusyLabel busy={isPending}>Write follow-up</BusyLabel>
               </button>
             </>
           ) : null}
