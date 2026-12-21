@@ -267,12 +267,14 @@ it('guards patient endpoints by appointments.view, prescriptions.draft and patie
     $this->getJson("/api/v1/doctor/rx/patients/{$patient->id}")->assertForbidden();
     $this->postJson('/api/v1/doctor/rx/patients', ['name' => 'New Patient', 'gender' => 'male'])->assertCreated();
     $this->putJson("/api/v1/doctor/rx/patients/{$patient->id}", $body)->assertOk();
+    $this->postJson("/api/v1/doctor/rx/patients/{$patient->id}/vitals", ['pulse' => '72'])->assertCreated();
 
     $this->actingAs(apAssistant($doctor, [$main], ['appointments.view']));
     $this->getJson('/api/v1/doctor/rx/patients?q=rah')->assertOk()->assertJsonCount(1, 'data');
     $this->getJson("/api/v1/doctor/rx/patients/{$patient->id}")->assertOk();
     $this->postJson('/api/v1/doctor/rx/patients', ['name' => 'Another', 'gender' => 'male'])->assertForbidden();
     $this->putJson("/api/v1/doctor/rx/patients/{$patient->id}", $body)->assertForbidden();
+    $this->postJson("/api/v1/doctor/rx/patients/{$patient->id}/vitals", ['pulse' => '72'])->assertForbidden();
 
     $this->actingAs(apAssistant($doctor, [$main], ['prescriptions.draft']));
     $this->getJson("/api/v1/doctor/rx/patients/{$patient->id}")->assertOk();

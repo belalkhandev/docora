@@ -221,7 +221,7 @@ export const HISTORY_TABS: {
   },
 ];
 
-function vitalUnit(key: RxVitalKey, vitals: RxVitals, fallback: string) {
+export function vitalUnit(key: RxVitalKey, vitals: RxVitals, fallback: string) {
   if (key === "temperature") return vitals.temperature_unit === "c" ? "°C" : "°F";
   if (key === "weight") return vitals.weight_unit;
   if (key === "height") return vitals.height_unit;

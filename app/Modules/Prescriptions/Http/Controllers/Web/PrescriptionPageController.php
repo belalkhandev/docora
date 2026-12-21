@@ -20,6 +20,7 @@ use App\Modules\Prescriptions\Data\StartInputData;
 use App\Modules\Prescriptions\Enums\RxStatus;
 use App\Modules\Prescriptions\Services\ExamFindingOptions;
 use App\Modules\Prescriptions\Services\PatientService;
+use App\Modules\Prescriptions\Services\PatientVitalService;
 use App\Modules\Prescriptions\Services\PrescriptionService;
 use App\Modules\Prescriptions\Services\RxSettingsService;
 use App\Modules\Prescriptions\Services\SpecialtyPacks;
@@ -42,6 +43,7 @@ final class PrescriptionPageController extends Controller
         private readonly ChamberService $chambers,
         private readonly AppointmentService $appointments,
         private readonly PatientService $patients,
+        private readonly PatientVitalService $vitals,
         private readonly SpecialtyPacks $packs,
         private readonly ExamFindingOptions $findings,
     ) {}
@@ -146,6 +148,8 @@ final class PrescriptionPageController extends Controller
             'parent' => $this->patients->parentOf($scope, $patient),
             'prescriptions' => $this->prescriptions->forPatients($scope, $ids),
             'appointments' => $this->appointments->forPhone($scope, $patient->phone, $isMain ? null : $patient->name, $this->prescriptions->appointmentIdsOf($scope, $ids)),
+            'vitals' => $this->vitals->history($scope, $patient->id),
+            'chambers' => $this->chambers->listFor($scope),
             'family' => $family,
             'isMain' => $isMain,
         ]);

@@ -18,6 +18,7 @@ use App\Modules\Prescriptions\Models\Patient;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\RxTemplate;
 use App\Modules\Prescriptions\Support\RxDefaults;
+use App\Modules\Prescriptions\Support\VitalsRow;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -163,6 +164,29 @@ final readonly class PrescriptionService
             ->whereIn('patient_id', $patientIds)
             ->whereNotNull('appointment_id')
             ->pluck('appointment_id')
+            ->all();
+    }
+
+    /**
+     * @return list<array{id: int|null, prescription_id: int|null, recorded_at: string, vitals: array<string, string>}>
+     */
+    public function vitalsOf(DoctorScope $scope, int $patientId, int $limit): array
+    {
+        return $this->visible($scope)
+            ->where('patient_id', $patientId)
+            ->where('status', RxStatus::Finalized->value)
+            ->whereHas('vitals')
+            ->with('vitals')
+            ->latest('date')
+            ->latest('id')
+            ->limit($limit)
+            ->get()
+            ->map(fn (Prescription $prescription): array => [
+                'id' => null,
+                'prescription_id' => $prescription->id,
+                'recorded_at' => $prescription->date->format('Y-m-d').' '.($prescription->finalized_at ?? $prescription->created_at)->format('H:i:s'),
+                'vitals' => VitalsRow::typed($prescription->vitals),
+            ])
             ->all();
     }
 

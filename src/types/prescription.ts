@@ -192,6 +192,14 @@ export interface RxPatient {
   notes: string | null;
 }
 
+/** Vital signs added on the patient page (`id`) or written on a saved prescription (`prescription_id`). Keys are as the server sends them. */
+export interface RxVitalRecord {
+  id: number | null;
+  prescription_id: number | null;
+  recorded_at: string;
+  vitals: RxVitals;
+}
+
 export interface RxFamilyMember extends RxPatient {
   visits: number;
   lastVisit: string | null;

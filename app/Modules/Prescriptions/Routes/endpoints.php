@@ -27,6 +27,8 @@ return function (): void {
     Route::middleware('assistant.can:patients.manage')->group(function (): void {
         Route::post('patients', [Rx::class, 'storePatient'])->name('patients.store');
         Route::put('patients/{id}', [Rx::class, 'updatePatient'])->whereNumber('id')->name('patients.update');
+        Route::post('patients/{id}/vitals', [Rx::class, 'storeVitals'])->whereNumber('id')->name('patients.vitals.store');
+        Route::delete('patients/{id}/vitals/{vital}', [Rx::class, 'destroyVitals'])->whereNumber(['id', 'vital'])->name('patients.vitals.destroy');
     });
 
     Route::middleware('assistant.can:prescriptions.draft,prescriptions.view')->group(function (): void {

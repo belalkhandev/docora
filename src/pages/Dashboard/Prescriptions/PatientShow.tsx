@@ -1,19 +1,22 @@
 import { Head, Link, router } from "@inertiajs/react";
 import { useState, type ReactNode } from "react";
-import { ArrowLeft, CalendarDays, CornerLeftUp, Eye, FilePlus2, FileText, LoaderCircle, Pencil, UserPlus, UsersRound } from "lucide-react";
+import { Activity, ArrowLeft, CalendarDays, CalendarPlus, CornerLeftUp, Eye, FilePlus2, FileText, LoaderCircle, Pencil, UserPlus, UsersRound } from "lucide-react";
 import { toast } from "sonner";
 import { startPrescription } from "@/actions/prescriptions";
+import { AppointmentModal } from "@/components/dashboard/appointment-modal";
 import { PageHeader } from "@/components/layout/page-header";
 import { PrescriptionTable } from "@/components/prescription/list/table";
 import { PatientAppointments } from "@/components/prescription/patient-appointments";
 import { PatientModal } from "@/components/prescription/patient-modal";
+import { PatientVitals, VitalsModal } from "@/components/prescription/patient-vitals";
 import { Avatar } from "@/components/ui/avatar";
 import { buttonStyles } from "@/components/ui/button";
 import { routes } from "@/config/site";
 import { camel } from "@/lib/api/client";
-import { mapAppointment } from "@/lib/map";
+import { bookingForPatient } from "@/lib/appointments/follow-up";
+import { mapAppointment, mapChamber } from "@/lib/map";
 import { capitalize, cn } from "@/lib/utils";
-import type { RxFamilyMember, RxPatient, RxSummary } from "@/types/prescription";
+import type { RxFamilyMember, RxPatient, RxSummary, RxVitalRecord } from "@/types/prescription";
 
 interface Props {
   patient: unknown;
@@ -21,11 +24,13 @@ interface Props {
   parent: { id: number; name: string } | null;
   prescriptions: unknown[];
   appointments: unknown[];
+  vitals: RxVitalRecord[];
+  chambers: Parameters<typeof mapChamber>[0][];
   family: unknown[];
   isMain: boolean;
 }
 
-type Tab = "prescriptions" | "appointments" | "family";
+type Tab = "prescriptions" | "appointments" | "vitals" | "family";
 
 function formatDate(value: string) {
   const [year, month, day] = value.slice(0, 10).split("-");
@@ -149,14 +154,23 @@ function FamilyList({ members }: { members: RxFamilyMember[] }) {
   );
 }
 
-export default function PatientShow({ patient: rawPatient, parent, prescriptions: rawRows, appointments: rawAppointments, family: rawFamily, isMain }: Props) {
+export default function PatientShow({ patient: rawPatient, parent, prescriptions: rawRows, appointments: rawAppointments, vitals, chambers, family: rawFamily, isMain }: Props) {
   const patient = camel<RxPatient>(rawPatient);
   const rows = rawRows.map((row) => camel<RxSummary>(row));
   const appointments = rawAppointments.map(mapAppointment);
   const others = rawFamily.map((row) => camel<RxFamilyMember>(row));
   const [tab, setTab] = useState<Tab>("prescriptions");
-  const [dialog, setDialog] = useState<"edit" | "add" | null>(null);
+  const [dialog, setDialog] = useState<"edit" | "add" | "vitals" | "appointment" | null>(null);
   const [starting, setStarting] = useState(false);
+  const bookable = chambers.map(mapChamber).filter((chamber) => chamber.isActive);
+
+  function book() {
+    if (bookable.length === 0) toast.error("Switch on a chamber first to book appointments.");
+    else if (!patient.phone) {
+      toast.error("Add a mobile number to this patient first. Appointments need one.");
+      setDialog("edit");
+    } else setDialog("appointment");
+  }
 
   async function write() {
     setStarting(true);
@@ -171,14 +185,29 @@ export default function PatientShow({ patient: rawPatient, parent, prescriptions
   const tabs = [
     { key: "prescriptions" as const, label: "Prescriptions", count: rows.length, icon: FileText },
     { key: "appointments" as const, label: "Appointments", count: appointments.length, icon: CalendarDays },
+    { key: "vitals" as const, label: "Vital signs", count: vitals.length, icon: Activity },
     ...(isMain ? [{ key: "family" as const, label: "Other patients", count: others.length, icon: UsersRound }] : []),
   ];
+  const vitalsButton = (className?: string) => (
+    <button type="button" onClick={() => setDialog("vitals")} className={buttonStyles({ variant: "secondary", size: "sm", className })}>
+      <Activity className="h-4 w-4" />
+      Add vital signs
+    </button>
+  );
+  const bookButton = (className?: string) => (
+    <button type="button" onClick={book} className={buttonStyles({ variant: "secondary", size: "sm", className })}>
+      <CalendarPlus className="h-4 w-4" />
+      Add appointment
+    </button>
+  );
   const addButton = (
     <button type="button" onClick={() => setDialog("add")} className={buttonStyles({ variant: "secondary", size: "sm" })}>
       <UserPlus className="h-4 w-4" />
       Add patient
     </button>
   );
+  const tabAction =
+    tab === "vitals" ? vitalsButton() : tab === "appointments" ? bookButton() : tab === "family" && others.length > 0 ? addButton : null;
 
   return (
     <div>
@@ -199,7 +228,21 @@ export default function PatientShow({ patient: rawPatient, parent, prescriptions
         }
       />
 
-      {dialog ? (
+      {dialog === "vitals" ? (
+        <VitalsModal
+          patientId={patient.id}
+          patientName={patient.name}
+          onClose={() => setDialog(null)}
+          onSaved={() => {
+            setDialog(null);
+            setTab("vitals");
+          }}
+        />
+      ) : null}
+      {dialog === "appointment" ? (
+        <AppointmentModal open chambers={bookable} prefill={bookingForPatient(patient)} onClose={() => setDialog(null)} onSaved={() => setTab("appointments")} />
+      ) : null}
+      {dialog === "edit" || dialog === "add" ? (
         <PatientModal
           open
           patient={dialog === "edit" ? patient : undefined}
@@ -239,6 +282,11 @@ export default function PatientShow({ patient: rawPatient, parent, prescriptions
                 <span className="truncate">Parent patient: {parent.name}</span>
               </Link>
             ) : null}
+          </div>
+
+          <div className="flex flex-col gap-2">
+            {vitalsButton("w-full")}
+            {bookButton("w-full")}
           </div>
 
           <dl className="divide-y divide-gray-100 border-y border-gray-100">
@@ -298,7 +346,7 @@ export default function PatientShow({ patient: rawPatient, parent, prescriptions
                 );
               })}
             </div>
-            {tab === "family" && others.length > 0 ? <div className="px-2 py-1.5">{addButton}</div> : null}
+            {tabAction ? <div className="px-2 py-1.5">{tabAction}</div> : null}
           </div>
 
           <div role="tabpanel" id="patient-panel" aria-labelledby={`patient-tab-${tab}`}>
@@ -320,6 +368,16 @@ export default function PatientShow({ patient: rawPatient, parent, prescriptions
                   icon={<CalendarDays className="h-9 w-9" />}
                   title="No appointments yet"
                   text={patient.phone ? `Appointments booked ${isMain ? "" : `for ${patient.name} `}with ${patient.phone} appear here.` : "Appointments are matched by mobile number, and this patient has none."}
+                />
+              )
+            ) : tab === "vitals" ? (
+              vitals.length > 0 ? (
+                <PatientVitals patientId={patient.id} records={vitals} />
+              ) : (
+                <EmptyPanel
+                  icon={<Activity className="h-9 w-9" />}
+                  title="No vital signs yet"
+                  text={`Readings you add for ${patient.name}, and those written on prescriptions, appear here.`}
                 />
               )
             ) : others.length > 0 ? (

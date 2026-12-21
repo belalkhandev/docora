@@ -61,7 +61,8 @@ export function AppointmentModal({ open, chambers: ownChambers = [], doctors, pr
   const errors = failure?.fieldErrors ?? {};
   const chamber = chambers.find((item) => item.id === pickedChamber) ?? chambers[0];
   const chamberId = chamber?.id ?? 0;
-  const title = prefill?.followUpOfId || prefill?.visitType === "follow_up" ? "Book a follow-up" : "Add appointment";
+  const isFollowUp = Boolean(prefill?.followUpOfId) || prefill?.visitType === "follow_up";
+  const title = isFollowUp ? "Book a follow-up" : "Add appointment";
   const sessions = chamber ? sessionsOn(chamber, date) : [];
   const activeSession = session !== null && session < sessions.length ? session : null;
   const dobAge = patient.dob ? ageFromDob(patient.dob) : null;
@@ -101,7 +102,7 @@ export function AppointmentModal({ open, chambers: ownChambers = [], doctors, pr
       <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
         <div className="shrink-0 border-b border-gray-100 px-6 py-4 pr-14">
           <h2 className="text-lg font-semibold text-gray-900">{title}</h2>
-          <p className="mt-0.5 text-sm text-gray-500">{doctors ? "Choose the doctor, then the chamber and date." : prefill ? "Same day or another day. Follow-ups and reports get their own serial." : "Book a patient into one of your chambers."}</p>
+          <p className="mt-0.5 text-sm text-gray-500">{doctors ? "Choose the doctor, then the chamber and date." : isFollowUp ? "Same day or another day. Follow-ups and reports get their own serial." : "Book a patient into one of your chambers."}</p>
         </div>
         <div className="thin-scrollbar min-h-0 flex-1 overflow-y-auto px-6">
           <Section title="Patient">

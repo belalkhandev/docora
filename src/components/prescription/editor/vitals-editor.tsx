@@ -44,25 +44,11 @@ function Tile({ label, value, unit, hint }: { label: string; value: string; unit
   );
 }
 
-export function VitalsEditor({
-  vitals,
-  metrics,
-  profile,
-  onChange,
-}: {
-  vitals: RxVitals;
-  metrics: RxBodyMetrics;
-  profile: BodyProfile;
-  onChange: (vitals: RxVitals, metrics: RxBodyMetrics) => void;
-}) {
+export function VitalsFields({ vitals, onChange }: { vitals: RxVitals; onChange: (vitals: RxVitals) => void }) {
   const [systolic = "", diastolic = ""] = vitals.bp.split("/");
 
-  function commit(nextVitals: RxVitals, nextMetrics: RxBodyMetrics = metrics) {
-    onChange(nextVitals, calculateBodyMetrics(nextVitals, nextMetrics, profile));
-  }
-
   function setVital(key: keyof RxVitals, value: string) {
-    commit({ ...vitals, [key]: value });
+    onChange({ ...vitals, [key]: value });
   }
 
   function setPressure(nextSystolic: string, nextDiastolic: string) {
@@ -81,65 +67,85 @@ export function VitalsEditor({
   );
 
   return (
+    <div className={gridClass}>
+      <Field label="Blood pressure">
+        <input
+          value={systolic}
+          onChange={(event) => setPressure(event.target.value, diastolic)}
+          placeholder="Sys"
+          inputMode="numeric"
+          aria-label="Systolic"
+          className={cn(fieldClass, "min-w-0")}
+        />
+        <span className="text-slate-400">/</span>
+        <input
+          value={diastolic}
+          onChange={(event) => setPressure(systolic, event.target.value)}
+          placeholder="Dia"
+          inputMode="numeric"
+          aria-label="Diastolic"
+          className={cn(fieldClass, "min-w-0")}
+        />
+      </Field>
+      <Field label="Heart rate">
+        {number("pulse")}
+        <Suffix>BPM</Suffix>
+      </Field>
+      <Field label="Temperature">
+        {number("temperature")}
+        <select value={vitals.temperature_unit} onChange={(event) => setVital("temperature_unit", event.target.value)} aria-label="Temperature unit" className={selectClass}>
+          <option value="f">°F</option>
+          <option value="c">°C</option>
+        </select>
+      </Field>
+      <Field label="SpO₂">
+        {number("spo2")}
+        <Suffix>%</Suffix>
+      </Field>
+      <Field label="Weight">
+        {number("weight")}
+        <select value={vitals.weight_unit} onChange={(event) => setVital("weight_unit", event.target.value)} aria-label="Weight unit" className={selectClass}>
+          <option value="kg">kg</option>
+          <option value="lb">lb</option>
+        </select>
+      </Field>
+      <Field label="Height">
+        {number("height")}
+        <select value={vitals.height_unit} onChange={(event) => setVital("height_unit", event.target.value)} aria-label="Height unit" className={selectClass}>
+          <option value="cm">cm</option>
+          <option value="in">in</option>
+        </select>
+      </Field>
+      <Field label="Respiratory rate">
+        {number("rr")}
+        <Suffix>/min</Suffix>
+      </Field>
+      <Field label="RBS">
+        {number("rbs")}
+        <Suffix>mmol/L</Suffix>
+      </Field>
+    </div>
+  );
+}
+
+export function VitalsEditor({
+  vitals,
+  metrics,
+  profile,
+  onChange,
+}: {
+  vitals: RxVitals;
+  metrics: RxBodyMetrics;
+  profile: BodyProfile;
+  onChange: (vitals: RxVitals, metrics: RxBodyMetrics) => void;
+}) {
+  function commit(nextVitals: RxVitals, nextMetrics: RxBodyMetrics = metrics) {
+    onChange(nextVitals, calculateBodyMetrics(nextVitals, nextMetrics, profile));
+  }
+
+  return (
     <div className="mb-3 space-y-4 rounded-lg bg-white p-4 ring-1 ring-slate-200">
-      <div className={gridClass}>
-        <Field label="Blood pressure">
-          <input
-            value={systolic}
-            onChange={(event) => setPressure(event.target.value, diastolic)}
-            placeholder="Sys"
-            inputMode="numeric"
-            aria-label="Systolic"
-            className={cn(fieldClass, "min-w-0")}
-          />
-          <span className="text-slate-400">/</span>
-          <input
-            value={diastolic}
-            onChange={(event) => setPressure(systolic, event.target.value)}
-            placeholder="Dia"
-            inputMode="numeric"
-            aria-label="Diastolic"
-            className={cn(fieldClass, "min-w-0")}
-          />
-        </Field>
-        <Field label="Heart rate">
-          {number("pulse")}
-          <Suffix>BPM</Suffix>
-        </Field>
-        <Field label="Temperature">
-          {number("temperature")}
-          <select value={vitals.temperature_unit} onChange={(event) => setVital("temperature_unit", event.target.value)} aria-label="Temperature unit" className={selectClass}>
-            <option value="f">°F</option>
-            <option value="c">°C</option>
-          </select>
-        </Field>
-        <Field label="SpO₂">
-          {number("spo2")}
-          <Suffix>%</Suffix>
-        </Field>
-        <Field label="Weight">
-          {number("weight")}
-          <select value={vitals.weight_unit} onChange={(event) => setVital("weight_unit", event.target.value)} aria-label="Weight unit" className={selectClass}>
-            <option value="kg">kg</option>
-            <option value="lb">lb</option>
-          </select>
-        </Field>
-        <Field label="Height">
-          {number("height")}
-          <select value={vitals.height_unit} onChange={(event) => setVital("height_unit", event.target.value)} aria-label="Height unit" className={selectClass}>
-            <option value="cm">cm</option>
-            <option value="in">in</option>
-          </select>
-        </Field>
-        <Field label="Respiratory rate">
-          {number("rr")}
-          <Suffix>/min</Suffix>
-        </Field>
-        <Field label="RBS">
-          {number("rbs")}
-          <Suffix>mmol/L</Suffix>
-        </Field>
-      </div>
+      <VitalsFields vitals={vitals} onChange={(next) => commit(next)} />
 
       <div className={cn(gridClass, "border-t border-slate-100 pt-3")}>
         <Field label="Activity level">

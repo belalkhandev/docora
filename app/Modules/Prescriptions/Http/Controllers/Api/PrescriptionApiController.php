@@ -10,10 +10,12 @@ use App\Modules\Prescriptions\Data\RxFilterData;
 use App\Modules\Prescriptions\Data\StartInputData;
 use App\Modules\Prescriptions\Data\TemplateDetailsData;
 use App\Modules\Prescriptions\Data\TemplateInputData;
+use App\Modules\Prescriptions\Data\VitalsInputData;
 use App\Modules\Prescriptions\Services\CustomSuggestionService;
 use App\Modules\Prescriptions\Services\DosageSuggestionService;
 use App\Modules\Prescriptions\Services\DrugService;
 use App\Modules\Prescriptions\Services\PatientService;
+use App\Modules\Prescriptions\Services\PatientVitalService;
 use App\Modules\Prescriptions\Services\PrescriptionService;
 use App\Modules\Prescriptions\Services\RxSettingsService;
 use App\Modules\Prescriptions\Support\RxRules;
@@ -28,6 +30,7 @@ final class PrescriptionApiController extends ApiController
     public function __construct(
         private readonly PrescriptionService $prescriptions,
         private readonly PatientService $patients,
+        private readonly PatientVitalService $vitals,
         private readonly DrugService $drugs,
         private readonly RxSettingsService $settings,
     ) {}
@@ -138,6 +141,18 @@ final class PrescriptionApiController extends ApiController
     public function updatePatient(int $id, PatientInputData $data, DoctorScope $scope): JsonResponse
     {
         return $this->ok(PatientData::fromModel($this->patients->update($scope, $id, $data)));
+    }
+
+    public function storeVitals(int $id, VitalsInputData $data, DoctorScope $scope): JsonResponse
+    {
+        return $this->created($this->vitals->record($scope, $id, $data));
+    }
+
+    public function destroyVitals(int $id, int $vital, DoctorScope $scope): Response
+    {
+        $this->vitals->delete($scope, $id, $vital);
+
+        return $this->noContent();
     }
 
     public function templates(DoctorScope $scope): JsonResponse

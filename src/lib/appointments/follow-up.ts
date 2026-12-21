@@ -16,7 +16,7 @@ export function followUpOf(appointment: Appointment): AppointmentPrefill {
   };
 }
 
-export function followUpForPatient(patient: RxPatient, chamberId: number | null, appointmentId: number | null, date?: string): AppointmentPrefill {
+export function bookingForPatient(patient: RxPatient): AppointmentPrefill {
   // The server sends these as null when the patient record leaves them empty.
   const age = patient.age ?? "";
 
@@ -33,10 +33,11 @@ export function followUpForPatient(patient: RxPatient, chamberId: number | null,
       weight: patient.weight ?? "",
       height: patient.height ?? "",
     },
-    chamberId,
-    date,
     email: patient.email ?? "",
-    visitType: "follow_up",
-    followUpOfId: appointmentId,
+    visitType: "new",
   };
+}
+
+export function followUpForPatient(patient: RxPatient, chamberId: number | null, appointmentId: number | null, date?: string): AppointmentPrefill {
+  return { ...bookingForPatient(patient), chamberId, date, visitType: "follow_up", followUpOfId: appointmentId };
 }

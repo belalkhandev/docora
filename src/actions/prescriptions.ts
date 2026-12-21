@@ -23,6 +23,7 @@ import type {
   RxSettings,
   RxSummary,
   RxTemplateContent,
+  RxVitals,
 } from "@/types/prescription";
 
 const RX = "/dashboard/rx-api";
@@ -181,6 +182,18 @@ export const updatePatient = (id: number, input: PatientInput): Promise<ActionRe
   guard(async () => {
     const patient = (await api<{ data: RxPatient }>(`${RX}/patients/${id}`, { method: "PUT", body: input })).data;
     return { ok: true, message: "Patient updated.", data: patient };
+  });
+
+export const addVitals = (patientId: number, vitals: RxVitals): Promise<ActionResult> =>
+  guard(async () => {
+    await api(`${RX}/patients/${patientId}/vitals`, { method: "POST", body: vitals, raw: true });
+    return { ok: true, message: "Vital signs added." };
+  });
+
+export const deleteVitals = (patientId: number, id: number): Promise<ActionResult> =>
+  guard(async () => {
+    await api(`${RX}/patients/${patientId}/vitals/${id}`, { method: "DELETE", raw: true });
+    return { ok: true, message: "Vital signs deleted." };
   });
 
 export const startPrescription = (
