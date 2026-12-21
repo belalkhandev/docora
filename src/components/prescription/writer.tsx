@@ -13,6 +13,8 @@ import {
   CloudOff,
   LoaderCircle,
   Lock,
+  PanelTopDashed,
+  Plus,
   Redo2,
   RefreshCw,
   Search,
@@ -107,6 +109,7 @@ import { followUpForPatient } from "@/lib/appointments/follow-up";
 import { inQueueOrder, nextWaiting } from "@/lib/appointments/next";
 import { visitTypeLabel } from "@/types/appointment";
 import { SerialPicker, type PatientSerial } from "./serial-picker";
+import { PdfActions } from "./pdf-actions";
 import {
   BulletRow,
   PatientBar,
@@ -141,8 +144,20 @@ const primaryButton =
   "inline-flex h-9 items-center justify-center gap-2 rounded-md bg-[#136AFB] px-4 text-sm font-medium text-white hover:bg-[#0f57d1] disabled:opacity-40 sm:px-6";
 const outlineButton =
   "inline-flex h-9 items-center justify-center rounded-md border border-[#136AFB] bg-white px-4 text-sm font-medium text-[#136AFB] hover:bg-blue-50 disabled:opacity-40 sm:px-6";
+/** Keeps the bottom bar on one row on a small laptop, and on two on a tablet. */
+const compact = "sm:max-2xl:px-4";
 const barLink =
   "text-sm text-slate-600 underline-offset-4 hover:text-[#136AFB] hover:underline disabled:pointer-events-none disabled:opacity-40";
+
+/** Shows the spinner over the label, so the button keeps its size and the ones beside it do not move. */
+function BusyLabel({ busy, children }: { busy: boolean; children: ReactNode }) {
+  return (
+    <span className="relative inline-flex min-w-0 items-center gap-2">
+      <span className={cn("inline-flex min-w-0 items-center gap-2", busy && "opacity-0")}>{children}</span>
+      {busy ? <LoaderCircle className="absolute inset-0 m-auto h-4 w-4 animate-spin" aria-hidden /> : null}
+    </span>
+  );
+}
 
 function BottomBar({ children }: { children: ReactNode }) {
   const mounted = useSyncExternalStore(
@@ -166,12 +181,14 @@ function TemplateSearch({
   hasContent,
   onApply,
   onBlocked,
+  className,
 }: {
   templates: RxTemplate[];
   canApply: boolean;
   hasContent: boolean;
   onApply: (template: RxTemplate, mode: "merge" | "replace") => void;
   onBlocked?: () => void;
+  className?: string;
 }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -188,7 +205,7 @@ function TemplateSearch({
   const count = items.length;
 
   return (
-    <div ref={box} className="relative w-64 min-w-0 lg:w-[22rem]">
+    <div ref={box} className={cn("relative w-64 min-w-0 shrink-[999] sm:min-w-36 lg:w-[22rem]", className)}>
       <Search className="pointer-events-none absolute left-3 top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-slate-500" />
       <input
         value={query}
@@ -285,28 +302,35 @@ function HeaderActions({
   showNew,
   serials,
   onStartSerial,
+  children,
 }: {
   showNew: boolean;
   serials: PatientSerial[];
   onStartSerial: (id: number) => void;
+  children?: ReactNode;
 }) {
   return (
     <div className="flex items-center gap-2">
+      {children}
       <SerialPicker serials={serials} onPick={onStartSerial} />
       {showNew ? (
         <Link
           href={routes.rxWriteNew}
-          className="inline-flex h-9 shrink-0 items-center gap-2 rounded-md bg-[#136AFB] px-4 text-sm font-semibold text-white hover:bg-[#0f57d1]"
+          className="inline-flex h-9 shrink-0 items-center gap-2 rounded-md bg-[#136AFB] px-2.5 text-sm font-semibold text-white hover:bg-[#0f57d1] xl:px-4"
+          title="New Prescription"
         >
-          New Prescription
+          <Plus className="h-4 w-4 xl:hidden" aria-hidden />
+          <span className="max-xl:sr-only">New Prescription</span>
         </Link>
       ) : (
         <button
           type="button"
           disabled
-          className="inline-flex h-9 shrink-0 cursor-not-allowed items-center gap-2 rounded-md bg-[#136AFB] px-4 text-sm font-semibold text-white opacity-50"
+          className="inline-flex h-9 shrink-0 cursor-not-allowed items-center gap-2 rounded-md bg-[#136AFB] px-2.5 text-sm font-semibold text-white opacity-50 xl:px-4"
+          title="New Prescription"
         >
-          New Prescription
+          <Plus className="h-4 w-4 xl:hidden" aria-hidden />
+          <span className="max-xl:sr-only">New Prescription</span>
         </button>
       )}
       <PrescriptionSettingsMenu />
@@ -496,6 +520,10 @@ export function PrescriptionWriter({
   const closeHistory = useCallback(() => setShowingHistory(false), []);
   const [dialogError, setDialogError] = useState<string>();
   const [isPending, startTransition] = useTransition();
+  const [clicked, setClicked] = useState<"save" | "print" | "next" | null>(null);
+  useEffect(() => {
+    if (!isPending) setClicked(null);
+  }, [isPending]);
   const dirty = useRef(false);
   const revision = useRef(0);
   const lock = useRef(initial?.lockVersion ?? 0);
@@ -767,6 +795,7 @@ export function PrescriptionWriter({
 
   function finalize(printAfter: boolean) {
     if (!doc) return;
+    setClicked(printAfter ? "print" : "save");
     startTransition(async () => {
       const result = await toastAction(
         enqueue(() =>
@@ -1230,11 +1259,24 @@ export function PrescriptionWriter({
     error: "Not saved",
     conflict: "Updated in another tab or device",
   };
+  const pad = {
+    doctor: doc?.status === "finalized" ? doctor : { ...doctor, signature: null },
+    chamber,
+    layout,
+    patient,
+    date,
+    number: doc?.number ?? null,
+    reference: doc?.ref ?? null,
+    verifyUrl: doc?.verifyUrl ?? null,
+    content,
+  };
+  function savedFirst() {
+    if (dirty.current) toast.error("You changed this prescription after saving it. Save it again first.");
+    return !dirty.current;
+  }
   function startNext(appointment: Appointment) {
-    if (dirty.current) {
-      toast.error("You changed this prescription after saving it. Save it again first.");
-      return;
-    }
+    if (!savedFirst()) return;
+    setClicked("next");
     startTransition(async () => {
       const result = await startFromAppointment(appointment.id);
       if (!result.ok || !result.data) {
@@ -1260,8 +1302,44 @@ export function PrescriptionWriter({
     ? formatDay(doc.finalizedAt.slice(0, 10), { day: "numeric", month: "short", year: "numeric" })
     : "";
 
+  const chromeLabel = hideChrome ? "Show header & footer" : "Hide header & footer";
+  /** On a phone the page header has no room for it, so the bottom bar shows it there. */
+  const chromeToggle = (
+    <button
+      type="button"
+      onClick={() => setHideChrome((current) => !current)}
+      aria-pressed={hideChrome}
+      title={chromeLabel}
+      className={cn(
+        "hidden h-9 shrink-0 items-center gap-2 rounded-md border px-2.5 text-sm font-medium transition hover:border-[#136AFB] hover:text-[#136AFB] sm:inline-flex",
+        hideChrome ? "border-[#136AFB] bg-blue-50 text-[#136AFB]" : "border-slate-300 bg-white text-slate-700",
+      )}
+    >
+      <PanelTopDashed className="h-4 w-4" aria-hidden />
+      <span className="max-2xl:sr-only">{chromeLabel}</span>
+    </button>
+  );
+
+  /** On the left of Save, so Save and Save & Print stay where they are when it appears. */
+  const nextButton = next ? (
+    <button
+      type="button"
+      disabled={isPending}
+      onClick={() => startNext(next)}
+      title={`Call ${next.patientName} and open their prescription`}
+      className={cn(outlineButton, "min-w-28 sm:px-4!")}
+    >
+      <BusyLabel busy={clicked === "next"}>
+        <span className="max-w-[11rem] truncate sm:max-xl:max-w-[7rem]">
+          Next: {next.serialLabel} · {next.patientName}
+        </span>
+        <ArrowRight className="h-4 w-4 shrink-0" />
+      </BusyLabel>
+    </button>
+  ) : null;
+
   return (
-    <div className={next ? "pb-64 sm:pb-28" : "pb-32 sm:pb-16"}>
+    <div className={doc?.status === "finalized" ? "pb-60 sm:pb-28 xl:pb-16" : "pb-32 sm:pb-16"}>
       <style>{`@page { size: ${paper.width}mm ${paper.height}mm; margin: 0; }`}</style>
 
       <PageHeader
@@ -1273,15 +1351,21 @@ export function PrescriptionWriter({
             onBlocked={patient ? undefined : nudge}
             hasContent={contentItemCount(content) > 0 || followUpText(content.followUp) !== ""}
             onApply={applyTemplate}
+            className={doc?.status === "finalized" ? "max-sm:hidden" : undefined}
           />
         }
         actions={
           templateMode ? (
-            <Link href={routes.rxTemplates} className={buttonStyles({ variant: "secondary" })}>
-              Cancel
-            </Link>
+            <>
+              {chromeToggle}
+              <Link href={routes.rxTemplates} className={buttonStyles({ variant: "secondary" })}>
+                Cancel
+              </Link>
+            </>
           ) : (
-            <HeaderActions showNew={!!doc} serials={serials} onStartSerial={startFromSerial} />
+            <HeaderActions showNew={!!doc} serials={serials} onStartSerial={startFromSerial}>
+              {chromeToggle}
+            </HeaderActions>
           )
         }
       />
@@ -1291,8 +1375,7 @@ export function PrescriptionWriter({
           <Lock className="h-4 w-4 shrink-0" />
           <p className="min-w-0 flex-1">This prescription was saved on an earlier day, so it is view-only. To change anything, write a follow-up prescription.</p>
           <button type="button" disabled={isPending} onClick={writeFollowUp} className={primaryButton}>
-            {isPending ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null}
-            Write follow-up
+            <BusyLabel busy={isPending}>Write follow-up</BusyLabel>
           </button>
         </div>
       ) : null}
@@ -1346,19 +1429,7 @@ export function PrescriptionWriter({
       </div>
 
       <div className="hidden print:block">
-        <PrescriptionPad
-          doctor={doc?.status === "finalized" ? doctor : { ...doctor, signature: null }}
-          chamber={chamber}
-          layout={layout}
-          print={print}
-          patient={patient}
-          date={date}
-          number={doc?.number ?? null}
-          reference={doc?.ref ?? null}
-          verifyUrl={doc?.verifyUrl ?? null}
-          content={content}
-          hideChrome={hideChrome}
-        />
+        <PrescriptionPad {...pad} print={print} hideChrome={hideChrome} />
       </div>
 
       {notice ? (
@@ -1368,7 +1439,7 @@ export function PrescriptionWriter({
       ) : null}
 
       <BottomBar>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+        <div className={cn("flex flex-wrap items-center gap-x-5 gap-y-1", saveState !== "conflict" && "xl:shrink-0 xl:flex-nowrap sm:max-2xl:gap-x-3")}>
           {templateMode ? null : (
             <button
               type="button"
@@ -1387,11 +1458,11 @@ export function PrescriptionWriter({
             onClick={() => setHideChrome((current) => !current)}
             aria-pressed={hideChrome}
             className={cn(
-              "text-sm underline-offset-4 transition hover:underline",
+              "text-sm underline-offset-4 transition hover:underline sm:hidden",
               hideChrome ? "text-[#136AFB]" : "text-slate-600 hover:text-[#136AFB]",
             )}
           >
-            {hideChrome ? "Show header & footer" : "Hide header & footer"}
+            {chromeLabel}
           </button>
           <span className="flex items-center gap-0.5">
             <button
@@ -1446,28 +1517,19 @@ export function PrescriptionWriter({
             </span>
           ) : null}
           {doc?.status === "finalized" ? (
-            <span className="inline-flex items-center gap-1.5 text-sm text-emerald-700">
-              <CheckCircle2 className="h-3.5 w-3.5" /> Saved {finalizedDate}
-              {doc.number ? ` · ${doc.number}` : ""}
+            <span title={`Saved ${finalizedDate}`} className="inline-flex items-center gap-1.5 text-sm text-emerald-700">
+              <CheckCircle2 className="h-3.5 w-3.5" /> <span className="sm:max-2xl:sr-only">Saved {finalizedDate}</span>
             </span>
           ) : null}
           {doc?.status === "voided" ? <span className="text-sm text-slate-500">Voided</span> : null}
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          {next ? (
-            <button
-              type="button"
-              disabled={isPending}
-              onClick={() => startNext(next)}
-              title={`Call ${next.patientName} and open their prescription`}
-              className={cn(outlineButton, "max-w-full gap-2 sm:px-4")}
-            >
-              <span className="max-w-[11rem] truncate">
-                Next: {next.serialLabel} · {next.patientName}
-              </span>
-              <ArrowRight className="h-4 w-4 shrink-0" />
-            </button>
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-3 xl:flex-nowrap xl:whitespace-nowrap">
+          {doc?.status === "finalized" ? (
+            <PdfActions name={[doc.number ?? "Prescription", patient?.name].filter(Boolean).join(" ")} paper={paper} onStart={savedFirst}>
+              {/* A file has no pre-printed paper behind it, so the header is always included. */}
+              <PrescriptionPad {...pad} print={{ ...print, showHeader: true }} />
+            </PdfActions>
           ) : null}
           {templateMode ? (
             <>
@@ -1483,8 +1545,7 @@ export function PrescriptionWriter({
                 }}
                 className={primaryButton}
               >
-                {isPending ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null}
-                Save template
+                <BusyLabel busy={isPending}>Save template</BusyLabel>
               </button>
             </>
           ) : !doc || editable ? (
@@ -1497,22 +1558,22 @@ export function PrescriptionWriter({
               <button type="button" disabled={!doc} onClick={() => window.print()} className={barLink}>
                 Preview
               </button>
+              {nextButton}
               <button
                 type="button"
                 disabled={!doc || isPending || saveState === "conflict"}
                 onClick={() => finalize(false)}
-                className={outlineButton}
+                className={cn(outlineButton, compact)}
               >
-                Save
+                <BusyLabel busy={clicked === "save"}>Save</BusyLabel>
               </button>
               <button
                 type="button"
                 disabled={!doc || isPending || saveState === "conflict"}
                 onClick={() => finalize(true)}
-                className={primaryButton}
+                className={cn(primaryButton, compact)}
               >
-                {isPending ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null}
-                Save &amp; Print
+                <BusyLabel busy={clicked === "print"}>Save &amp; Print</BusyLabel>
               </button>
             </>
           ) : locked ? (
@@ -1520,9 +1581,9 @@ export function PrescriptionWriter({
               <button type="button" onClick={() => window.print()} className={barLink}>
                 Preview
               </button>
+              {nextButton}
               <button type="button" disabled={isPending} onClick={writeFollowUp} className={primaryButton}>
-                {isPending ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : null}
-                Write follow-up
+                <BusyLabel busy={isPending}>Write follow-up</BusyLabel>
               </button>
             </>
           ) : null}
