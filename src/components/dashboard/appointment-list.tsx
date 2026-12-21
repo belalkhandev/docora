@@ -3,7 +3,6 @@ import { formatAge } from "@/lib/patient";
 import { capitalize, formatDay, formatTime } from "@/lib/utils";
 import { visitTypeLabel, type Appointment } from "@/types/appointment";
 import { Badge } from "@/components/ui/badge";
-import { ProgressiveTbody } from "@/components/ui/view-more";
 import { AppointmentActions, type AppointmentActionsProps } from "./appointment-actions";
 import { AppointmentStatusBadge } from "./appointment-status-badge";
 
@@ -53,7 +52,7 @@ export function AppointmentList({
             <th className={`${headCell} text-right`}>Actions</th>
           </tr>
         </thead>
-        <ProgressiveTbody colSpan={6} className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-slate-100">
           {appointments.map((appointment) => (
             <tr key={appointment.id}>
               <td className={`${cell} whitespace-nowrap`}>
@@ -130,7 +129,7 @@ export function AppointmentList({
               </td>
             </tr>
           ))}
-        </ProgressiveTbody>
+        </tbody>
       </table>
     </div>
   );
