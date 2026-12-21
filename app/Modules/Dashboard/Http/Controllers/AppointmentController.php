@@ -10,7 +10,6 @@ use App\Modules\Assistants\Enums\AssistantPermission;
 use App\Modules\Auth\Enums\UserRole;
 use App\Modules\Chambers\Services\ChamberService;
 use App\Modules\Doctors\Support\DoctorScope;
-use App\Modules\Sms\Services\SmsService;
 use App\Support\Http\Paginate;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,7 +23,6 @@ final class AppointmentController extends Controller
     public function __construct(
         private readonly AppointmentService $appointments,
         private readonly ChamberService $chambers,
-        private readonly SmsService $sms,
     ) {}
 
     public function index(AppointmentFilterData $filters, DoctorScope $scope): Response
@@ -38,7 +36,6 @@ final class AppointmentController extends Controller
             'stats' => $scope->can(AssistantPermission::StatsView) ? $this->appointments->stats($scope) : null,
             'filters' => $filters,
             'chambers' => $this->chambers->listFor($scope),
-            'sms' => $this->sms->recentFor($scope),
             'canPrescribe' => request()->user()->role === UserRole::Doctor,
             'canRunQueue' => $scope->can(AssistantPermission::AppointmentsStatus),
         ]);

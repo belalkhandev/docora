@@ -4,7 +4,6 @@ import type { Assistant } from "@/types/assistant";
 import type { BlogPost, BlogPostSummary } from "@/types/blog";
 import type { Chamber, ChamberInput, ChamberLetterhead, Doctor, DoctorUpdateInput, Weekday } from "@/types/doctor";
 import type { Review } from "@/types/review";
-import type { SmsMessage } from "@/types/sms";
 
 interface ApiChamber {
   id: number;
@@ -168,7 +167,6 @@ export const mapAppointment = (raw: unknown) => {
 
 export const mapAssistant = (raw: unknown) => camel<Assistant>(raw);
 export const mapReview = (raw: unknown) => camel<Review>(raw);
-export const mapSms = (raw: unknown) => camel<SmsMessage>(raw);
 export const mapBlog = (raw: unknown) => camel<BlogPost & BlogPostSummary>(raw);
 
 export { snake };

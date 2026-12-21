@@ -5,7 +5,6 @@ import { CalendarCheck, CalendarClock, CalendarDays, Hourglass, Plus, Tv } from 
 import { AppointmentFilters } from "@/components/dashboard/appointment-filters";
 import { AppointmentList } from "@/components/dashboard/appointment-list";
 import { AppointmentModal, type AppointmentPrefill } from "@/components/dashboard/appointment-modal";
-import { SmsOutbox } from "@/components/dashboard/sms-outbox";
 import { PageHeader } from "@/components/layout/page-header";
 import { buttonStyles } from "@/components/ui/button";
 import { Pager } from "@/components/ui/pager";
@@ -14,7 +13,7 @@ import { routes } from "@/config/site";
 import { camel } from "@/lib/api/client";
 import { followUpOf } from "@/lib/appointments/follow-up";
 import { buildAppointmentQuery, type AppointmentQuery } from "@/lib/appointments/query";
-import { mapAppointment, mapChamber, mapSms } from "@/lib/map";
+import { mapAppointment, mapChamber } from "@/lib/map";
 import { capitalize, cn } from "@/lib/utils";
 import type { PaginationMeta } from "@/types/api";
 import { APPOINTMENT_VIEWS, type AppointmentView } from "@/types/appointment";
@@ -25,7 +24,6 @@ interface Props {
   stats: { today: number; pending: number; upcoming: number; completed: number } | null;
   filters: { view: AppointmentView; search: string | null; chamber_id: number | null; status: AppointmentQuery["status"] | null; visit_type: AppointmentQuery["visitType"] | null; from: string | null; to: string | null; page: number };
   chambers: Parameters<typeof mapChamber>[0][];
-  sms: unknown[];
   canPrescribe: boolean;
   canRunQueue: boolean;
 }
@@ -37,7 +35,7 @@ const emptyLabels: Record<AppointmentView, string> = {
   all: "No appointments yet.",
 };
 
-export default function AppointmentsIndex({ appointments, pagination, stats, filters, chambers, sms, canPrescribe, canRunQueue }: Props) {
+export default function AppointmentsIndex({ appointments, pagination, stats, filters, chambers, canPrescribe, canRunQueue }: Props) {
   const [adding, setAdding] = useState(false);
   const [followUp, setFollowUp] = useState<AppointmentPrefill | null>(null);
   const bookable = chambers.map(mapChamber).filter((chamber) => chamber.isActive);
@@ -134,8 +132,6 @@ export default function AppointmentsIndex({ appointments, pagination, stats, fil
             hrefForPage={(page) => `${routes.dashboardAppointments}${buildAppointmentQuery({ ...query, page })}`}
           />
         </Card>
-
-        <SmsOutbox messages={sms.map(mapSms)} />
       </div>
     </>
   );

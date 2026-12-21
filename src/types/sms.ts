@@ -1,14 +1,5 @@
 export type SmsKind = "received" | "confirmed" | "cancelled" | "rescheduled" | "reminder" | "prescription" | "follow_up";
 
-export interface SmsMessage {
-  id: number;
-  to: string;
-  body: string;
-  kind: SmsKind;
-  appointmentId: number | null;
-  sentAt: string;
-}
-
 export type SmsType = "masking" | "non_masking";
 
 export type SmsStatus = "queued" | "sent" | "failed" | "blocked";
