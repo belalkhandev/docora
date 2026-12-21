@@ -20,6 +20,7 @@ return [
         'name' => 'Docora',
         'tagline' => 'Find trusted doctors near you',
         'description' => 'Find trusted doctors near you, check chamber schedules and book appointments online.',
+        'support_email' => 'support@docora.bd',
     ],
 
     // Header "Services" menu: a hospital department to filter by, or null for an information page.

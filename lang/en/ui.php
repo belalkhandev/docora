@@ -81,6 +81,7 @@ return [
         'howBookingWorks' => 'How booking works',
         'questions' => 'Questions',
         'forOrganizations' => 'For organizations',
+        'contact' => 'Contact us',
         'rights' => 'All rights reserved.',
         'disclaimer' => 'Information on this site is not a substitute for medical advice.',
     ],
@@ -295,6 +296,7 @@ return [
         'faq' => [
             'eyebrow' => 'Questions',
             'title' => 'Before you book',
+            'more' => 'Still have a question? Email us at',
             'items' => [
                 [
                     'question' => 'Is it free to book an appointment?',

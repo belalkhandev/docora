@@ -215,6 +215,7 @@
                     ["{$home}#how-it-works", ui('footer.howBookingWorks')],
                     ["{$home}#faq", ui('footer.questions')],
                     [locale_route('organizations.apply'), ui('footer.forOrganizations')],
+                    [locale_route('contact'), ui('footer.contact')],
                 ]],
             ];
         @endphp

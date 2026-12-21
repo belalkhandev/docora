@@ -197,6 +197,7 @@
                 </details>
             @endforeach
         </div>
+        <p class="mt-6 text-base leading-7 text-slate-600">{{ ui('home.faq.more') }} <a href="mailto:{{ config('docora.site.support_email') }}" class="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-4 hover:decoration-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">{{ config('docora.site.support_email') }}</a></p>
     </x-landing.section>
 
     @php($cta = ui('home.cta'))
