@@ -1258,7 +1258,7 @@ export function PrescriptionWriter({
     : "";
 
   return (
-    <div className="pb-32 sm:pb-16">
+    <div className={next ? "pb-64 sm:pb-28" : "pb-32 sm:pb-16"}>
       <style>{`@page { size: ${paper.width}mm ${paper.height}mm; margin: 0; }`}</style>
 
       <PageHeader
