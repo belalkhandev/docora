@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTran
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { router as inertia } from "@inertiajs/react";
 import {
   AlertOctagon,
   AlertTriangle,
@@ -29,6 +30,7 @@ import {
   startFollowUp,
   startFromAppointment,
 } from "@/actions/prescriptions";
+import { callPatient } from "@/actions/queue";
 import { RX_STEP_TRACKS, RxStepLine } from "@/components/prescription/step-line";
 import { CHAMBER_STORAGE_KEY } from "@/components/layout/account-menu";
 import { PageHeader } from "@/components/layout/page-header";
@@ -101,6 +103,7 @@ import { PatientModal } from "./patient-modal";
 import { PATIENT_SEARCH_ID, PatientPicker } from "./patient-picker";
 import { AppointmentModal } from "@/components/dashboard/appointment-modal";
 import { followUpForPatient } from "@/lib/appointments/follow-up";
+import { inQueueOrder, nextWaiting } from "@/lib/appointments/next";
 import { visitTypeLabel } from "@/types/appointment";
 import { SerialPicker, type PatientSerial } from "./serial-picker";
 import {
@@ -510,30 +513,32 @@ export function PrescriptionWriter({
   const chamberId = doc?.chamberId ?? defaultChamber;
   const chamber = chambers.find((item) => item.id === chamberId) ?? null;
   const padContext: PadContext = { doctor, chamber, number: doc?.number ?? null, reference: doc?.ref ?? null, verifyUrl: doc?.verifyUrl ?? null, dated: formatPadDate(date) };
-  const serials: PatientSerial[] = appointments
+  const waiting = appointments
     .filter(
       (appointment) =>
         appointment.status === "confirmed" &&
         appointment.serial !== null &&
         !(doc?.status === "finalized" && doc.appointmentId === appointment.id),
     )
-    .sort((a, b) => Number(a.visitType !== "new") - Number(b.visitType !== "new") || (a.serial ?? 0) - (b.serial ?? 0))
-    .map((appointment) => ({
-      id: appointment.id,
-      serial: appointment.serialLabel ?? 0,
-      visit: visitTypeLabel[appointment.visitType],
-      name: appointment.patientName,
-      time: appointment.expectedTime ? formatTime(appointment.expectedTime) : "",
-      age: formatAge({
-        years: appointment.patientAge,
-        months: appointment.patientAgeMonths,
-        days: appointment.patientAgeDays,
-      }),
-      gender: appointment.patientGender,
-      phone: appointment.patientPhone,
-      reason: appointment.reason,
-      status: appointment.status,
-    }));
+    .sort(inQueueOrder);
+  const ownAppointment = appointments.find((appointment) => appointment.id === doc?.appointmentId) ?? null;
+  const next = doc?.status === "finalized" ? nextWaiting(waiting, chamberId, ownAppointment) : null;
+  const serials: PatientSerial[] = waiting.map((appointment) => ({
+    id: appointment.id,
+    serial: appointment.serialLabel ?? 0,
+    visit: visitTypeLabel[appointment.visitType],
+    name: appointment.patientName,
+    time: appointment.expectedTime ? formatTime(appointment.expectedTime) : "",
+    age: formatAge({
+      years: appointment.patientAge,
+      months: appointment.patientAgeMonths,
+      days: appointment.patientAgeDays,
+    }),
+    gender: appointment.patientGender,
+    phone: appointment.patientPhone,
+    reason: appointment.reason,
+    status: appointment.status,
+  }));
   const env = { presets };
   const { medicines } = content;
   const allergies = content.history.allergies;
@@ -780,6 +785,7 @@ export function PrescriptionWriter({
         setDoc(result.data);
         setErrors(null);
         setOpen(null);
+        inertia.reload({ only: ["appointments"] });
         if (printAfter) window.setTimeout(() => window.print(), 150);
       } else if (!result.ok) {
         if (result.fieldErrors.safety) {
@@ -1221,6 +1227,23 @@ export function PrescriptionWriter({
     error: "Not saved",
     conflict: "Updated in another tab or device",
   };
+  function startNext(appointment: Appointment) {
+    if (dirty.current) {
+      toast.error("You changed this prescription after saving it. Save it again first.");
+      return;
+    }
+    startTransition(async () => {
+      const result = await startFromAppointment(appointment.id);
+      if (!result.ok || !result.data) {
+        toast.error(result.ok ? "Could not start the prescription." : result.message);
+        return;
+      }
+      const called = await callPatient(routes.dashboardQueue, appointment.chamberId, appointment.id);
+      if (called.ok) toast.success(`Serial ${appointment.serialLabel} called.`);
+      else toast.error("The live queue was not updated. Call this patient from the queue page.");
+      router.push(`${routes.rxWrite}/${result.data}`);
+    });
+  }
   function writeFollowUp() {
     if (!doc) return;
     startTransition(async () => {
@@ -1424,7 +1447,21 @@ export function PrescriptionWriter({
           {doc?.status === "voided" ? <span className="text-sm text-slate-500">Voided</span> : null}
         </div>
 
-        <div className="flex items-center justify-end gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {next ? (
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={() => startNext(next)}
+              title={`Call ${next.patientName} and open their prescription`}
+              className={cn(outlineButton, "max-w-full gap-2 sm:px-4")}
+            >
+              <span className="max-w-[11rem] truncate">
+                Next: {next.serialLabel} · {next.patientName}
+              </span>
+              <ArrowRight className="h-4 w-4 shrink-0" />
+            </button>
+          ) : null}
           {templateMode ? (
             <>
               <button type="button" onClick={() => window.print()} className={barLink}>

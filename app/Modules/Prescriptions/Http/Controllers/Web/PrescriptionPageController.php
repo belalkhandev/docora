@@ -180,7 +180,8 @@ final class PrescriptionPageController extends Controller
             'templates' => $this->prescriptions->templates($scope),
             'appointments' => array_values(array_filter(
                 $today,
-                fn ($item): bool => $item->status !== AppointmentStatus::Cancelled && ! in_array($item->id, $written, true),
+                fn ($item): bool => $item->status !== AppointmentStatus::Cancelled
+                    && ($item->id === $document?->appointment_id || ! in_array($item->id, $written, true)),
             )),
             'document' => $document,
         ]);
