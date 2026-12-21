@@ -49,7 +49,7 @@ export default function ProfileEdit({ profile, chambers, specialties, signature 
         </div>
       ) : null}
       <div className="grid gap-5 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start">
-        <div className="space-y-4">
+        <div className="space-y-4 lg:pb-20">
           <ProfileCard
             firstName={doctor.firstName}
             lastName={doctor.lastName}
