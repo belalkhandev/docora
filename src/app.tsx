@@ -6,10 +6,13 @@ import { isLocale } from "@/i18n/config";
 import { I18nProvider } from "@/i18n/provider";
 import DashboardLayout from "@/layouts/dashboard-layout";
 import OrgLayout from "@/layouts/org-layout";
+import { skipCurrentPageClicks } from "@/lib/skip-current-page";
 
 type Page = ComponentType & { layout?: (page: ReactNode) => ReactNode };
 
 const pages = import.meta.glob<{ default: Page }>("./pages/**/*.tsx");
+
+skipCurrentPageClicks();
 
 createInertiaApp({
   progress: false,

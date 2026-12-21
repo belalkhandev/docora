@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
 import { Check, ChevronRight, ChevronsUpDown, LogOut, MapPin, X } from "lucide-react";
@@ -64,6 +65,7 @@ const badgeTones = {
 };
 
 export function AccountMenu({ account, collapsed, theme, onThemeChange, dark = false }: AccountMenuProps) {
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [chooserOpen, setChooserOpen] = useState(false);
   const [storedChamber, setStoredChamber] = useStoredState<string>(CHAMBER_STORAGE_KEY, "");
@@ -204,6 +206,7 @@ export function AccountMenu({ account, collapsed, theme, onThemeChange, dark = f
                       <li key={link.href}>
                         <Link
                           href={link.href}
+                          aria-current={pathname === link.href ? "page" : undefined}
                           target={link.external ? "_blank" : undefined}
                           onClick={() => setOpen(false)}
                           className="group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900"
