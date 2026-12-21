@@ -8,13 +8,13 @@ import type { RxStatus, RxSummary } from "@/types/prescription";
 import { FollowUpBadge, FollowUpButton } from "./follow-up";
 import { PreviewPanel } from "./preview-panel";
 
-const tone: Record<RxStatus, string> = {
+export const rxStatusTone: Record<RxStatus, string> = {
   draft: "bg-amber-50 text-amber-700",
   finalized: "bg-emerald-50 text-emerald-700",
   voided: "bg-red-50 text-red-700",
 };
 
-const label: Record<RxStatus, string> = { draft: "Draft", finalized: "Finalized", voided: "Voided" };
+export const rxStatusLabel: Record<RxStatus, string> = { draft: "Draft", finalized: "Finalized", voided: "Voided" };
 
 function formatDate(value: string) {
   const [year, month, day] = value.slice(0, 10).split("-");
@@ -107,8 +107,8 @@ export function PrescriptionTable({ rows, showPatient = true }: { rows: RxSummar
                     {formatDate(row.date)}
                   </td>
                   <td className="px-5 py-4 align-middle">
-                    <span className={cn("inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium", tone[row.status])}>
-                      {label[row.status]}
+                    <span className={cn("inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium", rxStatusTone[row.status])}>
+                      {rxStatusLabel[row.status]}
                     </span>
                   </td>
                   <td className="px-5 py-4 align-middle">
@@ -127,8 +127,8 @@ export function PrescriptionTable({ rows, showPatient = true }: { rows: RxSummar
           <div key={row.id} className="space-y-1.5 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-semibold text-gray-900">{row.number ?? "Draft"}</span>
-              <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-medium", tone[row.status])}>
-                {label[row.status]}
+              <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-medium", rxStatusTone[row.status])}>
+                {rxStatusLabel[row.status]}
               </span>
             </div>
             <FollowUpBadge row={row} />

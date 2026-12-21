@@ -1,7 +1,8 @@
 import { useState, useTransition, type FormEvent } from "react";
 import { Link } from "@inertiajs/react";
-import { FileText, LoaderCircle, Trash2 } from "lucide-react";
+import { FileText, LoaderCircle, Trash2, X } from "lucide-react";
 import { addVitals, deleteVitals } from "@/actions/prescriptions";
+import { SidePanel } from "@/components/ui/side-panel";
 import { routes } from "@/config/site";
 import { VITAL_FIELDS, emptyVitals, vitalUnit } from "@/lib/prescription/content";
 import { toastAction } from "@/lib/toast";
@@ -149,7 +150,7 @@ export function PatientVitals({ patientId, records }: { patientId: number; recor
   );
 }
 
-export function VitalsModal({ patientId, patientName, onClose, onSaved }: { patientId: number; patientName: string; onClose: () => void; onSaved: () => void }) {
+export function VitalsPanel({ patientId, patientName, onClose, onSaved }: { patientId: number; patientName: string; onClose: () => void; onSaved: () => void }) {
   const [vitals, setVitals] = useState<RxVitals>(emptyVitals);
   const [failure, setFailure] = useState<ActionFailure | null>(null);
   const [busy, setBusy] = useState(false);
@@ -168,26 +169,42 @@ export function VitalsModal({ patientId, patientName, onClose, onSaved }: { pati
   }
 
   return (
-    <RxDialog open onClose={onClose} title="Add vital signs" description={`For ${patientName}. Fill in only what you measured.`} className="max-w-2xl!">
-      <form onSubmit={save} noValidate>
-        <VitalsFields vitals={vitals} onChange={setVitals} />
-        {failure ? (
-          <ul role="alert" className="mt-4 space-y-1 text-xs text-red-600">
-            {(Object.values(failure.fieldErrors).length > 0 ? Object.values(failure.fieldErrors) : [failure.message]).map((message) => (
-              <li key={message}>{message}</li>
-            ))}
-          </ul>
-        ) : null}
-        <div className="mt-6 flex justify-end gap-2">
-          <button type="button" onClick={onClose} disabled={busy} className={dialogCancel}>
-            Cancel
-          </button>
-          <button type="submit" disabled={busy || !filled} className={dialogConfirm}>
+    <SidePanel label="Add vital signs" onClose={onClose} width="sm:w-[28rem]">
+      <div className="flex items-start gap-3 border-b border-gray-100 px-5 py-4">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg font-semibold text-gray-900">Add vital signs</h2>
+          <p className="mt-0.5 text-sm text-gray-500">For {patientName}. Fill in only what you measured.</p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200"
+        >
+          <X className="h-[18px] w-[18px]" />
+        </button>
+      </div>
+      <form onSubmit={save} noValidate className="flex min-h-0 flex-1 flex-col">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">
+          <VitalsFields vitals={vitals} onChange={setVitals} />
+          {failure ? (
+            <ul role="alert" className="mt-4 space-y-1 text-xs text-red-600">
+              {(Object.values(failure.fieldErrors).length > 0 ? Object.values(failure.fieldErrors) : [failure.message]).map((message) => (
+                <li key={message}>{message}</li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+        <div className="flex gap-2 border-t border-gray-200 px-5 py-4">
+          <button type="submit" disabled={busy || !filled} className={cn(dialogConfirm, "flex-1 justify-center")}>
             {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null}
             Save vital signs
           </button>
+          <button type="button" onClick={onClose} disabled={busy} className={dialogCancel}>
+            Cancel
+          </button>
         </div>
       </form>
-    </RxDialog>
+    </SidePanel>
   );
 }
