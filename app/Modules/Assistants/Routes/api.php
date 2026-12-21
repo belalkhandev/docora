@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Assistants\Http\Controllers\Api\V1\DoctorAssistantController;
 use Illuminate\Support\Facades\Route;
 

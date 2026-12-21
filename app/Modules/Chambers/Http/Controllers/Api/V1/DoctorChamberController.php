@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Chambers\Http\Controllers\Api\V1;
 
 use App\Modules\Chambers\Data\ChamberInputData;

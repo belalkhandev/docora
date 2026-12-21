@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Chambers\Http\Controllers\Api\V1\DoctorChamberController;
 use Illuminate\Support\Facades\Route;
 
