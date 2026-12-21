@@ -13,7 +13,6 @@ import {
   CloudOff,
   LoaderCircle,
   Lock,
-  PanelTopDashed,
   Plus,
   Redo2,
   RefreshCw,
@@ -302,16 +301,13 @@ function HeaderActions({
   showNew,
   serials,
   onStartSerial,
-  children,
 }: {
   showNew: boolean;
   serials: PatientSerial[];
   onStartSerial: (id: number) => void;
-  children?: ReactNode;
 }) {
   return (
     <div className="flex items-center gap-2">
-      {children}
       <SerialPicker serials={serials} onPick={onStartSerial} />
       {showNew ? (
         <Link
@@ -1302,24 +1298,6 @@ export function PrescriptionWriter({
     ? formatDay(doc.finalizedAt.slice(0, 10), { day: "numeric", month: "short", year: "numeric" })
     : "";
 
-  const chromeLabel = hideChrome ? "Show header & footer" : "Hide header & footer";
-  /** On a phone the page header has no room for it, so the bottom bar shows it there. */
-  const chromeToggle = (
-    <button
-      type="button"
-      onClick={() => setHideChrome((current) => !current)}
-      aria-pressed={hideChrome}
-      title={chromeLabel}
-      className={cn(
-        "hidden h-9 shrink-0 items-center gap-2 rounded-md border px-2.5 text-sm font-medium transition hover:border-[#136AFB] hover:text-[#136AFB] sm:inline-flex",
-        hideChrome ? "border-[#136AFB] bg-blue-50 text-[#136AFB]" : "border-slate-300 bg-white text-slate-700",
-      )}
-    >
-      <PanelTopDashed className="h-4 w-4" aria-hidden />
-      <span className="max-2xl:sr-only">{chromeLabel}</span>
-    </button>
-  );
-
   /** On the left of Save, so Save and Save & Print stay where they are when it appears. */
   const nextButton = next ? (
     <button
@@ -1356,16 +1334,11 @@ export function PrescriptionWriter({
         }
         actions={
           templateMode ? (
-            <>
-              {chromeToggle}
-              <Link href={routes.rxTemplates} className={buttonStyles({ variant: "secondary" })}>
-                Cancel
-              </Link>
-            </>
+            <Link href={routes.rxTemplates} className={buttonStyles({ variant: "secondary" })}>
+              Cancel
+            </Link>
           ) : (
-            <HeaderActions showNew={!!doc} serials={serials} onStartSerial={startFromSerial}>
-              {chromeToggle}
-            </HeaderActions>
+            <HeaderActions showNew={!!doc} serials={serials} onStartSerial={startFromSerial} />
           )
         }
       />
@@ -1458,11 +1431,11 @@ export function PrescriptionWriter({
             onClick={() => setHideChrome((current) => !current)}
             aria-pressed={hideChrome}
             className={cn(
-              "text-sm underline-offset-4 transition hover:underline sm:hidden",
+              "text-sm underline-offset-4 transition hover:underline",
               hideChrome ? "text-[#136AFB]" : "text-slate-600 hover:text-[#136AFB]",
             )}
           >
-            {chromeLabel}
+            {hideChrome ? "Show header & footer" : "Hide header & footer"}
           </button>
           <span className="flex items-center gap-0.5">
             <button
