@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Prescriptions\Http\Controllers\Web;
 
 use App\Modules\Appointments\Data\AppointmentFilterData;
@@ -11,6 +9,7 @@ use App\Modules\Appointments\Services\AppointmentService;
 use App\Modules\Chambers\Data\ChamberData;
 use App\Modules\Chambers\Services\ChamberService;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Services\DoctorSignature;
 use App\Modules\Doctors\Support\DoctorScope;
 use App\Modules\Organizations\Services\OrganizationDirectory;
 use App\Modules\Prescriptions\Data\PatientData;
@@ -171,13 +170,13 @@ final class PrescriptionPageController extends Controller
         }
     }
 
-    private function writer(DoctorScope $scope, mixed $document): Response
+    private function writer(DoctorScope $scope, ?PrescriptionData $document): Response
     {
         $written = $this->prescriptions->writtenAppointmentIds($scope);
         $today = $this->appointments->paginate($scope, new AppointmentFilterData(view: AppointmentView::Today, per_page: 100))->items();
 
         return Inertia::render('Dashboard/Prescriptions/Write', [
-            ...$this->context($scope),
+            ...$this->context($scope, $document),
             'templates' => $this->prescriptions->templates($scope),
             'appointments' => array_values(array_filter(
                 $today,
@@ -200,7 +199,7 @@ final class PrescriptionPageController extends Controller
         return array_map(fn (ChamberData $chamber): array => [...$chamber->toArray(), 'letterhead' => $letterheads[$chamber->id] ?? null], $chambers);
     }
 
-    private function context(DoctorScope $scope): array
+    private function context(DoctorScope $scope, ?PrescriptionData $document = null): array
     {
         $doctor = Doctor::query()->with('specialties:id,name')->findOrFail($scope->doctorId);
 
@@ -214,6 +213,7 @@ final class PrescriptionPageController extends Controller
                 'degrees' => $doctor->degrees,
                 'specialty' => $doctor->specialtyNames(),
                 'registrationNumber' => (string) $doctor->registration_number,
+                'signature' => $scope->isAssistant() && $document?->status !== RxStatus::Finalized ? null : app(DoctorSignature::class)->dataUri($doctor),
             ],
         ];
     }

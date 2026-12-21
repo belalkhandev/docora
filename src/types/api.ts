@@ -24,6 +24,7 @@ export interface ActionFailure {
   ok: false;
   message: string;
   fieldErrors: FieldErrors;
+  status?: number;
 }
 
 export type ActionResult<T = undefined> = ActionSuccess<T> | ActionFailure;

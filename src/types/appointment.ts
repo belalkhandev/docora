@@ -2,6 +2,12 @@ export const APPOINTMENT_STATUSES = ["pending", "confirmed", "completed", "cance
 
 export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
 
+export const VISIT_TYPES = ["new", "follow_up", "report"] as const;
+
+export type VisitType = (typeof VISIT_TYPES)[number];
+
+export const visitTypeLabel: Record<VisitType, string> = { new: "New", follow_up: "Old / Follow-up", report: "Report" };
+
 export const APPOINTMENT_VIEWS = ["today", "upcoming", "past", "all"] as const;
 
 export type AppointmentView = (typeof APPOINTMENT_VIEWS)[number];
@@ -16,6 +22,7 @@ export interface Appointment {
   doctorId: number;
   chamberId: number;
   chamberName: string;
+  doctorName: string | null;
   patientName: string;
   patientPhone: string;
   patientEmail: string | null;
@@ -31,6 +38,9 @@ export interface Appointment {
   reason: string;
   date: string;
   serial: number | null;
+  serialLabel: number | string | null;
+  visitType: VisitType;
+  followUpOfId: number | null;
   expectedTime: string | null;
   status: AppointmentStatus;
   createdAt: string;
@@ -58,12 +68,15 @@ export type AppointmentFormInput = Omit<AppointmentInput, "doctorId"> & {
   status: AppointmentStatus;
   patientEmail: string | null;
   session: number | null;
+  visitType: VisitType;
+  followUpOfId?: number | null;
 };
 
 export interface AppointmentFilters {
   search?: string;
   chamberId?: number;
   status?: AppointmentStatus;
+  visitType?: VisitType;
   from?: string;
   to?: string;
   page?: number;

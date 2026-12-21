@@ -1,10 +1,9 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Desktop\Syncers;
 
 use App\Modules\Appointments\Enums\AppointmentStatus;
+use App\Modules\Appointments\Enums\VisitType;
 use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Desktop\Enums\SyncType;
@@ -17,7 +16,7 @@ final class AppointmentSyncer extends BaseSyncer
     private const array FIELDS = [
         'reference', 'chamber_id', 'patient_name', 'patient_phone', 'patient_age', 'patient_age_months', 'patient_age_days',
         'patient_dob', 'patient_gender', 'patient_weight', 'patient_height', 'patient_blood_group', 'reason', 'date',
-        'serial', 'expected_time', 'status', 'source',
+        'visit_type', 'serial', 'expected_time', 'status', 'source',
     ];
 
     public function type(): SyncType
@@ -29,6 +28,7 @@ final class AppointmentSyncer extends BaseSyncer
     {
         $data = $model->only(self::FIELDS);
         $data['status'] = $model->status->value;
+        $data['visit_type'] = $model->visit_type->value;
         $data['date'] = $model->date->toDateString();
         $data['patient_dob'] = $model->patient_dob?->toDateString();
 
@@ -52,6 +52,7 @@ final class AppointmentSyncer extends BaseSyncer
             'patient_blood_group' => ['nullable', 'in:A+,A-,B+,B-,AB+,AB-,O+,O-'],
             'reason' => ['nullable', 'string', 'max:500'],
             'date' => ['required', 'date_format:Y-m-d'],
+            'visit_type' => ['sometimes', Rule::enum(VisitType::class)],
             'serial' => ['nullable', 'integer', 'min:1'],
             'expected_time' => ['nullable', 'date_format:H:i:s'],
             'status' => ['required', Rule::enum(AppointmentStatus::class)],
@@ -89,9 +90,12 @@ final class AppointmentSyncer extends BaseSyncer
             return null;
         }
 
+        $series = (isset($data['visit_type']) ? VisitType::from($data['visit_type']) : $appointment->visit_type)->series();
+
         $taken = Appointment::query()
             ->where('chamber_id', $data['chamber_id'])
             ->where('date', $data['date'])
+            ->where('serial_series', $series)
             ->where('serial', $data['serial'])
             ->when($appointment->exists, fn ($query) => $query->whereKeyNot($appointment->getKey()))
             ->exists();
@@ -103,6 +107,7 @@ final class AppointmentSyncer extends BaseSyncer
         return (int) Appointment::query()
             ->where('chamber_id', $data['chamber_id'])
             ->where('date', $data['date'])
+            ->where('serial_series', $series)
             ->max('serial') + 1;
     }
 }

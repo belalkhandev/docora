@@ -1,11 +1,10 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Appointments\Models;
 
 use App\Modules\Appointments\Database\Factories\AppointmentFactory;
 use App\Modules\Appointments\Enums\AppointmentStatus;
+use App\Modules\Appointments\Enums\VisitType;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Desktop\Concerns\Syncable;
 use App\Modules\Doctors\Models\Doctor;
@@ -21,7 +20,10 @@ class Appointment extends Model
 
     protected $guarded = [];
 
+    protected $attributes = ['visit_type' => 'new'];
+
     protected $casts = [
+        'visit_type' => VisitType::class,
         'date' => 'date:Y-m-d',
         'patient_dob' => 'date:Y-m-d',
         'patient_weight' => 'float',
@@ -42,6 +44,17 @@ class Appointment extends Model
             ->where('date', $date)
             ->whereNotNull('serial')
             ->whereIn('status', [AppointmentStatus::Confirmed->value, AppointmentStatus::Completed->value]);
+    }
+
+    /** The serial as people read it: 5 for a regular visit, R-5 for a follow-up or report. */
+    public function serialLabel(): int|string|null
+    {
+        return $this->visit_type->serialLabel($this->serial === null ? null : (int) $this->serial);
+    }
+
+    public function followUpOf(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'follow_up_of_id');
     }
 
     public function doctor(): BelongsTo

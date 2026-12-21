@@ -18,6 +18,20 @@ export interface SmsAccount {
   type: SmsType;
   rates: Record<SmsType, number>;
   low: boolean;
+  enabled: boolean;
+}
+
+export interface SmsSwitches {
+  sms_enabled: boolean;
+  received_sms: boolean;
+  confirmed_sms: boolean;
+  rescheduled_sms: boolean;
+  cancelled_sms: boolean;
+  reminder_sms: boolean;
+  follow_up_sms: boolean;
+  prescription_sms: boolean;
+  reminder_timing: "day_before" | "same_day";
+  follow_up_days_before: number;
 }
 
 export interface SmsLogRow {

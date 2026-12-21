@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Organizations\Support;
 
 use App\Modules\Auth\Enums\UserRole;
@@ -27,6 +25,6 @@ final class OrgScopeResolver
             ->oldest('id')
             ->first();
 
-        return $member ? new OrgScope($member->organization, $member->role, $user->id) : null;
+        return $member ? new OrgScope($member->organization, $member->role, $user->id, $member->permissions) : null;
     }
 }

@@ -8,20 +8,21 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { Input, Select } from "@/components/ui/field";
 import { buildAppointmentQuery, type AppointmentQuery } from "@/lib/appointments/query";
 import { capitalize } from "@/lib/utils";
-import { APPOINTMENT_STATUSES, type AppointmentStatus } from "@/types/appointment";
+import { APPOINTMENT_STATUSES, VISIT_TYPES, visitTypeLabel, type AppointmentStatus, type VisitType } from "@/types/appointment";
 
 interface AppointmentFiltersProps {
   chambers: { id: number; name: string }[];
+  doctors?: { id: number; name: string }[];
   values: AppointmentQuery;
 }
 
-export function AppointmentFilters({ chambers, values }: AppointmentFiltersProps) {
+export function AppointmentFilters({ chambers, doctors = [], values }: AppointmentFiltersProps) {
   const router = useRouter();
   const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
   const [search, setSearch] = useState(values.search ?? "");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const hasFilters = Boolean(search || values.chamberId || values.status || values.from || values.to);
+  const hasFilters = Boolean(search || values.doctorId || values.chamberId || values.status || values.visitType || values.from || values.to);
 
   function apply(next: Partial<AppointmentQuery>) {
     clearTimeout(timer.current);
@@ -40,12 +41,12 @@ export function AppointmentFilters({ chambers, values }: AppointmentFiltersProps
 
   function reset() {
     setSearch("");
-    apply({ search: undefined, chamberId: undefined, status: undefined, from: undefined, to: undefined });
+    apply({ search: undefined, doctorId: undefined, chamberId: undefined, status: undefined, visitType: undefined, from: undefined, to: undefined });
   }
 
   return (
-    <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center">
-      <div className="relative flex-1">
+    <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:flex-wrap sm:items-center">
+      <div className="relative flex-1 sm:min-w-56">
         <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
           {isPending ? (
             <LoaderCircle className="h-4 w-4 animate-spin" />
@@ -62,6 +63,21 @@ export function AppointmentFilters({ chambers, values }: AppointmentFiltersProps
           className="pl-9"
         />
       </div>
+      {doctors.length > 1 ? (
+        <Select
+          value={values.doctorId ?? ""}
+          onChange={(event) => apply({ doctorId: Number(event.target.value) || undefined, chamberId: undefined })}
+          aria-label="Filter by doctor"
+          className="sm:w-52"
+        >
+          <option value="">All doctors</option>
+          {doctors.map((doctor) => (
+            <option key={doctor.id} value={doctor.id}>
+              {doctor.name}
+            </option>
+          ))}
+        </Select>
+      ) : null}
       {chambers.length > 1 ? (
         <Select
           value={values.chamberId ?? ""}
@@ -89,6 +105,19 @@ export function AppointmentFilters({ chambers, values }: AppointmentFiltersProps
         {APPOINTMENT_STATUSES.map((status) => (
           <option key={status} value={status}>
             {capitalize(status)}
+          </option>
+        ))}
+      </Select>
+      <Select
+        value={values.visitType ?? ""}
+        onChange={(event) => apply({ visitType: (event.target.value || undefined) as VisitType | undefined })}
+        aria-label="Filter by visit type"
+        className="sm:w-40"
+      >
+        <option value="">All visit types</option>
+        {VISIT_TYPES.map((type) => (
+          <option key={type} value={type}>
+            {visitTypeLabel[type]}
           </option>
         ))}
       </Select>

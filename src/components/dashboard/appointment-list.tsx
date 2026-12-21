@@ -1,9 +1,10 @@
 import { CalendarX } from "lucide-react";
 import { formatAge } from "@/lib/patient";
 import { capitalize, formatDay, formatTime } from "@/lib/utils";
-import type { Appointment } from "@/types/appointment";
+import { visitTypeLabel, type Appointment } from "@/types/appointment";
+import { Badge } from "@/components/ui/badge";
 import { ProgressiveTbody } from "@/components/ui/view-more";
-import { AppointmentActions } from "./appointment-actions";
+import { AppointmentActions, type AppointmentActionsProps } from "./appointment-actions";
 import { AppointmentStatusBadge } from "./appointment-status-badge";
 
 interface AppointmentListProps {
@@ -11,6 +12,9 @@ interface AppointmentListProps {
   emptyLabel: string;
   showDate?: boolean;
   canPrescribe?: boolean;
+  showDoctor?: boolean;
+  onFollowUp?: (appointment: Appointment) => void;
+  actions?: Pick<AppointmentActionsProps, "basePath" | "canBook" | "canChangeStatus" | "canEdit">;
 }
 
 const headCell = "px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500";
@@ -21,6 +25,9 @@ export function AppointmentList({
   emptyLabel,
   showDate = true,
   canPrescribe = true,
+  showDoctor = false,
+  onFollowUp,
+  actions,
 }: AppointmentListProps) {
   if (appointments.length === 0) {
     return (
@@ -59,7 +66,7 @@ export function AppointmentList({
                           : "bg-brand-50 text-brand-700"
                       }`}
                     >
-                      {appointment.serial}
+                      {appointment.serialLabel}
                     </span>
                   ) : (
                     <span className="flex h-9 min-w-9 items-center justify-center rounded-lg bg-slate-100 px-2 text-sm text-slate-400">
@@ -72,7 +79,9 @@ export function AppointmentList({
                         ? `~ ${formatTime(appointment.expectedTime)}`
                         : appointment.status === "pending"
                           ? "Awaiting confirmation"
-                          : "No serial"}
+                          : appointment.serial
+                            ? "Report serial"
+                            : "No serial"}
                     </span>
                     {showDate ? (
                       <span className="text-xs text-slate-500">
@@ -87,7 +96,11 @@ export function AppointmentList({
                 </span>
               </td>
               <td className={cell}>
-                <span className="block font-medium text-slate-900">{appointment.patientName}</span>
+                <span className="flex flex-wrap items-center gap-2 font-medium text-slate-900">
+                  {appointment.patientName}
+                  {appointment.visitType === "new" ? null : <Badge tone="warning">{visitTypeLabel[appointment.visitType]}</Badge>}
+                </span>
+                {showDoctor ? <span className="block text-xs text-slate-600">{appointment.doctorName}</span> : null}
                 <span className="block text-xs text-slate-500">
                   {formatAge({
                     years: appointment.patientAge,
@@ -111,6 +124,8 @@ export function AppointmentList({
                   status={appointment.status}
                   patientName={appointment.patientName}
                   canPrescribe={canPrescribe}
+                  onFollowUp={onFollowUp ? () => onFollowUp(appointment) : undefined}
+                  {...actions}
                 />
               </td>
             </tr>

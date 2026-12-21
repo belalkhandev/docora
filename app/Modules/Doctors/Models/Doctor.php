@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Doctors\Models;
 
 use App\Modules\Auth\Models\User;
@@ -29,7 +27,7 @@ class Doctor extends Model
 
     protected $guarded = [];
 
-    protected $hidden = ['bmdc_certificate_path'];
+    protected $hidden = ['bmdc_certificate_path', 'signature_path'];
 
     protected $casts = [
         'languages' => 'array',

@@ -142,8 +142,9 @@ export interface SmsLogRow {
 export interface SmsPurchaseRow {
   id: number;
   createdAt: string;
-  doctorId: number;
-  doctorName: string | null;
+  doctorId: number | null;
+  organizationId: number | null;
+  ownerName: string | null;
   phone: string | null;
   amount: number;
   method: string;

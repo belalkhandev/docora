@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 return [
     'articles' => 'Articles',
     'feed_title' => 'Health blog',

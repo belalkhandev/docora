@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Portal\Services;
 
 use App\Modules\Appointments\Enums\AppointmentStatus;
@@ -9,6 +7,7 @@ use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Auth\Support\PhoneNumber;
 use App\Modules\Chambers\Services\ChamberService;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Services\DoctorSignature;
 use App\Modules\Doctors\Support\DoctorScope;
 use App\Modules\Organizations\Services\OrganizationDirectory;
 use App\Modules\Prescriptions\Data\PatientData;
@@ -94,7 +93,7 @@ final readonly class PortalRecords
                 'doctor' => $appointment->doctor?->fullName(),
                 'chamber' => $appointment->chamber?->name,
                 'date' => $appointment->date->toDateString(),
-                'serial' => $appointment->serial,
+                'serial' => $appointment->serialLabel(),
                 'time' => $appointment->expected_time,
                 'status' => $appointment->status->value,
             ]);
@@ -148,6 +147,7 @@ final readonly class PortalRecords
                 'degrees' => $doctor->degrees,
                 'specialty' => $doctor->specialtyNames(),
                 'registrationNumber' => (string) $doctor->registration_number,
+                'signature' => app(DoctorSignature::class)->dataUri($doctor),
             ],
             'chamber' => $prescription->chamber_id === null ? null : [
                 ...$this->chambers->find($doctor->id, $prescription->chamber_id)->toArray(),

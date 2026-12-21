@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Reviews\Database\Seeders;
 
 use App\Modules\Doctors\Models\Doctor;

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Organizations\Support;
 
 use App\Modules\Organizations\Enums\OrgPermission;
@@ -14,6 +12,7 @@ final readonly class OrgScope
         public Organization $organization,
         public OrgRole $role,
         public int $userId,
+        public ?array $customPermissions = null,
     ) {}
 
     public function organizationId(): int
@@ -23,6 +22,12 @@ final readonly class OrgScope
 
     public function can(OrgPermission $permission): bool
     {
-        return $this->role->can($permission);
+        return in_array($permission, $this->permissions(), true);
+    }
+
+    /** @return list<OrgPermission> */
+    public function permissions(): array
+    {
+        return $this->role->effectivePermissions($this->customPermissions);
     }
 }

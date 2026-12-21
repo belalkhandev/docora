@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Prescriptions\Models\DoctorPatient;
 use App\Modules\Prescriptions\Models\Patient;

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Auth\Http\Controllers\Web\ContactVerificationController;
 use App\Modules\Auth\Http\Controllers\Web\LoginController;
 use Illuminate\Support\Facades\Route;

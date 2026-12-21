@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Auth\Enums\UserRole;
 use App\Modules\Auth\Models\User;
 use App\Modules\Catalog\Database\Seeders\CatalogSeeder;
@@ -48,6 +46,29 @@ it('enforces each staff role on each panel route', function (): void {
         ['delete', "/org/doctors/invitations/{$org['invitation']->id}", OrgPermission::DoctorsManage],
         ['delete', "/org/doctors/{$org['membership']->id}", OrgPermission::DoctorsManage],
         ['patch', "/org/doctors/{$org['membership']->id}/seat", OrgPermission::SeatsManage],
+        ['post', '/org/doctors', OrgPermission::DoctorsManage],
+        ['get', "/org/doctors/{$org['membership']->id}/chambers", OrgPermission::DoctorsManage],
+        ['post', "/org/doctors/{$org['membership']->id}/chambers", OrgPermission::DoctorsManage],
+        ['get', '/org/appointments', OrgPermission::AppointmentsView],
+        ['post', '/org/appointments', OrgPermission::AppointmentsManage],
+        ['get', '/org/appointments/1/edit', OrgPermission::AppointmentsManage],
+        ['put', '/org/appointments/1', OrgPermission::AppointmentsManage],
+        ['patch', '/org/appointments/1/status', OrgPermission::AppointmentsView],
+        ['get', '/org/appointments/queue', OrgPermission::AppointmentsStatus],
+        ['post', '/org/appointments/queue/1/next', OrgPermission::AppointmentsStatus],
+        ['get', '/org/sms', OrgPermission::SmsManage],
+        ['get', '/org/sms/logs', OrgPermission::SmsManage],
+        ['get', '/org/sms/send', OrgPermission::SmsManage],
+        ['post', '/org/sms/send', OrgPermission::SmsManage],
+        ['get', '/org/sms/buy', OrgPermission::SmsManage],
+        ['post', '/org/sms/buy', OrgPermission::SmsManage],
+        ['get', '/org/sms/settings', OrgPermission::SmsManage],
+        ['put', '/org/sms/settings', OrgPermission::SmsManage],
+        ['patch', '/org/sms/settings/switches', OrgPermission::SmsManage],
+        ['put', '/org/sms/settings/templates/received', OrgPermission::SmsManage],
+        ['post', '/org/sms/settings/custom', OrgPermission::SmsManage],
+        ['put', '/org/sms/settings/custom/1', OrgPermission::SmsManage],
+        ['delete', '/org/sms/settings/custom/1', OrgPermission::SmsManage],
         ['get', '/org/medicines', null],
         ['post', '/org/medicines', OrgPermission::MedicinesManage],
         ['put', "/org/medicines/{$org['drug']->id}", OrgPermission::MedicinesManage],
@@ -89,6 +110,7 @@ it('keeps one organization out of another organization\'s records', function ():
     $this->actingAs($a['owner']);
 
     $this->deleteJson("/org/doctors/{$b['membership']->id}")->assertNotFound();
+    $this->getJson("/org/doctors/{$b['membership']->id}/chambers")->assertNotFound();
     $this->patchJson("/org/doctors/{$b['membership']->id}/seat", ['subscription_id' => null])->assertNotFound();
     $this->patchJson("/org/doctors/{$a['membership']->id}/seat", ['subscription_id' => $b['plan']->id])->assertNotFound();
     $this->postJson("/org/doctors/invitations/{$b['invitation']->id}/resend")->assertNotFound();

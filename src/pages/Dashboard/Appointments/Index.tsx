@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { CalendarCheck, CalendarClock, CalendarDays, Hourglass, Plus, Tv } from "lucide-react";
 import { AppointmentFilters } from "@/components/dashboard/appointment-filters";
 import { AppointmentList } from "@/components/dashboard/appointment-list";
-import { AppointmentModal } from "@/components/dashboard/appointment-modal";
+import { AppointmentModal, type AppointmentPrefill } from "@/components/dashboard/appointment-modal";
 import { SmsOutbox } from "@/components/dashboard/sms-outbox";
 import { PageHeader } from "@/components/layout/page-header";
 import { buttonStyles } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { Pager } from "@/components/ui/pager";
 import { Card } from "@/components/ui/card";
 import { routes } from "@/config/site";
 import { camel } from "@/lib/api/client";
+import { followUpOf } from "@/lib/appointments/follow-up";
 import { buildAppointmentQuery, type AppointmentQuery } from "@/lib/appointments/query";
 import { mapAppointment, mapChamber, mapSms } from "@/lib/map";
 import { capitalize, cn } from "@/lib/utils";
@@ -22,7 +23,7 @@ interface Props {
   appointments: unknown[];
   pagination: PaginationMeta;
   stats: { today: number; pending: number; upcoming: number; completed: number } | null;
-  filters: { view: AppointmentView; search: string | null; chamber_id: number | null; status: AppointmentQuery["status"] | null; from: string | null; to: string | null; page: number };
+  filters: { view: AppointmentView; search: string | null; chamber_id: number | null; status: AppointmentQuery["status"] | null; visit_type: AppointmentQuery["visitType"] | null; from: string | null; to: string | null; page: number };
   chambers: Parameters<typeof mapChamber>[0][];
   sms: unknown[];
   canPrescribe: boolean;
@@ -38,18 +39,20 @@ const emptyLabels: Record<AppointmentView, string> = {
 
 export default function AppointmentsIndex({ appointments, pagination, stats, filters, chambers, sms, canPrescribe, canRunQueue }: Props) {
   const [adding, setAdding] = useState(false);
+  const [followUp, setFollowUp] = useState<AppointmentPrefill | null>(null);
   const bookable = chambers.map(mapChamber).filter((chamber) => chamber.isActive);
   const query: AppointmentQuery = {
     view: filters.view,
     search: filters.search ?? undefined,
     chamberId: filters.chamber_id ?? undefined,
     status: filters.status ?? undefined,
+    visitType: filters.visit_type ?? undefined,
     from: filters.from ?? undefined,
     to: filters.to ?? undefined,
     page: filters.page,
   };
   const ranged = Boolean(query.from || query.to);
-  const filtered = Boolean(query.search || query.chamberId || query.status || ranged);
+  const filtered = Boolean(query.search || query.chamberId || query.status || query.visitType || ranged);
   const cards = stats
     ? [
         { label: "Today", value: stats.today, icon: CalendarDays },
@@ -81,6 +84,7 @@ export default function AppointmentsIndex({ appointments, pagination, stats, fil
       />
 
       {adding ? <AppointmentModal open chambers={bookable} onClose={() => setAdding(false)} /> : null}
+      {followUp ? <AppointmentModal open chambers={bookable} prefill={followUp} onClose={() => setFollowUp(null)} /> : null}
 
       <div className="space-y-5">
         {cards.length > 0 ? (
@@ -120,6 +124,7 @@ export default function AppointmentsIndex({ appointments, pagination, stats, fil
             appointments={appointments.map(mapAppointment)}
             showDate={query.view !== "today" || ranged}
             canPrescribe={canPrescribe}
+            onFollowUp={bookable.length > 0 ? (appointment) => setFollowUp(followUpOf(appointment)) : undefined}
             emptyLabel={filtered ? "No appointments match your filters." : emptyLabels[query.view]}
           />
           <Pager

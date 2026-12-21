@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Organizations\Http\Controllers;
 
 use App\Modules\Organizations\Data\MedicineInputData;
@@ -41,6 +39,7 @@ final class MedicineController extends Controller
             'company' => $drug->company,
             'is_active' => $drug->is_active,
             'display_name' => $drug->display_name,
+            'for_everyone' => $drug->isForEveryone(),
         ]);
 
         return Inertia::render('Org/Medicines/Index', [
@@ -73,6 +72,13 @@ final class MedicineController extends Controller
         $this->catalog->setActive($scope, $id, (bool) $data['active']);
 
         return back()->with('success', $data['active'] ? 'Medicine switched on.' : 'Medicine switched off.');
+    }
+
+    public function destroy(int $id, OrgScope $scope): RedirectResponse
+    {
+        $this->catalog->delete($scope, $id);
+
+        return back()->with('success', 'Medicine deleted.');
     }
 
     public function generics(Request $request): JsonResponse

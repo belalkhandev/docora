@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 $user = function_exists('posix_geteuid') ? (posix_getpwuid(posix_geteuid())['name'] ?? 'default') : 'default';
 
 return [

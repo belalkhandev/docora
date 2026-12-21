@@ -17,8 +17,8 @@ export const reviewInvoice = (id: number, action: "approve" | "reject", note: st
 export const reviewSmsPurchase = (id: number, action: "approve" | "reject", note: string) =>
   run(() => submit(`/admin/sms/purchases/${id}`, "PATCH", { action, note }), action === "approve" ? "Purchase approved." : "Purchase rejected.");
 
-export const adjustSmsBalance = (doctorId: number, amount: number, note: string) =>
-  run(() => submit("/admin/sms/credit", "POST", { doctor_id: doctorId, amount, note }), "Balance adjusted.");
+export const adjustSmsBalance = (owner: "doctor" | "organization", id: number, amount: number, note: string) =>
+  run(() => submit("/admin/sms/credit", "POST", { [`${owner}_id`]: id, amount, note }), "Balance adjusted.");
 
 export const saveSmsPricing = (values: { rateNonMasking: string; rateMasking: string; minPurchase: string; paymentNote: string; bookingOtpRequired: boolean }) =>
   run(

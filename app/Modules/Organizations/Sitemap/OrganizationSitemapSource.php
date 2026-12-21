@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Organizations\Sitemap;
 
 use App\Modules\Organizations\Services\OrgPublicPages;

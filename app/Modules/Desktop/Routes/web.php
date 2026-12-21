@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Desktop\Http\Controllers\Web\DeviceController;
 use Illuminate\Support\Facades\Route;
 

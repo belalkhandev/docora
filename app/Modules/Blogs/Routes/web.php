@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Blogs\Http\Controllers\Web\BlogController;
 use Illuminate\Support\Facades\Route;
 

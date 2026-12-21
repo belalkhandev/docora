@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 return [
     'profile_fee' => 1000,
     'appointments_monthly' => 500,

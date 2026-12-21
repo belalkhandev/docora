@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 return [
     'insufficient_balance' => 'Your SMS balance is too low. This needs BDT :cost. Buy SMS credit and try again.',
     'template_limit' => 'You have reached the limit of saved templates.',
@@ -14,4 +12,6 @@ return [
     'otp_phone' => 'Enter a valid Bangladesh mobile number, like 01712345678.',
     'otp_required' => 'Enter the code we sent to your mobile.',
     'otp_wrong' => 'That code is not correct or has expired.',
+    'sending_off' => 'SMS sending is switched off. Switch it on in SMS settings first.',
+    'managed_by_organization' => 'SMS for your chambers is managed by :name.',
 ];

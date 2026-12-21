@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Doctors\Http\Controllers\Api\V1\DoctorController;
 use App\Modules\Doctors\Http\Controllers\Api\V1\DoctorRegistrationController;
 use Illuminate\Support\Facades\Route;

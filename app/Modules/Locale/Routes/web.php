@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Locale\Services\LocaleService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;

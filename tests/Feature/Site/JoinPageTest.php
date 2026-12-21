@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 it('shows the join as doctor page with plan prices in english', function (): void {
     $this->withUnencryptedCookie('locale', 'en')
         ->get('/join-as-doctor')

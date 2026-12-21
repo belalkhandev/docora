@@ -1,23 +1,26 @@
 import { usePage } from "@inertiajs/react";
 import {
   BadgePercent,
+  BookOpenText,
   Bot,
   Building,
   Building2,
-  CreditCard,
-  FileText,
-  Hospital,
-  Megaphone,
-  MessageSquareText,
-  Tags,
-  Users,
   CalendarDays,
+  CreditCard,
   ExternalLink,
   FilePenLine,
+  FileText,
+  Hospital,
   LayoutDashboard,
+  ListChecks,
+  Megaphone,
+  MessageSquareText,
+  Pill,
   Settings,
   Star,
+  Tags,
   UserRound,
+  Users,
   UsersRound,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -41,6 +44,7 @@ interface PanelDoctor {
   registrationNumber: string;
   status: "draft" | "pending" | "published";
   access?: BillingAccess;
+  smsManagedBy?: string | null;
   profilePhotoUrl: string | null;
   chambers: { id: number; name: string; area: string }[];
 }
@@ -108,6 +112,9 @@ const adminNav: PanelNavItem[] = [
   { href: routes.adminPricing, label: "Pricing", icon: <BadgePercent className={icon} />, section: "Billing" },
   { href: routes.adminCampaigns, label: "Campaigns", icon: <Megaphone className={icon} />, section: "Billing" },
   { href: routes.adminSms, label: "SMS", icon: <MessageSquareText className={icon} />, section: "Billing" },
+  { href: routes.adminMedicines, label: "Medicines", icon: <Pill className={icon} />, section: "Clinical data" },
+  { href: routes.adminGenerics, label: "Generics and indications", icon: <BookOpenText className={icon} />, section: "Clinical data" },
+  { href: routes.adminCatalog, label: "Clinical lists", icon: <ListChecks className={icon} />, section: "Clinical data" },
   { href: routes.adminHospitals, label: "Hospitals", icon: <Hospital className={icon} />, section: "Content" },
   { href: routes.adminSpecialties, label: "Specialties", icon: <Tags className={icon} />, section: "Content" },
   { href: routes.adminReviews, label: "Reviews", icon: <Star className={icon} />, section: "Content" },
@@ -182,7 +189,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
     <PanelShell
       homeHref={routes.dashboard}
-      navItems={doctorNav(doctor.access)}
+      navItems={doctorNav(doctor.access).filter((item) => item.href !== routes.dashboardSms || !doctor.smsManagedBy)}
       account={{
         name: doctor.fullName,
         caption: doctor.specialty,

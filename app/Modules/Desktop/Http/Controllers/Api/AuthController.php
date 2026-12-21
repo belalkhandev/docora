@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Desktop\Http\Controllers\Api;
 
 use App\Modules\Desktop\Models\Device;

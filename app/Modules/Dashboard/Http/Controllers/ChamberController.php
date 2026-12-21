@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Dashboard\Http\Controllers;
 
 use App\Modules\Catalog\Services\CatalogService;

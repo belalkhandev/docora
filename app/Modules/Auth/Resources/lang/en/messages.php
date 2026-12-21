@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 return [
     'login' => 'Sign in',
     'impersonating' => 'You are viewing the app as :name.',

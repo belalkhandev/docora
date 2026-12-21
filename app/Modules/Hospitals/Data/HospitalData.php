@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Hospitals\Data;
 
 use App\Modules\Hospitals\Models\Hospital;

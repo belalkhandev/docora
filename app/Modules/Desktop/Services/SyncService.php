@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Desktop\Services;
 
 use App\Modules\Desktop\Enums\SyncType;

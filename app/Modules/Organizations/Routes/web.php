@@ -1,17 +1,21 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Organizations\Http\Controllers\ApplicationController;
+use App\Modules\Organizations\Http\Controllers\AppointmentController;
 use App\Modules\Organizations\Http\Controllers\BillingController;
+use App\Modules\Organizations\Http\Controllers\CatalogController;
+use App\Modules\Organizations\Http\Controllers\ChamberController;
 use App\Modules\Organizations\Http\Controllers\DoctorController;
 use App\Modules\Organizations\Http\Controllers\DoctorOrganizationController;
 use App\Modules\Organizations\Http\Controllers\JoinController;
 use App\Modules\Organizations\Http\Controllers\MedicineController;
 use App\Modules\Organizations\Http\Controllers\OverviewController;
 use App\Modules\Organizations\Http\Controllers\PageController;
+use App\Modules\Organizations\Http\Controllers\QueueController;
 use App\Modules\Organizations\Http\Controllers\ReportController;
 use App\Modules\Organizations\Http\Controllers\SettingsController;
+use App\Modules\Organizations\Http\Controllers\SmsController;
+use App\Modules\Organizations\Http\Controllers\SmsSettingsController;
 use App\Modules\Organizations\Http\Controllers\StaffController;
 use App\Modules\Organizations\Http\Controllers\SwitchController;
 use App\Modules\Organizations\Http\Controllers\Web\OrganizationPageController;
@@ -44,10 +48,58 @@ Route::middleware(['auth', 'role:organization', 'org', 'inertia'])
         Route::get('reports', ReportController::class)->middleware('org.can:reports.view')->name('reports.index');
 
         Route::middleware('org.can:doctors.manage')->group(function (): void {
+            Route::post('doctors', [DoctorController::class, 'store'])->middleware('throttle:20,1')->name('doctors.store');
             Route::post('doctors/invitations', [DoctorController::class, 'invite'])->middleware('throttle:30,1')->name('doctors.invite');
             Route::post('doctors/invitations/{id}/resend', [DoctorController::class, 'resend'])->whereNumber('id')->middleware('throttle:10,1')->name('doctors.resend');
             Route::delete('doctors/invitations/{id}', [DoctorController::class, 'cancel'])->whereNumber('id')->name('doctors.cancel');
             Route::delete('doctors/{id}', [DoctorController::class, 'remove'])->whereNumber('id')->name('doctors.remove');
+        });
+
+        Route::middleware(['org.capability:appointments', 'org.can:doctors.manage'])->prefix('doctors/{membershipId}/chambers')->whereNumber(['membershipId', 'id'])->name('doctors.chambers.')->group(function (): void {
+            Route::get('/', [ChamberController::class, 'index'])->name('index');
+            Route::post('/', [ChamberController::class, 'store'])->name('store');
+            Route::put('{id}', [ChamberController::class, 'update'])->name('update');
+            Route::patch('{id}/active', [ChamberController::class, 'active'])->name('active');
+            Route::delete('{id}', [ChamberController::class, 'destroy'])->name('destroy');
+        });
+
+        Route::middleware(['org.capability:sms', 'org.can:sms.manage'])->prefix('sms')->name('sms.')->group(function (): void {
+            Route::get('/', [SmsController::class, 'overview'])->name('index');
+            Route::get('logs', [SmsController::class, 'logs'])->name('logs');
+            Route::get('send', [SmsController::class, 'compose'])->name('compose');
+            Route::post('send', [SmsController::class, 'send'])->name('send');
+            Route::get('buy', [SmsController::class, 'buy'])->name('buy');
+            Route::post('buy', [SmsController::class, 'purchase'])->name('purchase');
+
+            Route::prefix('settings')->name('settings.')->group(function (): void {
+                Route::get('/', [SmsSettingsController::class, 'edit'])->name('edit');
+                Route::put('/', [SmsSettingsController::class, 'update'])->name('update');
+                Route::patch('switches', [SmsSettingsController::class, 'switches'])->name('switches');
+                Route::put('templates/{kind}', [SmsSettingsController::class, 'template'])->name('template');
+                Route::post('custom', [SmsSettingsController::class, 'storeCustom'])->name('custom.store');
+                Route::put('custom/{id}', [SmsSettingsController::class, 'updateCustom'])->whereNumber('id')->name('custom.update');
+                Route::delete('custom/{id}', [SmsSettingsController::class, 'destroyCustom'])->whereNumber('id')->name('custom.destroy');
+            });
+        });
+
+        Route::middleware('org.capability:appointments')->prefix('appointments')->name('appointments.')->group(function (): void {
+            Route::get('/', [AppointmentController::class, 'index'])->middleware('org.can:appointments.view')->name('index');
+
+            Route::middleware('org.can:appointments.manage')->group(function (): void {
+                Route::post('/', [AppointmentController::class, 'store'])->name('store');
+                Route::get('{id}/edit', [AppointmentController::class, 'edit'])->whereNumber('id')->name('edit');
+                Route::put('{id}', [AppointmentController::class, 'update'])->whereNumber('id')->name('update');
+            });
+
+            Route::patch('{id}/status', [AppointmentController::class, 'status'])->whereNumber('id')->middleware('org.can:appointments.view')->name('status');
+
+            Route::middleware('org.can:appointments.status')->prefix('queue')->whereNumber(['chamber', 'appointment'])->name('queue.')->group(function (): void {
+                Route::get('/', [QueueController::class, 'index'])->name('index');
+                Route::post('{chamber}/next', [QueueController::class, 'next'])->name('next');
+                Route::post('{chamber}/call/{appointment}', [QueueController::class, 'call'])->name('call');
+                Route::post('{chamber}/recall', [QueueController::class, 'recall'])->name('recall');
+                Route::post('{chamber}/token', [QueueController::class, 'token'])->name('token');
+            });
         });
 
         Route::patch('doctors/{id}/seat', [DoctorController::class, 'seat'])->whereNumber('id')->middleware(['org.capability:seats', 'org.can:seats.manage'])->name('doctors.seat');
@@ -65,9 +117,20 @@ Route::middleware(['auth', 'role:organization', 'org', 'inertia'])
                 Route::post('/', [MedicineController::class, 'store'])->name('store');
                 Route::put('{id}', [MedicineController::class, 'update'])->whereNumber('id')->name('update');
                 Route::patch('{id}/active', [MedicineController::class, 'active'])->whereNumber('id')->name('active');
+                Route::delete('{id}', [MedicineController::class, 'destroy'])->whereNumber('id')->name('destroy');
                 Route::get('generics', [MedicineController::class, 'generics'])->name('generics');
                 Route::post('import/preview', [MedicineController::class, 'preview'])->middleware('throttle:20,1')->name('import.preview');
                 Route::post('import', [MedicineController::class, 'import'])->middleware('throttle:10,1')->name('import');
+            });
+        });
+
+        Route::middleware('org.capability:terms')->prefix('catalog')->name('catalog.')->group(function (): void {
+            Route::get('{kind?}', [CatalogController::class, 'index'])->name('index');
+
+            Route::middleware('org.can:catalog.manage')->group(function (): void {
+                Route::post('{kind}', [CatalogController::class, 'store'])->name('store');
+                Route::put('{kind}/{id}', [CatalogController::class, 'update'])->whereNumber('id')->name('update');
+                Route::delete('{kind}/{id}', [CatalogController::class, 'destroy'])->whereNumber('id')->name('destroy');
             });
         });
 

@@ -1,13 +1,12 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Sms\Services;
 
 use App\Modules\Sms\Enums\SmsType;
 use App\Modules\Sms\Models\SmsLog;
 use App\Modules\Sms\Models\SmsTransaction;
 use App\Modules\Sms\Models\SmsWallet;
+use App\Modules\Sms\Support\SmsOwner;
 use App\Modules\Sms\Support\SmsSegments;
 use Illuminate\Support\Facades\DB;
 
@@ -15,39 +14,39 @@ final readonly class SmsWalletService
 {
     public function __construct(private SmsRates $rates) {}
 
-    public function wallet(int $doctorId): SmsWallet
+    public function wallet(SmsOwner|int $owner): SmsWallet
     {
-        return SmsWallet::query()->firstOrCreate(['doctor_id' => $doctorId]);
+        return SmsWallet::query()->firstOrCreate(SmsOwner::of($owner)->attributes());
     }
 
-    public function balance(int $doctorId): float
+    public function balance(SmsOwner|int $owner): float
     {
-        return (float) $this->wallet($doctorId)->balance;
+        return (float) $this->wallet($owner)->balance;
     }
 
-    public function type(int $doctorId): SmsType
+    public function type(SmsOwner|int $owner): SmsType
     {
-        return SmsType::tryFrom((string) $this->wallet($doctorId)->type) ?? SmsType::NonMasking;
+        return SmsType::tryFrom((string) $this->wallet($owner)->type) ?? SmsType::NonMasking;
     }
 
-    public function setType(int $doctorId, SmsType $type): void
+    public function setType(SmsOwner|int $owner, SmsType $type): void
     {
-        $this->wallet($doctorId)->update(['type' => $type->value]);
+        $this->wallet($owner)->update(['type' => $type->value]);
     }
 
-    public function quote(int $doctorId, string $body): array
+    public function quote(SmsOwner|int $owner, string $body): array
     {
-        $type = $this->type($doctorId);
+        $type = $this->type($owner);
         $segments = SmsSegments::count($body);
 
         return ['type' => $type, 'segments' => $segments, 'cost' => $this->rates->cost($type, $segments)];
     }
 
-    public function charge(int $doctorId, float $cost, callable $log): SmsLog
+    public function charge(SmsOwner|int $owner, float $cost, callable $log): SmsLog
     {
-        return DB::transaction(function () use ($doctorId, $cost, $log): SmsLog {
-            $this->wallet($doctorId);
-            $wallet = SmsWallet::query()->where('doctor_id', $doctorId)->lockForUpdate()->firstOrFail();
+        return DB::transaction(function () use ($owner, $cost, $log): SmsLog {
+            $this->wallet($owner);
+            $wallet = SmsWallet::query()->where(SmsOwner::of($owner)->attributes())->lockForUpdate()->firstOrFail();
             $balance = (float) $wallet->balance;
 
             if ($this->paisa($balance) < $this->paisa($cost)) {
@@ -60,7 +59,7 @@ final readonly class SmsWalletService
 
             if ($cost > 0) {
                 SmsTransaction::query()->create([
-                    'doctor_id' => $doctorId,
+                    ...SmsOwner::of($owner)->attributes(),
                     'type' => 'charge',
                     'amount' => -$cost,
                     'balance_after' => $after,
@@ -74,35 +73,37 @@ final readonly class SmsWalletService
 
     public function refund(SmsLog $log): void
     {
-        if ($log->doctor_id === null || (float) $log->cost <= 0 || $log->refunded_at !== null) {
+        $owner = SmsOwner::fromRow($log);
+
+        if ($owner === null || (float) $log->cost <= 0 || $log->refunded_at !== null) {
             return;
         }
 
-        DB::transaction(function () use ($log): void {
+        DB::transaction(function () use ($log, $owner): void {
             $claimed = SmsLog::query()->whereKey($log->id)->whereNull('refunded_at')->update(['refunded_at' => now()]);
 
             if ($claimed === 0) {
                 return;
             }
 
-            $this->move((int) $log->doctor_id, (float) $log->cost, 'refund', ['sms_log_id' => $log->id]);
+            $this->move($owner, (float) $log->cost, 'refund', ['sms_log_id' => $log->id]);
         });
     }
 
-    public function credit(int $doctorId, float $amount, string $type, array $extra = []): float
+    public function credit(SmsOwner|int $owner, float $amount, string $type, array $extra = []): float
     {
-        return DB::transaction(fn (): float => $this->move($doctorId, $amount, $type, $extra));
+        return DB::transaction(fn (): float => $this->move($owner, $amount, $type, $extra));
     }
 
-    private function move(int $doctorId, float $amount, string $type, array $extra): float
+    private function move(SmsOwner|int $owner, float $amount, string $type, array $extra): float
     {
-        $this->wallet($doctorId);
-        $wallet = SmsWallet::query()->where('doctor_id', $doctorId)->lockForUpdate()->firstOrFail();
+        $this->wallet($owner);
+        $wallet = SmsWallet::query()->where(SmsOwner::of($owner)->attributes())->lockForUpdate()->firstOrFail();
         $after = max(0, round((float) $wallet->balance + $amount, 2));
         $wallet->update(['balance' => $after]);
 
         SmsTransaction::query()->create([
-            'doctor_id' => $doctorId,
+            ...SmsOwner::of($owner)->attributes(),
             'type' => $type,
             'amount' => $amount,
             'balance_after' => $after,

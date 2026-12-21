@@ -1,15 +1,16 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Admin\Http\Controllers;
 
 use App\Modules\Appointments\Services\BookingGuard;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Organizations\Enums\OrgCapability;
+use App\Modules\Organizations\Models\Organization;
 use App\Modules\Sms\Models\SmsPurchase;
 use App\Modules\Sms\Models\SmsWallet;
 use App\Modules\Sms\Services\SmsPurchaseService;
 use App\Modules\Sms\Services\SmsRates;
+use App\Modules\Sms\Support\SmsOwner;
 use App\Support\Http\Paginate;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -59,10 +60,15 @@ final class SmsBillingController extends Controller
 
         return Inertia::render('Admin/Sms/Purchases', [
             'purchases' => Paginate::props($page),
-            'balances' => SmsWallet::query()->pluck('balance', 'doctor_id')->map(fn ($balance): float => (float) $balance)->all(),
+            'balances' => [
+                'doctors' => SmsWallet::query()->whereNotNull('doctor_id')->pluck('balance', 'doctor_id')->map(fn ($balance): float => (float) $balance)->all(),
+                'organizations' => SmsWallet::query()->whereNotNull('organization_id')->pluck('balance', 'organization_id')->map(fn ($balance): float => (float) $balance)->all(),
+            ],
             'filters' => ['status' => is_string($status) ? $status : null],
             'doctors' => Doctor::query()->orderBy('first_name')->get(['id', 'title', 'first_name', 'last_name'])
                 ->map(fn (Doctor $doctor): array => ['id' => $doctor->id, 'name' => $doctor->fullName()])->all(),
+            'organizations' => Organization::query()->orderBy('name')->get(['id', 'name', 'type'])->filter(fn (Organization $organization): bool => $organization->type->can(OrgCapability::Sms))
+                ->map(fn (Organization $organization): array => ['id' => $organization->id, 'name' => $organization->name])->values()->all(),
         ]);
     }
 
@@ -85,12 +91,13 @@ final class SmsBillingController extends Controller
     public function credit(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'doctor_id' => ['required', 'integer', 'exists:doctors,id'],
+            'doctor_id' => ['required_without:organization_id', 'prohibits:organization_id', 'integer', 'exists:doctors,id'],
+            'organization_id' => ['required_without:doctor_id', 'integer', 'exists:organizations,id'],
             'amount' => ['required', 'numeric', 'not_in:0', 'min:-1000000', 'max:1000000'],
             'note' => ['required', 'string', 'max:255'],
         ]);
 
-        $balance = $this->purchases->adjust((int) $data['doctor_id'], (float) $data['amount'], $data['note']);
+        $balance = $this->purchases->adjust(isset($data['organization_id']) ? SmsOwner::organization((int) $data['organization_id']) : SmsOwner::doctor((int) $data['doctor_id']), (float) $data['amount'], $data['note']);
 
         return back()->with('status', 'Balance adjusted. New balance: BDT '.number_format($balance, 2).'.');
     }
@@ -101,9 +108,10 @@ final class SmsBillingController extends Controller
         return [
             'id' => $purchase->id,
             'created_at' => $purchase->created_at->toIso8601String(),
-            'doctor_name' => $purchase->doctor?->fullName(),
-            'phone' => $purchase->doctor?->phone,
+            'owner_name' => $purchase->organization->name ?? $purchase->doctor?->fullName(),
+            'phone' => $purchase->organization->phone ?? $purchase->doctor?->phone,
             'doctor_id' => $purchase->doctor_id,
+            'organization_id' => $purchase->organization_id,
             'amount' => (float) $purchase->amount,
             'method' => $purchase->method,
             'transaction_ref' => $purchase->transaction_ref,

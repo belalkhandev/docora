@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Doctors\Queries;
 
 use App\Modules\Chambers\Models\Chamber;

@@ -113,7 +113,10 @@ export function ScreenHeader({
 }) {
   if (!print.showHeader) {
     return (
-      <section className="flex min-h-[6rem] items-center justify-center rounded-md border border-dashed border-slate-200 text-xs text-slate-400">
+      <section
+        style={{ minHeight: `${Math.max(12, print.headerSpace)}mm` }}
+        className="flex items-center justify-center rounded-md border border-dashed border-slate-200 text-xs text-slate-400"
+      >
         Header left blank for the pre-printed pad
       </section>
     );
@@ -179,7 +182,10 @@ export function ScreenFooter({
 }) {
   if (!print.showFooter) {
     return (
-      <section className="mt-4 flex min-h-[4rem] items-center justify-center rounded-md border border-dashed border-slate-200 text-xs text-slate-400">
+      <section
+        style={{ minHeight: `${Math.max(12, print.footerSpace ?? 0)}mm` }}
+        className="mt-4 flex items-center justify-center rounded-md border border-dashed border-slate-200 text-xs text-slate-400"
+      >
         Footer left blank for the pre-printed pad
       </section>
     );

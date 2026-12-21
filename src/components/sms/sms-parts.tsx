@@ -2,8 +2,8 @@ import { Link } from "@inertiajs/react";
 import { TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonStyles } from "@/components/ui/button";
-import { routes } from "@/config/site";
 import { formatSmsTime, formatTaka, isUnicodeSms, smsCost, smsKindLabel, smsLength, smsSegments } from "@/lib/sms";
+import { useSmsPanel } from "@/lib/sms-paths";
 import type { SmsAccount, SmsLogRow, SmsStatus } from "@/types/sms";
 
 const statusTone: Record<SmsStatus, "neutral" | "success" | "danger" | "warning"> = {
@@ -39,6 +39,22 @@ export function SmsMeter({ body, rate, recipients = 1 }: { body: string; rate: n
 }
 
 export function LowBalanceNotice({ account }: { account: SmsAccount }) {
+  const { paths } = useSmsPanel();
+
+  if (!account.enabled) {
+    return (
+      <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
+        <p className="flex items-start gap-2 text-sm text-amber-800">
+          <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>SMS sending is switched off. Patients get no SMS until you switch it on.</span>
+        </p>
+        <Link href={paths.settings} className={buttonStyles({ size: "sm" })}>
+          SMS settings
+        </Link>
+      </div>
+    );
+  }
+
   if (!account.low) return null;
 
   const empty = account.balance < account.rates[account.type];
@@ -53,7 +69,7 @@ export function LowBalanceNotice({ account }: { account: SmsAccount }) {
             : "Your SMS balance is running low. Buy credit so patients keep getting SMS."}
         </span>
       </p>
-      <Link href={routes.dashboardSmsBuy} className={buttonStyles({ size: "sm" })}>
+      <Link href={paths.buy} className={buttonStyles({ size: "sm" })}>
         Buy SMS
       </Link>
     </div>

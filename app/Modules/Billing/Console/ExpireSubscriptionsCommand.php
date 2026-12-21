@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Billing\Console;
 
 use App\Modules\Billing\Services\DoctorBillingService;

@@ -1,7 +1,7 @@
 import { Head } from "@inertiajs/react";
-import { UserPlus } from "lucide-react";
-import { useState, useTransition, type FormEvent } from "react";
-import { addStaff, removeStaff, setStaffRole, type StaffValues } from "@/actions/org";
+import { KeyRound, UserPlus } from "lucide-react";
+import { useState, useTransition } from "react";
+import { addStaff, removeStaff, saveStaffAccess, type StaffValues } from "@/actions/org";
 import { cell, DataTable } from "@/components/admin/data-table";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field, Input, Select } from "@/components/ui/field";
-import { Modal } from "@/components/ui/modal";
+import { FormModal } from "@/components/ui/form-modal";
 import { camel } from "@/lib/api/client";
 import { toastAction } from "@/lib/toast";
 
@@ -19,55 +19,133 @@ interface StaffRow {
   email: string;
   phone: string | null;
   role: string;
+  permissions: string[];
   isYou: boolean;
+}
+
+interface Role {
+  value: string;
+  label: string;
+  fixed: boolean;
+  permissions: string[];
+}
+
+interface Permission {
+  value: string;
+  label: string;
+  grantable: boolean;
 }
 
 interface Props {
   staff: unknown;
-  roles: { value: string; label: string }[];
+  roles: Role[];
+  permissions: Permission[];
   isOwner: boolean;
 }
 
 const roleHelp: Record<string, string> = {
   owner: "Everything, including other owners",
   admin: "Everything except changing owners",
-  manager: "Doctors, seats, public page and reports",
-  catalog: "Medicines and reports",
+  manager: "Doctors, seats, appointments, SMS, public page and reports",
+  reception: "Takes appointments and runs the live queue",
+  catalog: "Medicines, investigations, other lists and reports",
   viewer: "Reports only",
 };
 
-const empty: StaffValues = { name: "", email: "", phone: "", role: "manager" };
+type Access = { role: string; permissions: string[] };
+
+const emptyPerson = { name: "", email: "", phone: "" };
+
+function AccessFields({ value, onChange, roles, permissions, error }: { value: Access; onChange: (next: Access) => void; roles: Role[]; permissions: Permission[]; error?: string }) {
+  const role = roles.find((item) => item.value === value.role);
+
+  return (
+    <>
+      <Field label="Role" htmlFor="s-role" error={error} hint={roleHelp[value.role]}>
+        <Select
+          id="s-role"
+          value={value.role}
+          onChange={(event) => onChange({ role: event.target.value, permissions: roles.find((item) => item.value === event.target.value)?.permissions ?? [] })}
+        >
+          {roles.map((item) => (
+            <option key={item.value} value={item.value}>
+              {item.label}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      {role && !role.fixed ? (
+        <fieldset>
+          <legend className="text-sm font-medium text-slate-700">What they can do</legend>
+          <p className="mt-0.5 text-xs text-slate-500">Starts from the role. Tick or untick to fit this person.</p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {permissions.map((permission) => (
+              <label key={permission.value} className="flex items-start gap-2.5 rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-700 has-[:checked]:border-brand-200 has-[:checked]:bg-brand-50/60">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600"
+                  checked={value.permissions.includes(permission.value)}
+                  disabled={!permission.grantable}
+                  onChange={(event) =>
+                    onChange({ ...value, permissions: event.target.checked ? [...value.permissions, permission.value] : value.permissions.filter((item) => item !== permission.value) })
+                  }
+                />
+                {permission.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ) : null}
+    </>
+  );
+}
 
 export default function OrgStaff(props: Props) {
   const staff = camel<StaffRow[]>(props.staff);
-  const { roles, isOwner } = props;
-  const assignable = roles.filter((role) => isOwner || role.value !== "owner");
-  const labelFor = (value: string) => roles.find((role) => role.value === value)?.label ?? value;
+  const { roles, permissions, isOwner } = props;
+  const grantable = new Set(permissions.filter((item) => item.grantable).map((item) => item.value));
+  const listed = new Set(permissions.map((item) => item.value));
+  const canGrant = (values: string[]) => values.every((value) => !listed.has(value) || grantable.has(value));
+  const assignable = roles.filter((role) => (isOwner || role.value !== "owner") && canGrant(role.permissions));
+  const roleOf = (value: string) => roles.find((role) => role.value === value);
   const [adding, setAdding] = useState(false);
-  const [values, setValues] = useState(empty);
+  const [editing, setEditing] = useState<StaffRow | null>(null);
+  const [person, setPerson] = useState(emptyPerson);
+  const [access, setAccess] = useState<Access>({ role: "", permissions: [] });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [removing, setRemoving] = useState<StaffRow | null>(null);
   const [isPending, startTransition] = useTransition();
+  const chosen = roleOf(access.role)?.fixed ? null : access.permissions;
 
-  function set<K extends keyof StaffValues>(key: K, value: StaffValues[K]) {
-    setValues((current) => ({ ...current, [key]: value }));
+  function openAdd() {
+    const role = assignable.find((item) => item.value === "reception") ?? assignable[0];
+    setPerson(emptyPerson);
+    setAccess({ role: role?.value ?? "", permissions: role?.permissions ?? [] });
+    setErrors({});
+    setAdding(true);
   }
 
-  function submitAdd(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function openEdit(member: StaffRow) {
+    setAccess({ role: member.role, permissions: member.permissions });
+    setErrors({});
+    setEditing(member);
+  }
+
+  function submitAdd() {
+    const values: StaffValues = { ...person, role: access.role, permissions: chosen };
     startTransition(async () => {
       const result = await toastAction(addStaff(values), "Adding…");
-      if (result.ok) {
-        setAdding(false);
-        setValues(empty);
-        setErrors({});
-      } else setErrors(result.fieldErrors);
+      if (result.ok) setAdding(false);
+      else setErrors(result.fieldErrors);
     });
   }
 
-  function changeRole(member: StaffRow, role: string) {
+  function submitAccess() {
+    if (!editing) return;
     startTransition(async () => {
-      await toastAction(setStaffRole(member.id, role), "Saving…");
+      const result = await toastAction(saveStaffAccess(editing.id, access.role, chosen), "Saving…");
+      if (result.ok) setEditing(null);
+      else setErrors(result.fieldErrors);
     });
   }
 
@@ -76,18 +154,20 @@ export default function OrgStaff(props: Props) {
       <Head title="Staff · Docora" />
       <PageHeader
         title="Staff"
-        lead="People who can sign in to this organization panel."
+        lead="People who can sign in to this organization panel, and what each of them can do."
         actions={
-          <Button size="sm" onClick={() => setAdding(true)}>
+          <Button size="sm" onClick={openAdd} disabled={assignable.length === 0}>
             <UserPlus className="h-4 w-4" />
             Add staff
           </Button>
         }
       />
       <Card>
-        <DataTable headers={[{ label: "Name" }, { label: "Role" }, { label: "", align: "right" }]} isEmpty={staff.length === 0} empty="No staff yet.">
+        <DataTable headers={[{ label: "Name" }, { label: "Role" }, { label: "Access" }, { label: "", align: "right" }]} isEmpty={staff.length === 0} empty="No staff yet.">
           {staff.map((member) => {
-            const locked = member.role === "owner" && !isOwner;
+            const role = roleOf(member.role);
+            const locked = (member.role === "owner" && !isOwner) || !canGrant(member.permissions);
+            const shown = permissions.filter((permission) => member.permissions.includes(permission.value));
             return (
               <tr key={member.id}>
                 <td className={cell}>
@@ -99,24 +179,19 @@ export default function OrgStaff(props: Props) {
                     {member.phone ? ` · ${member.phone}` : ""}
                   </div>
                 </td>
+                <td className={cell}>{role?.label ?? member.role}</td>
+                <td className={`${cell} max-w-md text-xs text-slate-500`}>{role?.fixed ? "Everything" : shown.map((permission) => permission.label).join(", ") || "Nothing yet"}</td>
                 <td className={cell}>
-                  {locked ? (
-                    labelFor(member.role)
-                  ) : (
-                    <Select aria-label={`Role for ${member.name}`} value={member.role} disabled={isPending} onChange={(event) => changeRole(member, event.target.value)}>
-                      {assignable.map((role) => (
-                        <option key={role.value} value={role.value}>
-                          {role.label}
-                        </option>
-                      ))}
-                    </Select>
-                  )}
-                </td>
-                <td className={`${cell} text-right`}>
                   {locked ? null : (
-                    <Button size="sm" variant="ghost" disabled={isPending} onClick={() => setRemoving(member)}>
-                      Remove
-                    </Button>
+                    <div className="flex justify-end gap-1">
+                      <Button size="sm" variant="ghost" disabled={isPending} onClick={() => openEdit(member)}>
+                        <KeyRound className="h-4 w-4" />
+                        Access
+                      </Button>
+                      <Button size="sm" variant="ghost" disabled={isPending} onClick={() => setRemoving(member)}>
+                        Remove
+                      </Button>
+                    </div>
                   )}
                 </td>
               </tr>
@@ -125,38 +200,43 @@ export default function OrgStaff(props: Props) {
         </DataTable>
       </Card>
 
-      <Modal open={adding} onClose={() => setAdding(false)} title="Add staff" description="If they are new to Docora, we create their login and send the password to their phone.">
-        <form onSubmit={submitAdd} noValidate className="space-y-4">
-          <Field label="Full name" htmlFor="s-name" error={errors.name}>
-            <Input id="s-name" value={values.name} onChange={(event) => set("name", event.target.value)} aria-invalid={Boolean(errors.name)} />
+      <FormModal
+        open={adding}
+        onClose={() => setAdding(false)}
+        title="Add staff"
+        description="If they are new to Docora, we create their login and send the password to their phone."
+        submitLabel="Add staff"
+        pending={isPending}
+        disabled={chosen !== null && chosen.length === 0}
+        onSubmit={submitAdd}
+        className="max-w-2xl"
+      >
+        <Field label="Full name" htmlFor="s-name" error={errors.name}>
+          <Input id="s-name" value={person.name} onChange={(event) => setPerson({ ...person, name: event.target.value })} aria-invalid={Boolean(errors.name)} autoFocus />
+        </Field>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field label="Email" htmlFor="s-email" error={errors.email}>
+            <Input id="s-email" type="email" value={person.email} onChange={(event) => setPerson({ ...person, email: event.target.value })} aria-invalid={Boolean(errors.email)} />
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Email" htmlFor="s-email" error={errors.email}>
-              <Input id="s-email" type="email" value={values.email} onChange={(event) => set("email", event.target.value)} aria-invalid={Boolean(errors.email)} />
-            </Field>
-            <Field label="Mobile number" htmlFor="s-phone" error={errors.phone}>
-              <Input id="s-phone" type="tel" value={values.phone} onChange={(event) => set("phone", event.target.value)} aria-invalid={Boolean(errors.phone)} />
-            </Field>
-          </div>
-          <Field label="Role" htmlFor="s-role" error={errors.role} hint={roleHelp[values.role]}>
-            <Select id="s-role" value={values.role} onChange={(event) => set("role", event.target.value)}>
-              {assignable.map((role) => (
-                <option key={role.value} value={role.value}>
-                  {role.label}
-                </option>
-              ))}
-            </Select>
+          <Field label="Mobile number" htmlFor="s-phone" error={errors.phone}>
+            <Input id="s-phone" type="tel" value={person.phone} onChange={(event) => setPerson({ ...person, phone: event.target.value })} aria-invalid={Boolean(errors.phone)} />
           </Field>
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setAdding(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={isPending}>
-              Add staff
-            </Button>
-          </div>
-        </form>
-      </Modal>
+        </div>
+        <AccessFields value={access} onChange={setAccess} roles={assignable} permissions={permissions} error={errors.role ?? errors.permissions} />
+      </FormModal>
+
+      <FormModal
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        title={editing ? `Access for ${editing.name}` : ""}
+        submitLabel="Save access"
+        pending={isPending}
+        disabled={chosen !== null && chosen.length === 0}
+        onSubmit={submitAccess}
+        className="max-w-2xl"
+      >
+        <AccessFields value={access} onChange={setAccess} roles={assignable} permissions={permissions} error={errors.role ?? errors.permissions} />
+      </FormModal>
 
       <ConfirmDialog
         open={removing !== null}

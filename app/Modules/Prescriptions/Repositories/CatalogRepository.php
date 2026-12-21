@@ -1,9 +1,8 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Prescriptions\Repositories;
 
+use App\Modules\Organizations\Services\OrganizationDirectory;
 use App\Modules\Prescriptions\Enums\CatalogKind;
 use App\Modules\Prescriptions\Models\Catalog\CatalogItem;
 use Illuminate\Database\Eloquent\Builder;
@@ -12,6 +11,8 @@ use Illuminate\Support\Collection;
 final class CatalogRepository
 {
     private const int MAX_LENGTH = 300;
+
+    public function __construct(private readonly OrganizationDirectory $organizations) {}
 
     public function resolve(CatalogKind $kind, int $doctorId, array $texts, array $scope = []): array
     {
@@ -48,7 +49,7 @@ final class CatalogRepository
         $needle = addcslashes(trim((string) $term), '%_\\');
 
         return $kind->model()::query()
-            ->visibleTo($doctorId)
+            ->visibleTo($doctorId, $this->organizations->termOrgIdsFor($doctorId))
             ->when($needle !== '', fn (Builder $query) => $query
                 ->where(fn (Builder $inner) => $inner->where('en', 'like', "%{$needle}%")->orWhere('bn', 'like', "%{$needle}%"))
                 ->orderByRaw('(en LIKE ? OR bn LIKE ?) DESC', ["{$needle}%", "{$needle}%"]))
@@ -64,12 +65,12 @@ final class CatalogRepository
         [$bangla, $latin] = Collection::make($texts)->partition(fn (string $text): bool => $this->isBangla($text));
 
         return $kind->model()::query()
-            ->visibleTo($doctorId)
+            ->visibleTo($doctorId, $this->organizations->termOrgIdsFor($doctorId))
             ->where($scope)
             ->where(fn (Builder $query) => $query
                 ->when($latin->isNotEmpty(), fn (Builder $inner) => $inner->orWhereIn('en', $latin->all()))
                 ->when($bangla->isNotEmpty(), fn (Builder $inner) => $inner->orWhereIn('bn', $bangla->all())))
-            ->orderByRaw('doctor_id IS NULL DESC')
+            ->orderByRaw('(doctor_id IS NULL AND organization_id IS NULL) DESC, doctor_id IS NULL DESC')
             ->get(['id', 'en', 'bn'])
             ->reduce(function (array $map, CatalogItem $item): array {
                 foreach ([$item->en, $item->bn] as $value) {

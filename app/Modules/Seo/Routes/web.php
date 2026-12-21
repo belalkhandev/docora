@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Seo\Http\Controllers\ApiDocsController;
 use App\Modules\Seo\Http\Controllers\RobotsController;
 use App\Modules\Seo\Http\Controllers\SitemapController;

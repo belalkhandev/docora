@@ -1,14 +1,14 @@
 import { Head } from "@inertiajs/react";
 import { Plus } from "lucide-react";
-import { useEffect, useState, useTransition, type FormEvent } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { quoteSeats, submitSeatPayment, type SeatOrder, type SeatPayment, type SeatQuoteItem } from "@/actions/org";
 import { cell, DataTable } from "@/components/admin/data-table";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { Card, CardHeader } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/field";
-import { Modal } from "@/components/ui/modal";
+import { FormModal } from "@/components/ui/form-modal";
 import { Switch } from "@/components/ui/switch";
 import { camel } from "@/lib/api/client";
 import { formatTaka, methodLabel } from "@/lib/billing";
@@ -98,8 +98,7 @@ export default function OrgBilling(props: Props) {
     setOrder((current) => (current ? { ...current, ...values } : current));
   }
 
-  function pay(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function pay() {
     if (!order) return;
     startTransition(async () => {
       const result = await toastAction(submitSeatPayment(order, payment), "Submitting…");
@@ -201,9 +200,9 @@ export default function OrgBilling(props: Props) {
         </Card>
       </div>
 
-      <Modal open={order !== null} onClose={() => setOrder(null)} title={title} className="max-w-2xl">
+      <FormModal open={order !== null} onClose={() => setOrder(null)} title={title} description="Choose what you need, send the payment, then enter its details." submitLabel="Submit payment" pending={isPending} disabled={!quote} onSubmit={pay} className="max-w-2xl">
         {order ? (
-          <form onSubmit={pay} noValidate className="space-y-5">
+          <>
             <div className="grid gap-4 sm:grid-cols-3">
               {order.kind === "new" ? (
                 <Field label="Plan" htmlFor="b-feature">
@@ -300,17 +299,9 @@ export default function OrgBilling(props: Props) {
                 )}
               </div>
             </div>
-            <CardBody className="flex justify-end gap-2 p-0">
-              <Button variant="secondary" onClick={() => setOrder(null)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={isPending || !quote}>
-                Submit payment
-              </Button>
-            </CardBody>
-          </form>
+          </>
         ) : null}
-      </Modal>
+      </FormModal>
     </>
   );
 }

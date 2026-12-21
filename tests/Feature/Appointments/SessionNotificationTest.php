@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Appointments\Mail\AppointmentMail;
 use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Auth\Mail\VerificationCodeMail;
@@ -171,7 +169,7 @@ it('saves notification settings from the settings page', function (): void {
     $doctor = Doctor::factory()->create(['user_id' => $user->id]);
 
     $this->actingAs($user)->get('/dashboard/settings')->assertInertia(fn (Assert $page) => $page
-        ->where('settings.notifications.appointment_sms', true)
+        ->where('settings.notifications.confirmed_sms', true)
         ->where('settings.notifications.follow_up_sms', false)
         ->where('settings.notifications.follow_up_days_before', 1));
 

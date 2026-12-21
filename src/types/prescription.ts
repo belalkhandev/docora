@@ -69,6 +69,7 @@ export interface RxSectionLayout {
   visible: boolean;
   column: RxColumn;
   print?: boolean;
+  height?: number | null;
   style?: RxSectionStyle;
   custom?: RxCustomOptions;
   medicine?: RxMedicineOptions;

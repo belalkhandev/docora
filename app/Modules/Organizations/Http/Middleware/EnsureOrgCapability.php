@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Organizations\Http\Middleware;
 
 use App\Modules\Organizations\Enums\OrgCapability;

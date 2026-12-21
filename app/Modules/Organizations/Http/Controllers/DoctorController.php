@@ -1,9 +1,10 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Organizations\Http\Controllers;
 
+use App\Modules\Catalog\Services\CatalogService;
+use App\Modules\Doctors\Data\RegisterDoctorData;
+use App\Modules\Organizations\Data\NewDoctorData;
 use App\Modules\Organizations\Enums\InvitationStatus;
 use App\Modules\Organizations\Enums\OrgCapability;
 use App\Modules\Organizations\Enums\OrgPermission;
@@ -11,8 +12,10 @@ use App\Modules\Organizations\Models\OrganizationDoctor;
 use App\Modules\Organizations\Models\OrganizationInvitation;
 use App\Modules\Organizations\Models\OrganizationSubscription;
 use App\Modules\Organizations\Services\InvitationService;
+use App\Modules\Organizations\Services\ManagedChambers;
 use App\Modules\Organizations\Services\MembershipService;
 use App\Modules\Organizations\Services\OrgBillingService;
+use App\Modules\Organizations\Services\OrgDoctorService;
 use App\Modules\Organizations\Support\OrgScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,9 +29,10 @@ final class DoctorController extends Controller
         private readonly InvitationService $invitations,
         private readonly MembershipService $memberships,
         private readonly OrgBillingService $seats,
+        private readonly ManagedChambers $chambers,
     ) {}
 
-    public function index(OrgScope $scope): Response
+    public function index(OrgScope $scope, CatalogService $catalog): Response
     {
         return Inertia::render('Org/Doctors/Index', [
             'doctors' => $this->memberships->forOrganization($scope)->map($this->row(...))->values()->all(),
@@ -52,7 +56,17 @@ final class DoctorController extends Controller
                 ->map(fn (OrganizationSubscription $subscription): array => BillingController::subscription($subscription))
                 ->values()->all(),
             'canInvite' => $scope->organization->isActive(),
+            'hasAppointments' => $scope->organization->type->can(OrgCapability::Appointments),
+            'titles' => RegisterDoctorData::TITLES,
+            'specialties' => $scope->can(OrgPermission::DoctorsManage) ? $catalog->specialties() : [],
         ]);
+    }
+
+    public function store(NewDoctorData $data, OrgScope $scope, OrgDoctorService $doctors): RedirectResponse
+    {
+        $doctors->add($scope, $data);
+
+        return back()->with('success', __('organizations::messages.doctor_added'));
     }
 
     public function invite(Request $request, OrgScope $scope): RedirectResponse
@@ -114,6 +128,8 @@ final class DoctorController extends Controller
             'profile_status' => $doctor->status->value,
             'show_on_org_page' => $membership->show_on_org_page,
             'catalog_enabled' => $membership->catalog_enabled,
+            'appointments_enabled' => $membership->appointments_enabled,
+            'appointments_blocker' => $this->chambers->blocker($membership),
             'joined_at' => $membership->joined_at?->toIso8601String(),
             'subscription_id' => $membership->subscription_id,
         ];

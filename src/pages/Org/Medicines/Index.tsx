@@ -1,24 +1,18 @@
 import { Head } from "@inertiajs/react";
-import { FileUp, Plus } from "lucide-react";
-import { useEffect, useId, useState, useTransition, type ChangeEvent, type FormEvent } from "react";
+import { FileUp, Pencil, Plus, Trash2 } from "lucide-react";
+import { useState, useTransition, type ChangeEvent } from "react";
 import { toast } from "sonner";
-import {
-  previewImport,
-  saveMedicine,
-  searchGenerics,
-  setMedicineActive,
-  startImport,
-  type ImportPreview,
-  type MedicineValues,
-} from "@/actions/org";
+import { deleteMedicine, setMedicineActive } from "@/actions/catalog";
+import { previewImport, startImport, type ImportPreview } from "@/actions/org";
 import { cell, DataTable } from "@/components/admin/data-table";
 import { FilterBar } from "@/components/admin/filter-bar";
+import { MedicineModal, type MedicineTarget } from "@/components/catalog/medicine-modal";
 import { Pagination } from "@/components/doctors/pagination";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Field, Input } from "@/components/ui/field";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Modal } from "@/components/ui/modal";
 import { Switch } from "@/components/ui/switch";
 import { routes } from "@/config/site";
@@ -26,19 +20,9 @@ import { queryString } from "@/lib/admin";
 import { camel } from "@/lib/api/client";
 import { toastAction } from "@/lib/toast";
 import type { Paginated } from "@/types/api";
+import type { MedicineRow } from "@/types/catalog";
 
-interface MedicineRow {
-  id: number;
-  brand: string;
-  generic: string;
-  form: string;
-  strength: string;
-  pack: string | null;
-  price: string | null;
-  company: string | null;
-  isActive: boolean;
-  displayName: string;
-}
+type Row = MedicineRow & { forEveryone: boolean };
 
 interface Props {
   medicines: unknown;
@@ -49,79 +33,22 @@ interface Props {
   isPharma: boolean;
 }
 
-const empty: MedicineValues = { brand: "", generic: "", form: "Tab.", strength: "", pack: "", price: "", company: "" };
-
 const statusTone = { new: "success", update: "neutral", error: "danger", duplicate: "warning" } as const;
 const statusLabel = { new: "New", update: "Update", error: "Error", duplicate: "Repeated" } as const;
 
-function GenericInput({ id, value, onChange, invalid }: { id: string; value: string; onChange: (value: string) => void; invalid: boolean }) {
-  const listId = useId();
-  const [options, setOptions] = useState<string[]>([]);
-
-  useEffect(() => {
-    if (value.trim().length < 2) return;
-    let cancelled = false;
-    const timer = window.setTimeout(async () => {
-      const found = await searchGenerics(value);
-      if (!cancelled) setOptions(found);
-    }, 180);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [value]);
-
-  return (
-    <>
-      <Input id={id} list={listId} value={value} onChange={(event) => onChange(event.target.value)} aria-invalid={invalid} autoComplete="off" placeholder="Start typing, e.g. Paracetamol" />
-      <datalist id={listId}>
-        {options.map((option) => (
-          <option key={option} value={option} />
-        ))}
-      </datalist>
-    </>
-  );
-}
-
 export default function OrgMedicines(props: Props) {
-  const medicines = camel<Paginated<MedicineRow>>(props.medicines);
+  const medicines = camel<Paginated<Row>>(props.medicines);
   const { filters, forms, activeCount, canManage, isPharma } = props;
-  const formsId = useId();
-  const [editing, setEditing] = useState<MedicineRow | "new" | null>(null);
-  const [values, setValues] = useState(empty);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [target, setTarget] = useState<MedicineTarget | null>(null);
+  const [deleting, setDeleting] = useState<Row | null>(null);
   const [importing, setImporting] = useState(false);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  function open(row: MedicineRow | "new") {
-    setErrors({});
-    setValues(
-      row === "new"
-        ? empty
-        : { brand: row.brand, generic: row.generic, form: row.form, strength: row.strength, pack: row.pack ?? "", price: row.price ?? "", company: row.company ?? "" },
-    );
-    setEditing(row);
-  }
-
-  function set<K extends keyof MedicineValues>(key: K, value: MedicineValues[K]) {
-    setValues((current) => ({ ...current, [key]: value }));
-  }
-
-  function submitMedicine(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (editing === null) return;
+  function toggle(row: Row, active: boolean) {
     startTransition(async () => {
-      const result = await toastAction(saveMedicine(editing === "new" ? null : editing.id, values), "Saving…");
-      if (result.ok) setEditing(null);
-      else setErrors(result.fieldErrors);
-    });
-  }
-
-  function toggle(row: MedicineRow, active: boolean) {
-    startTransition(async () => {
-      await toastAction(setMedicineActive(row.id, active), "Saving…");
+      await toastAction(setMedicineActive("org", row.id, active), "Saving…");
     });
   }
 
@@ -158,8 +85,6 @@ export default function OrgMedicines(props: Props) {
     });
   }
 
-  const title = editing === "new" ? "Add medicine" : "Edit medicine";
-
   return (
     <>
       <Head title="Medicines · Docora" />
@@ -181,7 +106,7 @@ export default function OrgMedicines(props: Props) {
                 <FileUp className="h-4 w-4" />
                 Import CSV
               </Button>
-              <Button size="sm" onClick={() => open("new")}>
+              <Button size="sm" onClick={() => setTarget({ row: null, mode: "save" })}>
                 <Plus className="h-4 w-4" />
                 Add medicine
               </Button>
@@ -214,27 +139,42 @@ export default function OrgMedicines(props: Props) {
           />
         </div>
         <DataTable
-          headers={[{ label: "Medicine" }, { label: "Pack" }, { label: "Price" }, { label: "On", align: "right" }]}
+          headers={[{ label: "Medicine" }, { label: "Pack" }, { label: "Price" }, { label: "On" }, ...(canManage ? [{ label: "", align: "right" as const }] : [])]}
           isEmpty={medicines.data.length === 0}
           empty="No medicines yet. Add one, or import a CSV."
         >
           {medicines.data.map((row) => (
             <tr key={row.id} className={row.isActive ? undefined : "opacity-60"}>
               <td className={cell}>
-                {canManage ? (
-                  <button type="button" onClick={() => open(row)} className="text-left font-medium text-slate-900 hover:text-brand-700">
-                    {row.displayName}
-                  </button>
-                ) : (
-                  <span className="font-medium text-slate-900">{row.displayName}</span>
-                )}
+                <div className="font-medium text-slate-900">
+                  {row.displayName}
+                  {row.forEveryone ? (
+                    <Badge tone="success" className="ml-2">
+                      Open to every doctor
+                    </Badge>
+                  ) : null}
+                </div>
                 <div className="text-xs text-slate-500">{row.generic}</div>
               </td>
               <td className={cell}>{row.pack ?? "—"}</td>
               <td className={cell}>{row.price ? `৳${row.price}` : "—"}</td>
-              <td className={`${cell} text-right`}>
-                <Switch label={`${row.displayName} on`} checked={row.isActive} disabled={!canManage || isPending} onChange={(on) => toggle(row, on)} className="ml-auto" />
+              <td className={cell}>
+                <Switch label={`${row.displayName} on`} checked={row.isActive} disabled={!canManage || isPending || row.forEveryone} onChange={(on) => toggle(row, on)} />
               </td>
+              {canManage ? (
+                <td className={`${cell} text-right`}>
+                  {row.forEveryone ? null : (
+                    <div className="flex justify-end gap-1">
+                      <Button size="sm" variant="ghost" aria-label={`Edit ${row.displayName}`} disabled={isPending} onClick={() => setTarget({ row, mode: "save" })}>
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button size="sm" variant="ghost" aria-label={`Delete ${row.displayName}`} disabled={isPending} onClick={() => setDeleting(row)}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  )}
+                </td>
+              ) : null}
             </tr>
           ))}
         </DataTable>
@@ -245,43 +185,24 @@ export default function OrgMedicines(props: Props) {
         />
       </Card>
 
-      <Modal open={editing !== null} onClose={() => setEditing(null)} title={title}>
-        <form onSubmit={submitMedicine} noValidate className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Brand" htmlFor="m-brand" error={errors.brand}>
-              <Input id="m-brand" value={values.brand} onChange={(event) => set("brand", event.target.value)} aria-invalid={Boolean(errors.brand)} />
-            </Field>
-            <Field label="Generic" htmlFor="m-generic" error={errors.generic} hint="Pick from the list so safety checks work.">
-              <GenericInput id="m-generic" value={values.generic} onChange={(value) => set("generic", value)} invalid={Boolean(errors.generic)} />
-            </Field>
-            <Field label="Form" htmlFor="m-form" error={errors.form}>
-              <Input id="m-form" list={formsId} value={values.form} onChange={(event) => set("form", event.target.value)} aria-invalid={Boolean(errors.form)} />
-              <datalist id={formsId}>
-                {forms.map((form) => (
-                  <option key={form} value={form} />
-                ))}
-              </datalist>
-            </Field>
-            <Field label="Strength" htmlFor="m-strength" error={errors.strength}>
-              <Input id="m-strength" value={values.strength} onChange={(event) => set("strength", event.target.value)} placeholder="e.g. 500 mg" />
-            </Field>
-            <Field label="Pack" htmlFor="m-pack" error={errors.pack}>
-              <Input id="m-pack" value={values.pack} onChange={(event) => set("pack", event.target.value)} placeholder="e.g. 10 x 10" />
-            </Field>
-            <Field label="Price (৳)" htmlFor="m-price" error={errors.price}>
-              <Input id="m-price" inputMode="decimal" value={values.price} onChange={(event) => set("price", event.target.value)} />
-            </Field>
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setEditing(null)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={isPending}>
-              Save
-            </Button>
-          </div>
-        </form>
-      </Modal>
+      <MedicineModal area="org" target={target} forms={forms} onClose={() => setTarget(null)} />
+
+      <ConfirmDialog
+        open={deleting !== null}
+        title="Delete medicine"
+        description={deleting ? `${deleting.displayName} is removed for good. A medicine that doctors have prescribed cannot be deleted; switch it off instead.` : ""}
+        confirmLabel="Delete"
+        destructive
+        pending={isPending}
+        onCancel={() => setDeleting(null)}
+        onConfirm={() =>
+          deleting &&
+          startTransition(async () => {
+            await toastAction(deleteMedicine("org", deleting.id), "Deleting…");
+            setDeleting(null);
+          })
+        }
+      />
 
       <Modal
         open={importing}
@@ -289,8 +210,18 @@ export default function OrgMedicines(props: Props) {
         title="Import medicines"
         description="A CSV with a header row: brand, generic, form, strength, pack, price. Rows that match an existing medicine update it, so importing the same file twice adds nothing."
         className="max-w-3xl"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setImporting(false)}>
+              Cancel
+            </Button>
+            <Button disabled={isPending || !preview?.token} onClick={confirmImport}>
+              Import {preview ? preview.counts.new + preview.counts.update : ""} medicines
+            </Button>
+          </div>
+        }
       >
-        <div className="space-y-4">
+        <div className="space-y-5 px-6 py-6 sm:px-8">
           <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 px-4 py-6 text-sm font-medium text-slate-600 hover:border-brand-400">
             <FileUp className="h-4 w-4" />
             {isPending ? "Checking…" : "Choose a CSV file"}
@@ -334,14 +265,6 @@ export default function OrgMedicines(props: Props) {
               <p className="text-xs text-slate-500">Rows with errors and repeated rows are skipped.</p>
             </>
           ) : null}
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setImporting(false)}>
-              Cancel
-            </Button>
-            <Button disabled={isPending || !preview?.token} onClick={confirmImport}>
-              Import {preview ? preview.counts.new + preview.counts.update : ""} medicines
-            </Button>
-          </div>
         </div>
       </Modal>
     </>

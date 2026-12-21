@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Reviews\Data;
 
 use App\Modules\Reviews\Models\Review;

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Site\Http\Controllers\HomeController;
 use App\Modules\Site\Http\Controllers\JoinController;
 use Illuminate\Support\Facades\Route;

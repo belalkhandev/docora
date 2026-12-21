@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Auth\Models\User;
 use App\Modules\Billing\Services\DoctorAccess;
 use App\Modules\Catalog\Database\Seeders\CatalogSeeder;

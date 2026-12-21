@@ -1,14 +1,14 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Appointments\Services;
 
 use App\Modules\Appointments\Enums\AppointmentStatus;
+use App\Modules\Appointments\Enums\VisitType;
 use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Support\DoctorScope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -24,7 +24,7 @@ final readonly class QueueService
 
     public static function blank(): array
     {
-        return ['now' => null, 'next' => [], 'waiting' => 0, 'served' => 0, 'called_at' => null];
+        return ['now' => null, 'next' => [], 'next_reports' => [], 'waiting' => 0, 'served' => 0, 'called_at' => null];
     }
 
     public function state(Chamber $chamber, ?string $date = null): array
@@ -49,11 +49,13 @@ final readonly class QueueService
     {
         return Appointment::query()
             ->queueable($chamber->id, $date ?? $this->today())
+            ->orderBy('serial_series')
             ->orderBy('serial')
-            ->get(['id', 'serial', 'patient_name', 'status', 'expected_time', 'called_at'])
+            ->get(['id', 'serial', 'visit_type', 'patient_name', 'status', 'expected_time', 'called_at'])
             ->map(fn (Appointment $appointment): array => [
                 'id' => $appointment->id,
-                'serial' => (int) $appointment->serial,
+                'serial' => $appointment->serialLabel(),
+                'visit_type' => $appointment->visit_type->value,
                 'patient_name' => $appointment->patient_name,
                 'status' => $appointment->status->value,
                 'expected_time' => $this->clock($appointment->expected_time),
@@ -62,16 +64,19 @@ final readonly class QueueService
             ->all();
     }
 
-    public function callNext(DoctorScope $scope, int $chamberId): array
+    /** Calls the next patient of one series, or, when none is named, regular visits first and then reports. */
+    public function callNext(DoctorScope $scope, int $chamberId, ?string $series = null): array
     {
         $chamber = $this->owned($scope, $chamberId);
         $date = $this->today();
 
-        DB::transaction(function () use ($chamber, $date): void {
+        DB::transaction(function () use ($chamber, $date, $series): void {
             $next = Appointment::query()
                 ->queueable($chamber->id, $date)
                 ->where('status', AppointmentStatus::Confirmed->value)
                 ->whereNull('called_at')
+                ->when($series, fn (Builder $query, string $value) => $query->where('serial_series', $value))
+                ->orderBy('serial_series')
                 ->orderBy('serial')
                 ->lockForUpdate()
                 ->first(['id']);
@@ -179,11 +184,12 @@ final readonly class QueueService
             ->where('date', $date)
             ->where('status', AppointmentStatus::Confirmed->value)
             ->whereNull('called_at')
+            ->where('serial_series', $appointment->visit_type->series())
             ->where('serial', '<', $appointment->serial)
             ->count();
 
         return [
-            'serial' => $appointment->serial === null ? null : (int) $appointment->serial,
+            'serial' => $appointment->serialLabel(),
             'status' => $appointment->status->value,
             'expected_time' => $this->clock($appointment->expected_time),
             'called' => $today && $appointment->called_at !== null,
@@ -196,17 +202,20 @@ final readonly class QueueService
 
     private function build(int $chamberId, string $date): array
     {
-        $rows = Appointment::query()->queueable($chamberId, $date)->get(['id', 'serial', 'status', 'called_at']);
+        $rows = Appointment::query()->queueable($chamberId, $date)->get(['id', 'serial', 'visit_type', 'status', 'called_at']);
 
         $called = $rows->whereNotNull('called_at');
         $latest = $called->sortBy([['called_at', 'desc'], ['id', 'desc']])->first();
         $waiting = $rows
             ->filter(fn (Appointment $row): bool => $row->status === AppointmentStatus::Confirmed && $row->called_at === null)
             ->sortBy('serial');
+        [$regular, $reports] = $waiting->partition(fn (Appointment $row): bool => $row->visit_type === VisitType::New);
+        $labels = fn (Collection $list): array => $list->take(self::UPCOMING)->map(fn (Appointment $row): int|string => $row->serialLabel())->values()->all();
 
         return [
-            'now' => $latest === null ? null : (int) $latest->serial,
-            'next' => $waiting->take(self::UPCOMING)->map(fn (Appointment $row): int => (int) $row->serial)->values()->all(),
+            'now' => $latest === null ? null : $latest->serialLabel(),
+            'next' => $labels($regular),
+            'next_reports' => $labels($reports),
             'waiting' => $waiting->count(),
             'served' => $called->count(),
             'called_at' => $latest?->called_at->toIso8601String(),

@@ -43,6 +43,7 @@ const sectionBase = {
   visible: z.boolean(),
   column: z.enum(["left", "right"]),
   print: z.boolean().optional(),
+  height: z.number().min(0).max(250).nullable().optional(),
   style: sectionStyle.optional(),
 };
 
@@ -121,8 +122,8 @@ export const rxPrintSchema = z.object({
   margins: z.object({ top: margin, right: margin, bottom: margin, left: margin }),
   fontSize: z.number().min(8).max(14),
   showHeader: z.boolean(),
-  headerSpace: z.number().min(0).max(80),
-  footerSpace: z.number().min(0).max(80).optional(),
+  headerSpace: z.number().min(0).max(120),
+  footerSpace: z.number().min(0).max(120).optional(),
   headerCells: z.array(cell).max(4),
   headerBanner: banner,
   patientFields: z.array(z.enum(RX_PATIENT_FIELDS)).min(1, "Show at least one patient field"),

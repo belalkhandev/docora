@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 return [
     'title' => 'Symptom checker',
     'description' => 'Describe how you feel and we will point you to the right kind of doctor. This is guidance, not a diagnosis.',

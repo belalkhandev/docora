@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 return [
     'login' => 'লগইন',
     'register' => 'অ্যাকাউন্ট তৈরি করুন',

@@ -1,15 +1,16 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Admin\Http\Controllers\AiSettingsController;
 use App\Modules\Admin\Http\Controllers\CampaignController;
 use App\Modules\Admin\Http\Controllers\CatalogController;
+use App\Modules\Admin\Http\Controllers\CatalogTermController;
 use App\Modules\Admin\Http\Controllers\DashboardController;
 use App\Modules\Admin\Http\Controllers\DoctorController;
+use App\Modules\Admin\Http\Controllers\GenericController;
 use App\Modules\Admin\Http\Controllers\HospitalController;
 use App\Modules\Admin\Http\Controllers\ImpersonationController;
 use App\Modules\Admin\Http\Controllers\InvoiceController;
+use App\Modules\Admin\Http\Controllers\MedicineController;
 use App\Modules\Admin\Http\Controllers\ModerationController;
 use App\Modules\Admin\Http\Controllers\OrganizationController;
 use App\Modules\Admin\Http\Controllers\OrgInvoiceController;
@@ -54,6 +55,25 @@ Route::middleware(['auth', 'role:admin', 'inertia'])->prefix('admin')->name('adm
     Route::post('specialties', [CatalogController::class, 'store'])->name('specialties.store');
     Route::put('specialties/{id}', [CatalogController::class, 'update'])->whereNumber('id')->name('specialties.update');
     Route::delete('specialties/{id}', [CatalogController::class, 'destroy'])->whereNumber('id')->name('specialties.destroy');
+
+    Route::get('medicines', [MedicineController::class, 'index'])->name('medicines.index');
+    Route::post('medicines', [MedicineController::class, 'store'])->name('medicines.store');
+    Route::get('medicines/generics', [MedicineController::class, 'generics'])->name('medicines.generics');
+    Route::put('medicines/{id}', [MedicineController::class, 'update'])->whereNumber('id')->name('medicines.update');
+    Route::patch('medicines/{id}/active', [MedicineController::class, 'active'])->whereNumber('id')->name('medicines.active');
+    Route::post('medicines/{id}/everyone', [MedicineController::class, 'openToEveryone'])->whereNumber('id')->name('medicines.everyone');
+    Route::delete('medicines/{id}', [MedicineController::class, 'destroy'])->whereNumber('id')->name('medicines.destroy');
+
+    Route::get('generics', [GenericController::class, 'index'])->name('generics.index');
+    Route::post('generics', [GenericController::class, 'store'])->name('generics.store');
+    Route::put('generics/{id}', [GenericController::class, 'update'])->whereNumber('id')->name('generics.update');
+    Route::delete('generics/{id}', [GenericController::class, 'destroy'])->whereNumber('id')->name('generics.destroy');
+
+    Route::get('catalog/{kind?}', [CatalogTermController::class, 'index'])->name('catalog.index');
+    Route::post('catalog/{kind}', [CatalogTermController::class, 'store'])->name('catalog.store');
+    Route::put('catalog/{kind}/{id}', [CatalogTermController::class, 'update'])->whereNumber('id')->name('catalog.update');
+    Route::post('catalog/{kind}/{id}/everyone', [CatalogTermController::class, 'openToEveryone'])->whereNumber('id')->name('catalog.everyone');
+    Route::delete('catalog/{kind}/{id}', [CatalogTermController::class, 'destroy'])->whereNumber('id')->name('catalog.destroy');
 
     Route::get('hospitals', [HospitalController::class, 'index'])->name('hospitals.index');
     Route::get('hospitals/new', [HospitalController::class, 'create'])->name('hospitals.create');

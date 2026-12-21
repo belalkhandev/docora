@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Portal\Http\Controllers;
 
 use App\Modules\Portal\Http\Middleware\EnsurePatientSession;

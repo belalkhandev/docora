@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Doctors\Support;
 
 use App\Modules\Assistants\Models\Assistant;

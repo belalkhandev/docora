@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Site\Http\Controllers;
 
 use App\Modules\Billing\Enums\Product;

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Ai\Assistant\AiSettings;
 use App\Modules\Ai\Assistant\Tools\ToolContext;
 use App\Modules\Ai\Assistant\Tools\ToolRegistry;

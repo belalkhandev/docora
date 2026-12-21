@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Support\Http\Middleware;
 
 use App\Modules\Auth\Data\AuthUserData;

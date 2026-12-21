@@ -1,12 +1,12 @@
 <?php
 
-declare(strict_types=1);
-
 return [
     'appointment_created' => 'অ্যাপয়েন্টমেন্ট তৈরি হয়েছে।',
     'appointment_updated' => 'অ্যাপয়েন্টমেন্ট আপডেট হয়েছে।',
     'profile_saved' => 'প্রোফাইল সংরক্ষিত হয়েছে।',
     'photo_saved' => 'ছবি আপডেট হয়েছে।',
+    'signature_saved' => 'স্বাক্ষর সংরক্ষিত হয়েছে।',
+    'signature_removed' => 'স্বাক্ষর মুছে ফেলা হয়েছে।',
     'chamber_saved' => 'চেম্বার সংরক্ষিত হয়েছে।',
     'chamber_deleted' => 'চেম্বার মুছে ফেলা হয়েছে।',
     'chamber_on' => 'চেম্বার চালু করা হয়েছে।',

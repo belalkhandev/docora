@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 return [
     'home' => 'Home',
     'hero_title' => 'Find trusted doctors near you',

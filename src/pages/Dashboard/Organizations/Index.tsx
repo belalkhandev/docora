@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Modal } from "@/components/ui/modal";
+import { FormModal } from "@/components/ui/form-modal";
 import { Switch } from "@/components/ui/switch";
 import { camel } from "@/lib/api/client";
 import { toastAction } from "@/lib/toast";
@@ -16,6 +16,7 @@ interface Invitation {
   id: number;
   organization: string;
   type: string;
+  canTakeAppointments: boolean;
   expiresAt: string;
 }
 
@@ -26,25 +27,38 @@ interface Membership {
   active: boolean;
   showOnOrgPage: boolean;
   catalogEnabled: boolean;
+  canTakeAppointments: boolean;
+  appointmentsEnabled: boolean;
+  appointmentChambers: number[];
   joinedAt: string | null;
   letterhead: boolean;
   letterheadChambers: number[];
 }
 
+interface DoctorChamber {
+  id: number;
+  name: string;
+  organization_id: number | null;
+}
+
+const defaults: MembershipPreferences = { showOnOrgPage: true, catalogEnabled: true, appointmentsEnabled: false, appointmentChambers: [] };
+
 interface Props {
   invitations: unknown;
   memberships: unknown;
   consent: string[];
-  chambers: { id: number; name: string }[];
+  chambers: DoctorChamber[];
 }
 
 const date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
-function PreferenceRows({ value, onChange, disabled, idPrefix }: { value: MembershipPreferences; onChange: (next: MembershipPreferences) => void; disabled?: boolean; idPrefix: string }) {
+function PreferenceRows({ value, onChange, disabled, idPrefix, chambers }: { chambers: DoctorChamber[] | null; value: MembershipPreferences; onChange: (next: MembershipPreferences) => void; disabled?: boolean; idPrefix: string }) {
   const rows = [
     { key: "showOnOrgPage" as const, label: "List me on their public page", text: "Patients see you among the organization's doctors." },
     { key: "catalogEnabled" as const, label: "Show their medicines when I prescribe", text: "Their medicine list appears in your prescription search." },
+    ...(chambers ? [{ key: "appointmentsEnabled" as const, label: "Let them manage my appointments", text: "Their front desk books, confirms and runs the queue in the chambers below, and they send and pay for the SMS." }] : []),
   ];
+  const own = (chambers ?? []).filter((chamber) => chamber.organization_id === null);
 
   return (
     <div className="space-y-3">
@@ -57,6 +71,27 @@ function PreferenceRows({ value, onChange, disabled, idPrefix }: { value: Member
           <Switch id={`${idPrefix}-${row.key}`} label={row.label} checked={value[row.key]} disabled={disabled} onChange={(on) => onChange({ ...value, [row.key]: on })} />
         </div>
       ))}
+      {chambers && value.appointmentsEnabled ? (
+        <div className="rounded-lg border border-slate-200 px-4 py-3">
+          <p className="text-sm font-medium text-slate-900">Your chambers they can take appointments for</p>
+          <p className="text-xs text-slate-500">Chambers they add for you are included on their own. You still see and manage every appointment.</p>
+          <div className="mt-2.5 flex flex-wrap gap-x-5 gap-y-2">
+            {own.length === 0 ? <span className="text-sm text-slate-500">You have no chamber of your own yet.</span> : null}
+            {own.map((chamber) => (
+              <label key={chamber.id} className="inline-flex items-center gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 rounded border-slate-300 text-brand-600"
+                  checked={value.appointmentChambers.includes(chamber.id)}
+                  disabled={disabled}
+                  onChange={(event) => onChange({ ...value, appointmentChambers: event.target.checked ? [...value.appointmentChambers, chamber.id] : value.appointmentChambers.filter((id) => id !== chamber.id) })}
+                />
+                {chamber.name}
+              </label>
+            ))}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -65,12 +100,12 @@ export default function DoctorOrganizations(props: Props) {
   const invitations = camel<Invitation[]>(props.invitations);
   const memberships = camel<Membership[]>(props.memberships);
   const [reviewing, setReviewing] = useState<Invitation | null>(null);
-  const [choices, setChoices] = useState<MembershipPreferences>({ showOnOrgPage: true, catalogEnabled: true });
+  const [choices, setChoices] = useState<MembershipPreferences>(defaults);
   const [leaving, setLeaving] = useState<Membership | null>(null);
   const [isPending, startTransition] = useTransition();
 
   function open(invitation: Invitation) {
-    setChoices({ showOnOrgPage: true, catalogEnabled: true });
+    setChoices(defaults);
     setReviewing(invitation);
   }
 
@@ -145,7 +180,8 @@ export default function DoctorOrganizations(props: Props) {
             <CardBody className="space-y-4">
               <PreferenceRows
                 idPrefix={`m-${membership.organizationId}`}
-                value={{ showOnOrgPage: membership.showOnOrgPage, catalogEnabled: membership.catalogEnabled }}
+                value={{ showOnOrgPage: membership.showOnOrgPage, catalogEnabled: membership.catalogEnabled, appointmentsEnabled: membership.appointmentsEnabled, appointmentChambers: membership.appointmentChambers }}
+                chambers={membership.canTakeAppointments ? props.chambers : null}
                 disabled={isPending}
                 onChange={(next) => save(membership, next)}
               />
@@ -187,29 +223,23 @@ export default function DoctorOrganizations(props: Props) {
         ))}
       </div>
 
-      <Modal
+      <FormModal
         open={reviewing !== null}
         onClose={() => setReviewing(null)}
         title={reviewing ? `Join ${reviewing.organization}` : ""}
         description="Before you join, here is what the organization can see and do."
+        submitLabel="I agree, join"
+        cancelLabel="Not now"
+        pending={isPending}
+        onSubmit={accept}
       >
-        <div className="space-y-5">
-          <ul className="list-disc space-y-1.5 pl-5 text-sm text-slate-700">
-            {props.consent.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-          <PreferenceRows idPrefix="accept" value={choices} onChange={setChoices} disabled={isPending} />
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setReviewing(null)}>
-              Not now
-            </Button>
-            <Button disabled={isPending} onClick={accept}>
-              I agree, join
-            </Button>
-          </div>
-        </div>
-      </Modal>
+        <ul className="list-disc space-y-1.5 rounded-lg bg-slate-50 py-4 pl-9 pr-4 text-sm text-slate-700">
+          {props.consent.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+        <PreferenceRows idPrefix="accept" value={choices} onChange={setChoices} disabled={isPending} chambers={reviewing?.canTakeAppointments ? props.chambers : null} />
+      </FormModal>
 
       <ConfirmDialog
         open={leaving !== null}

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Dashboard\Http\Controllers\AppointmentController;
 use App\Modules\Dashboard\Http\Controllers\AssistantController;
 use App\Modules\Dashboard\Http\Controllers\BlogController;
@@ -42,6 +40,8 @@ Route::middleware(['auth', 'role:doctor,assistant', 'contacts.verified', 'inerti
             Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
             Route::put('profile', [ProfileController::class, 'update'])->name('profile.update');
             Route::post('profile/photo', [ProfileController::class, 'photo'])->name('profile.photo');
+            Route::post('profile/signature', [ProfileController::class, 'signature'])->name('profile.signature');
+            Route::delete('profile/signature', [ProfileController::class, 'removeSignature'])->name('profile.signature.destroy');
 
             Route::get('chambers', [ChamberController::class, 'index'])->name('chambers.index');
             Route::get('chambers/create', [ChamberController::class, 'create'])->name('chambers.create');
@@ -59,6 +59,7 @@ Route::middleware(['auth', 'role:doctor,assistant', 'contacts.verified', 'inerti
             Route::prefix('settings/sms')->name('settings.sms.')->group(function (): void {
                 Route::get('/', [SmsSettingsController::class, 'edit'])->name('edit');
                 Route::put('/', [SmsSettingsController::class, 'update'])->name('update');
+                Route::patch('switches', [SmsSettingsController::class, 'switches'])->name('switches');
                 Route::put('templates/{kind}', [SmsSettingsController::class, 'template'])->name('template');
                 Route::post('custom', [SmsSettingsController::class, 'storeCustom'])->name('custom.store');
                 Route::put('custom/{id}', [SmsSettingsController::class, 'updateCustom'])->whereNumber('id')->name('custom.update');

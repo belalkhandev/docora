@@ -1,12 +1,12 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Appointments\Actions;
 
 use App\Modules\Appointments\Data\AppointmentInputData;
 use App\Modules\Appointments\Enums\AppointmentStatus;
+use App\Modules\Appointments\Enums\VisitType;
 use App\Modules\Appointments\Models\Appointment;
+use App\Modules\Appointments\Queries\ScopedAppointments;
 use App\Modules\Appointments\Services\AppointmentNotifier;
 use App\Modules\Appointments\Services\AppointmentWriter;
 use App\Modules\Appointments\Services\BookingCalendar;
@@ -41,7 +41,11 @@ final readonly class CreateAppointmentAction
             }
 
             $this->writer->assertNotPast($data->date);
-            $this->writer->assertNoDuplicate($chamber->id, $data->date, $data->normalizedPhone());
+            $this->writer->assertNoDuplicate($chamber->id, $data->date, $data->normalizedPhone(), $data->visit_type ?? VisitType::New);
+
+            if ($data->follow_up_of_id !== null) {
+                $data->follow_up_of_id = ScopedAppointments::for($scope)->findOrFail($data->follow_up_of_id, ['id'])->id;
+            }
 
             $data->session = $this->calendar->resolveSession($chamber, $data->date, $data->session);
 
