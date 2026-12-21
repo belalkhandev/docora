@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
-import { Pencil, Plus, Repeat, Trash2 } from "lucide-react";
+import { History, Pencil, Plus, Repeat, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { patientCellStyle, patientFieldsOf, patientGapOf, patientLabelOf, patientValue } from "@/lib/prescription/patient";
 import { DEFAULT_CUSTOM_TITLE, customOptions, isCustomKey } from "@/lib/prescription/custom-sections";
@@ -222,6 +222,7 @@ export function PatientBar({
   print,
   date,
   number,
+  onHistory,
   onEdit,
   onChange,
 }: {
@@ -229,6 +230,7 @@ export function PatientBar({
   print: RxPrintLayout;
   date: string;
   number: string | null;
+  onHistory?: () => void;
   onEdit?: () => void;
   onChange?: () => void;
 }) {
@@ -237,7 +239,7 @@ export function PatientBar({
       className="relative mt-6 border-y border-slate-500 px-2 py-2 text-base text-slate-900"
       style={print.patientSpaceTop !== undefined ? { marginTop: `${print.patientSpaceTop}in` } : undefined}
     >
-      <div className={cn("flex flex-wrap", (onEdit || onChange) && "pr-36")} style={{ columnGap: `${patientGapOf(print)}in`, rowGap: `${patientGapOf(print) / 2}in` }}>
+      <div className={cn("flex flex-wrap", onEdit || onChange ? "sm:pr-60" : onHistory && "sm:pr-28")} style={{ columnGap: `${patientGapOf(print)}in`, rowGap: `${patientGapOf(print) / 2}in` }}>
         {patientFieldsOf(print).map((field) => {
           const value = patientValue(field, patient, date, number, print);
           if (!value && field !== "name" && field !== "date") return null;
@@ -252,8 +254,18 @@ export function PatientBar({
           );
         })}
       </div>
-      {onEdit || onChange ? (
-        <div className="absolute right-2 top-2 flex items-center gap-1 text-sm">
+      {onHistory || onEdit || onChange ? (
+        <div className="mt-1 flex items-center justify-end gap-1 text-sm sm:absolute sm:right-2 sm:top-2 sm:mt-0">
+          {onHistory ? (
+            <button
+              type="button"
+              onClick={onHistory}
+              className="inline-flex items-center gap-1 rounded px-2 py-1 font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+            >
+              <History className="h-3.5 w-3.5" strokeWidth={1.75} />
+              History
+            </button>
+          ) : null}
           {onEdit ? (
             <button
               type="button"

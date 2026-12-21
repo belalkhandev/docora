@@ -1,6 +1,8 @@
 import { failure } from "@/lib/actions";
 import { api, camel } from "@/lib/api/client";
 import { formatAge } from "@/lib/patient";
+import { completeContent } from "@/lib/prescription/content";
+import { normalizeContent } from "@/lib/prescription/custom-sections";
 import type { ActionResult, Paginated } from "@/types/api";
 import type {
   CatalogDrug,
@@ -239,6 +241,13 @@ export const getRx = (id: number): Promise<ActionResult<RxDocument>> =>
   guard(async () => {
     const { data } = await api<{ data: RxDocument }>(`${RX}/prescriptions/${id}`);
     return { ok: true, message: "", data };
+  });
+
+/** Only what was written, read exactly as it was saved: `camel` would rename keys such as `weight_unit` and lose the unit. */
+export const getRxContent = (id: number): Promise<ActionResult<RxContent>> =>
+  guard(async () => {
+    const { data } = await api<{ data: { content: RxContent } }>(`${RX}/prescriptions/${id}`, { raw: true });
+    return { ok: true, message: "", data: normalizeContent(completeContent(data.content)) };
   });
 
 export async function checkRxSafety(input: SafetyInput): Promise<RxAlert[]> {
