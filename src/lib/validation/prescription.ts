@@ -26,6 +26,10 @@ const margin = z.number().min(0).max(40);
 const patientSide = z.number().min(0).max(1.5);
 const line = z.string().trim().max(300);
 
+const sectionSide = z.number().min(0).max(1.5).optional();
+const sectionSides = z.object({ top: sectionSide, right: sectionSide, bottom: sectionSide, left: sectionSide }).optional();
+const sectionBox = z.object({ margin: sectionSides, padding: sectionSides }).optional();
+
 const sectionStyle = z.object({
   size: z.number().min(8).max(28),
   bold: z.boolean(),
@@ -34,6 +38,7 @@ const sectionStyle = z.object({
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   gap: z.number().min(0).max(40),
   bullet: z.enum(["dot", "number", "none"]),
+  spacing: z.object({ section: sectionBox, title: sectionBox, content: sectionBox }).optional(),
 });
 
 const builtinKey = z.enum(RX_SECTION_KEYS);

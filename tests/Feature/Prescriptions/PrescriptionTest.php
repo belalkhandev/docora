@@ -910,6 +910,27 @@ it('stores section heights and rejects one taller than the page', function (): v
     $this->putJson('/dashboard/rx-api/settings/layout', $layout)->assertJsonValidationErrors('sections.0.height');
 });
 
+it('stores padding and margin for a section, its title and its content', function (): void {
+    [$user] = rxDoctor();
+    $this->actingAs($user);
+    $layout = rxLayout();
+    $spacing = [
+        'section' => ['margin' => ['top' => 0.2], 'padding' => ['left' => 0.15]],
+        'title' => ['margin' => ['bottom' => 0]],
+        'content' => ['padding' => ['top' => 0.1, 'right' => 1.5]],
+    ];
+    $layout['sections'][0]['style'] = ['size' => 10, 'gap' => 11, 'spacing' => $spacing];
+
+    $this->putJson('/dashboard/rx-api/settings/layout', $layout)->assertOk()->assertJsonPath('data.layout.sections.0.style.spacing', $spacing);
+
+    $layout['sections'][0]['style']['spacing'] = ['title' => ['padding' => ['top' => 1.6]], 'content' => ['margin' => ['middle' => 0.1]], 'footer' => []];
+    $this->putJson('/dashboard/rx-api/settings/layout', $layout)->assertJsonValidationErrors([
+        'sections.0.style.spacing',
+        'sections.0.style.spacing.title.padding.top',
+        'sections.0.style.spacing.content.margin',
+    ]);
+});
+
 it('gives the preview panel one prescription with its print settings, only to its own doctor', function (): void {
     [$user, $doctor] = rxDoctor();
     [$other] = rxDoctor();

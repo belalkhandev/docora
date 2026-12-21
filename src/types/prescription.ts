@@ -41,7 +41,14 @@ export interface RxSectionStyle {
   color: string;
   gap: number;
   bullet: RxBullet;
+  spacing?: RxSectionSpacing;
 }
+
+export type RxSectionPart = "section" | "title" | "content";
+
+export type RxSpacingGroup = "margin" | "padding";
+
+export type RxSectionSpacing = Partial<Record<RxSectionPart, Partial<Record<RxSpacingGroup, Partial<RxPatientSides>>>>>;
 
 export interface RxCustomOptions {
   search: boolean;

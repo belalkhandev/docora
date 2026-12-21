@@ -5,6 +5,7 @@ import { patientCellStyle, patientFieldsOf, patientGapOf, patientLabelOf, patien
 import { genericStyle, medicineMarker, medicineName, medicineOptions } from "@/lib/prescription/medicine-options";
 import { customItemParts, customItems, customOptions, isCustomKey } from "@/lib/prescription/custom-sections";
 import { DEFAULT_SECTION_STYLE } from "@/lib/prescription/defaults";
+import { sectionMargin, spaceOf, spacingStyle } from "@/lib/prescription/section-spacing";
 import { RX_STEP_TRACKS, RxStepLine } from "@/components/prescription/step-line";
 import type {
   RxBullet,
@@ -132,20 +133,25 @@ function PadSection({
 }) {
   const style = sectionStyle(section);
   const height = box ? section.height || 0 : 0;
+  const frame = (minHeight: string | undefined, children: ReactNode) => (
+    <div className={section.print === false ? "rx-no-print flow-root" : "flow-root"}>
+      <div className="flow-root" style={{ marginBottom: `${style.gap}px`, ...spacingStyle(style, "section"), minHeight }}>
+        {children}
+      </div>
+    </div>
+  );
 
   if (section.key === "medicines") {
     const medicineSettings = medicineOptions(section.medicine);
 
-    return (
-      <div
-        style={{ marginBottom: `${style.gap}px`, minHeight: height > 0 ? `${height}mm` : "16em" }}
-        className={section.print === false ? "rx-no-print" : undefined}
-      >
-        <p data-rx-title style={{ color: style.color, fontSize: "2em" }} className="font-serif font-bold leading-none">
+    return frame(
+      height > 0 ? `${height}mm` : "16em",
+      <>
+        <p data-rx-title style={{ color: style.color, fontSize: "2em", ...spacingStyle(style, "title") }} className="font-serif font-bold leading-none">
           ℞
         </p>
         {/* Columns: the number, the dose line tracks, the rest of the width. */}
-        <ol className="mt-[0.7em] grid" style={{ gridTemplateColumns: `auto ${RX_STEP_TRACKS} 1fr` }}>
+        <ol className="mt-[0.7em] grid" style={{ gridTemplateColumns: `auto ${RX_STEP_TRACKS} 1fr`, ...spacingStyle(style, "content") }}>
           {content.medicines.map((medicine, index) => (
             <li key={index} className="col-span-full grid grid-cols-subgrid items-start py-[0.5em] first:pt-0">
               {medicineSettings.bullet === "none" ? (
@@ -176,7 +182,7 @@ function PadSection({
             </li>
           ))}
         </ol>
-      </div>
+      </>,
     );
   }
 
@@ -318,28 +324,40 @@ function PadSection({
             fontWeight: style.bold ? 700 : 400,
             fontStyle: style.italic ? "italic" : "normal",
             textDecoration: style.underline ? "underline" : "none",
+            ...spacingStyle(style, "title"),
           }}
           className="mb-[0.5em] pb-[0.2em] uppercase"
         >
           {section.title}
         </p>
-        {grouped ? (
-          body
-        ) : (
-          <List bullet={style.bullet} twoColumns={twoColumns}>
-            {body}
-          </List>
-        )}
+        <div className="flow-root">
+          <div className="flow-root" style={spacingStyle(style, "content")}>
+            {grouped ? (
+              body
+            ) : (
+              <List bullet={style.bullet} twoColumns={twoColumns}>
+                {body}
+              </List>
+            )}
+          </div>
+        </div>
       </>
     );
 
-  return (
-    <div
-      style={{ marginBottom: `${style.gap}px`, minHeight: height > 0 ? `${height}mm` : undefined }}
-      className={section.print === false ? "rx-no-print" : undefined}
-    >
-      {section.key === "investigations" && height > 0 && box ? <FittedSection height={height} box={box} render={written} /> : written(false)}
-    </div>
+  const inside = (side: "top" | "right" | "bottom" | "left") => spaceOf(style, "section", "padding", side) ?? 0;
+  const sideSpace = inside("left") + inside("right") + sectionMargin(style, "left") + sectionMargin(style, "right");
+
+  return frame(
+    height > 0 ? `${height}mm` : undefined,
+    section.key === "investigations" && height > 0 && box ? (
+      <FittedSection
+        height={height - (inside("top") + inside("bottom")) * 25.4}
+        box={{ ...box, width: `calc(${box.width} - ${sideSpace}in)` }}
+        render={written}
+      />
+    ) : (
+      written(false)
+    ),
   );
 }
 

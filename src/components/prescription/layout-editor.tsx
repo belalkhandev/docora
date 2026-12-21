@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowDown,
@@ -46,13 +46,15 @@ import {
   type RxCustomOptions,
   type RxMedicineOptions,
   type RxPrintLayout,
+  type RxSectionPart,
   type RxSectionStyle,
   type RxSettings,
 } from "@/types/prescription";
 import { useAnchoredPanel, useOutside, type PanelOffset } from "./editor/ui";
 import { formatPadDate, type PadContext } from "./cells";
 import { ScreenHeader } from "./screen";
-import { LENGTH_UNITS, type LengthUnit } from "@/lib/prescription/units";
+import { LENGTH_UNITS, toUnit, type LengthUnit } from "@/lib/prescription/units";
+import { MAX_SECTION_SPACE, SECTION_SIDES, sectionMargin, spaceOf, spacingStyle, withSpace } from "@/lib/prescription/section-spacing";
 import { LengthField } from "./length-field";
 import { MUTED, isOwnPad, paperDims, type SheetDoctor } from "./sheet";
 import { SpaceInput } from "./space-input";
@@ -62,6 +64,7 @@ import { Switch } from "@/components/ui/switch";
 type Column = 0 | 1;
 type ItemKey = EditorItemKey;
 type Item = EditorItem;
+type Editing = { key: ItemKey; part: RxSectionPart | "height" };
 
 const NAMES: Record<RxBuiltinSectionKey | "signature", string> = {
   complaints: "Chief Complaints",
@@ -157,6 +160,8 @@ export function LayoutEditor({ doctor, chamber, settings }: LayoutEditorProps) {
   const [selected, setSelected] = useState<ItemKey | null>(null);
   const [fresh, setFresh] = useState<ItemKey | null>(null);
   const [unit, setUnit] = useState("%");
+  const [heightUnit, setHeightUnit] = useState<LengthUnit>("in");
+  const [editing, setEditing] = useState<Editing | null>(null);
   const [saving, setSaving] = useState(false);
   const paper = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
@@ -187,6 +192,7 @@ export function LayoutEditor({ doctor, chamber, settings }: LayoutEditorProps) {
 
   const select = (key: ItemKey | null) => {
     setSelected(key);
+    setEditing(null);
     setFresh(null);
   };
 
@@ -360,6 +366,11 @@ export function LayoutEditor({ doctor, chamber, settings }: LayoutEditorProps) {
                       key={section.key}
                       section={section}
                       height={pad.own ? section.height : null}
+                      heightUnit={heightUnit}
+                      editing={editing?.key === section.key ? editing.part : null}
+                      dimmed={editing !== null && editing.key !== section.key}
+                      onHeight={pad.own && section.key !== "signature" ? (height) => update(section.key, { height }) : undefined}
+                      onEditing={(part) => setEditing(part ? { key: section.key, part } : null)}
                       signatureLine={signatureLine}
                       active={selected === section.key}
                       onSelect={() => select(section.key)}
@@ -374,7 +385,12 @@ export function LayoutEditor({ doctor, chamber, settings }: LayoutEditorProps) {
                       {selected === section.key && section.key !== "signature" ? (
                         <Inspector
                           section={section}
-                          offset={index === 0 ? { y: 34 } : { align: "right", y: 34 }}
+                          offset={{ align: "beside", x: 12 }}
+                          ownPad={pad.own}
+                          unit={heightUnit}
+                          onUnit={setHeightUnit}
+                          onHeight={(height) => update(section.key, { height })}
+                          onEditing={(part) => setEditing(part ? { key: section.key, part } : null)}
                           error={titleErrors[section.key]}
                           focusName={fresh === section.key}
                           onTitle={(patch) => update(section.key, patch)}
@@ -382,6 +398,7 @@ export function LayoutEditor({ doctor, chamber, settings }: LayoutEditorProps) {
                           onStyle={(patch) => updateStyle(section.key, patch)}
                           onResetStyle={() =>
                             update(section.key, {
+                              height: initial.current.find((item) => item.key === section.key)?.height ?? null,
                               ...(section.key === "medicines"
                                 ? { medicine: initial.current.find((item) => item.key === section.key)?.medicine ?? medicineOptions() }
                                 : {}),
@@ -423,6 +440,7 @@ export function LayoutEditor({ doctor, chamber, settings }: LayoutEditorProps) {
                 {countCustomItems(items)}/{RX_MAX_CUSTOM_SECTIONS} custom
               </span>
             </div>
+            <p className="mb-2 text-xs text-slate-500">Click a section to change its height, padding, margin, title and content.</p>
             <div className="-mx-1 flex flex-col">
               {items.map((section) => (
                 <div
@@ -497,10 +515,6 @@ export function LayoutEditor({ doctor, chamber, settings }: LayoutEditorProps) {
                 {pad.showFooter ? null : (
                   <SpaceInput label="Footer height" mm={pad.footerSpace} onChange={(footerSpace) => setPad((current) => ({ ...current, footerSpace }))} />
                 )}
-                <SectionHeights
-                  sections={body.filter((item) => item.visible)}
-                  onHeight={(key, height) => update(key, { height })}
-                />
               </div>
             ) : (
               <p className="mt-3 text-xs text-slate-500">Docora prints the header and footer, and each section takes the space its text needs.</p>
@@ -560,50 +574,80 @@ export function LayoutEditor({ doctor, chamber, settings }: LayoutEditorProps) {
   );
 }
 
-const MAX_SECTION_INCHES = 250 / 25.4;
+const MIN_SECTION_MM = 5;
+const MAX_SECTION_MM = 250;
+const DEFAULT_HEIGHT_MM = 38.1;
+const PX_PER_MM = 96 / 25.4;
 
-function SectionHeights({ sections, onHeight }: { sections: Item[]; onHeight: (key: ItemKey, height: number | null) => void }) {
-  const [unit, setUnit] = useState<LengthUnit>("in");
+const PARTS: { key: RxSectionPart; label: string }[] = [
+  { key: "section", label: "Section" },
+  { key: "title", label: "Title" },
+  { key: "content", label: "Content" },
+];
+
+function SpacingFields({
+  style,
+  part,
+  unit,
+  onChange,
+  onEditing,
+}: {
+  style: RxSectionStyle;
+  part: RxSectionPart;
+  unit: LengthUnit;
+  onChange: (style: RxSectionStyle) => void;
+  onEditing: (part: RxSectionPart | null) => void;
+}) {
+  const label = PARTS.find((item) => item.key === part)?.label;
 
   return (
-    <div className="border-t border-slate-100 pt-4">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-medium text-slate-700">Section heights</p>
-        <div className="w-20">
-          <Select
-            bare
-            value={unit}
-            onChange={(event) => setUnit(event.target.value as LengthUnit)}
-            aria-label="Section height unit"
-            className="h-7 w-full rounded-sm border border-gray-200 px-1.5 text-xs text-slate-700 focus:border-blue-500 focus:outline-none"
-          >
-            {LENGTH_UNITS.map((item) => (
-              <option key={item.key} value={item.key}>
-                {item.label}
-              </option>
-            ))}
-          </Select>
-        </div>
-      </div>
-      <p className="mt-1 text-xs text-slate-500">
-        The space stays reserved even when a section is empty. Leave it empty to fit the text. Long investigation lists print in two columns.
-      </p>
-      <div className="mt-3 space-y-2">
-        {sections.map((section) => (
-          <div key={section.key} className="flex items-center gap-3">
-            <span className="min-w-0 flex-1 truncate text-sm text-slate-700">{itemName(section)}</span>
-            <LengthField
-              value={section.height === null ? null : section.height / 25.4}
-              onChange={(inches) => onHeight(section.key, inches ? Math.round(inches * 254) / 10 : null)}
-              unit={unit}
-              max={MAX_SECTION_INCHES}
-              placeholder="Auto"
-              ariaLabel={`${itemName(section)} height`}
-              allowEmpty
-              className="w-28 shrink-0"
-            />
+    <div className="space-y-3" onFocus={() => onEditing(part)} onBlur={() => onEditing(null)}>
+      {(["padding", "margin"] as const).map((group) => (
+        <div key={group}>
+          <p className="flex items-center gap-1.5 text-sm text-slate-700">
+            <span aria-hidden="true" className={cn("h-2.5 w-2.5 rounded-sm", group === "padding" ? "bg-emerald-300" : "bg-amber-300")} />
+            {group === "padding" ? "Padding" : "Margin"}
+          </p>
+          <div className="mt-1 grid grid-cols-4 gap-1.5">
+            {SECTION_SIDES.map((side) => {
+              const own = spaceOf(style, part, group, side);
+              const normal = part === "section" && group === "margin" ? sectionMargin(style, side) || null : null;
+              const automatic = part !== "section" && (side === "top" || side === "bottom");
+
+              return (
+                <label key={side} className="block text-[11px] capitalize text-slate-500">
+                  {side}
+                  <LengthField
+                    value={own ?? normal}
+                    onChange={(inches) => onChange(withSpace(style, part, group, side, inches))}
+                    unit={unit}
+                    max={MAX_SECTION_SPACE}
+                    placeholder={automatic ? "Auto" : "0"}
+                    ariaLabel={`${label} ${group} ${side}`}
+                    allowEmpty
+                    className={cn("mt-0.5 normal-case", smallField)}
+                  />
+                </label>
+              );
+            })}
           </div>
-        ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const smallField =
+  "[&_input]:h-8! [&_input]:px-2! [&_input]:pr-5! [&_input]:text-xs! [&_input]:[appearance:textfield] [&_input::-webkit-inner-spin-button]:appearance-none [&>span]:right-1.5!";
+
+function PartBox({ style, part, active, className, children }: { style: RxSectionStyle; part: RxSectionPart; active: boolean; className?: string; children: ReactNode }) {
+  return (
+    <div className={cn("flow-root", active && "bg-amber-300/50", className)}>
+      <div
+        className="flow-root"
+        style={{ ...spacingStyle(style, part), ...(active ? { background: "linear-gradient(#fff, #fff) content-box, #a7f3d0" } : {}) }}
+      >
+        {children}
       </div>
     </div>
   );
@@ -694,6 +738,11 @@ function Toggle({ label, value, onChange }: { label: string; value: boolean; onC
 function SectionBlock({
   section,
   height,
+  heightUnit,
+  editing,
+  dimmed,
+  onHeight,
+  onEditing,
   signatureLine,
   active,
   onSelect,
@@ -704,6 +753,11 @@ function SectionBlock({
 }: {
   section: Item;
   height: number | null;
+  heightUnit: LengthUnit;
+  editing: Editing["part"] | null;
+  dimmed: boolean;
+  onHeight?: (height: number | null) => void;
+  onEditing: (part: Editing["part"] | null) => void;
   signatureLine: boolean;
   active: boolean;
   onSelect: () => void;
@@ -717,100 +771,159 @@ function SectionBlock({
   const medicineSample = medicineOptions(section.medicine);
   const isSignature = section.key === "signature";
   const control = "rounded bg-white p-1 text-slate-500 ring-1 ring-slate-200 hover:text-[#136AFB]";
+  const insideSpace = { padding: SECTION_SIDES.map((side) => `${spaceOf(style, "section", "padding", side) ?? 0}in`).join(" ") };
+  const box = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ y: number; height: number } | null>(null);
+
+  const startDrag = (event: ReactPointerEvent<HTMLElement>) => {
+    if (!box.current) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { y: event.clientY, height: box.current.offsetHeight };
+    onEditing("height");
+  };
+  const dragTo = (event: ReactPointerEvent<HTMLElement>) => {
+    if (!drag.current) return;
+    const mm = Math.round((drag.current.height + event.clientY - drag.current.y) / PX_PER_MM);
+    onHeight?.(Math.min(MAX_SECTION_MM, Math.max(MIN_SECTION_MM, mm)));
+  };
+  const endDrag = () => {
+    drag.current = null;
+    onEditing(null);
+  };
 
   return (
-    <div className={cn("relative", isSignature && "mt-auto")} style={{ marginBottom: style.gap }}>
-      <div
-        onClick={onSelect}
-        style={height ? { minHeight: `${height}mm` } : undefined}
-        className={cn(
-          "group cursor-pointer rounded-md border-l-2 py-1 pl-3 pr-2 transition",
-          active ? "border-[#136AFB] bg-blue-50/40" : "border-transparent hover:border-slate-200 hover:bg-slate-50/60",
-        )}
-      >
-        <div className="flex items-start justify-between gap-2">
-          {section.key === "medicines" ? (
-            <span className="font-serif text-3xl font-bold leading-none" style={{ color: style.color }}>
-              ℞
-            </span>
-          ) : !isSignature ? (
-            <span
-              className={cn(style.bold ? "font-bold" : "font-normal", style.italic && "italic", style.underline && "underline")}
-              style={{ fontSize, color: style.color }}
-            >
-              {itemName(section)}
-            </span>
-          ) : null}
-          {!section.print && !isSignature ? (
-            <span className="mt-0.5 shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
-              Not printed
-            </span>
-          ) : null}
+    <div
+      className={cn("relative transition-opacity", isSignature && "mt-auto", dimmed && "opacity-40", editing === "section" && "bg-amber-300/50")}
+      style={{ padding: SECTION_SIDES.map((side) => `${sectionMargin(style, side)}in`).join(" ") }}
+    >
+      <div className="relative">
+        {editing === "height" && height ? (
           <span
-            className="ml-auto flex shrink-0 items-center gap-1 opacity-0 transition group-hover:opacity-100"
-            onClick={(event) => event.stopPropagation()}
-          >
-            {!isSignature ? (
-              <button type="button" onClick={onUp} className={control} title="Move up" aria-label="Move up">
-                <ArrowUp className="h-[13px] w-[13px]" />
-              </button>
-            ) : null}
-            {!isSignature ? (
-              <button type="button" onClick={onDown} className={control} title="Move down" aria-label="Move down">
-                <ArrowDown className="h-[13px] w-[13px]" />
-              </button>
-            ) : null}
-            {onSwap ? (
-              <button type="button" onClick={onSwap} className={control} title="Move to the other column" aria-label="Move to the other column">
-                <ArrowLeftRight className="h-[13px] w-[13px]" />
-              </button>
-            ) : null}
-          </span>
-        </div>
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 z-[1] rounded-md border border-dashed border-[#136AFB] bg-[#136AFB]/10"
+            style={{ height: `${height}mm` }}
+          />
+        ) : null}
+        <div
+          ref={box}
+          onClick={onSelect}
+          style={height ? { minHeight: `${height}mm` } : undefined}
+          className={cn(
+            "group cursor-pointer rounded-md border-l-2 py-1 pl-3 pr-2 transition",
+            editing === "section" ? "border-[#136AFB] bg-white" : active || editing ? "border-[#136AFB] bg-blue-50/40" : "border-transparent hover:border-slate-200 hover:bg-slate-50/60",
+          )}
+        >
+          <div style={{ ...insideSpace, ...(editing === "section" ? { background: "linear-gradient(#fff, #fff) content-box, #a7f3d0" } : {}) }}>
+            <div className="flex items-start justify-between gap-2">
+              <PartBox style={style} part="title" active={editing === "title"} className="min-w-0">
+                {section.key === "medicines" ? (
+                  <span className="font-serif text-3xl font-bold leading-none" style={{ color: style.color }}>
+                    ℞
+                  </span>
+                ) : !isSignature ? (
+                  <span
+                    className={cn(style.bold ? "font-bold" : "font-normal", style.italic && "italic", style.underline && "underline")}
+                    style={{ fontSize, color: style.color }}
+                  >
+                    {itemName(section)}
+                  </span>
+                ) : null}
+              </PartBox>
+              {!section.print && !isSignature ? (
+                <span className="mt-0.5 shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
+                  Not printed
+                </span>
+              ) : null}
+              <span
+                className="ml-auto flex shrink-0 items-center gap-1 opacity-0 transition group-hover:opacity-100"
+                onClick={(event) => event.stopPropagation()}
+              >
+                {!isSignature ? (
+                  <button type="button" onClick={onUp} className={control} title="Move up" aria-label="Move up">
+                    <ArrowUp className="h-[13px] w-[13px]" />
+                  </button>
+                ) : null}
+                {!isSignature ? (
+                  <button type="button" onClick={onDown} className={control} title="Move down" aria-label="Move down">
+                    <ArrowDown className="h-[13px] w-[13px]" />
+                  </button>
+                ) : null}
+                {onSwap ? (
+                  <button type="button" onClick={onSwap} className={control} title="Move to the other column" aria-label="Move to the other column">
+                    <ArrowLeftRight className="h-[13px] w-[13px]" />
+                  </button>
+                ) : null}
+              </span>
+            </div>
 
-        {section.key === "medicines" ? (
-          <div className="mt-2 grid gap-y-3" style={{ gridTemplateColumns: `auto ${RX_STEP_TRACKS} 1fr` }}>
-            {[
-              ["Tab.", "Napa Extra 500 mg", "Paracetamol", "0+0+1", "After meal", "7 days"],
-              ["Cap.", "Seclo 20 mg", "Omeprazole", "1+0+1", "Before meal", "14 days"],
-            ].map(([form, brand, generic, frequency, instruction, duration], index) => (
-              <div key={brand} className="col-span-full grid grid-cols-subgrid">
-                {medicineSample.bullet === "none" ? (
-                  <span />
-                ) : (
-                  <span className="pr-3 text-sm font-bold">{medicineMarker(medicineSample.bullet, index)}</span>
-                )}
-                <div className="col-span-4 grid grid-cols-subgrid">
-                  <p className="col-span-full font-semibold">
-                    {medicineSample.showForm ? `${form} ` : ""}
-                    {brand}
-                    {medicineSample.showGeneric ? (
-                      <span className="ml-1.5" style={genericStyle(medicineSample, MUTED, "pt", 1.2)}>
-                        ({generic})
-                      </span>
-                    ) : null}
-                  </p>
-                  <RxStepLine step={{ frequency, instruction, duration }} className="text-sm text-slate-600" />
+            <PartBox style={style} part="content" active={editing === "content"}>
+              {section.key === "medicines" ? (
+                <div className="mt-2 grid gap-y-3" style={{ gridTemplateColumns: `auto ${RX_STEP_TRACKS} 1fr` }}>
+                  {[
+                    ["Tab.", "Napa Extra 500 mg", "Paracetamol", "0+0+1", "After meal", "7 days"],
+                    ["Cap.", "Seclo 20 mg", "Omeprazole", "1+0+1", "Before meal", "14 days"],
+                  ].map(([form, brand, generic, frequency, instruction, duration], index) => (
+                    <div key={brand} className="col-span-full grid grid-cols-subgrid">
+                      {medicineSample.bullet === "none" ? (
+                        <span />
+                      ) : (
+                        <span className="pr-3 text-sm font-bold">{medicineMarker(medicineSample.bullet, index)}</span>
+                      )}
+                      <div className="col-span-4 grid grid-cols-subgrid">
+                        <p className="col-span-full font-semibold">
+                          {medicineSample.showForm ? `${form} ` : ""}
+                          {brand}
+                          {medicineSample.showGeneric ? (
+                            <span className="ml-1.5" style={genericStyle(medicineSample, MUTED, "pt", 1.2)}>
+                              ({generic})
+                            </span>
+                          ) : null}
+                        </p>
+                        <RxStepLine step={{ frequency, instruction, duration }} className="text-sm text-slate-600" />
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              </div>
-            ))}
+              ) : isSignature ? (
+                <div
+                  className={cn(
+                    "ml-auto mt-10 w-48 pt-1 text-center text-sm",
+                    signatureLine && "border-t border-slate-600",
+                  )}
+                >
+                  Doctor&apos;s signature
+                </div>
+              ) : (
+                <ul className={cn("mt-1 space-y-0.5 pl-5 text-[15px] marker:text-slate-300", bulletClass[style.bullet])}>
+                  {section.custom
+                    ? customSampleLines(section.custom).map((line) => <li key={line}>{line}</li>)
+                    : (sample[section.key] ?? <li className="text-slate-400">Your text will appear here</li>)}
+                </ul>
+              )}
+            </PartBox>
           </div>
-        ) : isSignature ? (
-          <div
-            className={cn(
-              "ml-auto mt-10 w-48 pt-1 text-center text-sm",
-              signatureLine && "border-t border-slate-600",
-            )}
+        </div>
+        {onHeight ? (
+          <span
+            data-rx-keep-open
+            onPointerDown={startDrag}
+            onPointerMove={dragTo}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+            title="Drag to change the height"
+            className="group/height flex h-5 cursor-row-resize touch-none items-center gap-2"
           >
-            Doctor&apos;s signature
-          </div>
-        ) : (
-          <ul className={cn("mt-1 space-y-0.5 pl-5 text-[15px] marker:text-slate-300", bulletClass[style.bullet])}>
-            {section.custom
-              ? customSampleLines(section.custom).map((line) => <li key={line}>{line}</li>)
-              : (sample[section.key] ?? <li className="text-slate-400">Your text will appear here</li>)}
-          </ul>
-        )}
+            <span
+              className={cn(
+                "h-0.5 flex-1 rounded-full transition group-hover/height:bg-[#136AFB]",
+                editing === "height" ? "bg-[#136AFB]" : "bg-slate-200",
+              )}
+            />
+            <span className={cn("text-[11px] tabular-nums", editing === "height" ? "font-semibold text-[#136AFB]" : "text-slate-400")}>
+              {height ? `${toUnit(height / 25.4, heightUnit)} ${heightUnit}` : "Auto"}
+            </span>
+          </span>
+        ) : null}
       </div>
       {children}
     </div>
@@ -822,6 +935,11 @@ function Inspector({
   offset,
   error,
   focusName,
+  ownPad,
+  unit,
+  onUnit,
+  onHeight,
+  onEditing,
   onTitle,
   onRemove,
   onStyle,
@@ -830,6 +948,11 @@ function Inspector({
 }: {
   section: Item;
   offset: PanelOffset;
+  ownPad: boolean;
+  unit: LengthUnit;
+  onUnit: (unit: LengthUnit) => void;
+  onHeight: (height: number | null) => void;
+  onEditing: (part: Editing["part"] | null) => void;
   error?: string;
   focusName: boolean;
   onTitle: (patch: Partial<Item>) => void;
@@ -838,17 +961,21 @@ function Inspector({
   onResetStyle: () => void;
   onClose: () => void;
 }) {
-  const { ref, style: position } = useAnchoredPanel(offset);
+  const { ref, style: position, reposition } = useAnchoredPanel(offset);
+  const [tab, setTab] = useState<RxSectionPart>(focusName || error ? "title" : "section");
   useOutside(ref, onClose);
   const nameInput = useRef<HTMLInputElement>(null);
   const { style } = section;
   const custom = isCustomKey(section.key);
+  const fixed = ownPad && section.height !== null;
 
   useEffect(() => {
     if (!focusName) return;
     nameInput.current?.focus();
     nameInput.current?.select();
   }, [focusName]);
+
+  useEffect(() => reposition(), [tab, section, reposition]);
 
   const medicine = section.key === "medicines" ? (section.medicine ?? medicineOptions()) : null;
   const setMedicine = (patch: Partial<RxMedicineOptions>) =>
@@ -890,7 +1017,7 @@ function Inspector({
     <div
       ref={ref}
       style={position}
-      className="z-40 w-[320px] max-w-[calc(100vw-1.5rem)] rounded-2xl bg-white shadow-[0_12px_32px_rgba(15,23,42,0.14)] ring-1 ring-slate-200"
+      className="z-40 flex max-h-[calc(100vh-5rem)] w-[320px] max-w-[calc(100vw-1.5rem)] flex-col rounded-2xl bg-white shadow-[0_12px_32px_rgba(15,23,42,0.14)] ring-1 ring-slate-200"
     >
       <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
         <span className="truncate text-sm font-semibold text-slate-800">{itemName(section)}</span>
@@ -905,243 +1032,316 @@ function Inspector({
         </button>
       </div>
 
-      <div className="space-y-4 p-4">
-        {custom ? (
-          <div>
-            <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
-              Name
-              <input
-                ref={nameInput}
-                value={section.title}
-                maxLength={RX_CUSTOM_TITLE_MAX}
-                aria-invalid={!!error}
-                onChange={(event) => onTitle({ title: event.target.value })}
-                className={cn(field, error && "border-red-400 focus:border-red-500 focus:ring-red-500")}
-              />
-            </label>
-            {error ? (
-              <p role="alert" className="mt-1 text-xs text-red-600">
-                {error}
-              </p>
-            ) : null}
-          </div>
-        ) : section.key !== "medicines" ? (
-          <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
-            Title
-            <input value={section.title} onChange={(event) => onTitle({ title: event.target.value })} className={field} />
-          </label>
-        ) : null}
-
-        {custom && section.custom ? (
-          <div className="space-y-2">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">Writer inputs</p>
-            {(
-              [
-                ["textarea", "Text area"],
-                ["search", "Input with search"],
-                ["duration", "Duration"],
-                ["note", "Note"],
-              ] as const
-            ).map(([key, label]) => {
-              const locked = key !== "textarea" && !!section.custom?.textarea;
-
-              return (
-                <div
-                  key={key}
-                  className={cn("flex items-center gap-2.5 text-sm text-slate-700", locked && "pointer-events-none opacity-40")}
-                  title={locked ? "Not available with a text area" : undefined}
-                >
-                  <Checkbox checked={section.custom?.[key] ?? false} onChange={(value) => setOption(key, value)} />
-                  <button
-                    type="button"
-                    tabIndex={locked ? -1 : undefined}
-                    onClick={() => setOption(key, !section.custom?.[key])}
-                    className="text-left"
-                  >
-                    {label}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        ) : null}
-
-        <div className="flex items-center justify-between gap-3">
-          <label htmlFor={`print-${section.key}`} className="text-sm text-slate-700">
-            Print this section
-          </label>
-          <Switch
-            id={`print-${section.key}`}
-            checked={section.print}
-            onChange={(value) => onTitle({ print: value })}
-            label="Print this section"
-          />
+      <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-2">
+        <div role="tablist" aria-label="What to change" className="grid flex-1 grid-cols-3 gap-1 rounded-md bg-slate-100 p-1">
+          {PARTS.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              role="tab"
+              aria-selected={tab === item.key}
+              onClick={() => setTab(item.key)}
+              className={cn(
+                "h-7 rounded text-xs font-medium transition",
+                tab === item.key ? "bg-white text-[#136AFB] shadow-sm" : "text-slate-600 hover:text-slate-900",
+              )}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
+        <div className="w-[4.5rem]">
+          <Select
+            bare
+            value={unit}
+            onChange={(event) => onUnit(event.target.value as LengthUnit)}
+            aria-label="Size unit"
+            className="h-8 w-full rounded-sm border border-gray-200 px-1.5 text-xs text-slate-700 focus:border-blue-500 focus:outline-none"
+          >
+            {LENGTH_UNITS.map((item) => (
+              <option key={item.key} value={item.key}>
+                {item.label}
+              </option>
+            ))}
+          </Select>
+        </div>
+      </div>
 
-        {medicine ? (
-          <div className="space-y-3 rounded-md bg-slate-50 p-3">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">Medicine details</p>
-            <div className="flex items-center justify-between gap-3">
-              <label htmlFor="rx-show-form" className="text-sm text-slate-700">
-                Show dosage form
-              </label>
-              <Switch
-                id="rx-show-form"
-                checked={medicine.showForm}
-                onChange={(value) => setMedicine({ showForm: value })}
-                label="Show dosage form"
-              />
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <label htmlFor="rx-show-generic" className="text-sm text-slate-700">
-                Show generic name
-              </label>
-              <Switch
-                id="rx-show-generic"
-                checked={medicine.showGeneric}
-                onChange={(value) => setMedicine({ showGeneric: value })}
-                label="Show generic name"
-              />
-            </div>
-            {medicine.showGeneric ? (
-              <div className="space-y-2 border-t border-slate-200 pt-3">
-                <p className="text-xs text-slate-500">Generic name style</p>
-                <div className="flex items-center gap-2">
-                  <div className="flex h-8 items-center rounded border border-slate-200 bg-white">
+      <div className="thin-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+        {tab === "section" ? (
+          <>
+            <div onFocus={() => onEditing("height")} onBlur={() => onEditing(null)}>
+              <p className="text-sm text-slate-700">Height</p>
+              <div className="mt-1 flex items-center gap-2">
+                <div className="grid flex-1 grid-cols-2 gap-1 rounded-md bg-slate-100 p-1">
+                  {[
+                    { label: "Auto", fixed: false },
+                    { label: "Fixed", fixed: true },
+                  ].map((option) => (
                     <button
+                      key={option.label}
                       type="button"
-                      aria-label="Smaller generic name"
-                      onClick={() => setGeneric({ size: Math.max(6, (medicine.generic.size ?? style.size) - 0.5) })}
-                      className="px-2 text-slate-600 hover:text-slate-900"
-                    >
-                      <Minus className="h-[13px] w-[13px]" />
-                    </button>
-                    <span className="w-12 text-center text-xs tabular-nums text-slate-700">
-                      {medicine.generic.size ? `${medicine.generic.size}pt` : "Auto"}
-                    </span>
-                    <button
-                      type="button"
-                      aria-label="Larger generic name"
-                      onClick={() => setGeneric({ size: Math.min(24, (medicine.generic.size ?? style.size) + 0.5) })}
-                      className="px-2 text-slate-600 hover:text-slate-900"
-                    >
-                      <Plus className="h-[13px] w-[13px]" />
-                    </button>
-                  </div>
-                  {(
-                    [
-                      ["bold", Bold],
-                      ["italic", Italic],
-                      ["underline", Underline],
-                    ] as const
-                  ).map(([key, Icon]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      aria-label={`Generic ${key}`}
-                      aria-pressed={medicine.generic[key]}
-                      onClick={() => setGeneric({ [key]: !medicine.generic[key] })}
+                      disabled={!ownPad}
+                      aria-pressed={fixed === option.fixed}
+                      onClick={() => onHeight(option.fixed ? (section.height ?? DEFAULT_HEIGHT_MM) : null)}
                       className={cn(
-                        "flex h-8 w-8 items-center justify-center rounded border transition",
-                        medicine.generic[key]
-                          ? "border-[#136AFB] bg-blue-50 text-[#136AFB]"
-                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+                        "h-7 rounded text-xs font-medium transition disabled:opacity-50",
+                        fixed === option.fixed ? "bg-white text-[#136AFB] shadow-sm" : "text-slate-600 hover:text-slate-900",
                       )}
                     >
-                      <Icon className="h-3.5 w-3.5" />
+                      {option.label}
                     </button>
                   ))}
-                  <label
-                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded border border-slate-200 bg-white hover:bg-slate-50"
-                    title="Generic name colour"
-                  >
-                    <span className="h-4 w-4 rounded-sm ring-1 ring-slate-200" style={{ background: medicine.generic.color ?? MUTED }} />
-                    <input
-                      type="color"
-                      value={medicine.generic.color ?? MUTED}
-                      onChange={(event) => setGeneric({ color: event.target.value })}
-                      className="sr-only"
-                    />
-                  </label>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setMedicine({ generic: DEFAULT_MEDICINE_OPTIONS.generic })}
-                  className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-900"
-                >
-                  <RotateCcw className="h-[13px] w-[13px]" /> Use default style
-                </button>
+                <LengthField
+                  value={fixed && section.height ? section.height / 25.4 : null}
+                  onChange={(inches) => onHeight(inches ? Math.round(inches * 254) / 10 : null)}
+                  unit={unit}
+                  max={MAX_SECTION_MM / 25.4}
+                  placeholder="Auto"
+                  ariaLabel={`${itemName(section)} height`}
+                  allowEmpty
+                  className={cn("w-20 shrink-0", smallField, !ownPad && "pointer-events-none opacity-50")}
+                />
               </div>
-            ) : null}
-          </div>
+              {ownPad ? null : <p className="mt-1 text-xs text-slate-500">Choose Own pad under Printing on to set a height.</p>}
+            </div>
+
+            <div className="flex items-center justify-between gap-3">
+              <label htmlFor={`print-${section.key}`} className="text-sm text-slate-700">
+                Print this section
+              </label>
+              <Switch
+                id={`print-${section.key}`}
+                checked={section.print}
+                onChange={(value) => onTitle({ print: value })}
+                label="Print this section"
+              />
+            </div>
+          </>
         ) : null}
 
-        <div className="flex items-center gap-2">
-          <div className="flex h-8 items-center rounded border border-slate-200">
-            <button
-              type="button"
-              aria-label="Smaller"
-              onClick={() => onStyle({ size: Math.max(8, Math.round((style.size - 0.5) * 2) / 2) })}
-              className="px-2 text-slate-600 hover:text-slate-900"
-            >
-              <Minus className="h-[13px] w-[13px]" />
-            </button>
-            <span className="w-12 text-center text-xs tabular-nums text-slate-700">{style.size}pt</span>
-            <button
-              type="button"
-              aria-label="Larger"
-              onClick={() => onStyle({ size: Math.min(28, Math.round((style.size + 0.5) * 2) / 2) })}
-              className="px-2 text-slate-600 hover:text-slate-900"
-            >
-              <Plus className="h-[13px] w-[13px]" />
-            </button>
-          </div>
-          {toggle("bold", Bold)}
-          {toggle("italic", Italic)}
-          {toggle("underline", Underline)}
-          <label
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded border border-slate-200 hover:bg-slate-50"
-            title="Title colour"
-          >
-            <span className="h-4 w-4 rounded-sm ring-1 ring-slate-200" style={{ background: style.color }} />
-            <input
-              type="color"
-              value={style.color}
-              onChange={(event) => onStyle({ color: event.target.value })}
-              className="sr-only"
-            />
-          </label>
-        </div>
+        {tab === "title" ? (
+          <>
+            {custom ? (
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+                  Name
+                  <input
+                    ref={nameInput}
+                    value={section.title}
+                    maxLength={RX_CUSTOM_TITLE_MAX}
+                    aria-invalid={!!error}
+                    onChange={(event) => onTitle({ title: event.target.value })}
+                    className={cn(field, error && "border-red-400 focus:border-red-500 focus:ring-red-500")}
+                  />
+                </label>
+                {error ? (
+                  <p role="alert" className="mt-1 text-xs text-red-600">
+                    {error}
+                  </p>
+                ) : null}
+              </div>
+            ) : section.key !== "medicines" ? (
+              <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+                Title
+                <input value={section.title} onChange={(event) => onTitle({ title: event.target.value })} className={field} />
+              </label>
+            ) : null}
 
-        <div className="grid grid-cols-2 gap-2">
-          <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
-            Bullet
-            <Select bare
-              value={medicine ? medicine.bullet : style.bullet}
-              onChange={(event) =>
-                medicine
-                  ? setMedicine({ bullet: event.target.value as RxBullet })
-                  : onStyle({ bullet: event.target.value as RxBullet })
-              }
-              className="mt-1 h-8 w-full rounded-sm border border-gray-200 px-2 text-xs text-slate-700 focus:border-blue-500 focus:outline-none"
-            >
-              <option value="dot">Dot</option>
-              <option value="number">Number</option>
-              <option value="none">None</option>
-            </Select>
-          </label>
-          <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
-            Space after ({style.gap}px)
-            <input
-              type="range"
-              min={0}
-              max={40}
-              value={style.gap}
-              onChange={(event) => onStyle({ gap: Number(event.target.value) })}
-              className="mt-2.5 w-full accent-[#136AFB]"
-            />
-          </label>
-        </div>
+            <div className="flex items-center gap-2">
+              <div className="flex h-8 items-center rounded border border-slate-200">
+                <button
+                  type="button"
+                  aria-label="Smaller"
+                  onClick={() => onStyle({ size: Math.max(8, Math.round((style.size - 0.5) * 2) / 2) })}
+                  className="px-2 text-slate-600 hover:text-slate-900"
+                >
+                  <Minus className="h-[13px] w-[13px]" />
+                </button>
+                <span className="w-12 text-center text-xs tabular-nums text-slate-700">{style.size}pt</span>
+                <button
+                  type="button"
+                  aria-label="Larger"
+                  onClick={() => onStyle({ size: Math.min(28, Math.round((style.size + 0.5) * 2) / 2) })}
+                  className="px-2 text-slate-600 hover:text-slate-900"
+                >
+                  <Plus className="h-[13px] w-[13px]" />
+                </button>
+              </div>
+              {toggle("bold", Bold)}
+              {toggle("italic", Italic)}
+              {toggle("underline", Underline)}
+              <label
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded border border-slate-200 hover:bg-slate-50"
+                title="Title colour"
+              >
+                <span className="h-4 w-4 rounded-sm ring-1 ring-slate-200" style={{ background: style.color }} />
+                <input
+                  type="color"
+                  value={style.color}
+                  onChange={(event) => onStyle({ color: event.target.value })}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+          </>
+        ) : null}
+
+        {tab === "content" ? (
+          <>
+            {custom && section.custom ? (
+              <div className="space-y-2">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">Writer inputs</p>
+                {(
+                  [
+                    ["textarea", "Text area"],
+                    ["search", "Input with search"],
+                    ["duration", "Duration"],
+                    ["note", "Note"],
+                  ] as const
+                ).map(([key, label]) => {
+                  const locked = key !== "textarea" && !!section.custom?.textarea;
+
+                  return (
+                    <div
+                      key={key}
+                      className={cn("flex items-center gap-2.5 text-sm text-slate-700", locked && "pointer-events-none opacity-40")}
+                      title={locked ? "Not available with a text area" : undefined}
+                    >
+                      <Checkbox checked={section.custom?.[key] ?? false} onChange={(value) => setOption(key, value)} />
+                      <button
+                        type="button"
+                        tabIndex={locked ? -1 : undefined}
+                        onClick={() => setOption(key, !section.custom?.[key])}
+                        className="text-left"
+                      >
+                        {label}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
+
+            {medicine ? (
+              <div className="space-y-3 rounded-md bg-slate-50 p-3">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">Medicine details</p>
+                <div className="flex items-center justify-between gap-3">
+                  <label htmlFor="rx-show-form" className="text-sm text-slate-700">
+                    Show dosage form
+                  </label>
+                  <Switch
+                    id="rx-show-form"
+                    checked={medicine.showForm}
+                    onChange={(value) => setMedicine({ showForm: value })}
+                    label="Show dosage form"
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <label htmlFor="rx-show-generic" className="text-sm text-slate-700">
+                    Show generic name
+                  </label>
+                  <Switch
+                    id="rx-show-generic"
+                    checked={medicine.showGeneric}
+                    onChange={(value) => setMedicine({ showGeneric: value })}
+                    label="Show generic name"
+                  />
+                </div>
+                {medicine.showGeneric ? (
+                  <div className="space-y-2 border-t border-slate-200 pt-3">
+                    <p className="text-xs text-slate-500">Generic name style</p>
+                    <div className="flex items-center gap-2">
+                      <div className="flex h-8 items-center rounded border border-slate-200 bg-white">
+                        <button
+                          type="button"
+                          aria-label="Smaller generic name"
+                          onClick={() => setGeneric({ size: Math.max(6, (medicine.generic.size ?? style.size) - 0.5) })}
+                          className="px-2 text-slate-600 hover:text-slate-900"
+                        >
+                          <Minus className="h-[13px] w-[13px]" />
+                        </button>
+                        <span className="w-12 text-center text-xs tabular-nums text-slate-700">
+                          {medicine.generic.size ? `${medicine.generic.size}pt` : "Auto"}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label="Larger generic name"
+                          onClick={() => setGeneric({ size: Math.min(24, (medicine.generic.size ?? style.size) + 0.5) })}
+                          className="px-2 text-slate-600 hover:text-slate-900"
+                        >
+                          <Plus className="h-[13px] w-[13px]" />
+                        </button>
+                      </div>
+                      {(
+                        [
+                          ["bold", Bold],
+                          ["italic", Italic],
+                          ["underline", Underline],
+                        ] as const
+                      ).map(([key, Icon]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          aria-label={`Generic ${key}`}
+                          aria-pressed={medicine.generic[key]}
+                          onClick={() => setGeneric({ [key]: !medicine.generic[key] })}
+                          className={cn(
+                            "flex h-8 w-8 items-center justify-center rounded border transition",
+                            medicine.generic[key]
+                              ? "border-[#136AFB] bg-blue-50 text-[#136AFB]"
+                              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+                          )}
+                        >
+                          <Icon className="h-3.5 w-3.5" />
+                        </button>
+                      ))}
+                      <label
+                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded border border-slate-200 bg-white hover:bg-slate-50"
+                        title="Generic name colour"
+                      >
+                        <span className="h-4 w-4 rounded-sm ring-1 ring-slate-200" style={{ background: medicine.generic.color ?? MUTED }} />
+                        <input
+                          type="color"
+                          value={medicine.generic.color ?? MUTED}
+                          onChange={(event) => setGeneric({ color: event.target.value })}
+                          className="sr-only"
+                        />
+                      </label>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setMedicine({ generic: DEFAULT_MEDICINE_OPTIONS.generic })}
+                      className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-900"
+                    >
+                      <RotateCcw className="h-[13px] w-[13px]" /> Use default style
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
+              <label className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">
+                Bullet
+                <Select bare
+                  value={medicine ? medicine.bullet : style.bullet}
+                  onChange={(event) =>
+                    medicine
+                      ? setMedicine({ bullet: event.target.value as RxBullet })
+                      : onStyle({ bullet: event.target.value as RxBullet })
+                  }
+                  className="mt-1 h-8 w-full rounded-sm border border-gray-200 px-2 text-xs text-slate-700 focus:border-blue-500 focus:outline-none"
+                >
+                  <option value="dot">Dot</option>
+                  <option value="number">Number</option>
+                  <option value="none">None</option>
+                </Select>
+              </label>
+          </>
+        ) : null}
+
+        <SpacingFields style={style} part={tab} unit={unit} onChange={onStyle} onEditing={onEditing} />
 
         <button
           type="button"

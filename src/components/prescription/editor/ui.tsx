@@ -105,11 +105,12 @@ export function useDropdownPosition(
 export interface PanelOffset {
   x?: number;
   y?: number;
-  align?: "left" | "right";
+  align?: "left" | "right" | "beside";
 }
 
 const PANEL_MARGIN = 12;
 const BAR_CLEARANCE = 68;
+const MIN_PANEL_HEIGHT = 200;
 
 export function useAnchoredPanel(offset: PanelOffset = {}) {
   const ref = useRef<HTMLDivElement>(null);
@@ -127,11 +128,28 @@ export function useAnchoredPanel(offset: PanelOffset = {}) {
 
     let left = align === "right" ? rect.right - width + x : rect.left + x;
     let top = rect.top + y;
+    let maxHeight: number | undefined;
+
+    if (align === "beside") {
+      const room = {
+        right: window.innerWidth - rect.right - PANEL_MARGIN - x,
+        left: rect.left - PANEL_MARGIN - x,
+        below: window.innerHeight - rect.bottom - BAR_CLEARANCE - x,
+        above: rect.top - PANEL_MARGIN - x,
+      };
+      if (room.right >= width) left = rect.right + x;
+      else if (room.left >= width) left = rect.left - width - x;
+      else if (Math.max(room.below, room.above) >= MIN_PANEL_HEIGHT) {
+        const below = room.below >= room.above;
+        maxHeight = below ? room.below : room.above;
+        top = below ? rect.bottom + x : rect.top - Math.min(height, maxHeight) - x;
+      } else left = room.right >= room.left ? rect.right + x : rect.left - width - x;
+    }
 
     left = Math.min(Math.max(PANEL_MARGIN, left), Math.max(PANEL_MARGIN, window.innerWidth - width - PANEL_MARGIN));
     top = Math.min(Math.max(PANEL_MARGIN, top), Math.max(PANEL_MARGIN, window.innerHeight - height - BAR_CLEARANCE));
 
-    setStyle({ position: "fixed", left, top });
+    setStyle({ position: "fixed", left, top, maxHeight });
   }, [x, y, align]);
 
   useLayoutEffect(() => {
