@@ -9,5 +9,5 @@ return [
     'invite_days' => 7,
 
     // Bump when the consent text in organizations::messages.consent changes; stored on each membership.
-    'consent_version' => '2026-12',
+    'consent_version' => '2026-12-b',
 ];
