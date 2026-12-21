@@ -20,6 +20,7 @@ use App\Modules\Auth\Models\User;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Support\DoctorScope;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -120,6 +121,28 @@ final readonly class AppointmentService
     public function stats(DoctorScope $scope): AppointmentStatsData
     {
         return $this->list->stats($scope);
+    }
+
+    /**
+     * The newest appointments booked with a phone, for everyone on it or only for one name, plus the given ones.
+     *
+     * @param  list<int>  $ids
+     * @return list<AppointmentData>
+     */
+    public function forPhone(DoctorScope $scope, ?string $phone, ?string $name, array $ids): array
+    {
+        return ScopedAppointments::for($scope)
+            ->where(fn (Builder $query) => $query
+                ->whereIn('id', $ids)
+                ->when($phone, fn (Builder $either, string $phone) => $either->orWhere(fn (Builder $booked) => $booked
+                    ->where('patient_phone', $phone)
+                    ->when($name, fn (Builder $one, string $name) => $one->whereRaw('LOWER(TRIM(patient_name)) = ?', [mb_strtolower(trim($name))])))))
+            ->with('chamber:id,name')
+            ->orderByDesc('date')->orderByDesc('id')
+            ->limit(100)
+            ->get()
+            ->map(AppointmentData::fromModel(...))
+            ->all();
     }
 
     public function forPatient(User $user, int $page = 1, int $perPage = 20): LengthAwarePaginator

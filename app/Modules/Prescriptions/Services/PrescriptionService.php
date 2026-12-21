@@ -153,6 +153,19 @@ final readonly class PrescriptionService
             ->all();
     }
 
+    /**
+     * @param  list<int>  $patientIds
+     * @return list<int>
+     */
+    public function appointmentIdsOf(DoctorScope $scope, array $patientIds): array
+    {
+        return $this->visible($scope)
+            ->whereIn('patient_id', $patientIds)
+            ->whereNotNull('appointment_id')
+            ->pluck('appointment_id')
+            ->all();
+    }
+
     public function start(DoctorScope $scope, StartInputData $data): PrescriptionData
     {
         abort_if($data->chamber_id !== null && ! $scope->allows($data->chamber_id), 403);

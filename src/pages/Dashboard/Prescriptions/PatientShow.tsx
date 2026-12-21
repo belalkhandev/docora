@@ -1,40 +1,50 @@
 import { Head, Link, router } from "@inertiajs/react";
 import { useState, type ReactNode } from "react";
-import { ArrowLeft, FilePlus2, LoaderCircle, Pencil } from "lucide-react";
+import { ArrowLeft, CalendarDays, CornerLeftUp, Eye, FilePlus2, FileText, LoaderCircle, Pencil, UserPlus, UsersRound } from "lucide-react";
 import { toast } from "sonner";
 import { startPrescription } from "@/actions/prescriptions";
 import { PageHeader } from "@/components/layout/page-header";
-import { FollowUpBadge, FollowUpButton } from "@/components/prescription/list/follow-up";
+import { PrescriptionTable } from "@/components/prescription/list/table";
+import { PatientAppointments } from "@/components/prescription/patient-appointments";
 import { PatientModal } from "@/components/prescription/patient-modal";
+import { Avatar } from "@/components/ui/avatar";
 import { buttonStyles } from "@/components/ui/button";
 import { routes } from "@/config/site";
 import { camel } from "@/lib/api/client";
-import { cn } from "@/lib/utils";
-import type { RxPatient, RxStatus, RxSummary } from "@/types/prescription";
+import { mapAppointment } from "@/lib/map";
+import { capitalize, cn } from "@/lib/utils";
+import type { RxFamilyMember, RxPatient, RxSummary } from "@/types/prescription";
 
 interface Props {
   patient: unknown;
+  /** The main patient this one belongs to. Null on a main patient, or when only another doctor has that patient. */
+  parent: { id: number; name: string } | null;
   prescriptions: unknown[];
+  appointments: unknown[];
+  family: unknown[];
+  isMain: boolean;
 }
 
-const tone: Record<RxStatus, string> = {
-  draft: "bg-amber-50 text-amber-700",
-  finalized: "bg-emerald-50 text-emerald-700",
-  voided: "bg-red-50 text-red-700",
-};
-
-const label: Record<RxStatus, string> = { draft: "Draft", finalized: "Finalized", voided: "Voided" };
+type Tab = "prescriptions" | "appointments" | "family";
 
 function formatDate(value: string) {
   const [year, month, day] = value.slice(0, 10).split("-");
   return `${day}-${month}-${year}`;
 }
 
+function PatientAvatar({ name }: { name: string }) {
+  const [first = "", ...rest] = name.trim().split(/\s+/);
+
+  return <Avatar firstName={first} lastName={rest.at(-1) ?? ""} src={null} size="xl" className="rounded-2xl" />;
+}
+
 function Detail({ title, children }: { title: string; children: ReactNode }) {
+  if (!children) return null;
+
   return (
-    <div className="min-w-0">
-      <dt className="text-xs text-gray-500">{title}</dt>
-      <dd className="mt-0.5 truncate text-sm font-medium text-gray-900">{children}</dd>
+    <div className="flex items-start justify-between gap-4 py-2 text-sm">
+      <dt className="shrink-0 text-gray-500">{title}</dt>
+      <dd className="min-w-0 break-words text-right font-medium text-gray-900">{children}</dd>
     </div>
   );
 }
@@ -43,8 +53,8 @@ function Tags({ title, items, className }: { title: string; items: string[]; cla
   if (items.length === 0) return null;
 
   return (
-    <div className="mt-4">
-      <p className="text-xs text-gray-500">{title}</p>
+    <div>
+      <p className="text-sm text-gray-500">{title}</p>
       <div className="mt-1.5 flex flex-wrap gap-1.5">
         {items.map((item) => (
           <span key={item} className={cn("rounded-full px-2.5 py-0.5 text-xs font-medium", className)}>
@@ -56,25 +66,122 @@ function Tags({ title, items, className }: { title: string; items: string[]; cla
   );
 }
 
-export default function PatientShow({ patient: rawPatient, prescriptions: rawRows }: Props) {
+function EmptyPanel({ icon, title, text, action }: { icon: ReactNode; title: string; text: string; action?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center rounded-xl bg-white px-5 py-14 text-center ring-1 ring-gray-200">
+      <span className="text-gray-300">{icon}</span>
+      <p className="mt-3 text-sm font-semibold text-gray-900">{title}</p>
+      <p className="mt-1 max-w-sm text-sm text-gray-500">{text}</p>
+      {action ? <div className="mt-4">{action}</div> : null}
+    </div>
+  );
+}
+
+const head = "px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500";
+
+function FamilyList({ members }: { members: RxFamilyMember[] }) {
+  const viewLink = (member: RxFamilyMember) => (
+    <Link
+      href={routes.rxPatient(member.id)}
+      aria-label={`View ${member.name}`}
+      className={buttonStyles({ variant: "secondary", size: "sm" })}
+    >
+      <Eye className="h-3.5 w-3.5" />
+      View
+    </Link>
+  );
+
+  return (
+    <>
+      <div className="hidden overflow-hidden rounded-xl bg-white ring-1 ring-gray-200 sm:block">
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-gray-200 bg-gray-50">
+                <th scope="col" className={cn(head, "w-14 whitespace-nowrap")}>
+                  SL
+                </th>
+                {["Patient", "Age", "Gender", "Prescriptions", "Last visit", "Action"].map((title) => (
+                  <th key={title} scope="col" className={head}>
+                    {title}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {members.map((member, index) => (
+                <tr key={member.id} className="border-b border-gray-100 last:border-0">
+                  <td className="px-5 py-4 align-middle text-sm font-medium tabular-nums text-gray-400">{index + 1}</td>
+                  <td className="px-5 py-4 align-middle">
+                    <p className="text-sm font-medium text-gray-900">{member.name}</p>
+                    <p className="text-xs text-gray-500">{member.code}</p>
+                  </td>
+                  <td className="whitespace-nowrap px-5 py-4 align-middle text-sm text-gray-600">{member.age || "-"}</td>
+                  <td className="px-5 py-4 align-middle text-sm text-gray-600">{member.gender ? capitalize(member.gender) : "-"}</td>
+                  <td className="px-5 py-4 align-middle text-sm tabular-nums text-gray-600">{member.visits}</td>
+                  <td className="whitespace-nowrap px-5 py-4 align-middle text-sm text-gray-600">
+                    {member.lastVisit ? formatDate(member.lastVisit) : "-"}
+                  </td>
+                  <td className="px-5 py-4 align-middle">{viewLink(member)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-3 sm:hidden">
+        {members.map((member) => (
+          <div key={member.id} className="space-y-1.5 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <p className="text-sm font-semibold text-gray-900">{member.name}</p>
+            <p className="text-xs text-gray-500">
+              {[member.code, member.age, capitalize(member.gender)].filter(Boolean).join(" · ")}
+            </p>
+            <p className="text-xs text-gray-500">
+              {member.visits} {member.visits === 1 ? "prescription" : "prescriptions"}
+              {member.lastVisit ? ` · Last on ${formatDate(member.lastVisit)}` : ""}
+            </p>
+            <div className="pt-1">{viewLink(member)}</div>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+export default function PatientShow({ patient: rawPatient, parent, prescriptions: rawRows, appointments: rawAppointments, family: rawFamily, isMain }: Props) {
   const patient = camel<RxPatient>(rawPatient);
   const rows = rawRows.map((row) => camel<RxSummary>(row));
-  const [editing, setEditing] = useState(false);
+  const appointments = rawAppointments.map(mapAppointment);
+  const others = rawFamily.map((row) => camel<RxFamilyMember>(row));
+  const [tab, setTab] = useState<Tab>("prescriptions");
+  const [dialog, setDialog] = useState<"edit" | "add" | null>(null);
   const [starting, setStarting] = useState(false);
-  const open = (id: number) => router.visit(`${routes.rxWrite}/${id}`);
 
   async function write() {
     setStarting(true);
     const result = await startPrescription(patient.id);
-    if (result.ok && result.data) open(result.data);
+    if (result.ok && result.data) router.visit(routes.rxWriteShow(result.data));
     else {
       setStarting(false);
       toast.error(result.ok ? "Could not start the prescription." : result.message);
     }
   }
 
+  const tabs = [
+    { key: "prescriptions" as const, label: "Prescriptions", count: rows.length, icon: FileText },
+    { key: "appointments" as const, label: "Appointments", count: appointments.length, icon: CalendarDays },
+    ...(isMain ? [{ key: "family" as const, label: "Other patients", count: others.length, icon: UsersRound }] : []),
+  ];
+  const addButton = (
+    <button type="button" onClick={() => setDialog("add")} className={buttonStyles({ variant: "secondary", size: "sm" })}>
+      <UserPlus className="h-4 w-4" />
+      Add patient
+    </button>
+  );
+
   return (
-    <div className="space-y-4">
+    <div>
       <Head title={`${patient.name} · Patients`} />
       <PageHeader
         title={patient.name}
@@ -84,103 +191,153 @@ export default function PatientShow({ patient: rawPatient, prescriptions: rawRow
               <ArrowLeft className="h-4 w-4" />
               Patients
             </Link>
-            <button type="button" onClick={() => setEditing(true)} className={buttonStyles({ variant: "secondary" })}>
-              <Pencil className="h-4 w-4" />
-              Edit
-            </button>
             <button type="button" onClick={write} disabled={starting} className={buttonStyles()}>
               {starting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <FilePlus2 className="h-4 w-4" />}
-              New prescription
+              Write prescription
             </button>
           </>
         }
       />
 
-      {editing ? (
+      {dialog ? (
         <PatientModal
           open
-          patient={patient}
-          onClose={() => setEditing(false)}
+          patient={dialog === "edit" ? patient : undefined}
+          initialPhone={dialog === "add" ? (patient.phone ?? "") : ""}
+          onClose={() => setDialog(null)}
           onSaved={() => {
-            setEditing(false);
+            setDialog(null);
             router.reload();
           }}
         />
       ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
-        <section className="rounded-xl bg-white p-5 ring-1 ring-gray-200">
-          <div className="flex items-center gap-3">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-50 text-lg font-semibold text-[#136AFB]">
-              {patient.name.charAt(0).toUpperCase()}
-            </span>
-            <div className="min-w-0">
-              <h2 className="truncate text-base font-semibold text-gray-900">{patient.name}</h2>
-              <p className="truncate text-xs text-gray-500">{patient.code}</p>
-            </div>
+      <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
+        <aside className="flex flex-col gap-5 rounded-xl bg-white p-5 ring-1 ring-gray-200">
+          <div className="relative mx-auto">
+            <PatientAvatar name={patient.name} />
+            {patient.bloodGroup ? (
+              <span
+                title="Blood group"
+                className="absolute -bottom-2 -right-3 rounded-full bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700 ring-2 ring-white"
+              >
+                <span className="sr-only">Blood group </span>
+                {patient.bloodGroup}
+              </span>
+            ) : null}
           </div>
-          <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3.5">
-            <Detail title="Mobile">{patient.phone || "-"}</Detail>
-            <Detail title="Gender">{patient.gender ? patient.gender.charAt(0).toUpperCase() + patient.gender.slice(1) : "-"}</Detail>
-            <Detail title="Age">{patient.age || "-"}</Detail>
-            <Detail title="Date of birth">{patient.dateOfBirth ? formatDate(patient.dateOfBirth) : "-"}</Detail>
-            <Detail title="Blood group">{patient.bloodGroup || "-"}</Detail>
-            <Detail title="Weight">{patient.weight ? `${patient.weight} kg` : "-"}</Detail>
-            <Detail title="Height">{patient.height ? `${patient.height} cm` : "-"}</Detail>
-            <Detail title="Email">{patient.email || "-"}</Detail>
-            <Detail title="City / area">{patient.city || "-"}</Detail>
-            <Detail title="Address">{patient.address || "-"}</Detail>
-            <Detail title="Guardian">{patient.guardianName || "-"}</Detail>
-            <Detail title="Guardian mobile">{patient.guardianPhone || "-"}</Detail>
+
+          <div className="flex flex-col items-center gap-1 text-center">
+            <h2 className="break-words text-lg font-semibold text-gray-900">{patient.name}</h2>
+            <p className="text-sm text-gray-500">{patient.code}</p>
+            {parent ? (
+              <Link
+                href={routes.rxPatient(parent.id)}
+                className="mt-1 inline-flex max-w-full items-center gap-1.5 text-sm font-medium text-[#136AFB] hover:underline"
+              >
+                <CornerLeftUp className="h-4 w-4 shrink-0" aria-hidden />
+                <span className="truncate">Parent patient: {parent.name}</span>
+              </Link>
+            ) : null}
+          </div>
+
+          <dl className="divide-y divide-gray-100 border-y border-gray-100">
+            <Detail title="Mobile">{patient.phone}</Detail>
+            <Detail title="Gender">{patient.gender ? capitalize(patient.gender) : null}</Detail>
+            <Detail title="Age">{patient.age}</Detail>
+            <Detail title="Date of birth">{patient.dateOfBirth ? formatDate(patient.dateOfBirth) : null}</Detail>
+            <Detail title="Weight">{patient.weight ? `${patient.weight} kg` : null}</Detail>
+            <Detail title="Height">{patient.height ? `${patient.height} cm` : null}</Detail>
+            <Detail title="Email">{patient.email}</Detail>
+            <Detail title="City / area">{patient.city}</Detail>
+            <Detail title="Address">{patient.address}</Detail>
+            <Detail title="Guardian">{patient.guardianName}</Detail>
+            <Detail title="Guardian mobile">{patient.guardianPhone}</Detail>
           </dl>
+
           <Tags title="Allergies" items={patient.allergies} className="bg-red-50 text-red-700" />
           <Tags title="Chronic conditions" items={patient.conditions} className="bg-blue-50 text-blue-700" />
           {patient.notes ? (
-            <div className="mt-4">
-              <p className="text-xs text-gray-500">Notes</p>
-              <p className="mt-1 whitespace-pre-wrap text-sm text-gray-700">{patient.notes}</p>
+            <div>
+              <p className="text-sm text-gray-500">Notes</p>
+              <p className="mt-1 whitespace-pre-wrap break-words text-sm text-gray-700">{patient.notes}</p>
             </div>
           ) : null}
-        </section>
 
-        <section className="rounded-xl bg-white ring-1 ring-gray-200">
-          <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-4">
-            <h2 className="text-base font-semibold text-gray-900">
-              Prescriptions <span className="text-sm font-normal text-gray-400">· {rows.length}</span>
-            </h2>
+          <button type="button" onClick={() => setDialog("edit")} className={buttonStyles({ variant: "secondary", className: "w-full" })}>
+            <Pencil className="h-4 w-4" />
+            Edit patient
+          </button>
+        </aside>
+
+        <div className="flex min-w-0 flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 rounded-xl bg-white px-2 ring-1 ring-gray-200">
+            <div role="tablist" aria-label="Patient sections" className="flex max-w-full overflow-x-auto">
+              {tabs.map(({ key, label, count, icon: Icon }) => {
+                const active = tab === key;
+
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    id={`patient-tab-${key}`}
+                    aria-selected={active}
+                    aria-controls="patient-panel"
+                    onClick={() => setTab(key)}
+                    className={cn(
+                      "relative inline-flex items-center gap-2 whitespace-nowrap px-3 py-3.5 text-sm font-medium transition-colors",
+                      active ? "text-brand-700" : "text-slate-500 hover:text-slate-800",
+                    )}
+                  >
+                    <Icon className="h-4 w-4" />
+                    {label}
+                    <span className={cn("rounded-full px-2 py-0.5 text-xs tabular-nums", active ? "bg-brand-50" : "bg-slate-100")}>{count}</span>
+                    {active ? <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-brand-600" /> : null}
+                  </button>
+                );
+              })}
+            </div>
+            {tab === "family" && others.length > 0 ? <div className="px-2 py-1.5">{addButton}</div> : null}
           </div>
-          {rows.length === 0 ? (
-            <p className="px-5 py-10 text-center text-sm text-gray-500">No prescriptions yet. Start the first one with New prescription.</p>
-          ) : (
-            <ul className="divide-y divide-gray-100">
-              {rows.map((row) => (
-                <li
-                  key={row.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => open(row.id)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") open(row.id);
-                  }}
-                  className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 transition hover:bg-blue-50/40"
-                >
-                  <div className="min-w-0 flex-1 basis-56">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-gray-900">{row.number ?? "Draft"}</span>
-                      <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-medium", tone[row.status])}>{label[row.status]}</span>
-                    </div>
-                    <p className="mt-0.5 truncate text-xs text-gray-500">
-                      {formatDate(row.date)}
-                      {row.diagnoses.length > 0 ? ` · ${row.diagnoses.join(", ")}` : ""}
-                    </p>
-                    <FollowUpBadge row={row} />
-                  </div>
-                  <FollowUpButton row={row} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+
+          <div role="tabpanel" id="patient-panel" aria-labelledby={`patient-tab-${tab}`}>
+            {tab === "prescriptions" ? (
+              rows.length > 0 ? (
+                <PrescriptionTable rows={rows} showPatient={others.length > 0} />
+              ) : (
+                <EmptyPanel
+                  icon={<FileText className="h-9 w-9" />}
+                  title="No prescriptions yet"
+                  text="Start the first one with Write prescription."
+                />
+              )
+            ) : tab === "appointments" ? (
+              appointments.length > 0 ? (
+                <PatientAppointments appointments={appointments} showPatient={isMain} />
+              ) : (
+                <EmptyPanel
+                  icon={<CalendarDays className="h-9 w-9" />}
+                  title="No appointments yet"
+                  text={patient.phone ? `Appointments booked ${isMain ? "" : `for ${patient.name} `}with ${patient.phone} appear here.` : "Appointments are matched by mobile number, and this patient has none."}
+                />
+              )
+            ) : others.length > 0 ? (
+              <FamilyList members={others} />
+            ) : (
+              <EmptyPanel
+                icon={<UsersRound className="h-9 w-9" />}
+                title="No other patients on this number"
+                text={
+                  patient.phone
+                    ? `Family members you add with ${patient.phone} appear here.`
+                    : "Add a mobile number to this patient first. Family members who use the same number then appear here."
+                }
+                action={patient.phone ? addButton : undefined}
+              />
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );

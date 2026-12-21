@@ -192,6 +192,11 @@ export interface RxPatient {
   notes: string | null;
 }
 
+export interface RxFamilyMember extends RxPatient {
+  visits: number;
+  lastVisit: string | null;
+}
+
 export interface RxComplaint {
   text: string;
   duration: string;

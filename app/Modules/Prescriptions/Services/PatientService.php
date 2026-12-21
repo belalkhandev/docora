@@ -87,6 +87,48 @@ final class PatientService
         return [$patient->id];
     }
 
+    /**
+     * The other patients this doctor added on a main patient's phone. A sub patient has none.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function family(DoctorScope $scope, Patient $patient): array
+    {
+        if ($patient->parent_id !== null || $patient->phone === null || $patient->phone === '') {
+            return [];
+        }
+
+        return Patient::query()
+            ->where('phone', $patient->phone)
+            ->whereKeyNot($patient->id)
+            ->whereHas('links', fn (Builder $query) => $query->where('doctor_id', $scope->doctorId))
+            ->with(['links' => fn ($query) => $query->where('doctor_id', $scope->doctorId)])
+            ->withCount(['prescriptions as visits' => fn (Builder $query) => $this->countable($query, $scope)])
+            ->withMax(['prescriptions as last_visit' => fn (Builder $query) => $this->countable($query, $scope)], 'date')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (Patient $member): array => [
+                ...PatientData::fromModel($member->forDoctor($scope->doctorId))->toArray(),
+                'visits' => (int) $member->getAttribute('visits'),
+                'last_visit' => $member->getAttribute('last_visit'),
+            ])
+            ->all();
+    }
+
+    /**
+     * The main patient a sub patient belongs to, when this doctor has them too.
+     *
+     * @return array{id: int, name: string}|null
+     */
+    public function parentOf(DoctorScope $scope, Patient $patient): ?array
+    {
+        return Patient::query()
+            ->whereKey($patient->parent_id)
+            ->whereHas('links', fn (Builder $query) => $query->where('doctor_id', $scope->doctorId))
+            ->first(['id', 'name'])
+            ?->only(['id', 'name']);
+    }
+
     public function create(DoctorScope $scope, PatientInputData $data): Patient
     {
         return $this->attach($scope->doctorId, $data->name, $data->shared(), $data->personal());
@@ -157,6 +199,8 @@ final class PatientService
 
                 if ($patient->parent_id !== null || $patient->children()->exists()) {
                     unset($shared['phone']);
+                } elseif ($shared['phone'] !== null && $shared['phone'] !== $patient->phone) {
+                    $shared['parent_id'] = $this->mainPatientId($shared['phone']);
                 }
 
                 $patient->update(['name' => $data->name, ...$shared]);
@@ -184,6 +228,16 @@ final class PatientService
         );
 
         return $this->attach($scope->doctorId, $input->name, $input->shared(), $input->personal());
+    }
+
+    private function mainPatientId(string $phone): ?int
+    {
+        return Patient::query()->where('phone', $phone)->orderByRaw('parent_id IS NOT NULL')->orderBy('id')->value('id');
+    }
+
+    private function countable(Builder $query, DoctorScope $scope): Builder
+    {
+        return $query->where('doctor_id', $scope->doctorId)->where('status', '!=', RxStatus::Voided->value);
     }
 
     private function hydrate(int $doctorId, array $ids): Collection

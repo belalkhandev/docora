@@ -137,10 +137,17 @@ final class PrescriptionPageController extends Controller
     public function patient(int $id, DoctorScope $scope): Response
     {
         $patient = $this->patients->find($scope, $id);
+        $family = $this->patients->family($scope, $patient);
+        $ids = [$patient->id, ...array_column($family, 'id')];
+        $isMain = $patient->parent_id === null;
 
         return Inertia::render('Dashboard/Prescriptions/PatientShow', [
             'patient' => PatientData::fromModel($patient),
-            'prescriptions' => $this->prescriptions->forPatients($scope, $this->patients->sameRecordIds($scope, $patient)),
+            'parent' => $this->patients->parentOf($scope, $patient),
+            'prescriptions' => $this->prescriptions->forPatients($scope, $ids),
+            'appointments' => $this->appointments->forPhone($scope, $patient->phone, $isMain ? null : $patient->name, $this->prescriptions->appointmentIdsOf($scope, $ids)),
+            'family' => $family,
+            'isMain' => $isMain,
         ]);
     }
 
