@@ -20,17 +20,16 @@ export class ApiError extends Error {
 const camelKey = (key: string) => key.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
 const snakeKey = (key: string) => key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
 
-const CUSTOM_SECTION_KEY = /^custom_[a-z0-9]{4,16}$/;
+/**
+ * What is written on a prescription or template is saved under the app's own key names (`bodyMetrics`, but `weight_unit`
+ * and `custom_ab12cd34`). Renaming anything inside it makes the app miss the field and show its default instead.
+ */
+const VERBATIM_KEY = "content";
 
-function convert(value: unknown, fn: (key: string) => string, parent = ""): unknown {
-  if (Array.isArray(value)) return value.map((item) => convert(item, fn, parent));
+function convert(value: unknown, fn: (key: string) => string): unknown {
+  if (Array.isArray(value)) return value.map((item) => convert(item, fn));
   if (value && typeof value === "object") {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [
-        parent === "custom" && CUSTOM_SECTION_KEY.test(key) ? key : fn(key),
-        convert(item, fn, key),
-      ]),
-    );
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [fn(key), key === VERBATIM_KEY ? item : convert(item, fn)]));
   }
   return value;
 }
