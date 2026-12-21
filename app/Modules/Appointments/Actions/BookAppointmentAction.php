@@ -6,6 +6,7 @@ namespace App\Modules\Appointments\Actions;
 
 use App\Modules\Appointments\Data\AppointmentInputData;
 use App\Modules\Appointments\Enums\AppointmentStatus;
+use App\Modules\Appointments\Enums\VisitType;
 use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Appointments\Services\AppointmentNotifier;
 use App\Modules\Appointments\Services\AppointmentWriter;
@@ -45,7 +46,9 @@ final readonly class BookAppointmentAction
                 throw ValidationException::withMessages(['date' => __('appointments::messages.date_unavailable')]);
             }
 
-            $this->writer->assertNoDuplicate($chamber->id, $data->date, $data->normalizedPhone());
+            $data->visit_type = VisitType::New;
+            $data->follow_up_of_id = null;
+            $this->writer->assertNoDuplicate($chamber->id, $data->date, $data->normalizedPhone(), $data->visit_type);
             $this->assertCapacity($chamber, $data->date);
 
             $data->session = $this->calendar->resolveSession($chamber, $data->date, $data->session);
@@ -85,6 +88,7 @@ final readonly class BookAppointmentAction
         $taken = Appointment::query()
             ->where('chamber_id', $chamber->id)
             ->where('date', $date)
+            ->where('serial_series', VisitType::New->series())
             ->where('status', '!=', AppointmentStatus::Cancelled->value)
             ->count();
 

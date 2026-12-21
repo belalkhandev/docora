@@ -29,7 +29,7 @@ final readonly class RegisterDoctorAction
         private ContactVerificationService $verification,
     ) {}
 
-    public function handle(RegisterDoctorData $data): User
+    public function handle(RegisterDoctorData $data, bool $sendCode = true): User
     {
         [$firstName, $lastName] = $data->nameParts();
 
@@ -73,7 +73,9 @@ final readonly class RegisterDoctorAction
             $this->attachCertificate($user, $doctor, $data->bmdc_certificate);
         }
 
-        $this->verification->issue($user);
+        if ($sendCode) {
+            $this->verification->issue($user);
+        }
 
         return $user;
     }

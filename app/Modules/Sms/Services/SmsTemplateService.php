@@ -6,6 +6,7 @@ namespace App\Modules\Sms\Services;
 
 use App\Modules\Sms\Enums\SmsKind;
 use App\Modules\Sms\Models\SmsTemplate;
+use App\Modules\Sms\Support\SmsOwner;
 
 final class SmsTemplateService
 {
@@ -26,9 +27,9 @@ final class SmsTemplateService
         return trim((string) preg_replace('/ {2,}/', ' ', strtr($body, $pairs)));
     }
 
-    public function render(int $doctorId, SmsKind $kind, array $variables, string $default): string
+    public function render(SmsOwner|int $owner, SmsKind $kind, array $variables, string $default): string
     {
-        $body = SmsTemplate::query()->where('doctor_id', $doctorId)->where('kind', $kind->value)->value('body');
+        $body = SmsTemplate::query()->where(SmsOwner::of($owner)->attributes())->where('kind', $kind->value)->value('body');
 
         return $body === null ? $default : self::fill((string) $body, $variables);
     }
@@ -55,9 +56,9 @@ final class SmsTemplateService
         ]);
     }
 
-    public function all(int $doctorId): array
+    public function all(SmsOwner|int $owner): array
     {
-        $rows = SmsTemplate::query()->where('doctor_id', $doctorId)->orderBy('id')->get(['id', 'kind', 'name', 'body']);
+        $rows = SmsTemplate::query()->where(SmsOwner::of($owner)->attributes())->orderBy('id')->get(['id', 'kind', 'name', 'body']);
         $overrides = $rows->where('kind', '!=', 'custom')->pluck('body', 'kind');
 
         return [
@@ -67,14 +68,14 @@ final class SmsTemplateService
                 'body' => $overrides[$kind] ?? null,
                 'variables' => $this->variables($kind),
             ], self::KINDS),
-            'custom' => $this->custom($doctorId),
+            'custom' => $this->custom($owner),
         ];
     }
 
-    public function custom(int $doctorId): array
+    public function custom(SmsOwner|int $owner): array
     {
         return SmsTemplate::query()
-            ->where('doctor_id', $doctorId)
+            ->where(SmsOwner::of($owner)->attributes())
             ->where('kind', 'custom')
             ->orderBy('name')
             ->get(['id', 'name', 'body'])
@@ -82,34 +83,34 @@ final class SmsTemplateService
             ->all();
     }
 
-    public function saveSystem(int $doctorId, string $kind, ?string $body): void
+    public function saveSystem(SmsOwner|int $owner, string $kind, ?string $body): void
     {
         $body = trim((string) $body);
 
         if ($body === '') {
-            SmsTemplate::query()->where('doctor_id', $doctorId)->where('kind', $kind)->delete();
+            SmsTemplate::query()->where(SmsOwner::of($owner)->attributes())->where('kind', $kind)->delete();
 
             return;
         }
 
-        SmsTemplate::query()->updateOrCreate(['doctor_id' => $doctorId, 'kind' => $kind], ['body' => $body]);
+        SmsTemplate::query()->updateOrCreate([...SmsOwner::of($owner)->attributes(), 'kind' => $kind], ['body' => $body]);
     }
 
-    public function saveCustom(int $doctorId, ?int $id, string $name, string $body): void
+    public function saveCustom(SmsOwner|int $owner, ?int $id, string $name, string $body): void
     {
         if ($id === null) {
-            abort_if(SmsTemplate::query()->where('doctor_id', $doctorId)->where('kind', 'custom')->count() >= self::MAX_CUSTOM, 422, __('sms::messages.template_limit'));
+            abort_if(SmsTemplate::query()->where(SmsOwner::of($owner)->attributes())->where('kind', 'custom')->count() >= self::MAX_CUSTOM, 422, __('sms::messages.template_limit'));
 
-            SmsTemplate::query()->create(['doctor_id' => $doctorId, 'kind' => 'custom', 'name' => $name, 'body' => $body]);
+            SmsTemplate::query()->create([...SmsOwner::of($owner)->attributes(), 'kind' => 'custom', 'name' => $name, 'body' => $body]);
 
             return;
         }
 
-        SmsTemplate::query()->where('doctor_id', $doctorId)->where('kind', 'custom')->findOrFail($id)->update(['name' => $name, 'body' => $body]);
+        SmsTemplate::query()->where(SmsOwner::of($owner)->attributes())->where('kind', 'custom')->findOrFail($id)->update(['name' => $name, 'body' => $body]);
     }
 
-    public function deleteCustom(int $doctorId, int $id): void
+    public function deleteCustom(SmsOwner|int $owner, int $id): void
     {
-        SmsTemplate::query()->where('doctor_id', $doctorId)->where('kind', 'custom')->findOrFail($id)->delete();
+        SmsTemplate::query()->where(SmsOwner::of($owner)->attributes())->where('kind', 'custom')->findOrFail($id)->delete();
     }
 }

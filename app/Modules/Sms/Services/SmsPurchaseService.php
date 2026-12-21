@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Modules\Sms\Services;
 
 use App\Modules\Sms\Models\SmsPurchase;
+use App\Modules\Sms\Support\SmsOwner;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 
 final readonly class SmsPurchaseService
 {
@@ -14,20 +16,20 @@ final readonly class SmsPurchaseService
 
     public function __construct(private SmsWalletService $wallets) {}
 
-    public function request(int $doctorId, float $amount, string $method, string $reference): SmsPurchase
+    public function request(SmsOwner|int $owner, float $amount, string $method, string $reference): SmsPurchase
     {
         return SmsPurchase::query()->create([
-            'doctor_id' => $doctorId,
+            ...SmsOwner::of($owner)->attributes(),
             'amount' => round($amount, 2),
             'method' => $method,
             'transaction_ref' => $reference,
         ]);
     }
 
-    public function history(int $doctorId, int $limit = 30): array
+    public function history(SmsOwner|int $owner, int $limit = 30): array
     {
         return SmsPurchase::query()
-            ->where('doctor_id', $doctorId)
+            ->where(SmsOwner::of($owner)->attributes())
             ->orderByDesc('id')
             ->limit($limit)
             ->get()
@@ -46,7 +48,7 @@ final readonly class SmsPurchaseService
     public function paginate(?string $status, int $page, int $perPage = 30): LengthAwarePaginator
     {
         return SmsPurchase::query()
-            ->with('doctor:id,title,first_name,last_name,phone')
+            ->with(['doctor:id,title,first_name,last_name,phone', 'organization:id,name,phone'])
             ->when(in_array($status, ['pending', 'approved', 'rejected'], true), fn ($query) => $query->where('status', $status))
             ->orderByDesc('id')
             ->paginate($perPage, ['*'], 'page', $page);
@@ -69,15 +71,15 @@ final readonly class SmsPurchaseService
             ]);
 
             if ($approve) {
-                $this->wallets->credit((int) $purchase->doctor_id, (float) $purchase->amount, 'purchase', ['sms_purchase_id' => $purchase->id]);
+                $this->wallets->credit(SmsOwner::fromRow($purchase) ?? throw new LogicException('A purchase always has an owner.'), (float) $purchase->amount, 'purchase', ['sms_purchase_id' => $purchase->id]);
             }
 
             return true;
         });
     }
 
-    public function adjust(int $doctorId, float $amount, string $note): float
+    public function adjust(SmsOwner|int $owner, float $amount, string $note): float
     {
-        return $this->wallets->credit($doctorId, round($amount, 2), 'adjustment', ['note' => $note]);
+        return $this->wallets->credit($owner, round($amount, 2), 'adjustment', ['note' => $note]);
     }
 }

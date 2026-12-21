@@ -28,6 +28,7 @@ final readonly class InvitationService
         private OrgActivityLogger $activity,
         private SmsService $sms,
         private OrgPublicPages $pages,
+        private ManagedChambers $chambers,
     ) {}
 
     /**
@@ -142,9 +143,10 @@ final readonly class InvitationService
         }
     }
 
-    public function accept(Doctor $doctor, int $id, bool $showOnOrgPage, bool $catalogEnabled): OrganizationDoctor
+    /** @param  list<int>  $chamberIds  the doctor's own chambers the organization may take appointments for */
+    public function accept(Doctor $doctor, int $id, bool $showOnOrgPage, bool $catalogEnabled, bool $appointmentsEnabled = false, array $chamberIds = []): OrganizationDoctor
     {
-        $membership = DB::transaction(function () use ($doctor, $id, $showOnOrgPage, $catalogEnabled): OrganizationDoctor {
+        $membership = DB::transaction(function () use ($doctor, $id, $showOnOrgPage, $catalogEnabled, $appointmentsEnabled, $chamberIds): OrganizationDoctor {
             $invitation = $this->openFor($doctor, $id);
 
             $membership = OrganizationDoctor::query()->updateOrCreate(
@@ -160,6 +162,8 @@ final readonly class InvitationService
                 ],
             );
 
+            $this->chambers->share($membership, $appointmentsEnabled, $chamberIds);
+
             $invitation->update(['status' => InvitationStatus::Accepted, 'doctor_id' => $doctor->id, 'accepted_at' => now(), 'responded_at' => now()]);
 
             // Other open invitations from the same organization are now moot.
@@ -173,6 +177,7 @@ final readonly class InvitationService
                 'consent_version' => $membership->consent_version,
                 'show_on_org_page' => $showOnOrgPage,
                 'catalog_enabled' => $catalogEnabled,
+                'appointments_enabled' => $appointmentsEnabled,
             ]);
 
             if ($catalogEnabled) {

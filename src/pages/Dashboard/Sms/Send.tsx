@@ -8,8 +8,8 @@ import { LowBalanceNotice } from "@/components/sms/sms-parts";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
-import { routes } from "@/config/site";
 import { fillSms, formatTaka, isUnicodeSms, normalizeSmsNumber, parseSmsNumbers, smsCost, smsLength, smsSegments } from "@/lib/sms";
+import { useSmsPanel } from "@/lib/sms-paths";
 import { toastAction } from "@/lib/toast";
 import type { ActionResult } from "@/types/api";
 import type { SmsAccount, SmsCustomTemplate } from "@/types/sms";
@@ -34,6 +34,7 @@ const MAX_FILE_BYTES = 1024 * 1024;
 const INVALID_SHOWN = 8;
 
 export default function SmsSend({ account, patients, templates, doctorName, maxRecipients }: Props) {
+  const { isOrganization, paths, suffix } = useSmsPanel();
   const [selected, setSelected] = useState<number[]>([]);
   const [search, setSearch] = useState("");
   const [numbers, setNumbers] = useState("");
@@ -163,6 +164,7 @@ export default function SmsSend({ account, patients, templates, doctorName, maxR
     startTransition(async () => {
       const response = await toastAction(
         sendSms(
+          paths.send,
           chosen.map((patient) => patient.id),
           extras.map((extra) => extra.phone),
           body.trim(),
@@ -182,7 +184,7 @@ export default function SmsSend({ account, patients, templates, doctorName, maxR
 
   return (
     <>
-      <Head title="Send SMS · Dashboard" />
+      <Head title={`Send SMS · ${suffix}`} />
       <PageHeader title="Send SMS" actions={<SmsMenu />} />
       <form onSubmit={handleSubmit} className="space-y-5">
         <LowBalanceNotice account={account} />
@@ -207,7 +209,7 @@ export default function SmsSend({ account, patients, templates, doctorName, maxR
                     type="search"
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Search by name, mobile or patient ID"
+                    placeholder={isOrganization ? "Search by name, mobile or booking reference" : "Search by name, mobile or patient ID"}
                     aria-label="Search patients"
                     className="pl-9"
                   />
@@ -215,7 +217,7 @@ export default function SmsSend({ account, patients, templates, doctorName, maxR
                 {errors.patientIds ? <p className="text-xs text-rose-600">{errors.patientIds}</p> : null}
                 {patients.length === 0 ? (
                   <p className="rounded-md bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
-                    No patient with a mobile number yet. Patients are added when you write a prescription.
+                    No patient with a mobile number yet. {isOrganization ? "Patients of the appointments you manage are listed here." : "Patients are added when you write a prescription."}
                   </p>
                 ) : (
                   <ul className="max-h-[26rem] divide-y divide-slate-100 overflow-y-auto rounded-md border border-slate-200">
@@ -337,7 +339,7 @@ export default function SmsSend({ account, patients, templates, doctorName, maxR
               ) : (
                 <p className="text-xs text-slate-500">
                   Save messages you send often as templates in{" "}
-                  <Link href={routes.dashboardSmsSettings} className="font-medium text-brand-700 hover:underline">
+                  <Link href={paths.settings} className="font-medium text-brand-700 hover:underline">
                     SMS settings
                   </Link>
                   .
@@ -409,7 +411,7 @@ export default function SmsSend({ account, patients, templates, doctorName, maxR
               {empty ? (
                 <p role="alert" className="text-sm text-rose-600">
                   Your SMS balance is {formatTaka(account.balance)}, so nothing can be sent.{" "}
-                  <Link href={routes.dashboardSmsBuy} className="font-semibold underline">
+                  <Link href={paths.buy} className="font-semibold underline">
                     Buy SMS
                   </Link>
                 </p>
@@ -417,12 +419,12 @@ export default function SmsSend({ account, patients, templates, doctorName, maxR
               {short ? (
                 <p role="alert" className="text-sm text-rose-600">
                   This costs {formatTaka(total)} but your balance is {formatTaka(account.balance)}.{" "}
-                  <Link href={routes.dashboardSmsBuy} className="font-semibold underline">
+                  <Link href={paths.buy} className="font-semibold underline">
                     Buy SMS
                   </Link>
                 </p>
               ) : null}
-              <Button type="submit" disabled={isPending || count === 0 || over || !body.trim() || empty || short} className="w-full">
+              <Button type="submit" disabled={isPending || !account.enabled || count === 0 || over || !body.trim() || empty || short} className="w-full">
                 Send SMS
               </Button>
             </CardBody>

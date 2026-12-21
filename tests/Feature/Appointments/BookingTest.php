@@ -42,6 +42,13 @@ beforeEach(function (): void {
     $this->seed(CatalogSeeder::class);
 });
 
+it('always books an online visit as new, whatever the request says', function (): void {
+    $chamber = openChamber();
+    $this->postJson('/api/v1/appointments', bookingPayload($chamber, ['visit_type' => 'report']))->assertCreated();
+
+    expect(Appointment::query()->sole()->visit_type->value)->toBe('new');
+});
+
 it('lists bookable dates with capacity', function (): void {
     $chamber = openChamber(['daily_limit' => 2]);
     $tomorrow = CarbonImmutable::now()->addDay()->toDateString();

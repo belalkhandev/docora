@@ -9,6 +9,7 @@ use App\Modules\Organizations\Jobs\OrgDrugFanout;
 use App\Modules\Organizations\Support\OrgScope;
 use App\Modules\Prescriptions\Models\Drug;
 use App\Modules\Prescriptions\Models\DrugGeneric;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Cache;
@@ -18,7 +19,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * An organization's own medicines. They live in the drugs table with organization_id set, so prescriptions,
- * printing, interaction checks and desktop sync keep working. They are deactivated, never deleted.
+ * printing, interaction checks and desktop sync keep working. One that a doctor has prescribed is switched off, never deleted.
  */
 final readonly class OrgCatalogService
 {
@@ -31,7 +32,7 @@ final readonly class OrgCatalogService
     public function paginate(OrgScope $scope, ?string $search, ?string $status, int $page, int $perPage = 25): LengthAwarePaginator
     {
         return Drug::query()
-            ->where('organization_id', $scope->organizationId())
+            ->fromOrganization($scope->organizationId())
             ->when($search, fn ($query, string $term) => $query->where(fn ($inner) => $inner
                 ->where('brand', 'like', '%'.addcslashes($term, '%_\\').'%')
                 ->orWhere('generic', 'like', '%'.addcslashes($term, '%_\\').'%')))
@@ -50,6 +51,10 @@ final readonly class OrgCatalogService
     public function create(OrgScope $scope, MedicineInputData $data): Drug
     {
         $generic = $this->generic($data->generic);
+
+        if ($this->openedToEveryone($scope)->where($this->identity($data))->exists()) {
+            throw ValidationException::withMessages(['brand' => 'You added this medicine before, and it is now available to every doctor on Docora.']);
+        }
 
         try {
             $drug = Drug::query()->create([
@@ -81,7 +86,7 @@ final readonly class OrgCatalogService
         $changesIdentity = collect(self::IDENTITY)->contains(fn (string $field): bool => (string) $drug->{$field} !== (string) $identity[$field]);
 
         // Old prescriptions print from this row, so its name cannot change once a doctor has used it.
-        if ($changesIdentity && $this->used($drug)) {
+        if ($changesIdentity && $drug->isUsed()) {
             throw ValidationException::withMessages(['brand' => 'Doctors have already prescribed this medicine, so its name, generic, form and strength are fixed. Add a new medicine instead.']);
         }
 
@@ -116,6 +121,20 @@ final readonly class OrgCatalogService
         }
 
         return $drug;
+    }
+
+    public function delete(OrgScope $scope, int $id): void
+    {
+        $drug = $this->owned($scope, $id);
+
+        if ($drug->isUsed()) {
+            throw ValidationException::withMessages(['item' => __('prescriptions::catalog.used_medicine_delete')]);
+        }
+
+        // Devices need the row to be told about it, so they hear first.
+        OrgDrugFanout::dispatchSync($scope->organizationId(), 'delete', [$drug->id]);
+        $drug->delete();
+        $this->activity->log($scope->organizationId(), $scope->userId, 'medicine.deleted', $drug, ['name' => $drug->display_name]);
     }
 
     /** @return list<string> */
@@ -162,6 +181,8 @@ final readonly class OrgCatalogService
         $generics = DrugGeneric::query()->pluck('name')->mapWithKeys(fn (string $name): array => [mb_strtolower($name) => $name])->all();
         $existing = Drug::query()->where('organization_id', $scope->organizationId())->get(['brand', 'form', 'strength'])
             ->mapWithKeys(fn (Drug $drug): array => [$this->key($drug->brand, $drug->form, $drug->strength) => true])->all();
+        $opened = $this->openedToEveryone($scope)->get(['brand', 'form', 'strength'])
+            ->mapWithKeys(fn (Drug $drug): array => [$this->key($drug->brand, $drug->form, $drug->strength) => true])->all();
 
         $counts = ['new' => 0, 'update' => 0, 'error' => 0, 'duplicate' => 0];
         $rows = [];
@@ -204,7 +225,7 @@ final readonly class OrgCatalogService
             $key = $this->key($item['brand'], $item['form'], $item['strength']);
             $status = match (true) {
                 $errors !== [] => 'error',
-                isset($seen[$key]) => 'duplicate',
+                isset($seen[$key]), isset($opened[$key]) => 'duplicate',
                 isset($existing[$key]) => 'update',
                 default => 'new',
             };
@@ -281,15 +302,15 @@ final readonly class OrgCatalogService
         return ['written' => count($rows)];
     }
 
+    /** @return Builder<Drug> */
+    private function openedToEveryone(OrgScope $scope): Builder
+    {
+        return Drug::query()->ownedBy('everyone')->where('added_by_organization_id', $scope->organizationId());
+    }
+
     private function owned(OrgScope $scope, int $id): Drug
     {
         return Drug::query()->where('organization_id', $scope->organizationId())->findOrFail($id);
-    }
-
-    private function used(Drug $drug): bool
-    {
-        return DB::table('prescription_medicines')->where('drug_id', $drug->id)->exists()
-            || DB::table('rx_history_medications')->where('drug_id', $drug->id)->exists();
     }
 
     private function generic(string $name): DrugGeneric

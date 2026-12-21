@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/field";
 import { formatSmsTime, formatTaka } from "@/lib/sms";
+import { useSmsPanel } from "@/lib/sms-paths";
 import { toastAction } from "@/lib/toast";
 import type { ActionResult } from "@/types/api";
 import type { SmsAccount, SmsPurchaseRow } from "@/types/sms";
@@ -27,6 +28,7 @@ const statusTone = { pending: "warning", approved: "success", rejected: "danger"
 const statusLabel = { pending: "Waiting for review", approved: "Added to balance", rejected: "Rejected" } as const;
 
 export default function SmsBuy({ account, minPurchase, paymentNote, methods, purchases }: Props) {
+  const { paths, suffix } = useSmsPanel();
   const [amount, setAmount] = useState(String(Math.max(minPurchase, 500)));
   const [method, setMethod] = useState(methods[0] ?? "bkash");
   const [reference, setReference] = useState("");
@@ -39,7 +41,7 @@ export default function SmsBuy({ account, minPurchase, paymentNote, methods, pur
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     startTransition(async () => {
-      const response = await toastAction(requestSmsPurchase(value, method, reference.trim()), "Sending request…");
+      const response = await toastAction(requestSmsPurchase(paths.buy, value, method, reference.trim()), "Sending request…");
       setResult(response);
       if (response.ok) setReference("");
     });
@@ -47,7 +49,7 @@ export default function SmsBuy({ account, minPurchase, paymentNote, methods, pur
 
   return (
     <>
-      <Head title="Buy SMS · Dashboard" />
+      <Head title={`Buy SMS · ${suffix}`} />
       <PageHeader title="Buy SMS" actions={<SmsMenu />} />
       <div className="grid gap-5 lg:grid-cols-[24rem_1fr] lg:items-start">
         <Card>

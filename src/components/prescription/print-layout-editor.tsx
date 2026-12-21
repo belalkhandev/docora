@@ -1,7 +1,8 @@
 "use client";
 
-import { router, usePage } from "@inertiajs/react";
+import { Link, router, usePage } from "@inertiajs/react";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { routes } from "@/config/site";
 import { printTabFromUrl, printTabHref, type PrintTab } from "@/config/settings-nav";
 import {
   AlignCenter,
@@ -41,10 +42,11 @@ import { FOOTER_TOKENS, HEADER_TOKENS, PadCells, isCodeCell, type PadContext } f
 import { LENGTH_UNITS, toUnit, type LengthUnit } from "@/lib/prescription/units";
 import { LengthField } from "./length-field";
 import { MarginBox } from "./margin-box";
+import { SpaceInput } from "./space-input";
 import { MarginPreview } from "./margin-preview";
 import { PatientEditor } from "./patient-editor";
 import { PrescriptionPad } from "./pad";
-import { paperDims, type SheetDoctor } from "./sheet";
+import { isOwnPad, paperDims, type SheetDoctor } from "./sheet";
 import { Select } from "@/components/ui/select";
 
 type Tab = PrintTab;
@@ -112,7 +114,7 @@ export function PrintLayoutEditor({ doctor, chamber, settings }: PrintLayoutEdit
   const width = toIn(paper.width);
   const height = toIn(paper.height);
   const margins = print.margins;
-  const padMode = !print.showHeader && !print.showFooter;
+  const padMode = isOwnPad(print);
   const sampleVerifyUrl = `${window.location.origin}${SAMPLE_VERIFY_PATH}`;
   const context: PadContext = { doctor, chamber, number: "RX-000123", reference: SAMPLE_REF, verifyUrl: sampleVerifyUrl, dated: "17-09-2026" };
 
@@ -197,7 +199,7 @@ export function PrintLayoutEditor({ doctor, chamber, settings }: PrintLayoutEdit
                 margins={margins}
                 active={activeMargin}
                 reservedTop={padMode ? print.headerSpace : undefined}
-                reservedBottom={padMode ? (print.footerSpace ?? 0) : undefined}
+                reservedBottom={print.showFooter ? undefined : (print.footerSpace ?? 0)}
               />
             </div>
 
@@ -261,15 +263,24 @@ export function PrintLayoutEditor({ doctor, chamber, settings }: PrintLayoutEdit
                 {padMode ? (
                   <div className="mt-4 grid gap-4 sm:grid-cols-2">
                     <SpaceInput
-                      label="Space left for your pad's header"
+                      label="Header height of your pad"
                       mm={print.headerSpace}
                       onChange={(headerSpace) => set({ headerSpace })}
                     />
-                    <SpaceInput
-                      label="Space left for your pad's footer"
-                      mm={print.footerSpace ?? 0}
-                      onChange={(footerSpace) => set({ footerSpace })}
-                    />
+                    {print.showFooter ? null : (
+                      <SpaceInput
+                        label="Footer height of your pad"
+                        mm={print.footerSpace ?? 0}
+                        onChange={(footerSpace) => set({ footerSpace })}
+                      />
+                    )}
+                    <p className="text-sm text-slate-500 sm:col-span-2">
+                      Both areas stay blank on the printed page. Set a height for each section in{" "}
+                      <Link href={routes.rxLayout} className="font-medium text-[#136AFB] hover:underline">
+                        Writing layout
+                      </Link>
+                      .
+                    </p>
                   </div>
                 ) : null}
               </section>
@@ -398,6 +409,11 @@ export function PrintLayoutEditor({ doctor, chamber, settings }: PrintLayoutEdit
             tokens={FOOTER_TOKENS}
             signatureLine={layout.signatureLine}
             standardNote="Using the standard footer: a short note and your signature on the right."
+            hiddenExtra={
+              <div className="mt-4 max-w-sm">
+                <SpaceInput label="Blank space" mm={print.footerSpace ?? 0} onChange={(footerSpace) => set({ footerSpace })} />
+              </div>
+            }
             standardExtra={
               <label className="mx-auto mt-4 block max-w-md text-left text-xs font-semibold text-slate-600">
                 Footer note
@@ -412,7 +428,7 @@ export function PrintLayoutEditor({ doctor, chamber, settings }: PrintLayoutEdit
           />
         ) : null}
 
-                {tab === "patient" ? <PatientEditor print={print} onChange={set} /> : null}
+        {tab === "patient" ? <PatientEditor print={print} onChange={set} /> : null}
       </div>
 
       <div className="hidden print:block">
@@ -439,68 +455,6 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       {label}
       <div className="mt-1.5">{children}</div>
     </label>
-  );
-}
-
-const SPACE_UNITS = [
-  { key: "in", label: "Inch", perMm: 1 / 25.4, digits: 2 },
-  { key: "cm", label: "cm", perMm: 1 / 10, digits: 1 },
-  { key: "mm", label: "mm", perMm: 1, digits: 0 },
-  { key: "px", label: "px", perMm: 96 / 25.4, digits: 0 },
-] as const;
-
-type SpaceUnit = (typeof SPACE_UNITS)[number]["key"];
-
-const MAX_SPACE_MM = 80;
-
-function SpaceInput({ label, mm, onChange }: { label: string; mm: number; onChange: (mm: number) => void }) {
-  const [unit, setUnit] = useState<SpaceUnit>("in");
-  const definition = SPACE_UNITS.find((item) => item.key === unit) ?? SPACE_UNITS[0];
-  const shown = (value: number) => String(Number((value * definition.perMm).toFixed(definition.digits)));
-  const [text, setText] = useState(() => shown(mm));
-  const typing = useRef(false);
-
-  useEffect(() => {
-    if (!typing.current) setText(shown(mm));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mm, unit]);
-
-  return (
-    <div>
-      <label htmlFor={`space-${label}`} className="block text-sm font-medium text-slate-700">
-        {label}
-      </label>
-      <div className="mt-1.5 flex gap-2">
-        <input
-          id={`space-${label}`}
-          type="number"
-          min={0}
-          step={definition.digits === 0 ? 1 : 0.1}
-          value={text}
-          onFocus={() => (typing.current = true)}
-          onBlur={() => {
-            typing.current = false;
-            setText(shown(mm));
-          }}
-          onChange={(event) => {
-            setText(event.target.value);
-            const value = Number(event.target.value);
-            if (Number.isFinite(value)) onChange(Math.round(Math.min(MAX_SPACE_MM, Math.max(0, value / definition.perMm)) * 10) / 10);
-          }}
-          className={cn(inputClass, "min-w-0 flex-1")}
-        />
-        <div className="w-24 shrink-0">
-          <Select bare value={unit} onChange={(event) => setUnit(event.target.value as SpaceUnit)} className={inputClass} aria-label="Unit">
-            {SPACE_UNITS.map((item) => (
-              <option key={item.key} value={item.key}>
-                {item.label}
-              </option>
-            ))}
-          </Select>
-        </div>
-      </div>
-      <p className="mt-1 text-xs text-slate-500">Up to {shown(MAX_SPACE_MM)} {unit}</p>
-    </div>
   );
 }
 

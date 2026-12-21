@@ -8,6 +8,7 @@ export interface SheetDoctor {
   degrees: string;
   specialty: string;
   registrationNumber: string;
+  signature?: string | null;
 }
 
 export type SheetChamber = Pick<Chamber, "name" | "address" | "area" | "city" | "phone" | "letterhead">;
@@ -26,6 +27,8 @@ export const PAPER_SIZES: Record<RxPaper, { width: number; height: number }> = {
 export function paperDims(print: Pick<RxPrintLayout, "paper">) {
   return PAPER_SIZES[print.paper];
 }
+
+export const isOwnPad = (print: Pick<RxPrintLayout, "showHeader">) => !print.showHeader;
 
 export const INK = "#0f172a";
 export const MUTED = "#475569";
@@ -139,12 +142,7 @@ export function SheetFooter({
       <footer className="mt-[1.5em]">
         {signature ? (
           <div style={{ justifyContent: signature }} className="flex pb-[0.8em]">
-            <p
-              style={{ borderTop: signatureLine ? `1px solid ${INK}` : undefined, color: INK }}
-              className="min-w-[13em] pt-[0.3em] text-center font-medium"
-            >
-              {context.doctor.name}
-            </p>
+            <SignedName doctor={context.doctor} line={signatureLine} />
           </div>
         ) : null}
         <PadCells cells={print.footerCells} context={context} signatureLine={signatureLine} scale="print" hideSignature />
@@ -162,6 +160,19 @@ export function SheetFooter({
   );
 }
 
+function SignedName({ doctor, line }: { doctor: SheetDoctor; line: boolean }) {
+  return (
+    <div className="min-w-[13em] text-center">
+      {doctor.signature ? (
+        <img src={doctor.signature} alt="" style={{ maxHeight: "14mm", maxWidth: "50mm" }} className="mx-auto block object-contain" />
+      ) : null}
+      <p style={{ borderTop: line ? `1px solid ${INK}` : undefined, color: INK }} className="pt-[0.3em] font-medium">
+        {doctor.name}
+      </p>
+    </div>
+  );
+}
+
 export function SheetSignature({
   doctor,
   print,
@@ -174,13 +185,8 @@ export function SheetSignature({
   if (!print.showSignature) return null;
 
   return (
-    <div className="mt-auto flex justify-end pt-[3em]">
-      <p
-        style={{ borderTop: line ? `1px solid ${INK}` : undefined, color: INK }}
-        className="min-w-[13em] pt-[0.3em] text-center font-medium"
-      >
-        {doctor.name}
-      </p>
+    <div className={doctor.signature ? "mt-auto flex justify-end pt-[1em]" : "mt-auto flex justify-end pt-[3em]"}>
+      <SignedName doctor={doctor} line={line} />
     </div>
   );
 }

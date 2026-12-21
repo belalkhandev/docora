@@ -68,7 +68,7 @@ final class UserController extends Controller
         return [
             'id' => $log->id,
             'created_at' => $log->created_at->toIso8601String(),
-            'doctor' => $log->doctor?->fullName() ?? 'Platform',
+            'doctor' => $log->organization->name ?? $log->doctor?->fullName() ?? 'Platform',
             'recipient' => $log->recipient,
             'kind' => (string) $log->kind,
             'body' => $log->body,

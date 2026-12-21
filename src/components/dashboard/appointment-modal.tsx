@@ -11,29 +11,55 @@ import { BLOOD_GROUPS, ageFromDob } from "@/lib/patient";
 import { toastAction } from "@/lib/toast";
 import { cn, formatCurrency, formatTime, toISODate } from "@/lib/utils";
 import type { ActionFailure } from "@/types/api";
-import { GENDERS } from "@/types/appointment";
+import { GENDERS, VISIT_TYPES, visitTypeLabel, type VisitType } from "@/types/appointment";
 import type { Chamber } from "@/types/doctor";
 
 const invalidClass = "border-red-300 focus:border-red-500 focus:ring-red-100";
 
+type BookingChamber = Pick<Chamber, "id" | "name" | "area" | "fee" | "schedule">;
+
+export interface BookingDoctor {
+  id: number;
+  name: string;
+  chambers: BookingChamber[];
+}
+
+export interface AppointmentPrefill {
+  patient: Partial<PatientValues>;
+  chamberId?: number | null;
+  doctorId?: number;
+  date?: string;
+  email?: string;
+  visitType: VisitType;
+  followUpOfId?: number | null;
+}
+
 interface AppointmentModalProps {
   open: boolean;
-  chambers: Pick<Chamber, "id" | "name" | "area" | "fee" | "schedule">[];
+  chambers?: BookingChamber[];
+  doctors?: BookingDoctor[];
+  prefill?: AppointmentPrefill;
+  basePath?: string;
   onClose: () => void;
   onSaved?: () => void;
 }
 
-export function AppointmentModal({ open, chambers, onClose, onSaved }: AppointmentModalProps) {
-  const [patient, setPatient] = useState<PatientValues>({ ...emptyPatientValues, ageMode: "dob", patientGender: "" as never });
-  const [chamberId, setChamberId] = useState(chambers[0]?.id ?? 0);
-  const [date, setDate] = useState(toISODate(new Date()));
+export function AppointmentModal({ open, chambers: ownChambers = [], doctors, prefill, basePath, onClose, onSaved }: AppointmentModalProps) {
+  const [patient, setPatient] = useState<PatientValues>({ ...emptyPatientValues, ageMode: "dob", patientGender: "" as never, ...prefill?.patient });
+  const [doctorId, setDoctorId] = useState(prefill?.doctorId ?? doctors?.[0]?.id ?? 0);
+  const chambers = doctors ? (doctors.find((item) => item.id === doctorId)?.chambers ?? []) : ownChambers;
+  const [pickedChamber, setChamberId] = useState(prefill?.chamberId ?? 0);
+  const [visitType, setVisitType] = useState<VisitType>(prefill?.visitType ?? "new");
+  const [date, setDate] = useState(prefill?.date ?? toISODate(new Date()));
   const [status, setStatus] = useState<"confirmed" | "pending">("confirmed");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(prefill?.email ?? "");
   const [session, setSession] = useState<number | null>(null);
   const [failure, setFailure] = useState<ActionFailure | null>(null);
   const [busy, setBusy] = useState(false);
   const errors = failure?.fieldErrors ?? {};
-  const chamber = chambers.find((item) => item.id === chamberId) ?? chambers[0];
+  const chamber = chambers.find((item) => item.id === pickedChamber) ?? chambers[0];
+  const chamberId = chamber?.id ?? 0;
+  const title = prefill?.followUpOfId || prefill?.visitType === "follow_up" ? "Book a follow-up" : "Add appointment";
   const sessions = chamber ? sessionsOn(chamber, date) : [];
   const activeSession = session !== null && session < sessions.length ? session : null;
   const dobAge = patient.dob ? ageFromDob(patient.dob) : null;
@@ -50,7 +76,9 @@ export function AppointmentModal({ open, chambers, onClose, onSaved }: Appointme
         status,
         patientEmail: email.trim() || null,
         session: activeSession,
-      }),
+        visitType,
+        followUpOfId: prefill?.followUpOfId ?? null,
+      }, basePath),
       "Adding appointment…",
     );
     setBusy(false);
@@ -61,11 +89,11 @@ export function AppointmentModal({ open, chambers, onClose, onSaved }: Appointme
   }
 
   return (
-    <RxDialog open={open} onClose={onClose} title="Add appointment" className="max-w-3xl!" bare>
+    <RxDialog open={open} onClose={onClose} title={title} className="max-w-3xl!" bare>
       <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
         <div className="shrink-0 border-b border-gray-100 px-6 py-4 pr-14">
-          <h2 className="text-lg font-semibold text-gray-900">Add appointment</h2>
-          <p className="mt-0.5 text-sm text-gray-500">Book a patient into one of your chambers.</p>
+          <h2 className="text-lg font-semibold text-gray-900">{title}</h2>
+          <p className="mt-0.5 text-sm text-gray-500">{doctors ? "Choose the doctor, then the chamber and date." : prefill ? "Same day or another day. Follow-ups and reports get their own serial." : "Book a patient into one of your chambers."}</p>
         </div>
         <div className="thin-scrollbar min-h-0 flex-1 overflow-y-auto px-6">
           <Section title="Patient">
@@ -237,6 +265,44 @@ export function AppointmentModal({ open, chambers, onClose, onSaved }: Appointme
 
           <Section title="Appointment">
             <div className="grid items-start gap-x-4 gap-y-4 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <div className="mb-1.5 flex h-7 items-center">
+                  <Label bare>Visit type</Label>
+                </div>
+                <div role="group" aria-label="Visit type" className="grid grid-cols-3 gap-1.5">
+                  {VISIT_TYPES.map((type) => (
+                    <button
+                      key={type}
+                      type="button"
+                      aria-pressed={visitType === type}
+                      onClick={() => setVisitType(type)}
+                      className={cn(
+                        "h-[42px] rounded-md border px-2 text-sm font-semibold transition",
+                        visitType === type ? "border-[#136AFB] bg-[#136AFB] text-white" : "border-gray-200 bg-white text-gray-800 hover:border-gray-400",
+                      )}
+                    >
+                      {visitTypeLabel[type]}
+                    </button>
+                  ))}
+                </div>
+                {visitType === "new" ? null : <p className="mt-1.5 text-xs text-gray-500">Gets a report serial such as R-1, counted apart from regular serials.</p>}
+                <FieldError message={errors.visitType} />
+              </div>
+              {doctors ? (
+                <div className="sm:col-span-2">
+                  <Label htmlFor="apt-doctor" required>
+                    Doctor
+                  </Label>
+                  <select id="apt-doctor" value={doctorId} onChange={(event) => setDoctorId(Number(event.target.value))} className={dialogInput}>
+                    {doctors.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </select>
+                  {chambers.length === 0 ? <p className="mt-1.5 text-xs text-amber-700">This doctor has no active chamber yet. Add one from the Doctors page.</p> : null}
+                </div>
+              ) : null}
               <div>
                 <Label htmlFor="apt-chamber" required>
                   Chamber
@@ -342,7 +408,7 @@ export function AppointmentModal({ open, chambers, onClose, onSaved }: Appointme
             </button>
             <button type="submit" disabled={busy || !date || !chamber} className={dialogConfirm}>
               {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null}
-              Add appointment
+              {title}
             </button>
           </div>
         </div>

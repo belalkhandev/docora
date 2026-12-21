@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Appointments\Data;
 
 use App\Modules\Appointments\Enums\AppointmentStatus;
+use App\Modules\Appointments\Enums\VisitType;
 use App\Modules\Appointments\Models\Appointment;
 use Spatie\LaravelData\Data;
 
@@ -35,6 +36,9 @@ final class AppointmentData extends Data
         public ?string $expected_time,
         public AppointmentStatus $status,
         public string $created_at,
+        public VisitType $visit_type = VisitType::New,
+        public int|string|null $serial_label = null,
+        public ?int $follow_up_of_id = null,
     ) {}
 
     public static function fromModel(Appointment $appointment): self
@@ -64,6 +68,9 @@ final class AppointmentData extends Data
             expected_time: $appointment->expected_time ? substr($appointment->expected_time, 0, 5) : null,
             status: $appointment->status,
             created_at: $appointment->created_at->toIso8601String(),
+            visit_type: $appointment->visit_type,
+            serial_label: $appointment->serialLabel(),
+            follow_up_of_id: $appointment->follow_up_of_id,
         );
     }
 }

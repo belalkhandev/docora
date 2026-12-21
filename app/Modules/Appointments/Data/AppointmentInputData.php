@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Appointments\Data;
 
 use App\Modules\Appointments\Enums\AppointmentStatus;
+use App\Modules\Appointments\Enums\VisitType;
+use Illuminate\Validation\Rule;
 use Spatie\LaravelData\Data;
 
 final class AppointmentInputData extends Data
@@ -28,6 +30,8 @@ final class AppointmentInputData extends Data
         public ?AppointmentStatus $status = null,
         public ?int $session = null,
         public ?string $patient_email = null,
+        public ?VisitType $visit_type = null,
+        public ?int $follow_up_of_id = null,
     ) {}
 
     public static function rules(): array
@@ -49,6 +53,8 @@ final class AppointmentInputData extends Data
             'status' => ['nullable', 'in:pending,confirmed,completed,cancelled'],
             'session' => ['nullable', 'integer', 'between:0,2'],
             'patient_email' => ['nullable', 'email', 'max:150'],
+            'visit_type' => ['nullable', Rule::enum(VisitType::class)],
+            'follow_up_of_id' => ['nullable', 'integer'],
         ];
     }
 

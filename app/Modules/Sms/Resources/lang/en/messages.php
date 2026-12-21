@@ -14,4 +14,6 @@ return [
     'otp_phone' => 'Enter a valid Bangladesh mobile number, like 01712345678.',
     'otp_required' => 'Enter the code we sent to your mobile.',
     'otp_wrong' => 'That code is not correct or has expired.',
+    'sending_off' => 'SMS sending is switched off. Switch it on in SMS settings first.',
+    'managed_by_organization' => 'SMS for your chambers is managed by :name.',
 ];

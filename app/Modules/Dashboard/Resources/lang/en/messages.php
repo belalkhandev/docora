@@ -7,6 +7,8 @@ return [
     'appointment_updated' => 'Appointment updated.',
     'profile_saved' => 'Profile saved.',
     'photo_saved' => 'Photo updated.',
+    'signature_saved' => 'Signature saved.',
+    'signature_removed' => 'Signature removed.',
     'chamber_saved' => 'Chamber saved.',
     'chamber_deleted' => 'Chamber deleted.',
     'chamber_on' => 'Chamber switched on.',

@@ -9,12 +9,14 @@ use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Support\NotificationSettings;
+use App\Modules\Sms\Enums\SmsKind;
+use App\Modules\Sms\Services\SmsAccounts;
 use Carbon\CarbonImmutable;
 use Throwable;
 
 final readonly class AppointmentReminderService
 {
-    public function __construct(private AppointmentNotifier $notifier) {}
+    public function __construct(private AppointmentNotifier $notifier, private SmsAccounts $accounts) {}
 
     public function sendDue(string $timing, ?CarbonImmutable $now = null): int
     {
@@ -22,6 +24,7 @@ final readonly class AppointmentReminderService
         $date = ($timing === NotificationSettings::REMIND_SAME_DAY ? $now : $now->addDay())->toDateString();
         $doctors = [];
         $chambers = [];
+        $accounts = [];
         $sent = 0;
 
         Appointment::query()
@@ -30,12 +33,18 @@ final readonly class AppointmentReminderService
             ->whereNotNull('serial')
             ->whereNull('reminded_at')
             ->orderBy('id')
-            ->chunkById(200, function ($appointments) use ($timing, &$doctors, &$chambers, &$sent): void {
+            ->chunkById(200, function ($appointments) use ($timing, &$doctors, &$chambers, &$accounts, &$sent): void {
                 foreach ($appointments as $appointment) {
-                    $doctor = $doctors[$appointment->doctor_id] ??= Doctor::query()->find($appointment->doctor_id, ['id', 'title', 'first_name', 'last_name', 'notification_settings']);
-                    $settings = $doctor ? NotificationSettings::from($doctor->notification_settings) : null;
+                    $doctor = $doctors[$appointment->doctor_id] ??= Doctor::query()->find($appointment->doctor_id, ['id', 'title', 'first_name', 'last_name']);
 
-                    if ($settings === null || ! $settings->reminderSms || $settings->reminderTiming !== $timing) {
+                    if ($doctor === null) {
+                        continue;
+                    }
+
+                    $owner = $accounts[$appointment->chamber_id]['owner'] ??= $this->accounts->for($doctor->id, $appointment->chamber_id);
+                    $settings = $accounts[$appointment->chamber_id]['settings'] ??= $this->accounts->settings($owner);
+
+                    if (! $settings->sends(SmsKind::Reminder) || $settings->reminderTiming !== $timing) {
                         continue;
                     }
 
@@ -52,7 +61,7 @@ final readonly class AppointmentReminderService
                     }
 
                     try {
-                        $sent += $this->notifier->remind($appointment, $doctor, $chamber) ? 1 : 0;
+                        $sent += $this->notifier->remind($appointment, $doctor, $chamber, $owner) ? 1 : 0;
                     } catch (Throwable $exception) {
                         report($exception);
                     }

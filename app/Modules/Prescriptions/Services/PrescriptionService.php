@@ -306,10 +306,8 @@ final readonly class PrescriptionService
             abort_if($prescription->isLocked(), 409, __('prescriptions::messages.locked_after_day'));
 
             $firstSave = $prescription->status === RxStatus::Draft;
-            $medicines = $prescription->content['medicines'] ?? [];
-            $diagnoses = $prescription->content['diagnoses'] ?? [];
 
-            if ($medicines === [] && $diagnoses === []) {
+            if (RxDefaults::isBlank($prescription->content)) {
                 throw ValidationException::withMessages(['content' => __('prescriptions::messages.empty')]);
             }
 

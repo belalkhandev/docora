@@ -19,7 +19,7 @@ export default function AdminSmsLog({ logs: raw }: { logs: unknown }) {
       <SmsTabs />
       <Card>
         <DataTable
-          headers={[{ label: "Time" }, { label: "Doctor" }, { label: "To" }, { label: "Kind" }, { label: "Message" }, { label: "Parts", align: "right" }, { label: "Cost", align: "right" }, { label: "Status" }]}
+          headers={[{ label: "Time" }, { label: "Account" }, { label: "To" }, { label: "Kind" }, { label: "Message" }, { label: "Parts", align: "right" }, { label: "Cost", align: "right" }, { label: "Status" }]}
           minWidth={960}
           isEmpty={logs.data.length === 0}
           empty="No messages yet."

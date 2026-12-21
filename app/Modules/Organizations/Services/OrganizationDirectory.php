@@ -44,9 +44,25 @@ final class OrganizationDirectory
      */
     public function catalogOrgIdsFor(int $doctorId): array
     {
-        $types = $this->typesWith(OrgCapability::Medicines);
+        return $this->sharingOrgIds($doctorId, OrgCapability::Medicines, '.catalog');
+    }
 
-        return Cache::remember($this->key($doctorId).'.catalog', now()->addHour(), fn (): array => OrganizationDoctor::query()
+    /**
+     * Organizations whose own investigations, diagnoses, advice and other lists this doctor sees while writing.
+     *
+     * @return list<int>
+     */
+    public function termOrgIdsFor(int $doctorId): array
+    {
+        return $this->sharingOrgIds($doctorId, OrgCapability::Terms, '.terms');
+    }
+
+    /** @return list<int> */
+    private function sharingOrgIds(int $doctorId, OrgCapability $capability, string $suffix): array
+    {
+        $types = $this->typesWith($capability);
+
+        return Cache::remember($this->key($doctorId).$suffix, now()->addHour(), fn (): array => OrganizationDoctor::query()
             ->where('doctor_id', $doctorId)
             ->where('status', MembershipStatus::Active->value)
             ->where('catalog_enabled', true)
@@ -198,6 +214,7 @@ final class OrganizationDirectory
     {
         Cache::forget($this->key($doctorId));
         Cache::forget($this->key($doctorId).'.catalog');
+        Cache::forget($this->key($doctorId).'.terms');
         Cache::forget($this->key($doctorId).'.seats');
     }
 

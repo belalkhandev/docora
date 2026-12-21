@@ -7,6 +7,8 @@ namespace App\Modules\Appointments\Queries;
 use App\Modules\Appointments\Data\AppointmentFilterData;
 use App\Modules\Appointments\Data\AppointmentStatsData;
 use App\Modules\Appointments\Enums\AppointmentView;
+use App\Modules\Appointments\Enums\VisitType;
+use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Doctors\Support\DoctorScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,8 +18,13 @@ final class AppointmentListQuery
 {
     public function paginate(DoctorScope $scope, AppointmentFilterData $filters): LengthAwarePaginator
     {
+        return $this->paginateFrom(ScopedAppointments::for($scope)->with('chamber:id,name'), $filters);
+    }
+
+    /** @param  Builder<Appointment>  $query */
+    public function paginateFrom(Builder $query, AppointmentFilterData $filters): LengthAwarePaginator
+    {
         $today = CarbonImmutable::now()->toDateString();
-        $query = ScopedAppointments::for($scope)->with('chamber:id,name');
 
         $this->restrictDates($query, $filters, $today);
 
@@ -31,12 +38,14 @@ final class AppointmentListQuery
 
         $query
             ->when($filters->chamber_id, fn (Builder $inner, int $id) => $inner->where('chamber_id', $id))
-            ->when($filters->status, fn (Builder $inner, $status) => $inner->where('status', $status->value));
+            ->when($filters->doctor_id, fn (Builder $inner, int $id) => $inner->where('doctor_id', $id))
+            ->when($filters->status, fn (Builder $inner, $status) => $inner->where('status', $status->value))
+            ->when($filters->visit_type, fn (Builder $inner, VisitType $type) => $inner->where('visit_type', $type->value));
 
         if ($filters->view === AppointmentView::Past && ! $filters->hasDateRange()) {
             $query->orderByDesc('date')->orderByDesc('id');
         } else {
-            $query->orderBy('date')->orderByRaw('serial IS NULL')->orderBy('serial')->orderBy('id');
+            $query->orderBy('date')->orderByRaw('serial IS NULL')->orderBy('serial_series')->orderBy('serial')->orderBy('id');
         }
 
         return $query->paginate($filters->per_page, page: $filters->page);
@@ -64,9 +73,15 @@ final class AppointmentListQuery
 
     public function stats(DoctorScope $scope): AppointmentStatsData
     {
+        return $this->statsFrom(ScopedAppointments::for($scope));
+    }
+
+    /** @param  Builder<Appointment>  $query */
+    public function statsFrom(Builder $query): AppointmentStatsData
+    {
         $today = CarbonImmutable::now()->toDateString();
 
-        $row = ScopedAppointments::for($scope)
+        $row = $query
             ->selectRaw("COALESCE(SUM(date = ? AND status <> 'cancelled'), 0) AS today", [$today])
             ->selectRaw("COALESCE(SUM(status = 'pending'), 0) AS pending")
             ->selectRaw("COALESCE(SUM(date > ? AND status <> 'cancelled'), 0) AS upcoming", [$today])

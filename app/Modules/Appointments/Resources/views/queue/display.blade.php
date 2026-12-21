@@ -55,7 +55,15 @@
                         <li class="rounded-2xl bg-white/10 py-4 text-center font-display text-5xl font-bold tabular-nums sm:text-6xl" x-text="number(serial)"></li>
                     </template>
                 </ol>
-                <p x-show="state.next.length === 0" class="mt-5 text-lg text-slate-400">{{ $q('no_one_waiting') }}</p>
+                <div x-show="state.next_reports.length > 0" class="mt-8">
+                    <p class="text-base font-semibold uppercase tracking-[0.18em] text-slate-400 sm:text-lg">{{ $q('next_reports') }}</p>
+                    <ol class="mt-4 grid grid-cols-3 gap-3">
+                        <template x-for="serial in state.next_reports" :key="serial">
+                            <li class="rounded-2xl bg-white/10 py-3 text-center font-display text-3xl font-bold tabular-nums sm:text-4xl" x-text="number(serial)"></li>
+                        </template>
+                    </ol>
+                </div>
+                <p x-show="state.next.length === 0 && state.next_reports.length === 0" class="mt-5 text-lg text-slate-400">{{ $q('no_one_waiting') }}</p>
                 <p class="mt-6 text-lg text-slate-300">
                     <span>{{ $q('waiting') }}</span>
                     <span class="font-semibold tabular-nums text-white" x-text="number(state.waiting)"></span>
@@ -82,7 +90,7 @@
                 clock: '',
                 audio: null,
                 number(value) {
-                    return new Intl.NumberFormat(strings.locale).format(value);
+                    return String(value).replace(/\d+/g, (digits) => new Intl.NumberFormat(strings.locale, { useGrouping: false }).format(digits));
                 },
                 tick() {
                     this.clock = new Date().toLocaleTimeString(strings.locale, { hour: 'numeric', minute: '2-digit' });

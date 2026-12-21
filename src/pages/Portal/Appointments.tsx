@@ -10,7 +10,7 @@ interface Item {
   doctor: string | null;
   chamber: string | null;
   date: string;
-  serial: number | null;
+  serial: number | string | null;
   time: string | null;
   status: "pending" | "confirmed" | "completed" | "cancelled";
 }

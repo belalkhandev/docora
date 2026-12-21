@@ -1,4 +1,5 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { bodyMetricLines, breastExamLines, followUpText, gynaeExamLines, gynaeHistoryLines, historyGroups, stepText, vitalLines } from "@/lib/prescription/content";
 import { patientCellStyle, patientFieldsOf, patientGapOf, patientLabelOf, patientValue } from "@/lib/prescription/patient";
 import { genericStyle, medicineMarker, medicineName, medicineOptions } from "@/lib/prescription/medicine-options";
@@ -22,6 +23,7 @@ import {
   SheetFooter,
   SheetHeader,
   SheetSignature,
+  isOwnPad,
   paperDims,
   type SheetChamber,
   type SheetDoctor,
@@ -50,28 +52,93 @@ interface PadProps {
 
 const muted = (text: string) => <span style={{ color: MUTED }}>{text}</span>;
 
-function List({ bullet, children }: { bullet: RxBullet; children: ReactNode }) {
+const MM_TO_PX = 96 / 25.4;
+
+function List({ bullet, twoColumns = false, children }: { bullet: RxBullet; twoColumns?: boolean; children: ReactNode }) {
   const style: CSSProperties =
     bullet === "none"
       ? { listStyle: "none", paddingLeft: 0 }
       : { listStyle: bullet === "number" ? "decimal" : "disc", paddingLeft: "1.3em" };
 
   return (
-    <ul style={style} className="space-y-[0.25em] marker:text-slate-400">
+    <ul
+      style={twoColumns ? { ...style, columnCount: 2, columnGap: bullet === "none" ? "1em" : "2em" } : style}
+      className={twoColumns ? "marker:text-slate-400 [&>li]:mb-[0.25em] [&>li]:break-inside-avoid" : "space-y-[0.25em] marker:text-slate-400"}
+    >
       {children}
     </ul>
   );
 }
 
-function PadSection({ section, content, date }: { section: RxSectionLayout; content: RxContent; date: string }) {
+interface TextBox {
+  width: string;
+  fontSize: number;
+}
+
+function FittedSection({ height, box, render }: { height: number; box: TextBox; render: (twoColumns: boolean) => ReactNode }) {
+  const probe = useRef<HTMLDivElement>(null);
+  const [mounted, setMounted] = useState(false);
+  const [twoColumns, setTwoColumns] = useState(false);
+
+  const measure = () => {
+    const needed = probe.current?.offsetHeight ?? 0;
+    if (needed > 0) setTwoColumns(needed > height * MM_TO_PX + 1);
+  };
+
+  useLayoutEffect(measure);
+
+  useEffect(() => {
+    let active = true;
+    setMounted(true);
+    void document.fonts.ready.then(() => {
+      if (active) measure();
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return (
+    <>
+      {render(twoColumns)}
+      {mounted
+        ? createPortal(
+            <div
+              ref={probe}
+              aria-hidden="true"
+              style={{ width: box.width, fontSize: `${box.fontSize}pt`, lineHeight: 1.45 }}
+              className="rx-pad pointer-events-none invisible fixed left-0 top-0 print:hidden"
+            >
+              {render(false)}
+            </div>,
+            document.body,
+          )
+        : null}
+    </>
+  );
+}
+
+function PadSection({
+  section,
+  content,
+  date,
+  box,
+}: {
+  section: RxSectionLayout;
+  content: RxContent;
+  date: string;
+  box: TextBox | null;
+}) {
   const style = sectionStyle(section);
+  const height = box ? section.height || 0 : 0;
 
   if (section.key === "medicines") {
     const medicineSettings = medicineOptions(section.medicine);
 
     return (
       <div
-        style={{ marginBottom: `${style.gap}px`, minHeight: "16em" }}
+        style={{ marginBottom: `${style.gap}px`, minHeight: height > 0 ? `${height}mm` : "16em" }}
         className={section.print === false ? "rx-no-print" : undefined}
       >
         <p style={{ color: style.color, fontSize: "2em" }} className="font-serif font-bold leading-none">
@@ -238,23 +305,39 @@ function PadSection({ section, content, date }: { section: RxSectionLayout; cont
     );
   }
 
-  if (empty) return null;
+  if (empty && height === 0) return null;
+
+  const written = (twoColumns: boolean) =>
+    empty ? null : (
+      <>
+        <p
+          style={{
+            color: style.color,
+            fontSize: `${style.size}pt`,
+            fontWeight: style.bold ? 700 : 400,
+            fontStyle: style.italic ? "italic" : "normal",
+            textDecoration: style.underline ? "underline" : "none",
+          }}
+          className="mb-[0.5em] pb-[0.2em] uppercase"
+        >
+          {section.title}
+        </p>
+        {grouped ? (
+          body
+        ) : (
+          <List bullet={style.bullet} twoColumns={twoColumns}>
+            {body}
+          </List>
+        )}
+      </>
+    );
 
   return (
-    <div style={{ marginBottom: `${style.gap}px` }} className={section.print === false ? "rx-no-print" : undefined}>
-      <p
-        style={{
-          color: style.color,
-          fontSize: `${style.size}pt`,
-          fontWeight: style.bold ? 700 : 400,
-          fontStyle: style.italic ? "italic" : "normal",
-          textDecoration: style.underline ? "underline" : "none",
-        }}
-        className="mb-[0.5em] pb-[0.2em] uppercase"
-      >
-        {section.title}
-      </p>
-      {grouped ? body : <List bullet={style.bullet}>{body}</List>}
+    <div
+      style={{ marginBottom: `${style.gap}px`, minHeight: height > 0 ? `${height}mm` : undefined }}
+      className={section.print === false ? "rx-no-print" : undefined}
+    >
+      {section.key === "investigations" && height > 0 && box ? <FittedSection height={height} box={box} render={written} /> : written(false)}
     </div>
   );
 }
@@ -279,6 +362,14 @@ export function PrescriptionPad({
   const left = single ? visible : visible.filter((section) => section.column === "left");
   const right = single ? [] : visible.filter((section) => section.column === "right");
   const { margins } = print;
+  const textWidth = paper.width - margins.left - margins.right;
+  const ownPad = isOwnPad(print);
+  const leftBox: TextBox | null = ownPad
+    ? { width: single ? `${textWidth}mm` : `calc(${(textWidth * layout.leftWidth) / 100}mm - 1.2em)`, fontSize: print.fontSize }
+    : null;
+  const rightBox: TextBox | null = ownPad
+    ? { width: `calc(${(textWidth * (100 - layout.leftWidth)) / 100}mm - 1.4em)`, fontSize: print.fontSize }
+    : null;
   const context: PadContext = { doctor, chamber, number, reference, verifyUrl, dated: date };
 
   const header = hideChrome ? (
@@ -350,7 +441,7 @@ export function PrescriptionPad({
                 <div className="flex flex-1">
                   <div style={{ width: single ? "100%" : `${layout.leftWidth}%` }} className={single ? "" : "pr-[1.2em]"}>
                     {left.map((section) => (
-                      <PadSection key={section.key} section={section} content={content} date={date} />
+                      <PadSection key={section.key} section={section} content={content} date={date} box={leftBox} />
                     ))}
                   </div>
                   {!single && layout.divider ? <div style={{ background: MUTED }} className="mb-[1em] w-px shrink-0 self-stretch" /> : null}
@@ -358,7 +449,7 @@ export function PrescriptionPad({
                     <div className="flex flex-1 flex-col pl-[1.4em]">
                       <div>
                         {right.map((section) => (
-                          <PadSection key={section.key} section={section} content={content} date={date} />
+                          <PadSection key={section.key} section={section} content={content} date={date} box={rightBox} />
                         ))}
                       </div>
                       <SheetSignature doctor={doctor} print={print} line={layout.signatureLine} />

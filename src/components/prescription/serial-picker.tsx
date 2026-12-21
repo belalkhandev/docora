@@ -7,7 +7,8 @@ import { useOutside } from "./editor/ui";
 
 export interface PatientSerial {
   id: number;
-  serial: number;
+  serial: number | string;
+  visit: string;
   name: string;
   time: string;
   age: string;
@@ -100,7 +101,7 @@ export function SerialPicker({
                   <span className="flex shrink-0 flex-col items-end gap-1">
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700">
                       <CalendarClock className="h-3.5 w-3.5 text-slate-400" />
-                      {serial.time ? `~ ${serial.time}` : "Serial"}
+                      {serial.time ? `~ ${serial.time}` : serial.visit}
                     </span>
                     <span
                       className={cn(

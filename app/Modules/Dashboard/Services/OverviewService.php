@@ -12,6 +12,7 @@ use App\Modules\Billing\Services\DoctorAccess;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Support\DoctorScope;
+use App\Modules\Organizations\Services\ManagedChambers;
 use App\Modules\Prescriptions\Enums\RxStatus;
 use App\Modules\Prescriptions\Models\DoctorPatient;
 use App\Modules\Prescriptions\Models\Patient;
@@ -41,6 +42,7 @@ final readonly class OverviewService
     public function __construct(
         private DoctorAccess $access,
         private SmsWalletService $wallets,
+        private ManagedChambers $managedChambers,
         private SmsRates $rates,
         private ReviewService $reviews,
     ) {}
@@ -219,7 +221,7 @@ final readonly class OverviewService
             ->with('chamber:id,name')
             ->whereBetween('date', [$today->toDateString(), $today->addDays(self::SCHEDULE_DAYS - 1)->toDateString()])
             ->where('status', '<>', AppointmentStatus::Cancelled->value)
-            ->orderBy('date')->orderByRaw('serial IS NULL')->orderBy('serial')->orderBy('id')
+            ->orderBy('date')->orderByRaw('serial IS NULL')->orderBy('serial_series')->orderBy('serial')->orderBy('id')
             ->limit(300)
             ->get()
             ->map(AppointmentData::fromModel(...))
@@ -273,7 +275,7 @@ final readonly class OverviewService
         $balance = $this->wallets->balance($scope->doctorId);
         $threshold = $this->rates->rate($this->wallets->type($scope->doctorId)) * self::LOW_SMS_MESSAGES;
 
-        if ($balance < $threshold) {
+        if ($balance < $threshold && $this->managedChambers->managerOf($scope->doctorId) === null) {
             $alerts[] = [
                 'kind' => 'sms',
                 'tone' => $balance <= 0 ? 'danger' : 'warning',

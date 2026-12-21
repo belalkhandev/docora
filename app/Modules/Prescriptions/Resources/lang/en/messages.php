@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 return [
     'locked' => 'This prescription is locked and can no longer be edited.',
-    'stale' => 'This prescription was changed elsewhere. Reload to continue.',
-    'empty' => 'Add at least one diagnosis or medicine before saving.',
+    'stale' => 'This prescription was updated in another tab or device. Choose which copy to keep.',
+    'empty' => 'Write at least one item, such as a complaint, investigation, medicine or advice, before saving.',
     'empty_dose' => 'Write at least one part of the dose before saving it as default.',
     'only_saved_amend' => 'Only a saved prescription can be amended.',
     'only_saved_void' => 'Only a saved prescription can be voided.',

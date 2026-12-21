@@ -219,6 +219,7 @@ final class RxRules
             'sections.*.visible' => ['required', 'boolean'],
             'sections.*.column' => ['required', 'in:left,right'],
             'sections.*.print' => ['nullable', 'boolean'],
+            'sections.*.height' => ['nullable', 'numeric', 'between:0,250'],
             'sections.*.custom' => ['nullable', 'array'],
             'sections.*.custom.search' => ['nullable', 'boolean'],
             'sections.*.custom.duration' => ['nullable', 'boolean'],

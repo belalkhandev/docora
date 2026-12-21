@@ -76,7 +76,7 @@
                 strings,
                 online: true,
                 number(value) {
-                    return new Intl.NumberFormat(strings.locale).format(value);
+                    return String(value).replace(/\d+/g, (digits) => new Intl.NumberFormat(strings.locale, { useGrouping: false }).format(digits));
                 },
                 time(value) {
                     if (!value) return '';

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Appointments\Actions\ChangeAppointmentStatusAction;
 use App\Modules\Appointments\Enums\AppointmentStatus;
 use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Appointments\Services\QueueService;
@@ -15,9 +16,9 @@ use App\Modules\Desktop\Models\SyncChange;
 use App\Modules\Desktop\Syncers\AppointmentSyncer;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Support\DoctorScope;
+use App\Modules\Sms\Models\SmsLog;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
-use App\Modules\Appointments\Actions\ChangeAppointmentStatusAction;
 use Inertia\Testing\AssertableInertia as Assert;
 
 function queueSetup(): array
@@ -150,7 +151,7 @@ it('does nothing when nobody is waiting', function (): void {
     $this->actingAs($user)->post(route('dashboard.appointments.queue.next', $chamber->id))->assertRedirect();
     $this->post(route('dashboard.appointments.queue.recall', $chamber->id))->assertRedirect();
 
-    expect(queueState($chamber))->toBe(['now' => null, 'next' => [], 'waiting' => 0, 'served' => 0, 'called_at' => null]);
+    expect(queueState($chamber))->toBe(['now' => null, 'next' => [], 'next_reports' => [], 'waiting' => 0, 'served' => 0, 'called_at' => null]);
 });
 
 it('recalls the current patient so screens announce them again', function (): void {
@@ -233,7 +234,7 @@ it('serves a public state with no patient names or phones', function (): void {
 
     $response = $this->getJson(route('queue.state', $token))->assertOk();
 
-    expect(array_keys($response->json()))->toBe(['now', 'next', 'waiting', 'served', 'called_at'])
+    expect(array_keys($response->json()))->toBe(['now', 'next', 'next_reports', 'waiting', 'served', 'called_at'])
         ->and($response->json())->toMatchArray(['now' => 1, 'next' => [2], 'waiting' => 1, 'served' => 1])
         ->and($response->getContent())->not->toContain('Rahim')->not->toContain('01712');
 
@@ -321,7 +322,7 @@ it('puts the live serial link in the confirmed SMS', function (): void {
 
     app(ChangeAppointmentStatusAction::class)->handle(new DoctorScope($doctor->id), $appointment->id, AppointmentStatus::Confirmed);
 
-    expect(\App\Modules\Sms\Models\SmsLog::query()->where('kind', 'confirmed')->value('body'))
+    expect(SmsLog::query()->where('kind', 'confirmed')->value('body'))
         ->toContain(route('queue.patient', $appointment->reference));
 });
 
@@ -374,7 +375,7 @@ it('gives the dashboard page its chambers, state and roster', function (): void 
             ->where('chambers.1.display_url', route('queue.display', $branch->fresh()->queue_token))
             ->where('chamberId', $branch->id)
             ->where('date', $today)
-            ->where('state', ['now' => null, 'next' => [1, 2], 'waiting' => 2, 'served' => 0, 'called_at' => null])
+            ->where('state', ['now' => null, 'next' => [1, 2], 'next_reports' => [], 'waiting' => 2, 'served' => 0, 'called_at' => null])
             ->has('today', 3)
             ->where('today.0.serial', 1)
             ->where('today.0.patient_name', 'Rahim Chowdhury')

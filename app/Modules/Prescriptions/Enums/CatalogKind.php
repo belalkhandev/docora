@@ -35,6 +35,51 @@ enum CatalogKind: string
     case Observation = 'observation';
     case ExamFinding = 'exam_finding';
 
+    /** @return list<self> the lists people manage by hand */
+    public static function managed(): array
+    {
+        return array_values(array_filter(self::cases(), fn (self $kind): bool => $kind !== self::ExamFinding));
+    }
+
+    public function plural(): string
+    {
+        return match ($this) {
+            self::Complaint => 'Complaints',
+            self::Diagnosis => 'Diagnoses',
+            self::Investigation => 'Investigations',
+            self::Advice => 'Advice',
+            self::Examination => 'Examinations',
+            self::Frequency => 'Doses',
+            self::Instruction => 'Dose instructions',
+            self::Allergy => 'Allergies',
+            self::Surgery => 'Surgeries',
+            self::Lifestyle => 'Lifestyles',
+            self::Unit => 'Test units',
+            self::Observation => 'Observations',
+            self::ExamFinding => 'Exam findings',
+        };
+    }
+
+    /** @return list<array{string, string}> every prescription table and column that points to this list */
+    public function usages(): array
+    {
+        return match ($this) {
+            self::Complaint => [['prescription_complaints', 'complaint_id']],
+            self::Diagnosis => [['prescription_diagnoses', 'diagnosis_id'], ['rx_history_conditions', 'diagnosis_id'], ['rx_history_family', 'diagnosis_id']],
+            self::Investigation => [['prescription_investigations', 'investigation_id'], ['rx_history_investigations', 'investigation_id']],
+            self::Advice => [['prescription_advices', 'advice_id'], ['prescription_follow_up_advices', 'advice_id']],
+            self::Examination => [['prescription_examinations', 'examination_id']],
+            self::Frequency => [['prescription_medicine_dosages', 'frequency_id'], ['rx_history_medications', 'frequency_id']],
+            self::Instruction => [['prescription_medicine_dosages', 'instruction_id'], ['rx_history_medications', 'instruction_id']],
+            self::Allergy => [['rx_history_allergies', 'allergy_id']],
+            self::Surgery => [['rx_history_surgeries', 'surgery_id']],
+            self::Lifestyle => [['rx_history_lifestyles', 'lifestyle_id']],
+            self::Unit => [['rx_history_investigations', 'unit_id']],
+            self::Observation => [['prescription_observations', 'observation_id']],
+            self::ExamFinding => [],
+        };
+    }
+
     /** @return class-string<CatalogItem> */
     public function model(): string
     {

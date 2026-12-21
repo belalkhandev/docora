@@ -235,6 +235,12 @@ export const saveRxDraft = (id: number, payload: DraftPayload): Promise<ActionRe
     return { ok: true, message: "Draft saved.", data: camel<RxDocument>(data) };
   });
 
+export const getRx = (id: number): Promise<ActionResult<RxDocument>> =>
+  guard(async () => {
+    const { data } = await api<{ data: RxDocument }>(`${RX}/prescriptions/${id}`);
+    return { ok: true, message: "", data };
+  });
+
 export async function checkRxSafety(input: SafetyInput): Promise<RxAlert[]> {
   try {
     return (await api<{ data: RxAlert[] }>(`${RX}/safety-check`, { method: "POST", body: input, raw: true })).data;
@@ -247,6 +253,7 @@ export const finalizeRx = (
   id: number,
   payload: DraftPayload,
   acknowledgedAlerts: boolean,
+  onSaved: (lockVersion: number) => void,
 ): Promise<ActionResult<RxDocument>> =>
   guard(async () => {
     const alerts = await checkRxSafety({
@@ -262,7 +269,8 @@ export const finalizeRx = (
       };
     }
 
-    await api(`${RX}/prescriptions/${id}`, { method: "PUT", body: draftBody(payload), raw: true });
+    const saved = await api<{ data: { lock_version: number } }>(`${RX}/prescriptions/${id}`, { method: "PUT", body: draftBody(payload), raw: true });
+    onSaved(saved.data.lock_version);
     const document = (await api<{ data: RxDocument }>(`${RX}/prescriptions/${id}/finalize`, { method: "POST" })).data;
     return { ok: true, message: `Prescription ${document.number} saved.`, data: document };
   });

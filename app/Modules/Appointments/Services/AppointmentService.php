@@ -14,6 +14,7 @@ use App\Modules\Appointments\Data\AppointmentInputData;
 use App\Modules\Appointments\Data\AppointmentStatsData;
 use App\Modules\Appointments\Data\AvailabilityData;
 use App\Modules\Appointments\Enums\AppointmentStatus;
+use App\Modules\Appointments\Enums\VisitType;
 use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Appointments\Queries\AppointmentListQuery;
 use App\Modules\Appointments\Queries\ScopedAppointments;
@@ -53,6 +54,7 @@ final readonly class AppointmentService
         $taken = Appointment::query()
             ->where('chamber_id', $chamber->id)
             ->whereIn('date', $dates)
+            ->where('serial_series', VisitType::New->series())
             ->where('status', '!=', AppointmentStatus::Cancelled->value)
             ->groupBy('date')
             ->selectRaw('date, COUNT(*) AS total')
@@ -101,6 +103,20 @@ final readonly class AppointmentService
     public function paginate(DoctorScope $scope, AppointmentFilterData $filters): LengthAwarePaginator
     {
         return $this->list->paginate($scope, $filters)->through(AppointmentData::fromModel(...));
+    }
+
+    /** @param  list<int>  $chamberIds */
+    public function paginateInChambers(array $chamberIds, AppointmentFilterData $filters): LengthAwarePaginator
+    {
+        $query = ScopedAppointments::inChambers($chamberIds)->with(['chamber:id,name', 'doctor:id,title,first_name,last_name']);
+
+        return $this->list->paginateFrom($query, $filters)->through(AppointmentData::fromModel(...));
+    }
+
+    /** @param  list<int>  $chamberIds */
+    public function statsInChambers(array $chamberIds): AppointmentStatsData
+    {
+        return $this->list->statsFrom(ScopedAppointments::inChambers($chamberIds));
     }
 
     public function stats(DoctorScope $scope): AppointmentStatsData

@@ -47,11 +47,11 @@ final readonly class ChamberService
         ));
     }
 
-    public function create(int $doctorId, ChamberInputData $data): ChamberData
+    public function create(int $doctorId, ChamberInputData $data, ?int $organizationId = null): ChamberData
     {
-        return DB::transaction(function () use ($doctorId, $data): ChamberData {
+        return DB::transaction(function () use ($doctorId, $data, $organizationId): ChamberData {
             $position = (int) Chamber::query()->where('doctor_id', $doctorId)->max('position') + 1;
-            $chamber = Chamber::query()->create(['is_active' => true, ...$this->attributes($data), 'doctor_id' => $doctorId, 'position' => $position]);
+            $chamber = Chamber::query()->create(['is_active' => true, ...$this->attributes($data), 'doctor_id' => $doctorId, 'organization_id' => $organizationId, 'position' => $position]);
 
             $this->refresh($doctorId);
 

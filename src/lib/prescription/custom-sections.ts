@@ -194,6 +194,7 @@ export interface EditorItem {
   visible: boolean;
   title: string;
   print: boolean;
+  height: number | null;
   style: RxSectionStyle;
   custom?: RxCustomOptions;
   medicine?: RxMedicineOptions;
@@ -209,6 +210,7 @@ export function layoutToItems(layout: RxLayout, showSignature: boolean): EditorI
     visible: section.visible,
     title: section.title,
     print: section.print !== false,
+    height: section.height || null,
     style: { ...DEFAULT_SECTION_STYLE, ...section.style },
     ...(isCustomKey(section.key) ? { custom: customOptions(section.custom) } : {}),
     ...(section.key === "medicines" ? { medicine: medicineOptions(section.medicine) } : {}),
@@ -219,6 +221,7 @@ export function layoutToItems(layout: RxLayout, showSignature: boolean): EditorI
     visible: showSignature,
     title: "Signature",
     print: true,
+    height: null,
     style: DEFAULT_SECTION_STYLE,
   });
 
@@ -238,6 +241,7 @@ export function itemsToSections(items: EditorItem[], fallbackTitle: (key: string
       visible: item.visible,
       column: (item.column === 0 ? "left" : "right") as RxColumn,
       print: item.print,
+      height: item.height,
       style: item.style,
       ...(custom ? { custom: customOptions(item.custom) } : {}),
       ...(key === "medicines" ? { medicine: medicineOptions(item.medicine) } : {}),
@@ -269,6 +273,7 @@ export function createCustomItem(
     visible: true,
     title: uniqueSectionTitle(DEFAULT_CUSTOM_TITLE, titles),
     print: true,
+    height: null,
     style: { ...DEFAULT_SECTION_STYLE },
     custom: { ...DEFAULT_CUSTOM_OPTIONS },
   };

@@ -4,6 +4,7 @@ import { updateMyProfile } from "@/actions/doctors";
 import { PageHeader } from "@/components/layout/page-header";
 import { ProfileCard } from "@/components/profile-form/profile-card";
 import { ProfileForm } from "@/components/profile-form/profile-form";
+import { SignatureCard } from "@/components/profile-form/signature-card";
 import { buttonStyles } from "@/components/ui/button";
 import { routes } from "@/config/site";
 import { getDoctorFullName, getProfileCompleteness, toDoctorFormValues } from "@/lib/doctors/helpers";
@@ -14,9 +15,10 @@ interface Props {
   profile: Parameters<typeof mapDoctor>[0];
   chambers: Parameters<typeof mapDoctor>[2];
   specialties: SpecialtyRef[];
+  signature: string | null;
 }
 
-export default function ProfileEdit({ profile, chambers, specialties }: Props) {
+export default function ProfileEdit({ profile, chambers, specialties, signature }: Props) {
   const doctor = mapDoctor(profile, specialties, chambers);
   const access = usePage<{ panel: { doctor: { access?: BillingAccess } | null } | null }>().props.panel?.doctor?.access;
 
@@ -47,21 +49,24 @@ export default function ProfileEdit({ profile, chambers, specialties }: Props) {
         </div>
       ) : null}
       <div className="grid gap-5 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start">
-        <ProfileCard
-          firstName={doctor.firstName}
-          lastName={doctor.lastName}
-          name={getDoctorFullName(doctor)}
-          specialty={doctor.specialties.join(", ")}
-          status={doctor.status}
-          photoUrl={doctor.profilePhotoUrl}
-          completeness={getProfileCompleteness(doctor)}
-          rows={[
-            { label: "BMDC reg.", value: doctor.registrationNumber },
-            { label: "Experience", value: `${doctor.yearsOfExperience} years` },
-            { label: "Email", value: doctor.email },
-            { label: "Phone", value: doctor.phone },
-          ]}
-        />
+        <div className="space-y-4">
+          <ProfileCard
+            firstName={doctor.firstName}
+            lastName={doctor.lastName}
+            name={getDoctorFullName(doctor)}
+            specialty={doctor.specialties.join(", ")}
+            status={doctor.status}
+            photoUrl={doctor.profilePhotoUrl}
+            completeness={getProfileCompleteness(doctor)}
+            rows={[
+              { label: "BMDC reg.", value: doctor.registrationNumber },
+              { label: "Experience", value: `${doctor.yearsOfExperience} years` },
+              { label: "Email", value: doctor.email },
+              { label: "Phone", value: doctor.phone },
+            ]}
+          />
+          <SignatureCard signature={signature} />
+        </div>
         <ProfileForm initialValues={toDoctorFormValues(doctor)} action={(values) => updateMyProfile(values, specialties)} specialties={specialties} />
       </div>
     </>

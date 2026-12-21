@@ -27,6 +27,6 @@ final class OrgScopeResolver
             ->oldest('id')
             ->first();
 
-        return $member ? new OrgScope($member->organization, $member->role, $user->id) : null;
+        return $member ? new OrgScope($member->organization, $member->role, $user->id, $member->permissions) : null;
     }
 }

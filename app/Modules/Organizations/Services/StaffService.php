@@ -7,6 +7,7 @@ namespace App\Modules\Organizations\Services;
 use App\Modules\Auth\Enums\UserRole;
 use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Support\PhoneNumber;
+use App\Modules\Organizations\Enums\OrgPermission;
 use App\Modules\Organizations\Enums\OrgRole;
 use App\Modules\Organizations\Models\OrganizationMember;
 use App\Modules\Organizations\Support\OrgScope;
@@ -34,11 +35,13 @@ final readonly class StaffService
     /**
      * Add a staff member. An existing organization login is attached; otherwise a login is created and its password sent by SMS.
      */
-    public function add(OrgScope $scope, string $name, string $email, string $phone, OrgRole $role): OrganizationMember
+    public function add(OrgScope $scope, string $name, string $email, string $phone, OrgRole $role, ?array $permissions = null): OrganizationMember
     {
+        $permissions = $this->customPermissions($role, $permissions);
         $this->guardRole($scope, $role);
+        $this->guardGrant($scope, $role->effectivePermissions($permissions));
 
-        return DB::transaction(function () use ($scope, $name, $email, $phone, $role): OrganizationMember {
+        return DB::transaction(function () use ($scope, $name, $email, $phone, $role, $permissions): OrganizationMember {
             $user = User::query()->where('email', $email)->orWhereIn('phone', PhoneNumber::variants($phone))->first();
             $password = null;
 
@@ -55,7 +58,7 @@ final readonly class StaffService
                 $user = User::query()->create(['name' => $name, 'email' => $email, 'phone' => $phone, 'password' => $password, 'role' => UserRole::Organization]);
             }
 
-            $member = OrganizationMember::query()->create(['organization_id' => $scope->organizationId(), 'user_id' => $user->id, 'role' => $role]);
+            $member = OrganizationMember::query()->create(['organization_id' => $scope->organizationId(), 'user_id' => $user->id, 'role' => $role, 'permissions' => $permissions]);
 
             $this->activity->log($scope->organizationId(), $scope->userId, 'staff.added', $member, ['user_id' => $user->id, 'role' => $role->value]);
 
@@ -72,20 +75,25 @@ final readonly class StaffService
         });
     }
 
-    public function updateRole(OrgScope $scope, int $memberId, OrgRole $role): OrganizationMember
+    /** @param  list<string>|null  $permissions  null keeps to what the role allows */
+    public function update(OrgScope $scope, int $memberId, OrgRole $role, ?array $permissions = null): OrganizationMember
     {
-        return DB::transaction(function () use ($scope, $memberId, $role): OrganizationMember {
+        $permissions = $this->customPermissions($role, $permissions);
+
+        return DB::transaction(function () use ($scope, $memberId, $role, $permissions): OrganizationMember {
             $member = $this->member($scope, $memberId);
             $this->guardRole($scope, $member->role);
             $this->guardRole($scope, $role);
+            $this->guardGrant($scope, $member->effectivePermissions());
+            $this->guardGrant($scope, $role->effectivePermissions($permissions));
 
             if ($member->role === OrgRole::Owner && $role !== OrgRole::Owner) {
                 $this->guardLastOwner($scope);
             }
 
             $from = $member->role;
-            $member->update(['role' => $role]);
-            $this->activity->log($scope->organizationId(), $scope->userId, 'staff.role', $member, ['from' => $from->value, 'to' => $role->value]);
+            $member->update(['role' => $role, 'permissions' => $permissions]);
+            $this->activity->log($scope->organizationId(), $scope->userId, 'staff.role', $member, ['from' => $from->value, 'to' => $role->value, 'permissions' => $permissions]);
 
             return $member;
         });
@@ -96,6 +104,7 @@ final readonly class StaffService
         DB::transaction(function () use ($scope, $memberId): void {
             $member = $this->member($scope, $memberId);
             $this->guardRole($scope, $member->role);
+            $this->guardGrant($scope, $member->effectivePermissions());
 
             if ($member->role === OrgRole::Owner) {
                 $this->guardLastOwner($scope);
@@ -117,6 +126,36 @@ final readonly class StaffService
         if ($role === OrgRole::Owner && $scope->role !== OrgRole::Owner) {
             throw ValidationException::withMessages(['role' => __('organizations::messages.owner_only')]);
         }
+    }
+
+    /**
+     * Nobody can hand out, or take over a member who holds, a permission they do not have themselves.
+     *
+     * @param  list<OrgPermission>  $permissions
+     */
+    private function guardGrant(OrgScope $scope, array $permissions): void
+    {
+        foreach ($permissions as $permission) {
+            if (! $scope->can($permission)) {
+                throw ValidationException::withMessages(['role' => __('organizations::messages.beyond_your_access')]);
+            }
+        }
+    }
+
+    /**
+     * @param  list<string>|null  $permissions
+     * @return list<string>|null
+     */
+    private function customPermissions(OrgRole $role, ?array $permissions): ?array
+    {
+        if ($permissions === null || $role->hasFixedPermissions()) {
+            return null;
+        }
+
+        $chosen = array_column($role->effectivePermissions($permissions), 'value');
+        $defaults = array_column($role->permissions(), 'value');
+
+        return array_diff($chosen, $defaults) === [] && array_diff($defaults, $chosen) === [] ? null : $chosen;
     }
 
     private function guardLastOwner(OrgScope $scope): void

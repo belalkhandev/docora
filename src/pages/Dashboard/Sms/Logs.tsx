@@ -7,7 +7,7 @@ import { SmsLogList } from "@/components/sms/sms-parts";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/field";
-import { routes } from "@/config/site";
+import { useSmsPanel } from "@/lib/sms-paths";
 import type { SmsLogRow } from "@/types/sms";
 
 interface Props {
@@ -17,9 +17,10 @@ interface Props {
 }
 
 export default function SmsLogs({ logs, meta, filters }: Props) {
+  const { paths, suffix } = useSmsPanel();
   const [search, setSearch] = useState(filters.search);
   const visit = (query: Record<string, string | number>) =>
-    router.get(routes.dashboardSmsLogs, query, { preserveScroll: true, preserveState: true, replace: true });
+    router.get(paths.logs, query, { preserveScroll: true, preserveState: true, replace: true });
   const query = (page: number, status = filters.status) => ({
     ...(status ? { status } : {}),
     ...(search.trim() ? { search: search.trim() } : {}),
@@ -33,7 +34,7 @@ export default function SmsLogs({ logs, meta, filters }: Props) {
 
   return (
     <>
-      <Head title="SMS log · Dashboard" />
+      <Head title={`SMS log · ${suffix}`} />
       <PageHeader title="SMS log" actions={<SmsMenu />} />
       <div className="space-y-4">
         <form onSubmit={submit} className="flex flex-wrap gap-2">

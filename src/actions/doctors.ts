@@ -1,5 +1,5 @@
 import { failure } from "@/lib/actions";
-import { appLocale, submit } from "@/lib/api/client";
+import { appLocale, submit, submitForm } from "@/lib/api/client";
 import { routes } from "@/config/site";
 import type { ActionResult } from "@/types/api";
 import { chamberPayload, profilePayload, type SpecialtyRef } from "@/lib/map";
@@ -26,18 +26,11 @@ export const saveChamber = (id: number | null, input: ChamberInput, basePath: st
 export const setChamberActive = (id: number, active: boolean, basePath: string = routes.dashboardChambers) =>
   run(() => submit(`${basePath}/${id}/active`, "PATCH", { active }), active ? "Chamber switched on." : "Chamber switched off.");
 
-export type ReminderTiming = "day_before" | "same_day";
-
 export interface DoctorSettingsInput {
   accepts_appointments: boolean;
-  appointment_sms: boolean;
   appointment_email: boolean;
-  follow_up_sms: boolean;
   follow_up_email: boolean;
   follow_up_days_before: number;
-  reminder_sms: boolean;
-  reminder_timing: ReminderTiming;
-  prescription_sms: boolean;
 }
 
 export const saveDoctorSettings = (settings: DoctorSettingsInput, message = "Settings saved.") =>
@@ -45,6 +38,26 @@ export const saveDoctorSettings = (settings: DoctorSettingsInput, message = "Set
 
 export const deleteChamber = (id: number, basePath: string = routes.dashboardChambers) =>
   run(() => submit(`${basePath}/${id}`, "DELETE"), "Chamber removed.");
+
+export async function uploadSignature(file: File): Promise<ActionResult> {
+  try {
+    const form = new FormData();
+    form.append("signature", file);
+    await submitForm(`${routes.dashboardProfile}/signature`, "POST", form);
+    return { ok: true, message: "Signature saved." };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export async function removeSignature(): Promise<ActionResult> {
+  try {
+    await submit(`${routes.dashboardProfile}/signature`, "DELETE");
+    return { ok: true, message: "Signature removed." };
+  } catch (error) {
+    return failure(error);
+  }
+}
 
 export async function updateProfilePhoto(photo: string | null, endpoint: string = `${routes.dashboardProfile}/photo`): Promise<ActionResult> {
   try {

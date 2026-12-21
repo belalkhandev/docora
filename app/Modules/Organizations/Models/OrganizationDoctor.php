@@ -19,6 +19,8 @@ class OrganizationDoctor extends Model
         'status' => MembershipStatus::class,
         'catalog_enabled' => 'boolean',
         'show_on_org_page' => 'boolean',
+        'appointments_enabled' => 'boolean',
+        'appointment_chambers' => 'array',
         'letterhead_chambers' => 'array',
         'joined_at' => 'datetime',
         'ended_at' => 'datetime',

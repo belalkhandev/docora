@@ -125,7 +125,7 @@ function PrescriptionTab({ path, printTab }: { path: string; printTab: PrintTab 
 }
 
 function SettingsLayout({ children }: { children: ReactNode }) {
-  const { url, props } = usePage<{ panel: { doctor: { access?: BillingAccess } | null } | null }>();
+  const { url, props } = usePage<{ panel: { doctor: { access?: BillingAccess; smsManagedBy?: string | null } | null } | null }>();
   const path = url.split("?")[0].replace(/\/$/, "");
   const access = props.panel?.doctor?.access;
   const prescriptions = !access || access.features.prescriptions.active;
@@ -133,7 +133,7 @@ function SettingsLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-col gap-5">
       <nav aria-label="Settings sections" className="flex flex-wrap gap-x-7 border-b border-slate-200">
-        {settingsSections.map((section) => {
+        {settingsSections.filter((section) => section.href !== routes.dashboardSmsSettings || !props.panel?.doctor?.smsManagedBy).map((section) => {
           const active = path === section.href;
 
           return (
