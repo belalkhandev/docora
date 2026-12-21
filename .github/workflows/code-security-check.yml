@@ -1,0 +1,55 @@
+name: Code Security Check
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+jobs:
+  supply-chain-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Malware and IOC gate
+        run: bash scripts/malware-gate.sh
+
+      - name: Secret scan
+        env:
+          GITLEAKS_VERSION: 8.18.4
+          GITLEAKS_SHA256: ba6dbb656933921c775ee5a2d1c13a91046e7952e9d919f9bac4cec61d628e7d
+        run: |
+          curl -sSfL -o /tmp/gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  /tmp/gitleaks.tar.gz" | sha256sum --check
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          if /tmp/gitleaks detect --no-git --source . --redact --no-banner --report-format json --report-path /tmp/gitleaks.json; then
+            echo "✅ No committed secrets found."
+            exit 0
+          fi
+          if [ -s /tmp/gitleaks.json ]; then
+            jq -r '.[] | "::error file=\(.File),line=\(.StartLine),title=Committed secret (\(.RuleID))::Rotate this secret now, then remove it from the repository."' /tmp/gitleaks.json | sort -u
+          fi
+          echo "❌ The secret scan failed. Rotate every secret listed above before removing it."
+          exit 1
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with:
+          version: 12.4.2
+
+      - name: Lockfile integrity
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: npm package audit
+        run: pnpm audit --audit-level high
+
+      - name: Composer package audit
+        run: composer audit --locked --no-interaction --abandoned=report --ignore-severity=low --ignore-severity=medium
