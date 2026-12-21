@@ -70,10 +70,10 @@ export function PdfActions({ name, paper, onStart, children }: PdfActionsProps) 
       disabled={busy !== null}
       onClick={() => void run(kind)}
       title={label}
-      className="inline-flex h-9 shrink-0 items-center gap-2 rounded-md border border-slate-300 bg-white px-2.5 text-sm font-medium text-slate-700 transition hover:border-[#136AFB] hover:text-[#136AFB] disabled:pointer-events-none disabled:opacity-50"
+      className="inline-flex h-8 shrink-0 items-center gap-1.5 text-sm text-slate-600 underline-offset-4 hover:text-[#136AFB] hover:underline disabled:pointer-events-none disabled:opacity-40 max-[102rem]:w-8 max-[102rem]:justify-center max-[102rem]:rounded-md max-[102rem]:hover:bg-slate-100"
     >
-      {busy === kind ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> : <Icon className="h-4 w-4" aria-hidden />}
-      <span className="max-2xl:sr-only">{label}</span>
+      {busy === kind ? <LoaderCircle className="h-4 w-4 animate-spin max-[102rem]:h-[18px] max-[102rem]:w-[18px]" aria-hidden /> : <Icon className="h-4 w-4 max-[102rem]:h-[18px] max-[102rem]:w-[18px]" aria-hidden />}
+      <span className="max-[102rem]:sr-only">{label}</span>
     </button>
   );
 

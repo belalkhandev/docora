@@ -13,6 +13,7 @@ import {
   CloudOff,
   LoaderCircle,
   Lock,
+  PanelTopDashed,
   Plus,
   Redo2,
   RefreshCw,
@@ -1282,6 +1283,24 @@ export function PrescriptionWriter({
     ? formatDay(doc.finalizedAt.slice(0, 10), { day: "numeric", month: "short", year: "numeric" })
     : "";
 
+  const chromeLabel = hideChrome ? "Show header & footer" : "Hide header & footer";
+  /** On a phone the page header has no room for it, so the bottom bar shows it there. */
+  const chromeToggle = (
+    <button
+      type="button"
+      onClick={() => setHideChrome((current) => !current)}
+      aria-pressed={hideChrome}
+      title={chromeLabel}
+      className={cn(
+        "hidden h-9 shrink-0 items-center gap-2 rounded-md border px-2.5 text-sm font-medium transition hover:border-[#136AFB] hover:text-[#136AFB] sm:inline-flex",
+        hideChrome ? "border-[#136AFB] bg-blue-50 text-[#136AFB]" : "border-slate-300 bg-white text-slate-700",
+      )}
+    >
+      <PanelTopDashed className="h-4 w-4" aria-hidden />
+      <span className="max-2xl:sr-only">{chromeLabel}</span>
+    </button>
+  );
+
   /** On the left of Save, so Save and Save & Print stay where they are when it appears. */
   const nextButton = next ? (
     <button
@@ -1316,17 +1335,15 @@ export function PrescriptionWriter({
         }
         actions={
           templateMode ? (
-            <Link href={routes.rxTemplates} className={buttonStyles({ variant: "secondary" })}>
-              Cancel
-            </Link>
+            <>
+              {chromeToggle}
+              <Link href={routes.rxTemplates} className={buttonStyles({ variant: "secondary" })}>
+                Cancel
+              </Link>
+            </>
           ) : (
             <HeaderActions showNew={!!doc} serials={serials} onStartSerial={startFromSerial}>
-              {doc?.status === "finalized" ? (
-                <PdfActions name={[doc.number ?? "Prescription", patient?.name].filter(Boolean).join(" ")} paper={paper} onStart={savedFirst}>
-                  {/* A file has no pre-printed paper behind it, so the header is always included. */}
-                  <PrescriptionPad {...pad} print={{ ...print, showHeader: true }} />
-                </PdfActions>
-              ) : null}
+              {chromeToggle}
             </HeaderActions>
           )
         }
@@ -1417,11 +1434,11 @@ export function PrescriptionWriter({
             onClick={() => setHideChrome((current) => !current)}
             aria-pressed={hideChrome}
             className={cn(
-              "text-sm underline-offset-4 transition hover:underline",
+              "text-sm underline-offset-4 transition hover:underline sm:hidden",
               hideChrome ? "text-[#136AFB]" : "text-slate-600 hover:text-[#136AFB]",
             )}
           >
-            {hideChrome ? "Show header & footer" : "Hide header & footer"}
+            {chromeLabel}
           </button>
           <span className="flex items-center gap-0.5">
             <button
@@ -1484,6 +1501,12 @@ export function PrescriptionWriter({
         </div>
 
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-3 xl:flex-nowrap xl:whitespace-nowrap">
+          {doc?.status === "finalized" ? (
+            <PdfActions name={[doc.number ?? "Prescription", patient?.name].filter(Boolean).join(" ")} paper={paper} onStart={savedFirst}>
+              {/* A file has no pre-printed paper behind it, so the header is always included. */}
+              <PrescriptionPad {...pad} print={{ ...print, showHeader: true }} />
+            </PdfActions>
+          ) : null}
           {templateMode ? (
             <>
               <button type="button" onClick={() => window.print()} className={barLink}>
