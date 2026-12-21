@@ -6,9 +6,10 @@ import { saveAppointment } from "@/actions/appointments";
 import { emptyPatientValues, toPatientPayload, type PatientValues } from "@/components/patient/patient-fields";
 import { RxDialog, dialogCancel, dialogConfirm, dialogInput } from "@/components/prescription/dialog";
 import { FieldError, Label, ModeSwitch, Section } from "@/components/prescription/patient-modal";
+import { DatePicker } from "@/components/ui/date-picker";
 import { failure as failureFrom } from "@/lib/actions";
 import { sessionsOn } from "@/lib/appointments/booking";
-import { BLOOD_GROUPS, ageFromDob } from "@/lib/patient";
+import { BLOOD_GROUPS, DOB_FROM_YEAR, ageFromDob } from "@/lib/patient";
 import { toastAction } from "@/lib/toast";
 import { cn, formatCurrency, formatTime, toISODate } from "@/lib/utils";
 import type { ActionFailure } from "@/types/api";
@@ -180,13 +181,13 @@ export function AppointmentModal({ open, chambers: ownChambers = [], doctors, pr
                   />
                 </div>
                 {patient.ageMode === "dob" ? (
-                  <input
-                    type="date"
-                    aria-label="Date of birth"
-                    max={toISODate(new Date())}
-                    value={patient.dob}
-                    onChange={(event) => set("dob", event.target.value)}
-                    className={cn(dialogInput, (errors.patientDob || errors.patientAge) && invalidClass)}
+                  <DatePicker
+                    placeholder="Date of birth"
+                    fromYear={DOB_FROM_YEAR}
+                    disableFuture
+                    value={patient.dob || null}
+                    onChange={(next) => set("dob", next ?? "")}
+                    invalid={Boolean(errors.patientDob || errors.patientAge)}
                   />
                 ) : (
                   <div className="grid grid-cols-3 gap-2">
@@ -327,13 +328,12 @@ export function AppointmentModal({ open, chambers: ownChambers = [], doctors, pr
                 <Label htmlFor="apt-date" required>
                   Date
                 </Label>
-                <input
+                <DatePicker
                   id="apt-date"
-                  type="date"
-                  min={toISODate(new Date())}
-                  value={date}
-                  onChange={(event) => setDate(event.target.value)}
-                  className={cn(dialogInput, errors.date && invalidClass)}
+                  disablePast
+                  value={date || null}
+                  onChange={(next) => setDate(next ?? "")}
+                  invalid={Boolean(errors.date)}
                 />
                 <FieldError message={errors.date} />
               </div>

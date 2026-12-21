@@ -3,8 +3,9 @@
 import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { ChevronRight, LoaderCircle } from "lucide-react";
 import { createPatient, updatePatient, type PatientInput } from "@/actions/prescriptions";
+import { DatePicker } from "@/components/ui/date-picker";
 import { toastAction } from "@/lib/toast";
-import { BLOOD_GROUPS, ageFromDob, formatAge } from "@/lib/patient";
+import { BLOOD_GROUPS, DOB_FROM_YEAR, ageFromDob, formatAge } from "@/lib/patient";
 import { cn } from "@/lib/utils";
 import type { ActionFailure } from "@/types/api";
 import { GENDERS, type Gender } from "@/types/appointment";
@@ -427,14 +428,14 @@ export function PatientModal({ open, initialName = "", initialPhone = "", patien
                 />
               </div>
               {values.ageMode === "dob" ? (
-                <input
+                <DatePicker
                   id="pt-dob"
-                  type="date"
-                  aria-label="Date of birth"
-                  max={new Date().toISOString().slice(0, 10)}
-                  value={values.dob}
-                  onChange={(event) => set("dob", event.target.value)}
-                  className={cn(dialogInput, errors.dateOfBirth && invalidClass)}
+                  placeholder="Date of birth"
+                  fromYear={DOB_FROM_YEAR}
+                  disableFuture
+                  value={values.dob || null}
+                  onChange={(next) => set("dob", next ?? "")}
+                  invalid={Boolean(errors.dateOfBirth)}
                 />
               ) : (
                 <div className="grid grid-cols-3 gap-2">

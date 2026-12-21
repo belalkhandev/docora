@@ -1,10 +1,11 @@
 "use client";
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
-import { useState } from "react";
 import { useI18n } from "@/i18n/provider";
 import {
   BLOOD_GROUPS,
+  DOB_FROM_YEAR,
   ageFromDob,
   dobFromAge,
   type AgeParts,
@@ -105,9 +106,6 @@ export interface PatientLabels {
   months: string;
   days: string;
   dob: string;
-  day: string;
-  month: string;
-  year: string;
   dobFuture: string;
   bornAround: string;
   gender: string;
@@ -129,9 +127,6 @@ export const englishPatientLabels: PatientLabels = {
   months: "Months",
   days: "Days",
   dob: "Date of birth",
-  day: "Day",
-  month: "Month",
-  year: "Year",
   dobFuture: "Date of birth cannot be in the future.",
   bornAround: "Born around",
   gender: "Gender",
@@ -142,108 +137,6 @@ export const englishPatientLabels: PatientLabels = {
   notSure: "Not known",
   reason: "Reason for visit",
 };
-
-function daysIn(year: number | null, month: number | null) {
-  if (!month) return 31;
-  return new Date(year ?? 2000, month, 0).getDate();
-}
-
-function DobPicker({
-  value,
-  onChange,
-  labels,
-  idPrefix,
-  invalid,
-}: {
-  value: string;
-  onChange: (iso: string) => void;
-  labels: PatientLabels;
-  idPrefix: string;
-  invalid: boolean;
-}) {
-  const { locale } = useI18n();
-  const [initialYear, initialMonth, initialDay] = value
-    ? value.split("-").map(Number)
-    : [0, 0, 0];
-  const [parts, setParts] = useState({
-    year: initialYear || 0,
-    month: initialMonth || 0,
-    day: initialDay || 0,
-  });
-  const [thisYear] = useState(() => new Date().getFullYear());
-  const intl = locale === "bn" ? "bn-BD" : "en";
-  const months = Array.from({ length: 12 }, (_, index) =>
-    new Intl.DateTimeFormat(intl, { month: "long" }).format(
-      new Date(2000, index, 1),
-    ),
-  );
-  const maxDay = daysIn(parts.year || null, parts.month || null);
-
-  function update(patch: Partial<typeof parts>) {
-    const next = { ...parts, ...patch };
-    if (next.day > daysIn(next.year || null, next.month || null)) next.day = 0;
-    setParts(next);
-    onChange(
-      next.year && next.month && next.day
-        ? `${next.year}-${String(next.month).padStart(2, "0")}-${String(next.day).padStart(2, "0")}`
-        : "",
-    );
-  }
-
-  const select = (
-    name: string,
-    current: number,
-    placeholder: string,
-    options: { value: number; label: string }[],
-  ) => (
-    <Select
-      id={`${idPrefix}-dob-${name}`}
-      aria-label={placeholder}
-      aria-invalid={invalid || undefined}
-      value={current || ""}
-      onChange={(event) =>
-        update({ [name]: Number(event.target.value) } as Partial<typeof parts>)
-      }
-      className={cn(!current && "text-slate-400")}
-    >
-      <option value="">{placeholder}</option>
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </Select>
-  );
-
-  return (
-    <div className="grid grid-cols-[0.8fr_1.4fr_1fr] gap-3">
-      {select(
-        "day",
-        parts.day,
-        labels.day,
-        Array.from({ length: maxDay }, (_, index) => ({
-          value: index + 1,
-          label: String(index + 1),
-        })),
-      )}
-      {select(
-        "month",
-        parts.month,
-        labels.month,
-        months.map((name, index) => ({ value: index + 1, label: name })),
-      )}
-      {select(
-        "year",
-        parts.year,
-        labels.year,
-        Array.from({ length: 121 }, (_, index) => ({
-          value: thisYear - index,
-          label: String(thisYear - index),
-        })),
-      )}
-    </div>
-  );
-}
 
 function describeAge(parts: AgeParts, labels: PatientLabels) {
   const items = [
@@ -439,12 +332,14 @@ export function PatientFields({
           </div>
         ) : (
           <div className="space-y-2">
-            <DobPicker
-              idPrefix={idPrefix}
-              labels={labels}
-              value={values.dob}
+            <DatePicker
+              id={`${idPrefix}-dob`}
+              placeholder={labels.dob}
+              fromYear={DOB_FROM_YEAR}
+              disableFuture
+              value={values.dob || null}
               invalid={dobInFuture}
-              onChange={(dob) => onChange({ dob })}
+              onChange={(dob) => onChange({ dob: dob ?? "" })}
             />
             {derived ? (
               <p className="inline-flex rounded-md bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-700">

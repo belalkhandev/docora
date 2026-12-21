@@ -1,5 +1,6 @@
 import { toISODate } from "@/lib/utils";
 
+export const DOB_FROM_YEAR = new Date().getFullYear() - 120;
 export const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"] as const;
 
 export interface AgeParts {

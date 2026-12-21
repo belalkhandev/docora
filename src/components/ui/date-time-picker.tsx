@@ -215,6 +215,17 @@ export function DateTimePicker({
     return () => document.removeEventListener('mousedown', onDoc);
   }, []);
 
+  useEffect(() => {
+    if (!open) return;
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      setOpen(false);
+    };
+    document.addEventListener('keydown', onEscape, true);
+    return () => document.removeEventListener('keydown', onEscape, true);
+  }, [open]);
+
   useLayoutEffect(() => {
     if (!open) { setPos(null); return; }
     const compute = () => {
@@ -395,7 +406,7 @@ export function DateTimePicker({
         <div
           ref={popupRef}
           style={{ position: 'fixed', top: pos?.top ?? -9999, left: pos?.left ?? -9999, visibility: pos ? 'visible' : 'hidden' }}
-          className="z-[60] w-max rounded-md border border-slate-200 bg-white p-3 shadow-lg"
+          className="z-[80] w-max rounded-md border border-slate-200 bg-white p-3 shadow-lg"
         >
           <div className="flex items-start gap-3">
             {isCalendarMode && (mode === 'daterange' && calView === 'days' && dual ? (
