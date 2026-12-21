@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Blogs\Services;
 
 use App\Modules\Blogs\Data\BlogInputData;

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Appointments\Mail\AppointmentMail;
 use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Auth\Mail\VerificationCodeMail;

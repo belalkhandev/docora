@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Assistants\Services;
 
 use App\Modules\Assistants\Data\AssistantData;

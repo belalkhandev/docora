@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Locale\Services\LocaleService;
 
 if (! function_exists('locale_route')) {

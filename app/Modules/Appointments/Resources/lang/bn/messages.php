@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 return [
     'book_with' => ':doctor-এর সঙ্গে অ্যাপয়েন্টমেন্ট নিন',
     'requested' => 'অ্যাপয়েন্টমেন্টের অনুরোধ',

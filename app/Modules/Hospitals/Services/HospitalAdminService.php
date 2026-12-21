@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Hospitals\Services;
 
 use App\Modules\Catalog\Models\Area;

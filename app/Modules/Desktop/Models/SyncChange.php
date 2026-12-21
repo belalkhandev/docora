@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Desktop\Models;
 
 use Illuminate\Database\Eloquent\Model;

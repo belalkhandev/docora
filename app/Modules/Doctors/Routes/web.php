@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Doctors\Http\Controllers\Web\AreaController;
 use App\Modules\Doctors\Http\Controllers\Web\DoctorIndexController;
 use App\Modules\Doctors\Http\Controllers\Web\DoctorProfileController;

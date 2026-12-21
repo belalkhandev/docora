@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Dashboard\Http\Controllers\AppointmentController;
 use App\Modules\Dashboard\Http\Controllers\AssistantController;
 use App\Modules\Dashboard\Http\Controllers\BlogController;

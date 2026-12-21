@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 return [
     'doctors_only' => 'Docora ডেস্কটপ শুধু ডাক্তারদের অ্যাকাউন্টের জন্য।',
     'no_profile' => 'এই অ্যাকাউন্টে এখনও কোনো ডাক্তার প্রোফাইল নেই।',

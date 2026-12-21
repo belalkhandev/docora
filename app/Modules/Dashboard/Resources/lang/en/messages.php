@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 return [
     'appointment_created' => 'Appointment created.',
     'appointment_updated' => 'Appointment updated.',

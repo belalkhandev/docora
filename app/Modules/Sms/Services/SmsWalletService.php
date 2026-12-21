@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Sms\Services;
 
 use App\Modules\Sms\Enums\SmsType;

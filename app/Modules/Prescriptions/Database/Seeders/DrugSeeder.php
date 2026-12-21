@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Prescriptions\Database\Seeders;
 
 use App\Modules\Prescriptions\Models\Drug;

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Billing\Enums\Product;
 use App\Modules\Billing\Models\BillingCampaign;
 use App\Modules\Billing\Models\BillingPrice;

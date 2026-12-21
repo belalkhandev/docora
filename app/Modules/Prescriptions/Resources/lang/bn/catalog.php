@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 return [
     'name_required' => 'নামটি ইংরেজি বা বাংলায় লিখুন।',
     'exists' => 'এই নামটি তালিকায় আগে থেকেই আছে।',

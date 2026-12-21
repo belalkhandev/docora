@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Appointments\Http\Controllers\Api\V1\BookingController;
 use App\Modules\Appointments\Http\Controllers\Api\V1\DoctorAppointmentController;
 use App\Modules\Appointments\Http\Controllers\Api\V1\PatientAppointmentController;

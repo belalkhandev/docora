@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Organizations\Http\Controllers\ApplicationController;
 use App\Modules\Organizations\Http\Controllers\AppointmentController;
 use App\Modules\Organizations\Http\Controllers\BillingController;

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Assistants\Enums\AssistantPermission;
 use App\Modules\Assistants\Models\Assistant;

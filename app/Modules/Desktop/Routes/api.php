@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Desktop\Http\Controllers\Api\AuthController;
 use App\Modules\Desktop\Http\Controllers\Api\SyncController;
 use App\Modules\Desktop\Http\Middleware\EnsureDesktopDevice;

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Prescriptions\Http\Controllers\Web\PrescriptionPageController;
 use App\Modules\Prescriptions\Http\Controllers\Web\VerifyPrescriptionController;
 use Illuminate\Support\Facades\Route;

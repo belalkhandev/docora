@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 return [
     'title' => 'Hospitals',
     'description' => 'Browse leading hospitals, see their departments and find the doctors who consult there.',

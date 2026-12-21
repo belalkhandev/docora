@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 return [
     'seo' => [
         'title' => 'Join as a doctor, plans and pricing',

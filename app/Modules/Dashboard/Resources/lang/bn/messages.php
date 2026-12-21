@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 return [
     'appointment_created' => 'অ্যাপয়েন্টমেন্ট তৈরি হয়েছে।',
     'appointment_updated' => 'অ্যাপয়েন্টমেন্ট আপডেট হয়েছে।',

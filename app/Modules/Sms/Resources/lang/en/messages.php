@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 return [
     'insufficient_balance' => 'Your SMS balance is too low. This needs BDT :cost. Buy SMS credit and try again.',
     'template_limit' => 'You have reached the limit of saved templates.',

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Auth\Enums\UserRole;
 use App\Modules\Auth\Mail\VerificationCodeMail;
 use App\Modules\Auth\Models\User;

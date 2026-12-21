@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Support\Http\Controllers;
 
 use App\Support\Http\Paginate;

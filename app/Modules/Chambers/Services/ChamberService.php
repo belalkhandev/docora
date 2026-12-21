@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Chambers\Services;
 
 use App\Modules\Appointments\Models\Appointment;

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 return [
     'book_with' => 'Book an appointment with :doctor',
     'requested' => 'Appointment requested',

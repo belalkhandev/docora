@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Appointments\Services;
 
 use App\Modules\Appointments\Data\AppointmentInputData;

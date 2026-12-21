@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Seo\Http\Middleware;
 
 use App\Modules\Seo\Models\Redirect;

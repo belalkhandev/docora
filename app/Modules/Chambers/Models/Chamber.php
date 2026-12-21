@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Chambers\Models;
 
 use App\Modules\Catalog\Models\Area;

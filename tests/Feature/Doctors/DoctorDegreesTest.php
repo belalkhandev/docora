@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Modules\Catalog\Database\Seeders\CatalogSeeder;
 use App\Modules\Doctors\Models\Degree;
 use App\Modules\Doctors\Models\Doctor;

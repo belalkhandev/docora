@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 return [
     'locked' => 'This prescription is locked and can no longer be edited.',
     'stale' => 'This prescription was updated in another tab or device. Choose which copy to keep.',

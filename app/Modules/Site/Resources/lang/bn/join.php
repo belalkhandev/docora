@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 return [
     'seo' => [
         'title' => 'ডাক্তার হিসেবে যোগ দিন, প্ল্যান ও খরচ',

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Doctors\Schemas;
 
 use App\Modules\Doctors\Data\DoctorDetailData;

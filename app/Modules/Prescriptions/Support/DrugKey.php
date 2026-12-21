@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Prescriptions\Support;
 
 use App\Modules\Prescriptions\Models\Drug;

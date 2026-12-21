@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 return [
     'title' => 'Patient reviews',
     'write' => 'Write a review',

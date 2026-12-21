@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /** @return array{trigger: string, links: list<array{0: string, 1: string}>, drawer: list<array{0: string, 1: string}>} */
 function registrationMenu(string $html): array
 {

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 return [
     'suspended' => 'This organization is suspended. Contact Docora support.',
     'not_approved' => 'Docora has not approved your organization yet. You can invite doctors once it is approved.',

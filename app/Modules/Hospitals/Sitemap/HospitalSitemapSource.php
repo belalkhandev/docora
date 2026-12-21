@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Hospitals\Sitemap;
 
 use App\Modules\Hospitals\Models\Hospital;

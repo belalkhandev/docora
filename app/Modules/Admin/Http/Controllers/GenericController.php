@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Modules\Admin\Http\Controllers;
 
 use App\Modules\Prescriptions\Data\GenericInputData;
