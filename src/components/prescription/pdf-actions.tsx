@@ -3,6 +3,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { toast } from "sonner";
 import { prescriptionPdf } from "@/lib/prescription/pdf";
+import { cn } from "@/lib/utils";
 
 interface PdfActionsProps {
   /** The file name, without ".pdf". */
@@ -68,6 +69,8 @@ export function PdfActions({ name, paper, onStart, buttonClass, iconOnly = false
     else await share(file);
   }
 
+  /** As big as the undo and redo icons beside them when there is no text. */
+  const iconSize = iconOnly ? "h-[18px] w-[18px]" : "h-4 w-4";
   /** The spinner takes the icon's place, so the button keeps its size while the file is made. */
   const button = (kind: "download" | "share", label: string, Icon: typeof Download) => (
     <button
@@ -77,7 +80,7 @@ export function PdfActions({ name, paper, onStart, buttonClass, iconOnly = false
       title={label}
       className={buttonClass ?? "inline-flex h-8 shrink-0 items-center gap-1.5 text-sm text-slate-600 underline-offset-4 hover:text-[#136AFB] hover:underline disabled:pointer-events-none disabled:opacity-40"}
     >
-      {busy === kind ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> : <Icon className="h-4 w-4" aria-hidden />}
+      {busy === kind ? <LoaderCircle className={cn(iconSize, "animate-spin")} aria-hidden /> : <Icon className={iconSize} aria-hidden />}
       <span className={iconOnly ? "sr-only" : undefined}>{label}</span>
     </button>
   );

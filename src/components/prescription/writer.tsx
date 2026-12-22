@@ -302,18 +302,14 @@ function HeaderActions({
   serials,
   onStartSerial,
   settings,
-  files,
 }: {
   showNew: boolean;
   serials: PatientSerial[];
   onStartSerial: (id: number) => void;
   settings: ReactNode;
-  /** Download and Share of the saved prescription, as icons. */
-  files?: ReactNode;
 }) {
   return (
     <div className="flex items-center gap-2">
-      {files}
       <SerialPicker serials={serials} onPick={onStartSerial} />
       {showNew ? (
         <Link
@@ -1323,7 +1319,7 @@ export function PrescriptionWriter({
         paper={paper}
         onStart={savedFirst}
         iconOnly
-        buttonClass="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-600 transition hover:border-[#136AFB] hover:text-[#136AFB] disabled:pointer-events-none disabled:opacity-40"
+        buttonClass="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-600 transition hover:bg-slate-100 hover:text-[#136AFB] disabled:pointer-events-none disabled:opacity-40"
       >
         {/* A file has no pre-printed paper behind it, so the header is always included. */}
         <PrescriptionPad {...pad} print={{ ...print, showHeader: true }} />
@@ -1373,7 +1369,7 @@ export function PrescriptionWriter({
               {settingsMenu}
             </div>
           ) : (
-            <HeaderActions showNew={!!doc} serials={serials} onStartSerial={startFromSerial} settings={settingsMenu} files={fileActions} />
+            <HeaderActions showNew={!!doc} serials={serials} onStartSerial={startFromSerial} settings={settingsMenu} />
           )
         }
       />
@@ -1522,6 +1518,7 @@ export function PrescriptionWriter({
         </div>
 
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-3 xl:flex-nowrap xl:whitespace-nowrap">
+          {fileActions ? <span className="flex items-center gap-0.5">{fileActions}</span> : null}
           {templateMode ? (
             <>
               <button type="button" onClick={() => window.print()} className={barLink}>
