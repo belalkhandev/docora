@@ -14,6 +14,7 @@ use App\Modules\Prescriptions\Data\PrescriptionSummaryData;
 use App\Modules\Prescriptions\Data\RxFilterData;
 use App\Modules\Prescriptions\Data\StartInputData;
 use App\Modules\Prescriptions\Enums\RxStatus;
+use App\Modules\Prescriptions\Models\DoctorPatient;
 use App\Modules\Prescriptions\Models\Patient;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\RxTemplate;
@@ -43,19 +44,30 @@ final readonly class PrescriptionService
             ->when($filters->submitted === false, fn (Builder $query) => $query->whereNull('submitted_at'))
             ->when($filters->from, fn (Builder $query, string $from) => $query->where('date', '>=', $from))
             ->when($filters->to, fn (Builder $query, string $to) => $query->where('date', '<=', $to))
-            ->when($term, fn (Builder $query, string $term) => $query->where(fn (Builder $inner) => $inner
+            ->when($term, fn (Builder $query, string $term) => $query->forceIndex('prescriptions_doctor_id_id_index')->where(fn (Builder $inner) => $inner
                 ->where('number', 'like', "{$term}%")
                 ->orWhere('ref', $term)
-                ->orWhereHas('patient', fn (Builder $patient) => $patient
-                    ->where('name', 'like', "%{$term}%")
-                    ->orWhere('phone', 'like', "{$term}%"))
-                ->orWhereHas('patient.links', fn (Builder $link) => $link
-                    ->where('doctor_id', $scope->doctorId)
-                    ->where('code', 'like', "{$term}%"))))
+                ->orWhereIntegerInRaw('patient_id', $this->patientIdsMatching($scope, $term))))
             ->orderByDesc('id')
             ->paginate($filters->per_page, self::SUMMARY_COLUMNS, page: $filters->page);
 
         return $this->summarise($page, $scope, $withChamber);
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function patientIdsMatching(DoctorScope $scope, string $term): array
+    {
+        return DoctorPatient::query()
+            ->join('patients', 'patients.id', '=', 'doctor_patient.patient_id')
+            ->where('doctor_patient.doctor_id', $scope->doctorId)
+            ->where(fn (Builder $query) => $query
+                ->where('patients.name', 'like', "%{$term}%")
+                ->orWhere('patients.phone', 'like', "{$term}%")
+                ->orWhere('doctor_patient.code', 'like', "{$term}%"))
+            ->pluck('doctor_patient.patient_id')
+            ->all();
     }
 
     public function forPatients(DoctorScope $scope, array $patientIds): array

@@ -226,6 +226,8 @@ it('lists with filters, overview counts and isolates doctors', function (): void
     $this->getJson('/dashboard/rx-api/prescriptions?status=finalized')->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.diagnoses.0', 'Viral fever');
     $this->getJson('/dashboard/rx-api/prescriptions?search=alpha')->assertJsonPath('meta.total', 1);
     $this->getJson('/dashboard/rx-api/prescriptions?search=01700000002')->assertJsonPath('meta.total', 1);
+    $this->getJson("/dashboard/rx-api/prescriptions?search={$a['code']}")->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.id', $draftA['id']);
+    $this->getJson('/dashboard/rx-api/prescriptions?search=Foreign')->assertJsonPath('meta.total', 0);
     $this->getJson('/dashboard/rx-api/prescriptions/overview')->assertJsonPath('data.drafts', 1)->assertJsonPath('data.finalized_today', 1);
 
     $this->getJson("/dashboard/rx-api/prescriptions/{$foreign['id']}")->assertNotFound();
