@@ -149,9 +149,9 @@ const outlineButton =
 const compact = "sm:max-2xl:px-4";
 const barLink =
   "text-sm text-slate-600 underline-offset-4 hover:text-[#136AFB] hover:underline disabled:pointer-events-none disabled:opacity-40";
-/** Download, Share, Preview and Follow-up: icons only, as big as undo and redo. */
+/** Download, Share, Preview and Follow-up: square icon buttons, as tall as Save and with a quieter border. */
 const barIcon =
-  "flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-600 transition hover:bg-slate-100 hover:text-[#136AFB] disabled:pointer-events-none disabled:opacity-40";
+  "flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-600 transition hover:border-[#136AFB] hover:bg-blue-50 hover:text-[#136AFB] disabled:pointer-events-none disabled:opacity-40";
 
 /** Shows the spinner over the label, so the button keeps its size and the ones beside it do not move. */
 function BusyLabel({ busy, children }: { busy: boolean; children: ReactNode }) {
@@ -1541,7 +1541,7 @@ export function PrescriptionWriter({
 
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-3 xl:flex-nowrap xl:whitespace-nowrap">
           {fileActions || previewButton ? (
-            <span className="flex items-center gap-0.5">
+            <span className="flex items-center gap-2">
               {fileActions}
               {previewButton}
               {followUpButton}
