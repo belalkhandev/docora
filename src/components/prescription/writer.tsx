@@ -9,8 +9,10 @@ import {
   AlertOctagon,
   AlertTriangle,
   ArrowRight,
+  CalendarPlus,
   CheckCircle2,
   CloudOff,
+  Eye,
   LoaderCircle,
   Lock,
   Plus,
@@ -147,6 +149,9 @@ const outlineButton =
 const compact = "sm:max-2xl:px-4";
 const barLink =
   "text-sm text-slate-600 underline-offset-4 hover:text-[#136AFB] hover:underline disabled:pointer-events-none disabled:opacity-40";
+/** Download, Share, Preview and Follow-up: icons only, as big as undo and redo. */
+const barIcon =
+  "flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-600 transition hover:bg-slate-100 hover:text-[#136AFB] disabled:pointer-events-none disabled:opacity-40";
 
 /** Shows the spinner over the label, so the button keeps its size and the ones beside it do not move. */
 function BusyLabel({ busy, children }: { busy: boolean; children: ReactNode }) {
@@ -1319,11 +1324,28 @@ export function PrescriptionWriter({
         paper={paper}
         onStart={savedFirst}
         iconOnly
-        buttonClass="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-600 transition hover:bg-slate-100 hover:text-[#136AFB] disabled:pointer-events-none disabled:opacity-40"
+        buttonClass={barIcon}
       >
         {/* A file has no pre-printed paper behind it, so the header is always included. */}
         <PrescriptionPad {...pad} print={{ ...print, showHeader: true }} />
       </PdfActions>
+    ) : null;
+
+  /** Opens the browser's print preview. Every bar has it, except a voided prescription's. */
+  const previewButton =
+    templateMode || !doc || editable || locked ? (
+      <button type="button" disabled={!templateMode && !doc} onClick={() => window.print()} title="Preview" className={barIcon}>
+        <Eye className="h-[18px] w-[18px]" aria-hidden />
+        <span className="sr-only">Preview</span>
+      </button>
+    ) : null;
+
+  const followUpButton =
+    !templateMode && editable && doc?.status === "finalized" && chamber ? (
+      <button type="button" onClick={() => setBooking(true)} title="Book a follow-up" className={barIcon}>
+        <CalendarPlus className="h-[18px] w-[18px]" aria-hidden />
+        <span className="sr-only">Book a follow-up</span>
+      </button>
     ) : null;
 
   /** On the left of Save, so Save and Save & Print stay where they are when it appears. */
@@ -1518,12 +1540,15 @@ export function PrescriptionWriter({
         </div>
 
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-3 xl:flex-nowrap xl:whitespace-nowrap">
-          {fileActions ? <span className="flex items-center gap-0.5">{fileActions}</span> : null}
+          {fileActions || previewButton ? (
+            <span className="flex items-center gap-0.5">
+              {fileActions}
+              {previewButton}
+              {followUpButton}
+            </span>
+          ) : null}
           {templateMode ? (
             <>
-              <button type="button" onClick={() => window.print()} className={barLink}>
-                Preview
-              </button>
               <button
                 type="button"
                 disabled={isPending}
@@ -1538,14 +1563,6 @@ export function PrescriptionWriter({
             </>
           ) : !doc || editable ? (
             <>
-              {doc?.status === "finalized" && chamber ? (
-                <button type="button" onClick={() => setBooking(true)} title="Book a follow-up" className={barLink}>
-                  Follow-up
-                </button>
-              ) : null}
-              <button type="button" disabled={!doc} onClick={() => window.print()} className={barLink}>
-                Preview
-              </button>
               {nextButton}
               <button
                 type="button"
@@ -1566,9 +1583,6 @@ export function PrescriptionWriter({
             </>
           ) : locked ? (
             <>
-              <button type="button" onClick={() => window.print()} className={barLink}>
-                Preview
-              </button>
               {nextButton}
               <button type="button" disabled={isPending} onClick={writeFollowUp} className={primaryButton}>
                 <BusyLabel busy={isPending}>Write follow-up</BusyLabel>
