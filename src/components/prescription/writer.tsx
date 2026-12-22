@@ -94,7 +94,7 @@ import {
 } from "./editor/list-panels";
 import { ReferredPanel, SpecialNotePanel } from "./editor/referral-panels";
 import { genericStyle, medicineMarker, medicineName, medicineOptions } from "@/lib/prescription/medicine-options";
-import { PrescriptionSettingsMenu } from "./settings-menu";
+import { PrescriptionSettingsMenu, QuickToggle } from "./settings-menu";
 import { CustomPanel } from "./editor/custom-panel";
 import { MedicinePanel } from "./editor/medicine-panel";
 import { FloatingPanel, useOutside, type FocusRequest } from "./editor/ui";
@@ -301,10 +301,12 @@ function HeaderActions({
   showNew,
   serials,
   onStartSerial,
+  settings,
 }: {
   showNew: boolean;
   serials: PatientSerial[];
   onStartSerial: (id: number) => void;
+  settings: ReactNode;
 }) {
   return (
     <div className="flex items-center gap-2">
@@ -329,7 +331,7 @@ function HeaderActions({
           <span className="max-xl:sr-only">New Prescription</span>
         </button>
       )}
-      <PrescriptionSettingsMenu />
+      {settings}
     </div>
   );
 }
@@ -1298,6 +1300,18 @@ export function PrescriptionWriter({
     ? formatDay(doc.finalizedAt.slice(0, 10), { day: "numeric", month: "short", year: "numeric" })
     : "";
 
+  /** Saved pads (paper with the header already printed) are set in Print setup; this only lasts while the page is open. */
+  const settingsMenu = (
+    <PrescriptionSettingsMenu notice={hideChrome ? "header & footer hidden" : undefined}>
+      <QuickToggle
+        label="Hide header & footer"
+        hint="For this page only. To keep it, use Print setup."
+        checked={hideChrome}
+        onChange={setHideChrome}
+      />
+    </PrescriptionSettingsMenu>
+  );
+
   /** On the left of Save, so Save and Save & Print stay where they are when it appears. */
   const nextButton = next ? (
     <button
@@ -1334,11 +1348,14 @@ export function PrescriptionWriter({
         }
         actions={
           templateMode ? (
-            <Link href={routes.rxTemplates} className={buttonStyles({ variant: "secondary" })}>
-              Cancel
-            </Link>
+            <div className="flex items-center gap-2">
+              <Link href={routes.rxTemplates} className={buttonStyles({ variant: "secondary" })}>
+                Cancel
+              </Link>
+              {settingsMenu}
+            </div>
           ) : (
-            <HeaderActions showNew={!!doc} serials={serials} onStartSerial={startFromSerial} />
+            <HeaderActions showNew={!!doc} serials={serials} onStartSerial={startFromSerial} settings={settingsMenu} />
           )
         }
       />
@@ -1426,17 +1443,6 @@ export function PrescriptionWriter({
               Save as Template
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => setHideChrome((current) => !current)}
-            aria-pressed={hideChrome}
-            className={cn(
-              "text-sm underline-offset-4 transition hover:underline",
-              hideChrome ? "text-[#136AFB]" : "text-slate-600 hover:text-[#136AFB]",
-            )}
-          >
-            {hideChrome ? "Show header & footer" : "Hide header & footer"}
-          </button>
           <span className="flex items-center gap-0.5">
             <button
               type="button"
