@@ -9,8 +9,10 @@ import {
   AlertOctagon,
   AlertTriangle,
   ArrowRight,
+  CalendarPlus,
   CheckCircle2,
   CloudOff,
+  Eye,
   LoaderCircle,
   Lock,
   Plus,
@@ -94,7 +96,7 @@ import {
 } from "./editor/list-panels";
 import { ReferredPanel, SpecialNotePanel } from "./editor/referral-panels";
 import { genericStyle, medicineMarker, medicineName, medicineOptions } from "@/lib/prescription/medicine-options";
-import { PrescriptionSettingsMenu } from "./settings-menu";
+import { PrescriptionSettingsMenu, QuickToggle } from "./settings-menu";
 import { CustomPanel } from "./editor/custom-panel";
 import { MedicinePanel } from "./editor/medicine-panel";
 import { FloatingPanel, useOutside, type FocusRequest } from "./editor/ui";
@@ -147,6 +149,9 @@ const outlineButton =
 const compact = "sm:max-2xl:px-4";
 const barLink =
   "text-sm text-slate-600 underline-offset-4 hover:text-[#136AFB] hover:underline disabled:pointer-events-none disabled:opacity-40";
+/** Download, Share, Preview and Follow-up: icons only, as big as undo and redo. */
+const barIcon =
+  "flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-600 transition hover:bg-slate-100 hover:text-[#136AFB] disabled:pointer-events-none disabled:opacity-40";
 
 /** Shows the spinner over the label, so the button keeps its size and the ones beside it do not move. */
 function BusyLabel({ busy, children }: { busy: boolean; children: ReactNode }) {
@@ -301,10 +306,12 @@ function HeaderActions({
   showNew,
   serials,
   onStartSerial,
+  settings,
 }: {
   showNew: boolean;
   serials: PatientSerial[];
   onStartSerial: (id: number) => void;
+  settings: ReactNode;
 }) {
   return (
     <div className="flex items-center gap-2">
@@ -329,7 +336,7 @@ function HeaderActions({
           <span className="max-xl:sr-only">New Prescription</span>
         </button>
       )}
-      <PrescriptionSettingsMenu />
+      {settings}
     </div>
   );
 }
@@ -1298,6 +1305,49 @@ export function PrescriptionWriter({
     ? formatDay(doc.finalizedAt.slice(0, 10), { day: "numeric", month: "short", year: "numeric" })
     : "";
 
+  /** Saved pads (paper with the header already printed) are set in Print setup; this only lasts while the page is open. */
+  const settingsMenu = (
+    <PrescriptionSettingsMenu notice={hideChrome ? "header & footer hidden" : undefined}>
+      <QuickToggle
+        label="Hide header & footer"
+        hint="For this page only. To keep it, use Print setup."
+        checked={hideChrome}
+        onChange={setHideChrome}
+      />
+    </PrescriptionSettingsMenu>
+  );
+
+  const fileActions =
+    doc?.status === "finalized" ? (
+      <PdfActions
+        name={[doc.number ?? "Prescription", patient?.name].filter(Boolean).join(" ")}
+        paper={paper}
+        onStart={savedFirst}
+        iconOnly
+        buttonClass={barIcon}
+      >
+        {/* A file has no pre-printed paper behind it, so the header is always included. */}
+        <PrescriptionPad {...pad} print={{ ...print, showHeader: true }} />
+      </PdfActions>
+    ) : null;
+
+  /** Opens the browser's print preview. Every bar has it, except a voided prescription's. */
+  const previewButton =
+    templateMode || !doc || editable || locked ? (
+      <button type="button" disabled={!templateMode && !doc} onClick={() => window.print()} title="Preview" className={barIcon}>
+        <Eye className="h-[18px] w-[18px]" aria-hidden />
+        <span className="sr-only">Preview</span>
+      </button>
+    ) : null;
+
+  const followUpButton =
+    !templateMode && editable && doc?.status === "finalized" && chamber ? (
+      <button type="button" onClick={() => setBooking(true)} title="Book a follow-up" className={barIcon}>
+        <CalendarPlus className="h-[18px] w-[18px]" aria-hidden />
+        <span className="sr-only">Book a follow-up</span>
+      </button>
+    ) : null;
+
   /** On the left of Save, so Save and Save & Print stay where they are when it appears. */
   const nextButton = next ? (
     <button
@@ -1334,11 +1384,14 @@ export function PrescriptionWriter({
         }
         actions={
           templateMode ? (
-            <Link href={routes.rxTemplates} className={buttonStyles({ variant: "secondary" })}>
-              Cancel
-            </Link>
+            <div className="flex items-center gap-2">
+              <Link href={routes.rxTemplates} className={buttonStyles({ variant: "secondary" })}>
+                Cancel
+              </Link>
+              {settingsMenu}
+            </div>
           ) : (
-            <HeaderActions showNew={!!doc} serials={serials} onStartSerial={startFromSerial} />
+            <HeaderActions showNew={!!doc} serials={serials} onStartSerial={startFromSerial} settings={settingsMenu} />
           )
         }
       />
@@ -1426,17 +1479,6 @@ export function PrescriptionWriter({
               Save as Template
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => setHideChrome((current) => !current)}
-            aria-pressed={hideChrome}
-            className={cn(
-              "text-sm underline-offset-4 transition hover:underline",
-              hideChrome ? "text-[#136AFB]" : "text-slate-600 hover:text-[#136AFB]",
-            )}
-          >
-            {hideChrome ? "Show header & footer" : "Hide header & footer"}
-          </button>
           <span className="flex items-center gap-0.5">
             <button
               type="button"
@@ -1498,17 +1540,15 @@ export function PrescriptionWriter({
         </div>
 
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-3 xl:flex-nowrap xl:whitespace-nowrap">
-          {doc?.status === "finalized" ? (
-            <PdfActions name={[doc.number ?? "Prescription", patient?.name].filter(Boolean).join(" ")} paper={paper} onStart={savedFirst}>
-              {/* A file has no pre-printed paper behind it, so the header is always included. */}
-              <PrescriptionPad {...pad} print={{ ...print, showHeader: true }} />
-            </PdfActions>
+          {fileActions || previewButton ? (
+            <span className="flex items-center gap-0.5">
+              {fileActions}
+              {previewButton}
+              {followUpButton}
+            </span>
           ) : null}
           {templateMode ? (
             <>
-              <button type="button" onClick={() => window.print()} className={barLink}>
-                Preview
-              </button>
               <button
                 type="button"
                 disabled={isPending}
@@ -1523,14 +1563,6 @@ export function PrescriptionWriter({
             </>
           ) : !doc || editable ? (
             <>
-              {doc?.status === "finalized" && chamber ? (
-                <button type="button" onClick={() => setBooking(true)} className={barLink}>
-                  Book follow-up
-                </button>
-              ) : null}
-              <button type="button" disabled={!doc} onClick={() => window.print()} className={barLink}>
-                Preview
-              </button>
               {nextButton}
               <button
                 type="button"
@@ -1551,9 +1583,6 @@ export function PrescriptionWriter({
             </>
           ) : locked ? (
             <>
-              <button type="button" onClick={() => window.print()} className={barLink}>
-                Preview
-              </button>
               {nextButton}
               <button type="button" disabled={isPending} onClick={writeFollowUp} className={primaryButton}>
                 <BusyLabel busy={isPending}>Write follow-up</BusyLabel>

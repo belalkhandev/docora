@@ -12,8 +12,10 @@ interface PdfActionsProps {
   paper: { width: number; height: number };
   /** Called on a click. Return false to stop, after telling the doctor why. */
   onStart?: () => boolean;
-  /** Replaces the compact look of the writer's bottom bar. */
+  /** Replaces the default look: a link with an icon, as in the list's preview panel. */
   buttonClass?: string;
+  /** Shows only the icons; the names stay for screen readers and as tooltips. */
+  iconOnly?: boolean;
   /** The `PrescriptionPad` to put in the file. It is only rendered while the file is being made. */
   children: ReactNode;
 }
@@ -45,7 +47,7 @@ async function share(file: File) {
   }
 }
 
-export function PdfActions({ name, paper, onStart, buttonClass, children }: PdfActionsProps) {
+export function PdfActions({ name, paper, onStart, buttonClass, iconOnly = false, children }: PdfActionsProps) {
   const [busy, setBusy] = useState<"download" | "share" | null>(null);
   const sheet = useRef<HTMLDivElement>(null);
 
@@ -67,17 +69,19 @@ export function PdfActions({ name, paper, onStart, buttonClass, children }: PdfA
     else await share(file);
   }
 
-  const iconClass = buttonClass ? undefined : "max-[102rem]:h-[18px] max-[102rem]:w-[18px]";
+  /** As big as the undo and redo icons beside them when there is no text. */
+  const iconSize = iconOnly ? "h-[18px] w-[18px]" : "h-4 w-4";
+  /** The spinner takes the icon's place, so the button keeps its size while the file is made. */
   const button = (kind: "download" | "share", label: string, Icon: typeof Download) => (
     <button
       type="button"
       disabled={busy !== null}
       onClick={() => void run(kind)}
       title={label}
-      className={buttonClass ?? "inline-flex h-8 shrink-0 items-center gap-1.5 text-sm text-slate-600 underline-offset-4 hover:text-[#136AFB] hover:underline disabled:pointer-events-none disabled:opacity-40 max-[102rem]:w-8 max-[102rem]:justify-center max-[102rem]:rounded-md max-[102rem]:hover:bg-slate-100"}
+      className={buttonClass ?? "inline-flex h-8 shrink-0 items-center gap-1.5 text-sm text-slate-600 underline-offset-4 hover:text-[#136AFB] hover:underline disabled:pointer-events-none disabled:opacity-40"}
     >
-      {busy === kind ? <LoaderCircle className={cn("h-4 w-4 animate-spin", iconClass)} aria-hidden /> : <Icon className={cn("h-4 w-4", iconClass)} aria-hidden />}
-      <span className={buttonClass ? undefined : "max-[102rem]:sr-only"}>{label}</span>
+      {busy === kind ? <LoaderCircle className={cn(iconSize, "animate-spin")} aria-hidden /> : <Icon className={iconSize} aria-hidden />}
+      <span className={iconOnly ? "sr-only" : undefined}>{label}</span>
     </button>
   );
 
