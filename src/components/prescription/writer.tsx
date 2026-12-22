@@ -302,14 +302,18 @@ function HeaderActions({
   serials,
   onStartSerial,
   settings,
+  files,
 }: {
   showNew: boolean;
   serials: PatientSerial[];
   onStartSerial: (id: number) => void;
   settings: ReactNode;
+  /** Download and Share of the saved prescription, as icons. */
+  files?: ReactNode;
 }) {
   return (
     <div className="flex items-center gap-2">
+      {files}
       <SerialPicker serials={serials} onPick={onStartSerial} />
       {showNew ? (
         <Link
@@ -1312,6 +1316,20 @@ export function PrescriptionWriter({
     </PrescriptionSettingsMenu>
   );
 
+  const fileActions =
+    doc?.status === "finalized" ? (
+      <PdfActions
+        name={[doc.number ?? "Prescription", patient?.name].filter(Boolean).join(" ")}
+        paper={paper}
+        onStart={savedFirst}
+        iconOnly
+        buttonClass="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-600 transition hover:border-[#136AFB] hover:text-[#136AFB] disabled:pointer-events-none disabled:opacity-40"
+      >
+        {/* A file has no pre-printed paper behind it, so the header is always included. */}
+        <PrescriptionPad {...pad} print={{ ...print, showHeader: true }} />
+      </PdfActions>
+    ) : null;
+
   /** On the left of Save, so Save and Save & Print stay where they are when it appears. */
   const nextButton = next ? (
     <button
@@ -1355,7 +1373,7 @@ export function PrescriptionWriter({
               {settingsMenu}
             </div>
           ) : (
-            <HeaderActions showNew={!!doc} serials={serials} onStartSerial={startFromSerial} settings={settingsMenu} />
+            <HeaderActions showNew={!!doc} serials={serials} onStartSerial={startFromSerial} settings={settingsMenu} files={fileActions} />
           )
         }
       />
@@ -1504,12 +1522,6 @@ export function PrescriptionWriter({
         </div>
 
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-3 xl:flex-nowrap xl:whitespace-nowrap">
-          {doc?.status === "finalized" ? (
-            <PdfActions name={[doc.number ?? "Prescription", patient?.name].filter(Boolean).join(" ")} paper={paper} onStart={savedFirst}>
-              {/* A file has no pre-printed paper behind it, so the header is always included. */}
-              <PrescriptionPad {...pad} print={{ ...print, showHeader: true }} />
-            </PdfActions>
-          ) : null}
           {templateMode ? (
             <>
               <button type="button" onClick={() => window.print()} className={barLink}>
@@ -1530,8 +1542,8 @@ export function PrescriptionWriter({
           ) : !doc || editable ? (
             <>
               {doc?.status === "finalized" && chamber ? (
-                <button type="button" onClick={() => setBooking(true)} className={barLink}>
-                  Book follow-up
+                <button type="button" onClick={() => setBooking(true)} title="Book a follow-up" className={barLink}>
+                  Follow-up
                 </button>
               ) : null}
               <button type="button" disabled={!doc} onClick={() => window.print()} className={barLink}>
