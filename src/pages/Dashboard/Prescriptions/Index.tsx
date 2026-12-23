@@ -7,28 +7,30 @@ import { PrescriptionResults } from "@/components/prescription/list/results";
 import { buttonStyles } from "@/components/ui/button";
 import { routes } from "@/config/site";
 import { camel } from "@/lib/api/client";
-import { buildRxListQuery } from "@/lib/prescription/list-params";
+import { buildRxListQuery, hasRxFilters } from "@/lib/prescription/list-params";
 import type { Paginated } from "@/types/api";
 import type { RxListParams, RxOverview, RxStatus, RxSummary } from "@/types/prescription";
 
 interface Props {
   overview: RxOverview;
   prescriptions: unknown;
-  filters: { search: string | null; status: RxStatus | null; from: string | null; to: string | null; page: number; per_page: number };
+  chambers: { id: number; name: string }[];
+  filters: { search: string | null; chamber_id: number | null; status: RxStatus | null; from: string | null; to: string | null; page: number; per_page: number };
 }
 
-export default function PrescriptionsIndex({ overview: rawOverview, prescriptions, filters }: Props) {
+export default function PrescriptionsIndex({ overview: rawOverview, prescriptions, chambers, filters }: Props) {
   const overview = camel<RxOverview>(rawOverview);
   const list = camel<Paginated<RxSummary>>(prescriptions);
   const params: RxListParams = {
     search: filters.search ?? undefined,
+    chamberId: filters.chamber_id ?? undefined,
     status: filters.status ?? undefined,
     from: filters.from ?? undefined,
     to: filters.to ?? undefined,
     page: filters.page,
     perPage: filters.per_page,
   };
-  const filtered = !!(params.search || params.status || params.from || params.to);
+  const filtered = hasRxFilters(params);
   const href = (status?: RxStatus) => `${routes.rxList}${buildRxListQuery({ status })}`;
   const cards = [
     { icon: FilePen, label: "Open drafts", value: overview.drafts, tone: "text-amber-600 bg-amber-50", href: href("draft") },
@@ -71,7 +73,7 @@ export default function PrescriptionsIndex({ overview: rawOverview, prescription
         ))}
       </div>
 
-      <PrescriptionFilters values={params} />
+      <PrescriptionFilters chambers={chambers} values={params} />
 
       {list.data.length === 0 ? (
         <div className="rounded-2xl bg-white p-8 text-center ring-1 ring-gray-100">

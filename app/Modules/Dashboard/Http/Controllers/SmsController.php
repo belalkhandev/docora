@@ -27,6 +27,7 @@ final class SmsController extends SmsPanelController
         return Patient::query()
             ->join('doctor_patient', 'doctor_patient.patient_id', '=', 'patients.id')
             ->where('doctor_patient.doctor_id', $this->doctorId())
+            ->whereNull('doctor_patient.deleted_at')
             ->whereNotNull('patients.phone')
             ->where('patients.phone', '!=', '')
             ->orderByDesc('doctor_patient.id')

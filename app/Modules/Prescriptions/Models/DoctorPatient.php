@@ -6,10 +6,11 @@ use App\Modules\Desktop\Concerns\Syncable;
 use App\Modules\Doctors\Models\Doctor;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class DoctorPatient extends Model
 {
-    use Syncable;
+    use SoftDeletes, Syncable;
 
     public const array PERSONAL = ['code', 'weight', 'height', 'allergies', 'conditions', 'email', 'city', 'address', 'guardian_name', 'guardian_phone', 'notes'];
 

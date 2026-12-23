@@ -705,6 +705,7 @@ paths:
       x-assistant-permission: [prescriptions.draft, prescriptions.view]
       parameters:
         - { name: search, in: query, schema: { type: string } }
+        - { name: chamber_id, in: query, schema: { type: integer } }
         - { name: status, in: query, schema: { type: string, enum: [draft, finalized, voided] } }
         - { name: submitted, in: query, schema: { type: boolean }, description: '1 lists drafts an assistant sent for review (drafts to review), 0 lists prescriptions never submitted' }
         - { name: from, in: query, schema: { type: string, format: date } }
@@ -749,6 +750,16 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { description: Stale lock_version or prescription is no longer a draft }
         '422': { description: 'Invalid content, or an assistant sent chamber_id null' }
+    delete:
+      tags: [Prescriptions]
+      summary: Delete a prescription (doctor only)
+      description: Soft delete, whatever the status. It leaves every list, the patient portal and the doctor's devices (as a sync delete); its printed code shows as cancelled.
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '204': { description: Deleted }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /doctor/rx/prescriptions/{id}/submit:
     post:
       tags: [Prescriptions]
@@ -978,6 +989,16 @@ paths:
       responses:
         '200': { description: OK }
         '403': { $ref: '#/components/responses/Forbidden' }
+    delete:
+      tags: [Prescriptions]
+      summary: Delete a patient with their prescriptions and vital signs (doctor only)
+      description: Soft delete for the signed-in doctor only; other doctors keep the patient. Adding the same name and phone again starts a clean record.
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '204': { description: Deleted }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /doctor/rx/safety-check:
     post:
       tags: [Prescriptions]

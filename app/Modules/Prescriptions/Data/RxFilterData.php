@@ -17,6 +17,8 @@ final class RxFilterData extends Data
     public function __construct(
         #[Nullable, StringType, Max(100)]
         public ?string $search = null,
+        #[Nullable, IntegerType]
+        public ?int $chamber_id = null,
         public ?RxStatus $status = null,
         #[Nullable, BooleanType]
         public ?bool $submitted = null,
@@ -34,6 +36,10 @@ final class RxFilterData extends Data
     {
         if (isset($properties['q']) && ! isset($properties['search'])) {
             $properties['search'] = $properties['q'];
+        }
+
+        if (isset($properties['chamber']) && ! isset($properties['chamber_id'])) {
+            $properties['chamber_id'] = $properties['chamber'];
         }
 
         if (isset($properties['submitted']) && is_string($properties['submitted'])) {

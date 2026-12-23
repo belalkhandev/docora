@@ -3,12 +3,21 @@
 namespace App\Modules\Desktop\Syncers;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 abstract class BaseSyncer implements Syncer
 {
     public function find(int $doctorId, string $uuid): ?Model
     {
         return $this->type()->model()::query()->where('doctor_id', $doctorId)->where('uuid', $uuid)->first();
+    }
+
+    public function wasDeleted(int $doctorId, string $uuid): bool
+    {
+        $model = $this->type()->model();
+
+        return in_array(SoftDeletes::class, class_uses_recursive($model), true)
+            && $model::onlyTrashed()->where('doctor_id', $doctorId)->where('uuid', $uuid)->exists();
     }
 
     public function deletable(): bool

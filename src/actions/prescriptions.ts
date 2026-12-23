@@ -184,6 +184,18 @@ export const updatePatient = (id: number, input: PatientInput): Promise<ActionRe
     return { ok: true, message: "Patient updated.", data: patient };
   });
 
+export const deletePatient = (id: number): Promise<ActionResult> =>
+  guard(async () => {
+    await api(`${RX}/patients/${id}`, { method: "DELETE", raw: true });
+    return { ok: true, message: "Patient deleted." };
+  });
+
+export const deletePrescription = (id: number): Promise<ActionResult> =>
+  guard(async () => {
+    await api(`${RX}/prescriptions/${id}`, { method: "DELETE", raw: true });
+    return { ok: true, message: "Prescription deleted." };
+  });
+
 export const addVitals = (patientId: number, vitals: RxVitals): Promise<ActionResult> =>
   guard(async () => {
     await api(`${RX}/patients/${patientId}/vitals`, { method: "POST", body: vitals, raw: true });

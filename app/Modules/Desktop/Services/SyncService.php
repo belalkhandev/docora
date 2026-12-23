@@ -123,6 +123,10 @@ final readonly class SyncService
                     return $this->remove($syncer, $existing, $base);
                 }
 
+                if ($existing === null && $syncer->wasDeleted($device->doctor_id, $change['uuid'])) {
+                    return [...$base, 'status' => 'rejected', 'record' => null, 'message' => 'This record was deleted online.'];
+                }
+
                 if ($existing && $this->isConflict($existing, $change)) {
                     return [...$base, 'status' => 'conflict', 'record' => $syncer->export($existing), 'message' => 'The server copy is newer.'];
                 }

@@ -11,6 +11,8 @@ use App\Modules\Prescriptions\Data\PatientInputData;
 use App\Modules\Prescriptions\Enums\RxStatus;
 use App\Modules\Prescriptions\Models\DoctorPatient;
 use App\Modules\Prescriptions\Models\Patient;
+use App\Modules\Prescriptions\Models\PatientVital;
+use App\Modules\Prescriptions\Models\Prescription;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -18,6 +20,8 @@ use Illuminate\Support\Facades\DB;
 
 final class PatientService
 {
+    public function __construct(private readonly DosageSuggestionService $dosages) {}
+
     public function search(DoctorScope $scope, ?string $term, int $limit = 10): array
     {
         $term = trim((string) $term);
@@ -25,6 +29,7 @@ final class PatientService
         $ids = DB::table('doctor_patient')
             ->join('patients', 'patients.id', '=', 'doctor_patient.patient_id')
             ->where('doctor_patient.doctor_id', $scope->doctorId)
+            ->whereNull('doctor_patient.deleted_at')
             ->when($term !== '', fn ($query) => $query->where(fn ($inner) => $inner
                 ->where('patients.name', 'like', "%{$term}%")
                 ->orWhere('patients.phone', 'like', "{$term}%")
@@ -49,8 +54,10 @@ final class PatientService
             ->leftJoin('prescriptions', fn ($join) => $join
                 ->on('prescriptions.patient_id', '=', 'doctor_patient.patient_id')
                 ->on('prescriptions.doctor_id', '=', 'doctor_patient.doctor_id')
-                ->where('prescriptions.status', '!=', RxStatus::Voided->value))
+                ->where('prescriptions.status', '!=', RxStatus::Voided->value)
+                ->whereNull('prescriptions.deleted_at'))
             ->where('doctor_patient.doctor_id', $scope->doctorId)
+            ->whereNull('doctor_patient.deleted_at')
             ->when($term !== '', fn ($query) => $query->where(fn ($inner) => $inner
                 ->where('patients.name', 'like', "%{$term}%")
                 ->orWhere('patients.phone', 'like', "{$term}%")
@@ -144,10 +151,15 @@ final class PatientService
             Doctor::query()->whereKey($doctorId)->lockForUpdate()->value('id');
 
             $patient = $this->resolve($name, $shared);
-            $link = DoctorPatient::query()->where('doctor_id', $doctorId)->where('patient_id', $patient->id)->first();
+            $link = DoctorPatient::withTrashed()->where('doctor_id', $doctorId)->where('patient_id', $patient->id)->first();
+
+            if ($link?->trashed()) {
+                $blank = array_fill_keys(array_diff(DoctorPatient::PERSONAL, ['code']), null);
+                $link->fill([...$blank, ...$personal, 'created_at' => now()])->restore();
+            }
 
             if ($link === null) {
-                $next = (int) DoctorPatient::query()->where('doctor_id', $doctorId)->max('id') + 1;
+                $next = (int) DoctorPatient::withTrashed()->where('doctor_id', $doctorId)->max('id') + 1;
 
                 DoctorPatient::query()->create([
                     ...array_filter(['uuid' => $uuid]),
@@ -212,6 +224,20 @@ final class PatientService
         });
 
         return $this->find($scope, $id);
+    }
+
+    public function delete(DoctorScope $scope, int $id): void
+    {
+        DB::transaction(function () use ($scope, $id): void {
+            $owned = fn (Builder $query): Builder => $query->where('doctor_id', $scope->doctorId)->where('patient_id', $id);
+            $link = $owned(DoctorPatient::query())->lockForUpdate()->firstOrFail();
+
+            $owned(Prescription::query())->lockForUpdate()->get()->each->delete();
+            $owned(PatientVital::query())->delete();
+            $link->delete();
+
+            DB::afterCommit(fn () => $this->dosages->forget($scope->doctorId));
+        });
     }
 
     public function fromAppointment(DoctorScope $scope, Appointment $appointment): Patient

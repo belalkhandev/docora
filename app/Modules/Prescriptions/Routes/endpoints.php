@@ -49,5 +49,7 @@ return function (): void {
         Route::post('prescriptions/{id}/follow-up', [Rx::class, 'followUp'])->whereNumber('id')->name('follow-up');
         Route::post('prescriptions/{id}/amend', [Rx::class, 'amend'])->whereNumber('id')->name('amend');
         Route::post('prescriptions/{id}/void', [Rx::class, 'void'])->whereNumber('id')->name('void');
+        Route::delete('prescriptions/{id}', [Rx::class, 'destroy'])->whereNumber('id')->name('destroy');
+        Route::delete('patients/{id}', [Rx::class, 'destroyPatient'])->whereNumber('id')->name('patients.destroy');
     });
 };

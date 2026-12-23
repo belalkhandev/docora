@@ -13,21 +13,21 @@ final class VerifyPrescriptionController extends Controller
 {
     public function __invoke(string $uuid, SeoBuilder $seo): Response
     {
-        $prescription = Prescription::query()
+        $prescription = Prescription::withTrashed()
             ->where('uuid', $uuid)
             ->with(['doctor', 'chamber:id,name'])
             ->firstOrFail();
 
-        $valid = $prescription->status === RxStatus::Finalized;
+        $valid = $prescription->status === RxStatus::Finalized && ! $prescription->trashed();
         $draft = $prescription->status === RxStatus::Draft;
         $seo->title(__('prescriptions::messages.verify.title'))->noindex();
 
         return response()
             ->view('prescriptions::verify', [
-                'state' => match ($prescription->status) {
-                    RxStatus::Finalized => 'valid',
-                    RxStatus::Voided => 'cancelled',
-                    RxStatus::Draft => 'draft',
+                'state' => match (true) {
+                    $valid => 'valid',
+                    $draft => 'draft',
+                    default => 'cancelled',
                 },
                 'ref' => $prescription->getAttribute('ref'),
                 'number' => $prescription->number,

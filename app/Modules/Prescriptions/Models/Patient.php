@@ -42,7 +42,7 @@ class Patient extends Model
     public function forDoctor(int $doctorId): static
     {
         $link = $this->links->firstWhere('doctor_id', $doctorId)
-            ?? $this->links()->where('doctor_id', $doctorId)->firstOrFail();
+            ?? DoctorPatient::withTrashed()->where('patient_id', $this->getKey())->where('doctor_id', $doctorId)->firstOrFail();
 
         foreach (DoctorPatient::PERSONAL as $field) {
             $this->setAttribute($field, $link->getAttribute($field));

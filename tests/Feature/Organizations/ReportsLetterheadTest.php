@@ -64,6 +64,8 @@ it('reports counts by doctor and month and never a patient field', function (): 
     $thisMonth = now()->startOfMonth()->addDay()->toDateString();
 
     reportRx($doctor, $thisMonth);
+    Prescription::query()->sole()->delete();
+    reportRx($doctor, $thisMonth);
     reportRx($doctor, $thisMonth);
     reportRx($doctor, $thisMonth, 'voided');
     reportRx($doctor, $thisMonth, 'draft');

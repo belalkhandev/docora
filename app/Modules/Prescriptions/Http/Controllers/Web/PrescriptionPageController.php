@@ -55,6 +55,7 @@ final class PrescriptionPageController extends Controller
         return Inertia::render('Dashboard/Prescriptions/Index', [
             'overview' => $this->prescriptions->overview($scope),
             'prescriptions' => Paginate::props($this->prescriptions->list($scope, $filters)),
+            'chambers' => $this->chambers->listFor($scope),
             'filters' => $filters,
         ]);
     }
@@ -65,7 +66,7 @@ final class PrescriptionPageController extends Controller
         $id = $this->prescriptions->idForCode($scope, $code);
 
         return $id === null
-            ? redirect()->route('dashboard.prescriptions.index', ['search' => mb_substr($code, 0, 100)])
+            ? redirect()->route('dashboard.prescriptions.index', [...$request->only(['chamber', 'status', 'from', 'to']), 'search' => mb_substr($code, 0, 100)])
             : redirect()->route('dashboard.prescriptions.write.show', $id);
     }
 

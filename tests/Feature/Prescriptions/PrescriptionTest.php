@@ -235,6 +235,42 @@ it('lists with filters, overview counts and isolates doctors', function (): void
     expect($draftA['id'])->not->toBe($foreign['id']);
 });
 
+it('filters the prescription page by chamber together with the other filters', function (): void {
+    [$user, $doctor, $main] = rxDoctor();
+    $branch = Chamber::factory()->create(['doctor_id' => $doctor->id]);
+    $this->actingAs($user);
+
+    $start = function (string $name, Chamber $chamber): int {
+        $patient = $this->postJson('/dashboard/rx-api/patients', ['name' => $name, 'gender' => 'male'])->json('data');
+
+        return $this->postJson('/dashboard/rx-api/prescriptions', ['patient_id' => $patient['id'], 'chamber_id' => $chamber->id])->json('data.id');
+    };
+    $start('Alpha One', $main);
+    $alphaInBranch = $start('Alpha Two', $branch);
+    $betaInBranch = $start('Beta Three', $branch);
+
+    $this->get('/dashboard/prescriptions')->assertInertia(fn (Assert $page) => $page
+        ->has('chambers', 2)->where('filters.chamber_id', null)->has('prescriptions.data', 3));
+    $this->get("/dashboard/prescriptions?chamber={$branch->id}")->assertInertia(fn (Assert $page) => $page
+        ->where('filters.chamber_id', $branch->id)
+        ->has('prescriptions.data', 2)
+        ->where('prescriptions.data.0.id', $betaInBranch)
+        ->where('prescriptions.data.1.id', $alphaInBranch));
+    $this->get("/dashboard/prescriptions?q=alpha&chamber={$branch->id}")->assertInertia(fn (Assert $page) => $page
+        ->has('prescriptions.data', 1)->where('prescriptions.data.0.id', $alphaInBranch));
+});
+
+it('gives each listed prescription the id of a patient whose page opens', function (): void {
+    [$user] = rxDoctor();
+    $this->actingAs($user);
+    $patient = $this->postJson('/dashboard/rx-api/patients', ['name' => 'Alpha One', 'gender' => 'male'])->json('data');
+    $this->postJson('/dashboard/rx-api/prescriptions', ['patient_id' => $patient['id']]);
+
+    $this->get('/dashboard/prescriptions')->assertInertia(fn (Assert $page) => $page
+        ->where('prescriptions.data.0.patient.id', $patient['id']));
+    $this->get("/dashboard/prescriptions/patients/{$patient['id']}")->assertOk();
+});
+
 it('searches drugs and flags allergy conflicts', function (): void {
     [$user] = rxDoctor();
     $this->actingAs($user);

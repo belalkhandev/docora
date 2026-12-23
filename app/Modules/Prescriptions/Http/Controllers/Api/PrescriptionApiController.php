@@ -143,6 +143,13 @@ final class PrescriptionApiController extends ApiController
         return $this->ok(PatientData::fromModel($this->patients->update($scope, $id, $data)));
     }
 
+    public function destroyPatient(int $id, DoctorScope $scope): Response
+    {
+        $this->patients->delete($scope, $id);
+
+        return $this->noContent();
+    }
+
     public function storeVitals(int $id, VitalsInputData $data, DoctorScope $scope): JsonResponse
     {
         return $this->created($this->vitals->record($scope, $id, $data));
@@ -260,5 +267,12 @@ final class PrescriptionApiController extends ApiController
         $reason = $request->validate(['reason' => ['required', 'string', 'max:255']])['reason'];
 
         return $this->ok($this->prescriptions->void($scope, $id, $reason));
+    }
+
+    public function destroy(int $id, DoctorScope $scope): Response
+    {
+        $this->prescriptions->delete($scope, $id);
+
+        return $this->noContent();
     }
 }

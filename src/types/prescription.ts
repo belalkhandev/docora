@@ -430,7 +430,7 @@ export interface RxSummary {
   number: string | null;
   status: RxStatus;
   revision: number;
-  patient: Pick<RxPatient, "name" | "code" | "phone" | "age" | "gender">;
+  patient: Pick<RxPatient, "id" | "name" | "code" | "phone" | "age" | "gender">;
   diagnoses: string[];
   date: string;
   chamberName: string | null;
@@ -444,6 +444,7 @@ export interface RxSummary {
 
 export interface RxListParams {
   search?: string;
+  chamberId?: number;
   status?: RxStatus;
   from?: string;
   to?: string;

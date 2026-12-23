@@ -56,7 +56,7 @@ final readonly class OrgReportService
             ->where('status', MembershipStatus::Active->value)
             ->get();
 
-        $prescriptions = $this->counts('prescriptions', $organizationId, $start, fn ($query) => $query->where('t.status', 'finalized'));
+        $prescriptions = $this->counts('prescriptions', $organizationId, $start, fn ($query) => $query->where('t.status', 'finalized')->whereNull('t.deleted_at'));
         $appointments = $this->counts('appointments', $organizationId, $start, fn ($query) => $query->where('t.status', '!=', 'cancelled'));
 
         $rows = $members->map(fn (OrganizationDoctor $membership): array => $this->row($membership, $months, $prescriptions, $appointments))->all();

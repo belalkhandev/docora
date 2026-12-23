@@ -11,6 +11,8 @@ interface Syncer
 
     public function find(int $doctorId, string $uuid): ?Model;
 
+    public function wasDeleted(int $doctorId, string $uuid): bool;
+
     public function export(Model $model): array;
 
     public function store(int $doctorId, ?Model $existing, string $uuid, array $data): Model;

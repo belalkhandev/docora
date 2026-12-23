@@ -4,11 +4,12 @@ import { useCallback, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Activity, ArrowLeft, CalendarDays, CalendarPlus, Eye, FilePlus2, FileText, LayoutGrid, LoaderCircle, Pencil, UserPlus, UsersRound } from "lucide-react";
 import { toast } from "sonner";
-import { startPrescription } from "@/actions/prescriptions";
+import { deletePatient, startPrescription } from "@/actions/prescriptions";
 import { AppointmentModal } from "@/components/dashboard/appointment-modal";
 import { PageHeader } from "@/components/layout/page-header";
 import { PatientCard } from "@/components/patient/patient-card";
 import { LatestVitals, NextAppointment, Visits } from "@/components/patient/patient-overview";
+import { DeleteButton, deletePatientText } from "@/components/prescription/delete-button";
 import { PrescriptionTable } from "@/components/prescription/list/table";
 import { PatientAppointments } from "@/components/prescription/patient-appointments";
 import { PatientModal } from "@/components/prescription/patient-modal";
@@ -242,6 +243,14 @@ export default function PatientShow({ patient: rawPatient, parent, prescriptions
                 <Pencil className="h-4 w-4" />
                 Edit
               </button>
+              <DeleteButton
+                label={`Delete ${patient.name}`}
+                title="Delete patient"
+                description={deletePatientText(patient.name)}
+                remove={() => deletePatient(patient.id)}
+                onDeleted={() => router.visit(routes.rxPatients, { replace: true })}
+                className="max-md:col-span-2"
+              />
             </>
           }
           tabs={

@@ -20,9 +20,14 @@ export function parseRxListParams(raw: RawSearchParams, perPage: number): RxList
   };
 }
 
+export function hasRxFilters({ search, chamberId, status, from, to }: RxListParams) {
+  return !!(search?.trim() || chamberId || status || from || to);
+}
+
 export function buildRxListQuery(params: RxListParams) {
   const query = new URLSearchParams();
   if (params.search) query.set("q", params.search);
+  if (params.chamberId) query.set("chamber", String(params.chamberId));
   if (params.status) query.set("status", params.status);
   if (params.from) query.set("from", params.from);
   if (params.to) query.set("to", params.to);

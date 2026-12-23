@@ -587,3 +587,16 @@ it('never lets an assistant leave a draft without a chamber', function (): void 
         'content' => apContent(), 'date' => $doctorDraft['date'], 'lock_version' => $doctorDraft['lock_version'], 'chamber_id' => null,
     ])->assertOk();
 });
+
+it('shows an assistant nothing when they filter prescriptions by a chamber that is not theirs', function (): void {
+    [$doctorUser, $doctor, $main, $branch] = apDoctor();
+    $own = apDraft($doctorUser, $doctor, $main);
+    apDraft($doctorUser, $doctor, $branch, '01711223355');
+
+    $this->actingAs(apAssistant($doctor, [$main], ['prescriptions.draft']));
+
+    $this->getJson("/api/v1/doctor/rx/prescriptions?chamber_id={$main->id}")
+        ->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.id', $own['id']);
+    $this->getJson("/api/v1/doctor/rx/prescriptions?chamber_id={$branch->id}")
+        ->assertOk()->assertJsonPath('meta.total', 0);
+});

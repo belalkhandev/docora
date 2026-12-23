@@ -1,8 +1,12 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { Eye } from "lucide-react";
+import { Link, router } from "@inertiajs/react";
+import { FileText } from "lucide-react";
+import { deletePrescription } from "@/actions/prescriptions";
+import { DeleteButton } from "@/components/prescription/delete-button";
 import { buttonStyles } from "@/components/ui/button";
+import { routes } from "@/config/site";
 import { cn } from "@/lib/utils";
 import type { RxStatus, RxSummary } from "@/types/prescription";
 import { FollowUpBadge, FollowUpButton } from "./follow-up";
@@ -23,7 +27,13 @@ function formatDate(value: string) {
 
 const head = "px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500";
 
-export function PrescriptionTable({ rows, showPatient = true }: { rows: RxSummary[]; showPatient?: boolean }) {
+interface PrescriptionTableProps {
+  rows: RxSummary[];
+  showPatient?: boolean;
+  onDeleted?: () => void;
+}
+
+export function PrescriptionTable({ rows, showPatient = true, onDeleted = () => router.reload() }: PrescriptionTableProps) {
   const serialStart = 1;
   const [viewing, setViewing] = useState<RxSummary | null>(null);
   const closeView = useCallback(() => setViewing(null), []);
@@ -33,13 +43,28 @@ export function PrescriptionTable({ rows, showPatient = true }: { rows: RxSummar
       type="button"
       aria-haspopup="dialog"
       aria-label={`View ${row.number ?? "draft"} for ${row.patient.name}`}
+      title="View"
       onClick={() => setViewing(row)}
-      className={buttonStyles({ variant: "secondary", size: "sm" })}
+      className={buttonStyles({ variant: "secondary", size: "icon" })}
     >
-      <Eye className="h-3.5 w-3.5" />
-      View
+      <FileText className="h-4 w-4" />
     </button>
   );
+
+  const deleteButton = (row: RxSummary) => {
+    const name = `${row.number ?? "The draft"} for ${row.patient.name}`;
+
+    return (
+      <DeleteButton
+        iconOnly
+        label={`Delete ${row.number ?? "draft"} for ${row.patient.name}`}
+        title="Delete prescription"
+        description={`${name} will no longer appear in any list, for you or for the patient. This cannot be undone from here.`}
+        remove={() => deletePrescription(row.id)}
+        onDeleted={onDeleted}
+      />
+    );
+  };
 
   return (
     <>
@@ -91,7 +116,9 @@ export function PrescriptionTable({ rows, showPatient = true }: { rows: RxSummar
                   </td>
                   {showPatient ? (
                     <td className="min-w-0 px-5 py-4 align-middle">
-                      <p className="truncate text-sm font-medium text-gray-900">{row.patient.name}</p>
+                      <p className="truncate text-sm font-medium text-gray-900">
+                        <Link href={routes.rxPatient(row.patient.id)}>{row.patient.name}</Link>
+                      </p>
                       <p className="truncate text-xs text-gray-500">
                         {row.patient.code}
                         {row.patient.phone ? ` · ${row.patient.phone}` : ""}
@@ -114,7 +141,12 @@ export function PrescriptionTable({ rows, showPatient = true }: { rows: RxSummar
                   <td className="px-5 py-4 align-middle">
                     <FollowUpButton row={row} />
                   </td>
-                  <td className="px-5 py-4 align-middle">{viewButton(row)}</td>
+                  <td className="px-5 py-4 align-middle">
+                    <div className="flex items-center gap-1">
+                      {viewButton(row)}
+                      {deleteButton(row)}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -132,7 +164,11 @@ export function PrescriptionTable({ rows, showPatient = true }: { rows: RxSummar
               </span>
             </div>
             <FollowUpBadge row={row} />
-            {showPatient ? <p className="text-sm text-gray-800">{row.patient.name}</p> : null}
+            {showPatient ? (
+              <p className="text-sm text-gray-800">
+                <Link href={routes.rxPatient(row.patient.id)}>{row.patient.name}</Link>
+              </p>
+            ) : null}
             <p className="text-xs text-gray-500">
               {formatDate(row.date)}
               {row.diagnoses.length > 0 ? ` · ${row.diagnoses.join(", ")}` : ""}
@@ -140,6 +176,7 @@ export function PrescriptionTable({ rows, showPatient = true }: { rows: RxSummar
             <div className="flex flex-wrap gap-2 pt-1">
               {viewButton(row)}
               <FollowUpButton row={row} />
+              {deleteButton(row)}
             </div>
           </div>
         ))}

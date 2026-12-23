@@ -10,6 +10,7 @@ use App\Modules\Prescriptions\Models\DoctorPatient;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Support\RxDefaults;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -73,7 +74,7 @@ final class PrescriptionSyncer extends BaseSyncer
             ? (int) $data['chamber_id']
             : null;
 
-        if (! empty($data['number']) && Prescription::query()->where('doctor_id', $doctorId)->where('number', $data['number'])
+        if (! empty($data['number']) && Prescription::withTrashed()->where('doctor_id', $doctorId)->where('number', $data['number'])
             ->when($existing, fn ($query) => $query->whereKeyNot($existing->getKey()))->exists()) {
             throw ValidationException::withMessages(['number' => 'Prescription number is already used.']);
         }
@@ -103,7 +104,7 @@ final class PrescriptionSyncer extends BaseSyncer
             return null;
         }
 
-        return $model::query()->where('doctor_id', $doctorId)->where('uuid', $uuid)->first()
+        return $model::withoutGlobalScope(SoftDeletingScope::class)->where('doctor_id', $doctorId)->where('uuid', $uuid)->first()
             ?? throw ValidationException::withMessages([$field => 'Related record has not been synced yet.']);
     }
 }

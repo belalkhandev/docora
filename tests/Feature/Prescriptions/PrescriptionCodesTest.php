@@ -109,3 +109,11 @@ it('opens a prescription from a scanned barcode or qr code', function (): void {
     $open('RX-000888')->assertRedirect('/dashboard/prescriptions?search=RX-000888');
     $open(url("/rx/{$theirs->uuid}"))->assertRedirectContains('/dashboard/prescriptions?search=');
 });
+
+it('keeps the chosen filters when a typed code matches no prescription', function (): void {
+    [$user] = codedDoctor();
+
+    $this->actingAs($user)
+        ->get('/dashboard/prescriptions/find?chamber=5&status=draft&from=2026-12-01&to=2026-12-31&code=Shahadat')
+        ->assertRedirect('/dashboard/prescriptions?chamber=5&status=draft&from=2026-12-01&to=2026-12-31&search=Shahadat');
+});

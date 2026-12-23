@@ -1,6 +1,8 @@
 import { Head, Link, router } from "@inertiajs/react";
 import { FilePlus2, Search, UserPlus, UsersRound, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { deletePatient } from "@/actions/prescriptions";
+import { DeleteButton, deletePatientText } from "@/components/prescription/delete-button";
 import { PageHeader } from "@/components/layout/page-header";
 import { Pager } from "@/components/ui/pager";
 import { PatientModal } from "@/components/prescription/patient-modal";
@@ -42,7 +44,7 @@ function genderLabel(value: string) {
 
 export default function Patients({ patients, filters }: Props) {
   const list = camel<Paginated<PatientRow>>(patients);
-  const { total, from } = list.meta;
+  const { total, from, currentPage } = list.meta;
   const [search, setSearch] = useState(filters.search ?? "");
   const first = useRef(true);
   const [adding, setAdding] = useState(false);
@@ -64,6 +66,22 @@ export default function Patients({ patients, filters }: Props) {
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
+
+  function onDeleted() {
+    if (list.data.length === 1 && currentPage > 1) visit(currentPage - 1);
+    else router.reload();
+  }
+
+  const deleteButton = (row: PatientRow) => (
+    <DeleteButton
+      iconOnly
+      label={`Delete ${row.name}`}
+      title="Delete patient"
+      description={deletePatientText(row.name)}
+      remove={() => deletePatient(row.id)}
+      onDeleted={onDeleted}
+    />
+  );
 
   const serialStart = from ?? 1;
   const details = (row: PatientRow) => [row.age, genderLabel(row.gender), row.bloodGroup].filter(Boolean).join(" · ");
@@ -158,6 +176,9 @@ export default function Patients({ patients, filters }: Props) {
                     <th scope="col" className={head}>
                       Last visit
                     </th>
+                    <th scope="col" className={head}>
+                      Action
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -176,6 +197,9 @@ export default function Patients({ patients, filters }: Props) {
                       <td className="px-5 py-4 align-middle text-sm text-gray-600">{details(row) || "-"}</td>
                       <td className="px-5 py-4 align-middle text-sm tabular-nums text-gray-700">{row.visits}</td>
                       <td className="whitespace-nowrap px-5 py-4 align-middle text-sm text-gray-600">{formatDate(row.lastVisit)}</td>
+                      <td onClick={(event) => event.stopPropagation()} className="cursor-default px-5 py-4 align-middle">
+                        {deleteButton(row)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -194,6 +218,9 @@ export default function Patients({ patients, filters }: Props) {
                 <p className="text-xs text-gray-500">
                   {row.visits} {row.visits === 1 ? "prescription" : "prescriptions"} · Last visit {formatDate(row.lastVisit)}
                 </p>
+                <div onClick={(event) => event.stopPropagation()} className="-ml-2 w-fit">
+                  {deleteButton(row)}
+                </div>
               </div>
             ))}
           </div>

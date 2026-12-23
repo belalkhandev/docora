@@ -39,12 +39,13 @@ final readonly class PrescriptionService
 
         $page = $this->visible($scope)
             ->with(['patient:id,name,phone,age,gender', 'patient.links', 'chamber:id,name', 'followUpOf:id,number', 'diagnoses.diagnosis'])
+            ->when($filters->chamber_id, fn (Builder $query, int $chamberId) => $query->where('chamber_id', $chamberId))
             ->when($filters->status, fn (Builder $query, RxStatus $status) => $query->where('status', $status->value))
             ->when($filters->submitted === true, fn (Builder $query) => $query->where('status', RxStatus::Draft->value)->whereNotNull('submitted_at'))
             ->when($filters->submitted === false, fn (Builder $query) => $query->whereNull('submitted_at'))
             ->when($filters->from, fn (Builder $query, string $from) => $query->where('date', '>=', $from))
             ->when($filters->to, fn (Builder $query, string $to) => $query->where('date', '<=', $to))
-            ->when($term, fn (Builder $query, string $term) => $query->forceIndex('prescriptions_doctor_id_id_index')->where(fn (Builder $inner) => $inner
+            ->when($term, fn (Builder $query, string $term) => $query->forceIndex('prescriptions_doctor_id_deleted_at_id_index')->where(fn (Builder $inner) => $inner
                 ->where('number', 'like', "{$term}%")
                 ->orWhere('ref', $term)
                 ->orWhereIntegerInRaw('patient_id', $this->patientIdsMatching($scope, $term))))
@@ -446,6 +447,14 @@ final readonly class PrescriptionService
             $this->forgetDosageHistory($scope);
 
             return PrescriptionData::fromModel($prescription);
+        });
+    }
+
+    public function delete(DoctorScope $scope, int $id): void
+    {
+        DB::transaction(function () use ($scope, $id): void {
+            $this->owned($scope, $id, lock: true)->delete();
+            $this->forgetDosageHistory($scope);
         });
     }
 

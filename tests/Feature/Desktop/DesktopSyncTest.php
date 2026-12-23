@@ -9,9 +9,11 @@ use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Desktop\Models\Device;
 use App\Modules\Desktop\Models\SyncChange;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Support\DoctorScope;
 use App\Modules\Prescriptions\Models\DoctorPatient;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\RxTemplate;
+use App\Modules\Prescriptions\Services\PatientService;
 use App\Modules\Prescriptions\Support\RxDefaults;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -318,6 +320,32 @@ it('only allows deleting templates', function (): void {
 
     $pull = $this->getJson('/api/v1/desktop/sync/pull?cursor=0', $headers)->json('data.changes');
     expect(collect($pull)->firstWhere('uuid', $templateUuid)['operation'])->toBe('delete');
+});
+
+it('sends online deletes to the device and never lets a push bring the record back', function (): void {
+    [$user, $doctor] = desktopDoctor();
+    $headers = desktopHeaders(desktopLogin($this, $user)->json('data.token'));
+    $patient = sharedPatient($doctor, ['name' => 'Rubel Hossain', 'phone' => '01711111111']);
+    $prescription = Prescription::query()->create(['doctor_id' => $doctor->id, 'patient_id' => $patient->id, 'status' => 'draft', 'date' => now()->toDateString(), 'content' => []]);
+    $patientUuid = DoctorPatient::query()->sole()->uuid;
+
+    app(PatientService::class)->delete(new DoctorScope($doctor->id), $patient->id);
+
+    $changes = collect($this->getJson('/api/v1/desktop/sync/pull?cursor=0', $headers)->assertOk()->json('data.changes'));
+    expect($changes->pluck('operation', 'uuid')->only([$patientUuid, $prescription->uuid])->all())
+        ->toEqual([$patientUuid => 'delete', $prescription->uuid => 'delete']);
+
+    $results = $this->postJson('/api/v1/desktop/sync/push', ['changes' => [
+        patientChange($patientUuid),
+        ['type' => 'prescription', 'uuid' => $prescription->uuid, 'operation' => 'upsert', 'data' => [
+            'patient_uuid' => $patientUuid, 'status' => 'draft', 'revision' => 1, 'lock_version' => 1, 'date' => now()->toDateString(), 'content' => RxDefaults::content(),
+        ]],
+    ]], $headers)->assertOk()->json('data.results');
+
+    expect(array_column($results, 'status'))->toBe(['rejected', 'rejected'])
+        ->and(array_unique(array_column($results, 'message')))->toBe(['This record was deleted online.'])
+        ->and(DoctorPatient::query()->count())->toBe(0)
+        ->and(Prescription::query()->count())->toBe(0);
 });
 
 it('records device status so the online dashboard can show what is unsynced', function (): void {
