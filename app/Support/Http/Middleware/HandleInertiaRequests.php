@@ -6,6 +6,7 @@ use App\Modules\Auth\Data\AuthUserData;
 use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Services\ImpersonationService;
 use App\Modules\Dashboard\Services\PanelService;
+use App\Modules\Notifications\Services\NotificationFeed;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -13,7 +14,7 @@ final class HandleInertiaRequests extends Middleware
 {
     protected $rootView = 'app';
 
-    public function __construct(private readonly PanelService $panel) {}
+    public function __construct(private readonly PanelService $panel, private readonly NotificationFeed $notifications) {}
 
     public function rootView(Request $request): string
     {
@@ -34,6 +35,7 @@ final class HandleInertiaRequests extends Middleware
             'impersonating' => fn () => $this->impersonating($request, $user),
             'flash' => ['success' => fn () => $request->session()->get('success')],
             'panel' => fn () => $this->panel->for($user),
+            'notifications' => fn () => $this->notifications->bell($user),
             'locale' => app()->getLocale(),
             'routes' => [
                 'logout' => locale_route('logout'),

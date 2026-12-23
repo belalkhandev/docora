@@ -82,7 +82,60 @@ Make `storage/` and `bootstrap/cache/` writable (`chmod -R 775`).
 
 The scheduler runs the queue worker for up to 55 seconds each minute (SMS, notifications) and prunes old tokens and failed jobs. No long-running process is needed.
 
-## 7. After deploying
+## 7. Live notifications (VPS or Google Cloud VM)
+
+The bell in the panel header gets new appointments through Laravel Reverb. Reverb and the queue worker must run all the time, which shared hosting does not allow. Without Reverb the bell still works, but checks for news once a minute.
+
+On Google Cloud, use a Compute Engine VM. Cloud Run cuts WebSocket connections when its request timeout ends, and needs Redis (`REVERB_SCALING_ENABLED=true`) to run more than one instance.
+
+Set in `.env`, with your own random key and secret (`openssl rand -hex 16` for each):
+
+```ini
+BROADCAST_CONNECTION=reverb
+REVERB_APP_ID=docora
+REVERB_APP_KEY=...
+REVERB_APP_SECRET=...
+REVERB_HOST=your-domain.com
+REVERB_PORT=443
+REVERB_SCHEME=https
+REVERB_SERVER_HOST=127.0.0.1
+REVERB_SERVER_PORT=8080
+```
+
+Add to the Nginx site, above `location /`. `/app` carries the browsers' connections and `/apps` carries Laravel's messages to Reverb:
+
+```nginx
+location ~ ^/apps?/ {
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "Upgrade";
+    proxy_read_timeout 120s;
+    proxy_pass http://127.0.0.1:8080;
+}
+```
+
+Keep both processes running with Supervisor, in `/etc/supervisor/conf.d/docora.conf`:
+
+```ini
+[program:docora-reverb]
+command=php /var/www/docora/artisan reverb:start
+user=www-data
+autostart=true
+autorestart=true
+minfds=10000
+
+[program:docora-queue]
+command=php /var/www/docora/artisan queue:work --tries=3 --max-time=3600
+user=www-data
+autostart=true
+autorestart=true
+stopwaitsecs=90
+```
+
+Then run `sudo supervisorctl reread && sudo supervisorctl update`. After every deploy, run `php artisan reverb:restart` and `php artisan queue:restart` so both load the new code. Port 8080 stays closed to the internet.
+
+## 8. After deploying
 
 * Open `/admin`, sign in with `ADMIN_EMAIL`, and review pending doctors.
 * Submit `https://your-domain.com/sitemap.xml` in Google Search Console.

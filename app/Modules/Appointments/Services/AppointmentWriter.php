@@ -7,6 +7,7 @@ use App\Modules\Appointments\Enums\AppointmentStatus;
 use App\Modules\Appointments\Enums\VisitType;
 use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Chambers\Models\Chamber;
+use App\Modules\Notifications\Jobs\NotifyNewAppointment;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -33,6 +34,8 @@ final readonly class AppointmentWriter
         }
 
         $appointment->save();
+
+        NotifyNewAppointment::dispatch($appointment->id, auth()->id());
 
         return $appointment;
     }

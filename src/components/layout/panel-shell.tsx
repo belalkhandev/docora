@@ -10,9 +10,11 @@ import { cn } from "@/lib/utils";
 import { useDocumentTheme } from "@/lib/use-document-theme";
 import { useStoredState } from "@/lib/use-stored-state";
 import { useResumePath } from "@/lib/prescription/resume";
+import type { NotificationBellConfig } from "@/types/notification";
 import { AccountMenu, type PanelAccount, type PanelTheme } from "./account-menu";
 import { Brand } from "./brand";
 import { ImpersonationBanner, type Impersonating } from "./impersonation-banner";
+import { NotificationBell } from "./notification-bell";
 import { Tooltip } from "./tooltip";
 import { PANEL_ACTIONS_SLOT, PANEL_TITLE_SLOT } from "./page-header";
 
@@ -188,7 +190,10 @@ export function PanelShell({ homeHref, navItems, account, children }: PanelShell
   const pathname = usePathname();
   const resume = useResumePath();
   const resumeHere = resume !== null && pathname.replace(/\/$/, "") === resume;
-  const impersonating = usePage<{ impersonating?: Impersonating | null }>().props.impersonating ?? null;
+  const { impersonating = null, notifications = null } = usePage<{
+    impersonating?: Impersonating | null;
+    notifications?: NotificationBellConfig | null;
+  }>().props;
 
   useDocumentTheme(dark);
 
@@ -304,7 +309,10 @@ export function PanelShell({ homeHref, navItems, account, children }: PanelShell
             ) : null}
             <div id={PANEL_TITLE_SLOT} className="flex min-w-0 items-center gap-6" />
           </div>
-          <div id={PANEL_ACTIONS_SLOT} className="flex shrink-0 items-center gap-2" />
+          <div className="flex shrink-0 items-center gap-2">
+            <div id={PANEL_ACTIONS_SLOT} className="flex shrink-0 items-center gap-2" />
+            {notifications ? <NotificationBell config={notifications} /> : null}
+          </div>
         </header>
         <motion.main
           key={pathname}
