@@ -7,6 +7,8 @@ use App\Modules\Appointments\Enums\VisitType;
 use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Desktop\Enums\SyncType;
+use App\Modules\Notifications\Jobs\NotifyNewAppointment;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -81,7 +83,13 @@ final class AppointmentSyncer extends BaseSyncer
             $data[$field] = (int) ($data[$field] ?? 0);
         }
 
-        return $this->save($appointment, $data);
+        $saved = $this->save($appointment, $data);
+
+        if ($existing === null && $data['date'] >= CarbonImmutable::now()->toDateString()) {
+            NotifyNewAppointment::dispatch($saved->getKey(), auth()->id());
+        }
+
+        return $saved;
     }
 
     private function serial(Appointment $appointment, array $data): ?int
