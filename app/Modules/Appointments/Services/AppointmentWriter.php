@@ -35,7 +35,7 @@ final readonly class AppointmentWriter
 
         $appointment->save();
 
-        NotifyNewAppointment::dispatch($appointment->id, auth()->id());
+        NotifyNewAppointment::dispatch($appointment->id, $source === 'dashboard' ? auth()->id() : null);
 
         return $appointment;
     }

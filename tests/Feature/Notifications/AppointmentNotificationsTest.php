@@ -103,6 +103,12 @@ it('does not notify the person who added the appointment', function (): void {
     expect($assistant->notifications()->count())->toBe(0)->and($this->doctorUser->notifications()->count())->toBe(1);
 });
 
+it('notifies the doctor about a public booking even when they are the one signed in', function (): void {
+    $this->actingAs($this->doctorUser)->postJson('/api/v1/appointments', notifiedBooking($this->chamber))->assertCreated();
+
+    expect($this->doctorUser->notifications()->count())->toBe(1);
+});
+
 it('notifies the doctor when clinic staff add an appointment', function (): void {
     $staff = notifiedStaff(notifiedOrganization($this->doctor, $this->chamber));
 

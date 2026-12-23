@@ -21,7 +21,7 @@ Reverb was picked because Docora will be hosted on a VPS or Google Cloud, not on
 - The doctor.
 - The doctor's assistants who have `appointments.view` and are allowed that chamber.
 - Active staff of the organization that runs the chamber, if they have `appointments.view`.
-- Never the person who added the appointment.
+- Never the person who added the appointment in a panel or the desktop app. A booking from the public page notifies everyone above, whoever is signed in.
 
 ## What triggers it
 
