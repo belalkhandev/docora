@@ -65,7 +65,7 @@ export function RenewModal({ open, initial, onClose, access, prices, methods, ac
 
   function send() {
     startTransition(async () => {
-      const response = await toastAction(submitPayment(billed, months, form), "Sending payment…");
+      const response = await toastAction(submitPayment(billed, months, form), form.method === "eps" ? "Opening the payment page…" : "Sending payment…");
       setResult(response);
       if (response.ok) onClose();
     });
@@ -88,7 +88,7 @@ export function RenewModal({ open, initial, onClose, access, prices, methods, ac
               Cancel
             </button>
             <Button onClick={send} disabled={!ready || isPending} className="h-11 px-7 text-[15px] font-bold">
-              Send payment
+              {form.method === "eps" ? "Pay now" : "Send payment"}
             </Button>
           </div>
         </div>

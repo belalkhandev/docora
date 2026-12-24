@@ -17,4 +17,4 @@ export function formatAmount(amount: number) {
   return new Intl.NumberFormat("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
 }
 
-export const methodLabel: Record<string, string> = { bkash: "bKash", nagad: "Nagad", bank: "Bank transfer" };
+export const methodLabel: Record<string, string> = { eps: "EPS", bkash: "bKash", nagad: "Nagad", bank: "Bank transfer" };

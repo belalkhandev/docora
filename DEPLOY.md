@@ -135,7 +135,19 @@ stopwaitsecs=90
 
 Then run `sudo supervisorctl reread && sudo supervisorctl update`. After every deploy, run `php artisan reverb:restart` and `php artisan queue:restart` so both load the new code. Port 8080 stays closed to the internet.
 
-## 8. After deploying
+## 8. Online payments (EPS)
+
+Fill in the `EPS_*` values in `.env` from the EPS credentials document. While any of them is empty the method is hidden.
+Test with `EPS_URL=https://sandboxpgapi.eps.com.bd/v1`, then switch to `https://pgapi.eps.com.bd/v1` with the live
+credentials. `APP_URL` must be the public address, because EPS sends the customer back to it. Put values that contain `#`
+or `$` in single quotes, and run `php artisan config:cache` after a change.
+
+The cron job from step 6 also runs `billing:check-online-payments` every five minutes. It settles payments whose customer
+paid but did not come back to the site, so online payments need it.
+
+EPS requires a phone number, email and business address in the website footer. They are in `config/docora.php` under `site`.
+
+## 9. After deploying
 
 * Open `/admin`, sign in with `ADMIN_EMAIL`, and review pending doctors.
 * Submit `https://your-domain.com/sitemap.xml` in Google Search Console.

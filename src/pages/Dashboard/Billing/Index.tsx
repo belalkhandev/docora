@@ -13,11 +13,20 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { routes } from "@/config/site";
-import { formatTaka, monthsLabel, newPayment, offLabel, paymentReady } from "@/lib/billing";
+import { formatTaka, monthsLabel, newPayment, offLabel, payLabel, paymentReady } from "@/lib/billing";
 import { toastAction } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { ActionResult } from "@/types/api";
 import type { BillingAccess, BillingFeatureKey, BillingInvoice, BillingPrices, PaymentForm } from "@/types/billing";
+
+type PaymentNotice = "paid" | "review" | "checking" | "unpaid";
+
+const notices: Record<PaymentNotice, { good: boolean; title: string; body: string }> = {
+  paid: { good: true, title: "Payment received.", body: "Thank you. Your invoice is ready and your plan is updated." },
+  review: { good: false, title: "Payment received, but the amount is different.", body: "Our team is checking it and will update your plan." },
+  checking: { good: false, title: "We are still confirming your payment.", body: "This page updates once EPS confirms it, usually within a few minutes. Please do not pay again." },
+  unpaid: { good: false, title: "The payment was not completed.", body: "You can try again. If money left your account, wait a few minutes: we keep checking with EPS." },
+};
 
 interface Props {
   access: BillingAccess;
@@ -25,6 +34,7 @@ interface Props {
   prices: BillingPrices;
   methods: string[];
   accounts: Record<string, string>;
+  paymentNotice: PaymentNotice | null;
   pendingInvoice: number | null;
   invoices: BillingInvoice[];
 }
@@ -103,7 +113,7 @@ function Setup({ prices, methods, accounts, intro = defaultIntro }: Pick<Props, 
 
   function send() {
     startTransition(async () => {
-      setResult(await toastAction(submitPayment(billed, months, form), "Sending payment…"));
+      setResult(await toastAction(submitPayment(billed, months, form), form.method === "eps" ? "Opening the payment page…" : "Sending payment…"));
     });
   }
 
@@ -217,7 +227,7 @@ function Setup({ prices, methods, accounts, intro = defaultIntro }: Pick<Props, 
         <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 sm:px-7">
           <div>
             <h2 className="text-lg font-bold text-slate-900">Pay and confirm</h2>
-            <p className="mt-1 text-sm text-slate-500">Send the money, then enter the transaction ID so we can match your payment.</p>
+            <p className="mt-1 text-sm text-slate-500">{form.method === "eps" ? "Pay securely online by card, bKash, Nagad and more." : "Send the money, then enter the transaction ID so we can match your payment."}</p>
           </div>
           <button type="button" onClick={() => setStep(1)} className="text-sm font-semibold text-brand-700 hover:underline">
             ← Change plan
@@ -234,7 +244,7 @@ function Setup({ prices, methods, accounts, intro = defaultIntro }: Pick<Props, 
             errors={errors}
             total={total}
             lines={lines}
-            submitLabel={`Send payment · ${formatTaka(total)}`}
+            submitLabel={payLabel(form.method, total)}
             pending={isPending}
             disabled={!paymentReady(form)}
             onSubmit={send}
@@ -246,7 +256,7 @@ function Setup({ prices, methods, accounts, intro = defaultIntro }: Pick<Props, 
   );
 }
 
-export default function BillingIndex({ access, gaps, prices, methods, accounts, pendingInvoice, invoices }: Props) {
+export default function BillingIndex({ access, gaps, prices, methods, accounts, paymentNotice, pendingInvoice, invoices }: Props) {
   const [renew, setRenew] = useState<{ open: boolean; feature: BillingFeatureKey | null }>({ open: false, feature: null });
   const latest = invoices.find((invoice) => invoice.id === pendingInvoice) ?? invoices.find((invoice) => invoice.status === "paid") ?? null;
   const trial = access.trial;
@@ -269,6 +279,12 @@ export default function BillingIndex({ access, gaps, prices, methods, accounts, 
     <>
       <Head title="Billing · Dashboard" />
       <PageHeader title="Billing and plan" />
+
+      {paymentNotice ? (
+        <section role="status" className={cn("mb-6 rounded-xl border px-5 py-4 text-[15px]", notices[paymentNotice].good ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-amber-200 bg-amber-50 text-amber-900")}>
+          <strong>{notices[paymentNotice].title}</strong> {notices[paymentNotice].body}
+        </section>
+      ) : null}
 
       {access.stage === "profile" ? (
         <section className="rounded-xl border border-brand-200 bg-brand-50 px-6 py-5">

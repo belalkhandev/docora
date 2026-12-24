@@ -6,6 +6,7 @@ use App\Modules\Billing\Enums\Feature;
 use App\Modules\Billing\Services\DoctorAccess;
 use App\Modules\Billing\Services\DoctorBillingService;
 use App\Modules\Billing\Services\FreeTrialService;
+use App\Modules\Billing\Services\OnlinePaymentService;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Support\DoctorScope;
 use Illuminate\Http\RedirectResponse;
@@ -17,7 +18,7 @@ use Inertia\Response;
 
 final class BillingController extends Controller
 {
-    public function __construct(private readonly DoctorAccess $access, private readonly DoctorBillingService $billing, private readonly FreeTrialService $trials) {}
+    public function __construct(private readonly DoctorAccess $access, private readonly DoctorBillingService $billing, private readonly FreeTrialService $trials, private readonly OnlinePaymentService $online) {}
 
     public function index(DoctorScope $scope): Response
     {
@@ -28,9 +29,10 @@ final class BillingController extends Controller
             'access' => $this->access->summary($doctor),
             'gaps' => array_values($this->access->gaps($doctor)),
             'prices' => $this->billing->prices(),
-            'methods' => config('billing.methods'),
+            'methods' => [...($this->online->enabled() ? ['eps'] : []), ...config('billing.methods')],
             'accounts' => config('billing.accounts'),
             'window' => ['renewal' => (int) config('billing.renewal_window_days'), 'grace' => (int) config('billing.grace_days')],
+            'paymentNotice' => session('payment_notice'),
             'pendingInvoice' => $pending?->id,
             'invoices' => $this->billing->history($doctor->id),
         ]);

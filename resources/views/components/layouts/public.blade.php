@@ -216,6 +216,8 @@
                     ["{$home}#faq", ui('footer.questions')],
                     [locale_route('organizations.apply'), ui('footer.forOrganizations')],
                     [locale_route('contact'), ui('footer.contact')],
+                    [locale_route('privacy'), ui('footer.privacy')],
+                    [locale_route('refund'), ui('footer.refund')],
                 ]],
             ];
         @endphp
@@ -224,6 +226,13 @@
                 <div class="col-span-2 md:col-span-1">
                     <x-brand tone="light" />
                     <p class="mt-5 max-w-xs text-sm leading-6 text-brand-300">{{ ui('footer.description') }}</p>
+                    <address class="mt-5 space-y-2 text-sm not-italic text-brand-100">
+                        <a href="tel:{{ config('docora.site.support_phone') }}" class="flex items-center gap-2 hover:text-white"><x-lucide-phone class="h-4 w-4 shrink-0 text-brand-400" />{{ config('docora.site.support_phone') }}</a>
+                        <a href="mailto:{{ config('docora.site.support_email') }}" class="flex items-center gap-2 hover:text-white"><x-lucide-mail class="h-4 w-4 shrink-0 text-brand-400" />{{ config('docora.site.support_email') }}</a>
+                        @if (config('docora.site.address'))
+                            <p class="flex items-start gap-2"><x-lucide-map-pin class="mt-0.5 h-4 w-4 shrink-0 text-brand-400" />{{ config('docora.site.address') }}</p>
+                        @endif
+                    </address>
                 </div>
                 @foreach ($columns as [$title, $items])
                     <div>
@@ -235,6 +244,12 @@
                         </ul>
                     </div>
                 @endforeach
+            </div>
+            <div class="mx-auto max-w-site px-4 pb-8 sm:px-6 lg:px-8">
+                <picture>
+                    <source media="(min-width: 768px)" srcset="{{ asset('images/eps/footer-desktop.png') }}" width="2400" height="123">
+                    <img src="{{ asset('images/eps/footer-mobile.png') }}" alt="{{ ui('footer.payWith') }}" width="1200" height="215" loading="lazy" class="h-auto w-full">
+                </picture>
             </div>
             <div class="border-t border-brand-900">
                 <div class="mx-auto flex max-w-site flex-col gap-2 px-4 pb-20 pt-5 text-xs text-brand-400 sm:flex-row sm:justify-between sm:px-6 sm:pb-5 lg:px-8">

@@ -1,9 +1,9 @@
-import { Banknote, Copy, Paperclip, ShieldCheck, Smartphone, X } from "lucide-react";
+import { Banknote, Copy, CreditCard, ExternalLink, Paperclip, ShieldCheck, Smartphone, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
-import { MAX_ATTACHMENT_BYTES, formatTaka, methodDestination, methodLabel } from "@/lib/billing";
+import { MAX_ATTACHMENT_BYTES, formatTaka, methodDestination, methodLabel, payLabel } from "@/lib/billing";
 import type { PaymentForm } from "@/types/billing";
 import { cn } from "@/lib/utils";
 
@@ -37,7 +37,7 @@ async function copy(text: string) {
 }
 
 function MethodIcon({ method }: { method: string }) {
-  const Icon = method === "bank" ? Banknote : Smartphone;
+  const Icon = method === "eps" ? CreditCard : method === "bank" ? Banknote : Smartphone;
 
   return <Icon className="h-[18px] w-[18px]" />;
 }
@@ -45,7 +45,7 @@ function MethodIcon({ method }: { method: string }) {
 export function PaymentPanel(props: PaymentPanelProps) {
   const { variant, methods, accounts, form, onChange, errors = {}, total, lines = [], submitLabel, pending, disabled, onSubmit } = props;
   const method = form.method;
-  const destination = methodDestination[method];
+  const destination = methodDestination[method] ?? { label: "", howTo: "" };
   const input = useRef<HTMLInputElement>(null);
   const [fileError, setFileError] = useState<string>();
 
@@ -59,6 +59,43 @@ export function PaymentPanel(props: PaymentPanelProps) {
     onChange({ attachment: file });
   }
   const account = accounts[method] ?? "";
+
+  const online = (
+    <div className={variant === "split" ? "grid md:grid-cols-2 md:divide-x md:divide-slate-200 [&>*]:min-w-0" : "space-y-4"}>
+      <div className={variant === "split" ? "flex flex-col gap-5 bg-slate-50 p-6 sm:p-7" : "flex items-baseline justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 px-5 py-4"}>
+        <div className={variant === "stack" ? "contents" : ""}>
+          <p className={cn("text-xs font-bold uppercase tracking-wider", variant === "stack" ? "text-brand-900" : "text-slate-500")}>You pay</p>
+          <p className={cn("font-bold tracking-tight", variant === "stack" ? "text-3xl text-brand-900" : "mt-1.5 text-4xl text-slate-900")}>{formatTaka(total)}</p>
+        </div>
+        {variant === "split" && lines.length > 0 ? (
+          <dl className="space-y-2">
+            {lines.map((line) => (
+              <div key={line.label} className="flex justify-between gap-3 text-sm">
+                <dt className="text-slate-600">{line.label}</dt>
+                <dd className="font-bold tabular-nums text-slate-900">{formatTaka(line.amount)}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+      </div>
+      <div className={variant === "split" ? "flex flex-col gap-5 p-6 sm:p-7" : "flex flex-col gap-4"}>
+        <img src="/images/eps/checkout.png" alt="Pay with EPS: Visa, Mastercard, American Express, bKash, Nagad, Rocket and others" width={1000} height={172} className="h-auto w-full max-w-md" />
+        <p className="text-[15px] leading-6 text-slate-700">You go to the secure EPS page to pay, then come back here. Your payment is confirmed automatically, so there is no transaction ID to enter.</p>
+        <p className="text-sm text-slate-500">
+          Read our{" "}
+          <a href="/refund-policy" target="_blank" rel="noopener" className="font-semibold text-brand-700 hover:underline">refund policy</a> and{" "}
+          <a href="/privacy-policy" target="_blank" rel="noopener" className="font-semibold text-brand-700 hover:underline">privacy policy</a>.
+        </p>
+        {errors.method || errors.transactionRef ? <p className="text-sm text-rose-600">{errors.method ?? errors.transactionRef}</p> : null}
+        {variant === "split" && onSubmit ? (
+          <Button type="button" onClick={onSubmit} disabled={disabled || pending} className="h-12 text-base font-bold">
+            <ExternalLink className="h-[18px] w-[18px]" />
+            {payLabel(method, total)}
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  );
 
   const send = (
     <div className={variant === "split" ? "flex flex-col gap-5 bg-slate-50 p-6 sm:p-7" : "flex flex-col gap-4"}>
@@ -184,7 +221,7 @@ export function PaymentPanel(props: PaymentPanelProps) {
 
   return (
     <div>
-      <div role="group" aria-label="Payment method" className={cn("flex gap-2", variant === "split" ? "border-b border-slate-200 px-6 sm:px-7" : "mb-4")}>
+      <div role="group" aria-label="Payment method" className={cn("flex gap-2", variant === "split" ? "overflow-x-auto border-b border-slate-200 px-6 sm:px-7" : "mb-4 flex-wrap")}>
         {methods.map((item) => {
           const active = item === method;
 
@@ -197,11 +234,11 @@ export function PaymentPanel(props: PaymentPanelProps) {
               className={
                 variant === "split"
                   ? cn(
-                      "-mb-px flex h-12 items-center gap-2.5 border-b-[3px] px-5 text-[15px] font-bold transition-colors",
+                      "-mb-px flex h-12 shrink-0 items-center gap-2.5 border-b-[3px] px-5 text-[15px] font-bold transition-colors",
                       active ? "border-brand-700 text-brand-700" : "border-transparent text-slate-600 hover:text-slate-900",
                     )
                   : cn(
-                      "flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border-2 text-sm font-bold transition-colors",
+                      "flex h-11 flex-1 items-center whitespace-nowrap px-3 justify-center gap-2 rounded-xl border-2 text-sm font-bold transition-colors",
                       active ? "border-brand-600 bg-brand-50 text-brand-800" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300",
                     )
               }
@@ -212,7 +249,9 @@ export function PaymentPanel(props: PaymentPanelProps) {
           );
         })}
       </div>
-      {variant === "split" ? (
+      {method === "eps" ? (
+        online
+      ) : variant === "split" ? (
         <div className="grid md:grid-cols-2 md:divide-x md:divide-slate-200 [&>*]:min-w-0">
           {send}
           {confirm}

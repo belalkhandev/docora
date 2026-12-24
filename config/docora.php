@@ -20,7 +20,9 @@ return [
         'name' => 'Docora',
         'tagline' => 'Find trusted doctors near you',
         'description' => 'Find trusted doctors near you, check chamber schedules and book appointments online.',
-        'support_email' => 'support@docora.bd',
+        'support_email' => 'support@docora.com.bd',
+        'support_phone' => '01821112886',
+        'address' => 'Sirajganj Sadar, Sirajganj',
     ],
 
     // Header "Services" menu: a hospital department to filter by, or null for an information page.
