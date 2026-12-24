@@ -6,7 +6,7 @@ export function formatInvoiceTime(iso: string) {
   return new Date(iso).toLocaleString("en", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
-export const methodLabel: Record<string, string> = { bkash: "bKash", nagad: "Nagad", bank: "Bank transfer" };
+export const methodLabel: Record<string, string> = { eps: "Card / Mobile banking", bkash: "bKash", nagad: "Nagad", bank: "Bank transfer" };
 
 export const methodDestination: Record<string, { label: string; howTo: string }> = {
   bkash: { label: "To this bKash number", howTo: "Open the bKash app, choose Send Money, and send the exact amount to this number." },
@@ -33,6 +33,7 @@ export function newPayment(method: string): import("@/types/billing").PaymentFor
 }
 
 export function paymentReady(form: import("@/types/billing").PaymentForm) {
+  if (form.method === "eps") return true;
   if (form.reference.trim().length < 4) return false;
   if (form.method === "bank") return Boolean(form.bankName.trim() && form.accountName.trim() && form.accountNo.trim());
 
@@ -44,4 +45,8 @@ export function offLabel(original: number, price: number): string | null {
   if (price <= 0) return "Free";
 
   return `${Math.round(((original - price) / original) * 100)}% off`;
+}
+
+export function payLabel(method: string, total: number) {
+  return method === "eps" ? `Pay ${formatTaka(total)} now` : `Send payment · ${formatTaka(total)}`;
 }

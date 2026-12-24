@@ -1,5 +1,5 @@
 import { failure } from "@/lib/actions";
-import { submitForm } from "@/lib/api/client";
+import { submitForm, upload } from "@/lib/api/client";
 import { routes } from "@/config/site";
 import type { ActionResult } from "@/types/api";
 import type { PaymentForm } from "@/types/billing";
@@ -18,6 +18,13 @@ export async function submitPayment(features: string[], months: number, form: Pa
     const body = new FormData();
     features.forEach((feature) => body.append("features[]", feature));
     body.append("months", String(months));
+
+    if (form.method === "eps") {
+      const { redirect_url } = await upload<{ redirect_url: string }>(`${routes.dashboardBilling}/online`, body);
+      window.location.assign(redirect_url);
+      return { ok: true, message: "Opening the secure payment page…" };
+    }
+
     body.append("method", form.method);
     body.append("transaction_ref", form.reference.trim());
     if (form.method === "bank") {

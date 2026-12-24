@@ -76,8 +76,12 @@ final readonly class DoctorBillingService
             : $features;
     }
 
-    /** @param list<string> $features */
-    public function submit(Doctor $doctor, array $features, int $months, string $method, string $reference, array $details = [], ?UploadedFile $attachment = null): DoctorInvoice
+    /**
+     * The invoice lines for a payment, after checking that the doctor may pay for them now.
+     *
+     * @param  list<string>  $features
+     */
+    public function payableItems(Doctor $doctor, array $features, int $months): array
     {
         if ($this->access->pendingInvoice($doctor) !== null) {
             throw ValidationException::withMessages(['transaction_ref' => 'You already have a payment waiting for review.']);
@@ -106,6 +110,14 @@ final readonly class DoctorBillingService
             }
         }
 
+        return $items;
+    }
+
+    /** @param list<string> $features */
+    public function submit(Doctor $doctor, array $features, int $months, string $method, string $reference, array $details = [], ?UploadedFile $attachment = null): DoctorInvoice
+    {
+        $items = $this->payableItems($doctor, $features, $months);
+        $first = $doctor->profile_paid_at === null;
         $path = $attachment?->store("billing/{$doctor->id}", 'local');
 
         return DB::transaction(function () use ($doctor, $items, $first, $method, $reference, $details, $path): DoctorInvoice {
@@ -124,10 +136,45 @@ final readonly class DoctorBillingService
                 'attachment_path' => $path === false ? null : $path,
             ]);
 
-            $invoice->update(['number' => sprintf('INV-%s-%05d', now()->format('Ym'), $invoice->id)]);
+            return $this->number($invoice);
+        });
+    }
+
+    /**
+     * Record money a payment gateway has confirmed and open what it paid for. With a problem to look into, the invoice
+     * waits for the team instead.
+     */
+    public function recordOnline(int $doctorId, array $items, float $total, string $reference, ?string $problem): DoctorInvoice
+    {
+        return DB::transaction(function () use ($doctorId, $items, $total, $reference, $problem): DoctorInvoice {
+            $doctor = Doctor::query()->whereKey($doctorId)->lockForUpdate()->firstOrFail();
+
+            $invoice = $this->number(DoctorInvoice::query()->create([
+                'doctor_id' => $doctor->id,
+                'number' => 'TMP'.Str::random(18),
+                'kind' => $doctor->profile_paid_at === null ? 'onboarding' : 'renewal',
+                'status' => $problem === null ? InvoiceStatus::Paid : InvoiceStatus::Pending,
+                'items' => $items,
+                'total' => $total,
+                'method' => 'eps',
+                'transaction_ref' => $reference,
+                'note' => $problem,
+                'paid_at' => $problem === null ? now() : null,
+            ]));
+
+            if ($problem === null) {
+                $this->apply($invoice);
+            }
 
             return $invoice;
         });
+    }
+
+    private function number(DoctorInvoice $invoice): DoctorInvoice
+    {
+        $invoice->update(['number' => sprintf('INV-%s-%05d', now()->format('Ym'), $invoice->id)]);
+
+        return $invoice;
     }
 
     public function history(int $doctorId, int $limit = 30): array
