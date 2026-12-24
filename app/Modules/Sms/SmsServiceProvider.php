@@ -2,7 +2,9 @@
 
 namespace App\Modules\Sms;
 
+use App\Modules\Sms\Console\CheckSmsCommand;
 use App\Modules\Sms\Contracts\SmsGateway;
+use App\Modules\Sms\Services\AlphaSmsGateway;
 use App\Modules\Sms\Services\HttpSmsGateway;
 use App\Modules\Sms\Services\LogSmsGateway;
 use App\Support\Modules\ModuleServiceProvider;
@@ -16,8 +18,19 @@ final class SmsServiceProvider extends ModuleServiceProvider
 
     public function register(): void
     {
-        $this->app->bind(SmsGateway::class, fn () => config('docora.sms.driver') === 'http'
-            ? new HttpSmsGateway
-            : new LogSmsGateway);
+        $this->app->bind(SmsGateway::class, fn () => match (config('docora.sms.driver')) {
+            'alpha' => new AlphaSmsGateway,
+            'http' => new HttpSmsGateway,
+            default => new LogSmsGateway,
+        });
+    }
+
+    public function boot(): void
+    {
+        parent::boot();
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([CheckSmsCommand::class]);
+        }
     }
 }

@@ -56,7 +56,8 @@ FILESYSTEM_DISK=public
 
 ADMIN_EMAIL=you@your-domain.com
 ADMIN_PASSWORD=choose-a-long-password
-SMS_DRIVER=http            # or log until a provider is chosen; also SMS_URL / SMS_KEY / SMS_SENDER
+SMS_DRIVER=alpha           # sms.net.bd: set SMS_KEY; keep SMS_SENDER= empty until the sender ID is approved
+                           # check with: php artisan sms:check 01XXXXXXXXX
 ANTHROPIC_API_KEY=         # optional: enables the AI symptom checker (falls back to rules without it)
 ```
 
