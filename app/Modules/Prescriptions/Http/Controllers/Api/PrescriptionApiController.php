@@ -3,6 +3,7 @@
 namespace App\Modules\Prescriptions\Http\Controllers\Api;
 
 use App\Modules\Appointments\Services\AppointmentService;
+use App\Modules\Assistants\Enums\AssistantPermission;
 use App\Modules\Doctors\Support\DoctorScope;
 use App\Modules\Prescriptions\Data\DraftInputData;
 use App\Modules\Prescriptions\Data\PatientData;
@@ -132,6 +133,9 @@ final class PrescriptionApiController extends ApiController
             'patient' => PatientData::fromModel($patient),
             'prescriptions' => $this->prescriptions->forPatients($scope, $this->patients->sameRecordIds($scope, $patient)),
             'appointments' => $appointments->forPatientRecord($scope, $patient->phone, $patient->name),
+            'vitals' => $scope->can(AssistantPermission::PatientsManage, AssistantPermission::PrescriptionsView) ? $this->vitals->history($scope, $patient->id) : [],
+            'family' => $this->patients->family($scope, $patient),
+            'parent' => $this->patients->parentOf($scope, $patient),
         ]);
     }
 

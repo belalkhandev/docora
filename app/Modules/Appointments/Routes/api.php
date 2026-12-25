@@ -2,6 +2,7 @@
 
 use App\Modules\Appointments\Http\Controllers\Api\V1\BookingController;
 use App\Modules\Appointments\Http\Controllers\Api\V1\DoctorAppointmentController;
+use App\Modules\Appointments\Http\Controllers\Api\V1\DoctorQueueController;
 use App\Modules\Appointments\Http\Controllers\Api\V1\PatientAppointmentController;
 use Illuminate\Support\Facades\Route;
 
@@ -21,4 +22,15 @@ Route::middleware('auth:sanctum')->group(function (): void {
         Route::put('{id}', [DoctorAppointmentController::class, 'update'])->whereNumber('id')->middleware('assistant.can:appointments.book')->name('update');
         Route::patch('{id}/status', [DoctorAppointmentController::class, 'status'])->whereNumber('id')->middleware('assistant.can:appointments.book,appointments.status')->name('status');
     });
+
+    Route::middleware(['role:doctor,assistant', 'doctor.access:appointments', 'assistant.can:appointments.status'])
+        ->prefix('doctor/queue/{chamber}')
+        ->whereNumber(['chamber', 'appointment'])
+        ->name('doctor.queue.')
+        ->group(function (): void {
+            Route::get('/', [DoctorQueueController::class, 'show'])->name('show');
+            Route::post('next', [DoctorQueueController::class, 'next'])->name('next');
+            Route::post('call/{appointment}', [DoctorQueueController::class, 'call'])->name('call');
+            Route::post('recall', [DoctorQueueController::class, 'recall'])->name('recall');
+        });
 });
