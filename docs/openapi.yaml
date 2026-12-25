@@ -384,6 +384,28 @@ paths:
       security: [{ bearer: [] }]
       responses:
         '204': { description: Signed out }
+  /auth/password/forgot:
+    post:
+      tags: [Auth]
+      summary: Send a password reset code by SMS
+      description: For doctors and assistants. The answer is the same when no account uses the number. No new code is sent while resend_in is above 0.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [phone], properties: { phone: { type: string } } } } }
+      responses:
+        '200': { description: 'Returns { resend_in } in seconds' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /auth/password/reset:
+    post:
+      tags: [Auth]
+      summary: Set a new password with the code
+      description: Signs the user out everywhere. Sign in again with the new password.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [phone, code, password, password_confirmation], properties: { phone: { type: string }, code: { type: string }, password: { type: string, minLength: 8 }, password_confirmation: { type: string } } } } }
+      responses:
+        '204': { description: Password changed }
+        '422': { $ref: '#/components/responses/Invalid' }
   /doctor/register:
     post:
       tags: [Doctor]
@@ -684,6 +706,56 @@ paths:
       responses:
         '200': { description: OK }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /doctor/queue/{chamber}:
+    get:
+      tags: [Doctor]
+      summary: Today's live queue of a chamber
+      description: 'Returns { date, state, appointments }. state holds now, next, next_reports, waiting, served and called_at. The date is the server date. Needs an active plan with appointments.'
+      security: [{ bearer: [] }]
+      x-assistant-permission: [appointments.status]
+      parameters: [{ name: chamber, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /doctor/queue/{chamber}/next:
+    post:
+      tags: [Doctor]
+      summary: Call the next patient
+      description: 'Calls the next confirmed patient, regular visits before reports. Returns the same body as the queue.'
+      security: [{ bearer: [] }]
+      x-assistant-permission: [appointments.status]
+      parameters: [{ name: chamber, in: path, required: true, schema: { type: integer } }]
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { series: { type: string, enum: [regular, report], nullable: true } } } } }
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /doctor/queue/{chamber}/call/{appointment}:
+    post:
+      tags: [Doctor]
+      summary: Call one patient
+      description: '422 when the appointment has no serial or is not confirmed or completed. Returns the same body as the queue.'
+      security: [{ bearer: [] }]
+      x-assistant-permission: [appointments.status]
+      parameters: [{ name: chamber, in: path, required: true, schema: { type: integer } }, { name: appointment, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /doctor/queue/{chamber}/recall:
+    post:
+      tags: [Doctor]
+      summary: Call the current patient again
+      description: 'Returns the same body as the queue.'
+      security: [{ bearer: [] }]
+      x-assistant-permission: [appointments.status]
+      parameters: [{ name: chamber, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /me/devices:
     post:
       tags: [Auth]
@@ -1177,11 +1249,22 @@ paths:
       responses:
         '201': { description: Created }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /doctor/rx/patients/list:
+    get:
+      tags: [Prescriptions]
+      summary: All my patients in pages, latest first
+      description: Each patient also has visits and last_visit. Both are null for an assistant without prescriptions.view.
+      security: [{ bearer: [] }]
+      x-assistant-permission: [appointments.view, prescriptions.draft]
+      parameters: [{ name: search, in: query, schema: { type: string, maxLength: 100 } }, { name: page, in: query, schema: { type: integer, minimum: 1 } }, { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 50 } }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /doctor/rx/patients/{id}:
     get:
       tags: [Prescriptions]
       summary: One patient with their prescriptions and appointments
-      description: 'Returns { patient, prescriptions, appointments }. Appointments match the patient''s phone and name in this doctor''s chambers (newest first, up to 100). For assistants, drafts need prescriptions.draft and the rest prescriptions.view; appointments need appointments.view and are limited to assigned chambers; each list is empty otherwise.'
+      description: 'Returns { patient, prescriptions, appointments, vitals, family, parent }. family lists the other patients on the same phone and parent is the main patient of a family member. vitals need patients.manage or prescriptions.view. Appointments match the patient''s phone and name in this doctor''s chambers (newest first, up to 100). For assistants, drafts need prescriptions.draft and the rest prescriptions.view; appointments need appointments.view and are limited to assigned chambers; each list is empty otherwise.'
       security: [{ bearer: [] }]
       x-assistant-permission: [appointments.view, prescriptions.draft]
       parameters: [{ $ref: '#/components/parameters/Id' }]

@@ -21,6 +21,7 @@ return function (): void {
 
     Route::middleware('assistant.can:appointments.view,prescriptions.draft')->group(function (): void {
         Route::get('patients', [Rx::class, 'patients'])->name('patients.index');
+        Route::get('patients/list', [Rx::class, 'patientList'])->name('patients.list');
         Route::get('patients/{id}', [Rx::class, 'showPatient'])->whereNumber('id')->name('patients.show');
     });
 
