@@ -17,11 +17,13 @@ use App\Modules\Prescriptions\Data\VitalsInputData;
 use App\Modules\Prescriptions\Services\CustomSuggestionService;
 use App\Modules\Prescriptions\Services\DosageSuggestionService;
 use App\Modules\Prescriptions\Services\DrugService;
+use App\Modules\Prescriptions\Services\ExamFindingOptions;
 use App\Modules\Prescriptions\Services\PatientService;
 use App\Modules\Prescriptions\Services\PatientVitalService;
 use App\Modules\Prescriptions\Services\PrescriptionPadService;
 use App\Modules\Prescriptions\Services\PrescriptionService;
 use App\Modules\Prescriptions\Services\RxSettingsService;
+use App\Modules\Prescriptions\Services\SpecialtyPacks;
 use App\Modules\Prescriptions\Support\RxRules;
 use App\Support\Http\Controllers\ApiController;
 use Illuminate\Http\JsonResponse;
@@ -206,6 +208,16 @@ final class PrescriptionApiController extends ApiController
     public function settings(DoctorScope $scope): JsonResponse
     {
         return $this->ok($this->settings->get($scope));
+    }
+
+    public function specialty(DoctorScope $scope, SpecialtyPacks $packs, ExamFindingOptions $findings): JsonResponse
+    {
+        $enabled = $packs->for($scope->doctorId);
+
+        return $this->ok([
+            'packs' => $enabled,
+            'findings' => in_array('gynecology', $enabled, true) ? $findings->for($scope->doctorId) : (object) [],
+        ]);
     }
 
     public function saveSettings(Request $request, DoctorScope $scope, string $part): JsonResponse

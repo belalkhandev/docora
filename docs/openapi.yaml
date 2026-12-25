@@ -1143,6 +1143,15 @@ paths:
       x-assistant-permission: [prescriptions.draft]
       responses:
         '200': { description: OK }
+  /doctor/rx/specialty:
+    get:
+      tags: [Prescriptions]
+      summary: Extra forms for the doctor's specialty
+      description: Which specialty packs are on (for example gynecology) and the choices for their examination fields.
+      security: [{ bearer: [] }]
+      x-assistant-permission: [prescriptions.draft]
+      responses:
+        '200': { description: OK }
   /doctor/rx/terms:
     get:
       tags: [Prescriptions]

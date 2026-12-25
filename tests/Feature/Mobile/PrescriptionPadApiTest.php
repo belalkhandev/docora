@@ -4,8 +4,11 @@ use App\Modules\Assistants\Models\Assistant;
 use App\Modules\Auth\Enums\UserRole;
 use App\Modules\Auth\Models\User;
 use App\Modules\Catalog\Database\Seeders\CatalogSeeder;
+use App\Modules\Catalog\Models\Specialty;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Prescriptions\Models\Catalog\ExamFinding;
+use App\Modules\Prescriptions\Services\SpecialtyPacks;
 use App\Modules\Prescriptions\Support\RxDefaults;
 use Carbon\CarbonImmutable;
 
@@ -89,4 +92,19 @@ it('lists the patients whose follow-up is due until something new is written', f
 
     $this->actingAs($this->user, 'sanctum')->postJson('/api/v1/doctor/rx/prescriptions', ['patient_id' => $due])->assertCreated();
     $this->getJson($path)->assertOk()->assertJsonCount(0, 'data');
+});
+
+it('offers the gynecology forms only to a gynecology doctor', function (): void {
+    $path = '/api/v1/doctor/rx/specialty';
+    $this->getJson($path)->assertOk()->assertExactJson(['data' => ['packs' => [], 'findings' => []]]);
+
+    $this->doctor->syncSpecialties(Specialty::idsFor(['gynecology']));
+    ExamFinding::query()->create(['kind' => 'cervix', 'en' => 'Closed']);
+    app()->forgetInstance(SpecialtyPacks::class);
+
+    $this->getJson($path)->assertOk()
+        ->assertJsonPath('data.packs', ['gynecology'])
+        ->assertJsonPath('data.findings.cervix', ['Closed']);
+
+    $this->actingAs(padAssistant($this, ['appointments.view'], $this->chamber), 'sanctum')->getJson($path)->assertForbidden();
 });
