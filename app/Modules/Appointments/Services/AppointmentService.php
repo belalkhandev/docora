@@ -16,7 +16,9 @@ use App\Modules\Appointments\Enums\VisitType;
 use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Appointments\Queries\AppointmentListQuery;
 use App\Modules\Appointments\Queries\ScopedAppointments;
+use App\Modules\Assistants\Enums\AssistantPermission;
 use App\Modules\Auth\Models\User;
+use App\Modules\Auth\Support\PhoneNumber;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Support\DoctorScope;
 use Carbon\CarbonImmutable;
@@ -102,6 +104,24 @@ final readonly class AppointmentService
     public function paginate(DoctorScope $scope, AppointmentFilterData $filters): LengthAwarePaginator
     {
         return $this->list->paginate($scope, $filters)->through(AppointmentData::fromModel(...));
+    }
+
+    public function forPatientRecord(DoctorScope $scope, ?string $phone, string $name): array
+    {
+        if ($phone === null || trim($phone) === '' || ! $scope->can(AssistantPermission::AppointmentsView)) {
+            return [];
+        }
+
+        return ScopedAppointments::for($scope)
+            ->with('chamber:id,name')
+            ->whereIn('patient_phone', PhoneNumber::variants($phone))
+            ->whereRaw('LOWER(TRIM(patient_name)) = ?', [mb_strtolower(trim($name))])
+            ->orderByDesc('date')
+            ->orderByDesc('id')
+            ->limit(100)
+            ->get()
+            ->map(AppointmentData::fromModel(...))
+            ->all();
     }
 
     /** @param  list<int>  $chamberIds */
