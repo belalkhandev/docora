@@ -1143,6 +1143,15 @@ paths:
       x-assistant-permission: [prescriptions.draft]
       responses:
         '200': { description: OK }
+  /doctor/rx/pad:
+    get:
+      tags: [Prescriptions]
+      summary: The printed page without a prescription
+      description: Print settings, chamber and doctor, for previewing a template or the print setup.
+      security: [{ bearer: [] }]
+      x-assistant-permission: [prescriptions.draft]
+      responses:
+        '200': { description: OK }
   /doctor/rx/specialty:
     get:
       tags: [Prescriptions]

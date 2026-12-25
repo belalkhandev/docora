@@ -220,6 +220,11 @@ final class PrescriptionApiController extends ApiController
         ]);
     }
 
+    public function blankPad(DoctorScope $scope, PrescriptionPadService $pads): JsonResponse
+    {
+        return $this->ok($pads->blank($scope));
+    }
+
     public function saveSettings(Request $request, DoctorScope $scope, string $part): JsonResponse
     {
         $validated = match ($part) {

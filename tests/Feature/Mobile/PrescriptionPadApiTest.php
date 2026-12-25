@@ -108,3 +108,17 @@ it('offers the gynecology forms only to a gynecology doctor', function (): void 
 
     $this->actingAs(padAssistant($this, ['appointments.view'], $this->chamber), 'sanctum')->getJson($path)->assertForbidden();
 });
+
+it('gives the page without a prescription, and an assistant no signature', function (): void {
+    $path = '/api/v1/doctor/rx/pad';
+    $this->getJson($path)->assertOk()
+        ->assertJsonPath('data.chamber.id', $this->chamber->id)
+        ->assertJsonPath('data.doctor.name', $this->doctor->fullName())
+        ->assertJsonStructure(['data' => ['settings' => ['layout', 'print']]]);
+
+    $elsewhere = Chamber::factory()->create(['doctor_id' => $this->doctor->id]);
+    $this->actingAs(padAssistant($this, ['prescriptions.draft'], $elsewhere), 'sanctum')->getJson($path)->assertOk()
+        ->assertJsonPath('data.chamber.id', $elsewhere->id)
+        ->assertJsonPath('data.doctor.signature', null);
+    $this->actingAs(padAssistant($this, ['appointments.view'], $this->chamber), 'sanctum')->getJson($path)->assertForbidden();
+});

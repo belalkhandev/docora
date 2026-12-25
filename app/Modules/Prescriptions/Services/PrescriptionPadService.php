@@ -45,6 +45,23 @@ final readonly class PrescriptionPadService
     }
 
     /**
+     * The same page without a prescription, for previewing templates and print settings.
+     *
+     * @return array{settings: array<string, mixed>, chamber: array<string, mixed>|null, doctor: array<string, mixed>}
+     */
+    public function blank(DoctorScope $scope): array
+    {
+        $settings = $this->settings->get($scope);
+        $chamber = collect($this->chambers($scope))->first(fn (array $chamber): bool => $scope->allows($chamber['id']));
+
+        return [
+            'settings' => ['layout' => $settings['layout'], 'print' => $settings['print']],
+            'chamber' => $chamber === null ? null : Arr::only($chamber, self::CHAMBER_FIELDS),
+            'doctor' => $this->doctor($scope),
+        ];
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
     public function chambers(DoctorScope $scope): array

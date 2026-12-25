@@ -9,6 +9,10 @@ Route::middleware(['auth:sanctum', 'role:doctor,assistant', 'doctor.access:presc
     ->group(function (): void {
         (require __DIR__.'/endpoints.php')();
 
+        Route::get('pad', [PrescriptionApiController::class, 'blankPad'])
+            ->middleware('assistant.can:prescriptions.draft')
+            ->name('blank-pad');
+
         Route::get('specialty', [PrescriptionApiController::class, 'specialty'])
             ->middleware('assistant.can:prescriptions.draft')
             ->name('specialty');
