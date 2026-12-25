@@ -19,6 +19,7 @@ use App\Modules\Prescriptions\Services\DosageSuggestionService;
 use App\Modules\Prescriptions\Services\DrugService;
 use App\Modules\Prescriptions\Services\PatientService;
 use App\Modules\Prescriptions\Services\PatientVitalService;
+use App\Modules\Prescriptions\Services\PrescriptionPadService;
 use App\Modules\Prescriptions\Services\PrescriptionService;
 use App\Modules\Prescriptions\Services\RxSettingsService;
 use App\Modules\Prescriptions\Support\RxRules;
@@ -128,6 +129,8 @@ final class PrescriptionApiController extends ApiController
 
     public function patientList(PatientFilterData $filters, DoctorScope $scope): JsonResponse
     {
+        abort_if($filters->follow_up_due && ! $scope->can(AssistantPermission::PrescriptionsView), 403);
+
         $page = $this->patients->list($scope, $filters);
 
         return $this->paginated($scope->can(AssistantPermission::PrescriptionsView)
@@ -249,6 +252,11 @@ final class PrescriptionApiController extends ApiController
     public function show(int $id, DoctorScope $scope): JsonResponse
     {
         return $this->ok($this->prescriptions->find($scope, $id));
+    }
+
+    public function pad(int $id, DoctorScope $scope, PrescriptionPadService $pads): JsonResponse
+    {
+        return $this->ok($pads->for($scope, $id));
     }
 
     public function update(int $id, DraftInputData $data, DoctorScope $scope): JsonResponse

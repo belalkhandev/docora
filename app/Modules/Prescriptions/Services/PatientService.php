@@ -13,7 +13,9 @@ use App\Modules\Prescriptions\Models\DoctorPatient;
 use App\Modules\Prescriptions\Models\Patient;
 use App\Modules\Prescriptions\Models\PatientVital;
 use App\Modules\Prescriptions\Models\Prescription;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -45,6 +47,29 @@ final class PatientService
             ->all();
     }
 
+    /**
+     * The patient was asked to come back in the last 30 days, or today, and nothing was written for them since.
+     */
+    private function followUpDue(DoctorScope $scope): QueryBuilder
+    {
+        $today = CarbonImmutable::now();
+
+        return DB::table('prescriptions as due')
+            ->whereColumn('due.patient_id', 'doctor_patient.patient_id')
+            ->where('due.doctor_id', $scope->doctorId)
+            ->when($scope->chamberIds !== null, fn ($query) => $query->whereIn('due.chamber_id', $scope->chamberIds))
+            ->where('due.status', RxStatus::Finalized->value)
+            ->whereNull('due.deleted_at')
+            ->whereBetween('due.follow_up_date', [$today->subDays(30)->toDateString(), $today->toDateString()])
+            ->whereNotExists(fn ($query) => $query
+                ->from('prescriptions as later')
+                ->whereColumn('later.patient_id', 'due.patient_id')
+                ->whereColumn('later.doctor_id', 'due.doctor_id')
+                ->whereColumn('later.id', '>', 'due.id')
+                ->where('later.status', '!=', RxStatus::Voided->value)
+                ->whereNull('later.deleted_at'));
+    }
+
     public function list(DoctorScope $scope, PatientFilterData $filters): LengthAwarePaginator
     {
         $term = trim((string) $filters->search);
@@ -62,6 +87,7 @@ final class PatientService
                 ->where('patients.name', 'like', "%{$term}%")
                 ->orWhere('patients.phone', 'like', "{$term}%")
                 ->orWhere('doctor_patient.code', 'like', "{$term}%")))
+            ->when($filters->follow_up_due, fn ($query) => $query->whereExists($this->followUpDue($scope)))
             ->groupBy('doctor_patient.id')
             ->selectRaw('MAX(doctor_patient.patient_id) AS patient_id')
             ->selectRaw('COUNT(prescriptions.id) AS visits')

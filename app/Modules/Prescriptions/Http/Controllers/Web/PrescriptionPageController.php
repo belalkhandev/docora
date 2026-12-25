@@ -6,12 +6,8 @@ use App\Modules\Appointments\Data\AppointmentFilterData;
 use App\Modules\Appointments\Enums\AppointmentStatus;
 use App\Modules\Appointments\Enums\AppointmentView;
 use App\Modules\Appointments\Services\AppointmentService;
-use App\Modules\Chambers\Data\ChamberData;
 use App\Modules\Chambers\Services\ChamberService;
-use App\Modules\Doctors\Models\Doctor;
-use App\Modules\Doctors\Services\DoctorSignature;
 use App\Modules\Doctors\Support\DoctorScope;
-use App\Modules\Organizations\Services\OrganizationDirectory;
 use App\Modules\Prescriptions\Data\PatientData;
 use App\Modules\Prescriptions\Data\PatientFilterData;
 use App\Modules\Prescriptions\Data\PrescriptionData;
@@ -21,6 +17,7 @@ use App\Modules\Prescriptions\Enums\RxStatus;
 use App\Modules\Prescriptions\Services\ExamFindingOptions;
 use App\Modules\Prescriptions\Services\PatientService;
 use App\Modules\Prescriptions\Services\PatientVitalService;
+use App\Modules\Prescriptions\Services\PrescriptionPadService;
 use App\Modules\Prescriptions\Services\PrescriptionService;
 use App\Modules\Prescriptions\Services\RxSettingsService;
 use App\Modules\Prescriptions\Services\SpecialtyPacks;
@@ -46,6 +43,7 @@ final class PrescriptionPageController extends Controller
         private readonly PatientVitalService $vitals,
         private readonly SpecialtyPacks $packs,
         private readonly ExamFindingOptions $findings,
+        private readonly PrescriptionPadService $pad,
     ) {}
 
     public function index(RxFilterData $filters, DoctorScope $scope): Response
@@ -216,35 +214,14 @@ final class PrescriptionPageController extends Controller
         ]);
     }
 
-    /**
-     * Chambers plus the organization letterhead the doctor chose for each, so every pad prints the right header.
-     *
-     * @param  list<ChamberData>  $chambers
-     * @return list<array<string, mixed>>
-     */
-    private function withLetterheads(int $doctorId, array $chambers): array
-    {
-        $letterheads = app(OrganizationDirectory::class)->letterheadsFor($doctorId);
-
-        return array_map(fn (ChamberData $chamber): array => [...$chamber->toArray(), 'letterhead' => $letterheads[$chamber->id] ?? null], $chambers);
-    }
-
     private function context(DoctorScope $scope, ?PrescriptionData $document = null): array
     {
-        $doctor = Doctor::query()->with('specialties:id,name')->findOrFail($scope->doctorId);
-
         return [
             'settings' => $this->settings->get($scope),
             'packs' => $packs = $this->packs->for($scope->doctorId),
             'findings' => in_array('gynecology', $packs, true) ? $this->findings->for($scope->doctorId) : (object) [],
-            'chambers' => $this->withLetterheads($scope->doctorId, $this->chambers->list($scope->doctorId)),
-            'doctor' => [
-                'name' => $doctor->fullName(),
-                'degrees' => $doctor->degrees,
-                'specialty' => $doctor->specialtyNames(),
-                'registrationNumber' => (string) $doctor->registration_number,
-                'signature' => $scope->isAssistant() && $document?->status !== RxStatus::Finalized ? null : app(DoctorSignature::class)->dataUri($doctor),
-            ],
+            'chambers' => $this->pad->chambers($scope),
+            'doctor' => $this->pad->doctor($scope, $document),
         ];
     }
 }

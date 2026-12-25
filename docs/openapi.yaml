@@ -1040,6 +1040,18 @@ paths:
         '204': { description: Deleted }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /doctor/rx/prescriptions/{id}/pad:
+    get:
+      tags: [Prescriptions]
+      summary: Everything needed to draw the printed prescription
+      description: 'Returns { document, settings: { layout, print }, chamber, doctor }. chamber is the prescription''s own chamber with the organization''s letterhead (or null). doctor.signature is a picture as a data URI; assistants get it only on finalized prescriptions. Print it only on finalized prescriptions.'
+      security: [{ bearer: [] }]
+      x-assistant-permission: [prescriptions.draft, prescriptions.view]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /doctor/rx/prescriptions/{id}/submit:
     post:
       tags: [Prescriptions]
@@ -1256,7 +1268,7 @@ paths:
       description: Each patient also has visits and last_visit. Both are null for an assistant without prescriptions.view.
       security: [{ bearer: [] }]
       x-assistant-permission: [appointments.view, prescriptions.draft]
-      parameters: [{ name: search, in: query, schema: { type: string, maxLength: 100 } }, { name: page, in: query, schema: { type: integer, minimum: 1 } }, { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 50 } }]
+      parameters: [{ name: search, in: query, schema: { type: string, maxLength: 100 } }, { name: follow_up_due, in: query, description: 'Only patients asked to come back today or in the last 30 days, with nothing written since. Needs prescriptions.view.', schema: { type: boolean } }, { name: page, in: query, schema: { type: integer, minimum: 1 } }, { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 50 } }]
       responses:
         '200': { description: OK }
         '403': { $ref: '#/components/responses/Forbidden' }
