@@ -7,6 +7,7 @@ use App\Modules\Assistants\Enums\AssistantPermission;
 use App\Modules\Doctors\Support\DoctorScope;
 use App\Modules\Prescriptions\Data\DraftInputData;
 use App\Modules\Prescriptions\Data\PatientData;
+use App\Modules\Prescriptions\Data\PatientFilterData;
 use App\Modules\Prescriptions\Data\PatientInputData;
 use App\Modules\Prescriptions\Data\RxFilterData;
 use App\Modules\Prescriptions\Data\StartInputData;
@@ -123,6 +124,15 @@ final class PrescriptionApiController extends ApiController
     public function patients(Request $request, DoctorScope $scope): JsonResponse
     {
         return $this->ok($this->patients->search($scope, $request->query('q')));
+    }
+
+    public function patientList(PatientFilterData $filters, DoctorScope $scope): JsonResponse
+    {
+        $page = $this->patients->list($scope, $filters);
+
+        return $this->paginated($scope->can(AssistantPermission::PrescriptionsView)
+            ? $page
+            : $page->through(fn (array $patient): array => [...$patient, 'visits' => null, 'last_visit' => null]));
     }
 
     public function showPatient(int $id, DoctorScope $scope, AppointmentService $appointments): JsonResponse

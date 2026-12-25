@@ -67,7 +67,7 @@ templates, medicines, pad settings. PR #24 adds profile, chambers, assistants an
 | New API | Why | Phase |
 | --- | --- | --- |
 | `GET /doctor/queue/{chamber}`, `POST /doctor/queue/{chamber}/next`, `/call/{appointment}`, `/recall` | "Now in the room" and "Call in". Reuses `QueueService` | 1 |
-| Vitals, family and main patient on `GET /doctor/rx/patients/{id}` | As, as on the website's new patient page | 1 |
+| Vitals, family and main patient on `GET /doctor/rx/patients/{id}` | As on the website's new patient page | 1 |
 | Forgot password: request code, set new password | The design has it; Docora has no reset yet. Sent by SMS with the existing code service | 1 |
 | `GET /doctor/rx/prescriptions/{id}/pad` | Everything needed to draw the printed prescription | 2 |
 | `GET /notifications`, read, read all | The bell. Reuses `NotificationFeed` | 4 |

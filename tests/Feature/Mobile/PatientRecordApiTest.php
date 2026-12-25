@@ -28,8 +28,15 @@ it('returns vitals and family with a patient', function (): void {
         ->assertJsonCount(0, 'data.vitals')
         ->assertJsonPath('data.parent.id', $mother);
 
+    $this->getJson('/api/v1/doctor/rx/patients/list?per_page=1')->assertOk()
+        ->assertJsonPath('meta.total', 2)
+        ->assertJsonPath('data.0.id', $child)
+        ->assertJsonPath('data.0.visits', 0);
+    $this->getJson('/api/v1/doctor/rx/patients/list?search=salma')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $mother);
+
     $assistant = User::factory()->role(UserRole::Assistant)->create();
     Assistant::query()->create(['doctor_id' => $doctor->id, 'user_id' => $assistant->id, 'permissions' => ['appointments.view']])->chambers()->sync([$chamber->id]);
 
     $this->actingAs($assistant, 'sanctum')->getJson("/api/v1/doctor/rx/patients/{$mother}")->assertOk()->assertJsonCount(0, 'data.vitals');
+    $this->getJson('/api/v1/doctor/rx/patients/list')->assertOk()->assertJsonPath('data.0.visits', null);
 });
