@@ -1,0 +1,57 @@
+<?php
+
+namespace App\Modules\Organizations\Data;
+
+use App\Modules\Organizations\Enums\BillItemKind;
+use App\Modules\Organizations\Enums\PatientPaymentMethod;
+use Illuminate\Validation\Rule;
+use Spatie\LaravelData\Data;
+
+final class PatientBillInputData extends Data
+{
+    public function __construct(
+        public string $request_key,
+        public string $patient_name,
+        /** @var list<array{kind: string, name: string, quantity: int, unit_price: float|int|string}> */
+        public array $items,
+        public ?int $appointment_id = null,
+        public ?int $doctor_id = null,
+        public ?string $patient_phone = null,
+        public ?string $patient_age = null,
+        public ?string $patient_gender = null,
+        public float $discount = 0,
+        public ?string $discount_reason = null,
+        public float $pay_amount = 0,
+        public ?string $pay_method = null,
+        public ?string $pay_reference = null,
+    ) {}
+
+    public static function rules(): array
+    {
+        return [
+            'request_key' => ['required', 'uuid'],
+            'appointment_id' => ['nullable', 'integer'],
+            'doctor_id' => ['nullable', 'integer'],
+            'patient_name' => ['required', 'string', 'max:120'],
+            'patient_phone' => ['nullable', 'regex:/^\+?[0-9]{10,15}$/'],
+            'patient_age' => ['nullable', 'string', 'max:30'],
+            'patient_gender' => ['nullable', 'in:male,female,other'],
+            'items' => ['required', 'array', 'min:1', 'max:50'],
+            'items.*.kind' => ['required', Rule::enum(BillItemKind::class)],
+            'items.*.name' => ['required', 'string', 'max:150'],
+            'items.*.quantity' => ['required', 'integer', 'between:1,999'],
+            'items.*.unit_price' => ['required', 'numeric', 'decimal:0,2', 'between:0,1000000'],
+            'discount' => ['numeric', 'decimal:0,2', 'min:0'],
+            'discount_reason' => ['nullable', 'string', 'max:255'],
+            'pay_amount' => ['numeric', 'decimal:0,2', 'min:0'],
+            'pay_method' => ['nullable', Rule::enum(PatientPaymentMethod::class)],
+            'pay_reference' => ['nullable', 'string', 'max:60'],
+        ];
+    }
+
+    /** @return array<string, string> */
+    public static function attributes(): array
+    {
+        return ['items.*.name' => 'item name', 'items.*.quantity' => 'quantity', 'items.*.unit_price' => 'price', 'pay_amount' => 'amount', 'pay_method' => 'payment method'];
+    }
+}
