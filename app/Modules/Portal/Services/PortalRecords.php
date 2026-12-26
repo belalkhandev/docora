@@ -117,13 +117,16 @@ final readonly class PortalRecords
     {
         $today = CarbonImmutable::now()->toDateString();
 
-        $rows = $this->visits($phone)
+        $visits = $this->visits($phone)
             ->when($person !== null, fn (Builder $query) => $query->whereRaw('LOWER(TRIM(patient_name)) = ?', [mb_strtolower(trim($person))]))
             ->with(['doctor:id,title,first_name,last_name', 'chamber:id,name'])
             ->orderByDesc('date')
             ->orderByDesc('id')
             ->limit(200)
-            ->get()
+            ->get();
+        $billed = $this->billed($visits->pluck('id')->all());
+
+        $rows = $visits->toBase()
             ->map(fn (Appointment $appointment): array => [
                 'id' => $appointment->id,
                 'patient' => $appointment->patient_name,
@@ -133,6 +136,7 @@ final readonly class PortalRecords
                 'serial' => $appointment->serialLabel(),
                 'time' => $appointment->expected_time,
                 'status' => $appointment->status->value,
+                'can_cancel' => $this->canCancel($appointment, $billed),
             ]);
 
         $isUpcoming = fn (array $item): bool => $item['date'] >= $today
@@ -161,7 +165,7 @@ final readonly class PortalRecords
             'address' => $appointment->chamber->address,
             'phone' => $appointment->chamber->phone,
             'date' => $appointment->date->toDateString(),
-            'can_cancel' => $this->canCancel($appointment),
+            'can_cancel' => $this->canCancel($appointment, $this->billed([$appointment->id])),
         ];
     }
 
@@ -170,7 +174,7 @@ final readonly class PortalRecords
         DB::transaction(function () use ($phone, $id): void {
             $appointment = $this->visits($phone)->lockForUpdate()->findOrFail($id);
 
-            if (! $this->canCancel($appointment)) {
+            if (! $this->canCancel($appointment, $this->billed([$appointment->id]))) {
                 throw ValidationException::withMessages(['appointment' => __('appointments::messages.not_cancellable')]);
             }
 
@@ -178,13 +182,28 @@ final readonly class PortalRecords
         });
     }
 
-    /** Once the patient is called in, or the clinic made a bill for the visit, only the chamber can cancel it. */
-    private function canCancel(Appointment $appointment): bool
+    /**
+     * Which of these visits a clinic has made a bill for.
+     *
+     * @param  list<int>  $ids
+     * @return list<int>
+     */
+    private function billed(array $ids): array
+    {
+        return PatientBill::query()->whereIn('appointment_id', $ids)->whereNull('cancelled_at')->pluck('appointment_id')->all();
+    }
+
+    /**
+     * Once the patient is called in, or the clinic made a bill for the visit, only the chamber can cancel it.
+     *
+     * @param  list<int>  $billed
+     */
+    private function canCancel(Appointment $appointment, array $billed): bool
     {
         return in_array($appointment->status, [AppointmentStatus::Pending, AppointmentStatus::Confirmed], true)
             && $appointment->date->toDateString() >= CarbonImmutable::now()->toDateString()
             && $appointment->called_at === null
-            && PatientBill::query()->where('appointment_id', $appointment->id)->whereNull('cancelled_at')->doesntExist();
+            && ! in_array($appointment->id, $billed, true);
     }
 
     /** @return list<array<string, mixed>> */

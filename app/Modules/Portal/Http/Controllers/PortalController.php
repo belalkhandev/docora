@@ -5,6 +5,7 @@ namespace App\Modules\Portal\Http\Controllers;
 use App\Modules\Organizations\Services\LabOrderService;
 use App\Modules\Portal\Http\Middleware\EnsurePatientSession;
 use App\Modules\Portal\Services\PortalRecords;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Inertia\Inertia;
@@ -52,6 +53,13 @@ final class PortalController
             'people' => $this->records->people($family),
             ...$this->records->appointments($phone),
         ]);
+    }
+
+    public function cancel(Request $request, int $id): RedirectResponse
+    {
+        $this->records->cancel($this->phone($request), $id);
+
+        return back();
     }
 
     public function prescription(Request $request, int $id): Response
