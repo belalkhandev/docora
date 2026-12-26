@@ -19,6 +19,7 @@ use App\Modules\Prescriptions\Enums\RxStatus;
 use App\Modules\Prescriptions\Models\Patient;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Services\RxSettingsService;
+use App\Modules\Prescriptions\Support\AgeLabel;
 use App\Modules\Prescriptions\Support\MedicineLines;
 use App\Modules\Prescriptions\Support\RxDefaults;
 use Carbon\CarbonImmutable;
@@ -77,6 +78,8 @@ final readonly class PortalRecords
             'id' => $patient->id,
             'name' => $patient->name,
             'is_child' => $patient->parent_id !== null,
+            'gender' => $patient->gender,
+            'age' => $patient->date_of_birth ? AgeLabel::from($patient->date_of_birth) : $patient->age,
         ])->all();
     }
 

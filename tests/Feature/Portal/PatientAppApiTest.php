@@ -138,14 +138,15 @@ it('shows the finished prescriptions of the whole family and nobody else', funct
         'revision' => 1, 'lock_version' => 1, 'date' => today(), 'finalized_at' => $status === 'finalized' ? now() : null, 'content' => RxDefaults::content(),
     ]);
     $mother = sharedPatient($this->doctor, ['name' => 'Rahela Khatun', 'phone' => '01711223344']);
-    $son = sharedPatient($this->doctor, ['name' => 'Rafi Khatun', 'phone' => '01711223344']);
+    $son = sharedPatient($this->doctor, ['name' => 'Rafi Khatun', 'phone' => '01711223344', 'gender' => 'male', 'date_of_birth' => today()->subYears(6)]);
     $mine = $rx($mother->id);
     $draft = $rx($mother->id, 'draft');
     $sons = $rx($son->id);
     $theirs = $rx(sharedPatient($this->doctor, ['name' => 'Stranger', 'phone' => '01955555555'])->id);
     patientApp($this);
 
-    $this->getJson('/api/v1/patient/me')->assertJsonPath('data.people.*.name', ['Rahela Khatun', 'Rafi Khatun']);
+    $this->getJson('/api/v1/patient/me')->assertJsonPath('data.people.*.name', ['Rahela Khatun', 'Rafi Khatun'])
+        ->assertJsonPath('data.people.1.gender', 'male')->assertJsonPath('data.people.1.age', '6y');
     expect($this->getJson('/api/v1/patient/prescriptions')->assertOk()->json('data.*.id'))->toEqualCanonicalizing([$mine->id, $sons->id]);
     $this->getJson("/api/v1/patient/home?person={$son->id}")->assertJsonPath('data.last.id', $sons->id)->assertJsonPath('data.alerts.0.prescription_id', $sons->id);
     $this->getJson("/api/v1/patient/prescriptions/{$mine->id}")->assertOk()
