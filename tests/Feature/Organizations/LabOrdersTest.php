@@ -161,6 +161,15 @@ it('opens a report for the patient\'s own phone only', function (): void {
     $this->get('/patient/reports')->assertInertia(fn (Assert $page) => $page->has('reports', 0));
 });
 
+it('lets a patient sign in who only had a lab test', function (): void {
+    labBill($this);
+    auth()->logout();
+
+    $this->post('/patient/login', ['phone' => '01711111111'])->assertRedirect('/patient/verify');
+    $this->post('/patient/verify', ['code' => '123456'])->assertRedirect('/patient');
+    $this->get('/patient')->assertInertia(fn (Assert $page) => $page->where('account.name', 'Rahela Khatun'));
+});
+
 it('hides the report of a cancelled bill from everyone', function (): void {
     $order = labBill($this);
     labReport($this, $order);

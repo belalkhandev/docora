@@ -2,14 +2,13 @@
 
 namespace App\Modules\Portal\Services;
 
-use App\Modules\Prescriptions\Models\Patient;
 use App\Modules\Sms\Services\PhoneOtpService;
 
 final class PortalOtpService
 {
     private const string PURPOSE = 'portal';
 
-    public function __construct(private readonly PhoneOtpService $otp) {}
+    public function __construct(private readonly PhoneOtpService $otp, private readonly PortalRecords $records) {}
 
     public function secondsUntilResend(string $phone): int
     {
@@ -17,11 +16,11 @@ final class PortalOtpService
     }
 
     /**
-     * Sends a code only when the number belongs to a patient; the caller reveals nothing either way.
+     * Sends a code only when there is something to show for the number; the caller reveals nothing either way.
      */
     public function issue(string $phone): void
     {
-        $this->otp->issue($phone, self::PURPOSE, 'patient login', Patient::query()->where('phone', $phone)->exists());
+        $this->otp->issue($phone, self::PURPOSE, 'patient login', $this->records->exist($phone));
     }
 
     public function verify(string $phone, string $code): bool

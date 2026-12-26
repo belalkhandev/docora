@@ -93,7 +93,7 @@ final class PortalController
 
     private function account(Collection $family, string $phone): array
     {
-        return ['name' => (string) $family->first()?->name, 'phone' => $phone];
+        return ['name' => $this->records->holderName($family, $phone), 'phone' => $phone];
     }
 
     private function phone(Request $request): string

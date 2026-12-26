@@ -56,6 +56,7 @@ interface RecentPrescription {
 
 interface HomeProps {
   phone: string;
+  account: { name: string };
   people: PortalPerson[];
   person_id: number | null;
   person: string | null;
@@ -72,12 +73,13 @@ const tones = {
   follow_up: { card: "border-brand-200 bg-brand-50", chip: "bg-white text-brand-700", ink: "text-brand-700", label: "Coming up", icon: BellRing },
 };
 
-export default function Home({ phone, people, person_id, person, last, alerts, next_appointment, last_appointment, recent_appointments, recent_prescriptions }: HomeProps) {
+export default function Home({ phone, account, people, person_id, person, last, alerts, next_appointment, last_appointment, recent_appointments, recent_prescriptions }: HomeProps) {
+  const name = firstName(person ?? account.name);
   const choose = (key: string) => router.get("/patient", { person: key }, { preserveScroll: true, preserveState: false });
 
   return (
     <PortalLayout title="Overview" phone={phone} active="home">
-      <PageHeader title={`${greeting()}, ${firstName(person ?? "")}`} description="Your prescriptions and visits, all in one place.">
+      <PageHeader title={name ? `${greeting()}, ${name}` : greeting()} description="Your prescriptions and visits, all in one place.">
         {people.length > 1 ? (
           <PersonTabs options={people.map((item) => ({ key: String(item.id), label: firstName(item.name) }))} value={String(person_id)} onChange={choose} />
         ) : null}
