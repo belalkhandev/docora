@@ -11,6 +11,8 @@ Route::prefix('desktop')->name('desktop.')->group(function (): void {
     Route::post('devices', [AuthController::class, 'register'])
         ->middleware(['auth:sanctum', 'role:doctor,assistant', 'doctor.access:prescriptions', 'throttle:10,1'])->name('devices.store');
 
+    Route::get('devices/{uid}', [AuthController::class, 'removed'])->whereUuid('uid')->middleware('throttle:30,1')->name('devices.removed');
+
     // Work done before a subscription ended can still be sent, so these two check access themselves.
     Route::middleware(['auth:sanctum', 'role:doctor,assistant', EnsureDesktopDevice::class])->group(function (): void {
         Route::post('sync/push', [SyncController::class, 'push'])->name('sync.push');

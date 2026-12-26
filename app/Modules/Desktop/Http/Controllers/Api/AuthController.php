@@ -66,6 +66,12 @@ final class AuthController extends ApiController
         ]);
     }
 
+    /** For a phone whose sign-in ended. It erases its data only when the device was removed, not after a new password. */
+    public function removed(string $uid): JsonResponse
+    {
+        return $this->ok(['removed' => $this->devices->isRemoved($uid)]);
+    }
+
     public function profile(Request $request, DoctorScope $scope): JsonResponse
     {
         $device = $this->device($request);

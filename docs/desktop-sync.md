@@ -29,6 +29,7 @@ saved doses and medicine changes.
 | POST | `devices` | Register the phone the person is signed in on, doctor or assistant. It keeps its own token; removing the device ends that sign-in |
 | POST | `login` | For Desktop. Verify email and password (doctors only), register or refresh the device, issue a token with the `desktop` ability, return user, doctor profile and chambers |
 | GET | `profile` | Same profile payload |
+| GET | `devices/{uid}` | Without sign-in: whether the device was removed. A phone whose sign-in ended asks this before it erases unsent work |
 | POST | `logout` | Revoke the device |
 | GET | `bootstrap/{dataset}` | Reference data in pages (`after`, `limit`) |
 | GET | `sync/pull` | Changes after `cursor`; `cursor=0` returns everything |
@@ -47,6 +48,7 @@ Prescription and template `content` may include `custom` (custom section key to 
 * Give each change its own `id` (uuid) and send the same `id` again until an answer arrives. It is saved once; a repeat answers
   `applied` with `repeated: true`
 * Send `base_version`, the `version` last received for that record, and `updated_at`, the time the person made the change
+* What the device did itself is never a conflict, also when the server changed another record because of it
 * Keep one waiting change per record. After `applied`, use the answer's `version` (not the record's) as the next base
 * `conflict`: show both copies. To keep the device's, send it again with a new `id` and the answer's `version` as base
 * `rejected`: look at `code`. `missing` (send the other record first), `patient_deleted`, `deleted`, `not_allowed`, `locked`,

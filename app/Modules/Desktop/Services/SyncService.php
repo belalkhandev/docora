@@ -221,7 +221,7 @@ final readonly class SyncService
             throw SyncRejected::deleted();
         }
 
-        if ($existing !== null && ((! $deletes && $syncer->isAhead($existing, $data)) || $this->isConflict($type, $existing, $change))) {
+        if ($existing !== null && ((! $deletes && $syncer->isAhead($existing, $data)) || $this->isConflict($device, $type, $existing, $change))) {
             $receipt?->delete();
 
             return ['status' => 'conflict', 'record' => $syncer->export($existing), 'online_id' => $syncer->onlineId($existing), 'version' => $this->version($type, $existing), 'message' => 'The server copy is newer.'];
@@ -277,8 +277,16 @@ final readonly class SyncService
         return ['record' => $syncer->export($model), 'version' => $this->version($syncer->type(), $model), 'online_id' => $syncer->onlineId($model)];
     }
 
-    private function isConflict(SyncType $type, Model $existing, array $change): bool
+    /** What this device did itself does not count, such as the visit its own prescription completed. */
+    private function isConflict(Device $device, SyncType $type, Model $existing, array $change): bool
     {
+        if (isset($change['id'], $change['base_version'])) {
+            return SyncChange::query()->where('syncable_type', $type->value)->where('syncable_id', $existing->getKey())
+                ->where('id', '>', (int) $change['base_version'])
+                ->where(fn ($query) => $query->whereNull('origin_device_id')->orWhere('origin_device_id', '!=', $device->id))
+                ->exists();
+        }
+
         if (isset($change['base_version'])) {
             return $this->version($type, $existing) > (int) $change['base_version'];
         }

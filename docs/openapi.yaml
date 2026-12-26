@@ -432,6 +432,15 @@ paths:
       responses:
         '201': { description: The device with its 4 character code, the profile, chambers, permissions, and how many days it may stay offline }
         '403': { description: No subscription, or not a doctor or assistant }
+  /desktop/devices/{uid}:
+    get:
+      tags: [Device sync]
+      summary: Whether a device was removed
+      description: Needs no sign-in, because it is asked after the sign-in ended. The uid is a random id only the device knows.
+      parameters:
+        - { name: uid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: "`removed`, also true for an unknown device" }
   /desktop/bootstrap/{dataset}:
     get:
       tags: [Device sync]

@@ -94,6 +94,12 @@ final readonly class DeviceService
         $device->update(['revoked_at' => now(), 'token_id' => null]);
     }
 
+    /** Also true for a device nobody knows. */
+    public function isRemoved(string $uid): bool
+    {
+        return Device::query()->where('uid', $uid)->whereNull('revoked_at')->doesntExist();
+    }
+
     private function code(): string
     {
         do {

@@ -456,3 +456,28 @@ it('gives a phone what it needs to print offline, and the ids the rest of the ap
         ->assertJsonPath('data.pad.doctor.name', $this->doctor->fullName())
         ->assertJsonStructure(['data' => ['chambers' => [['schedule', 'slot_minutes', 'daily_limit']], 'pad' => ['doctor' => ['signature'], 'letterheads'], 'packs', 'medicine_organizations' => ['names', 'first']]]);
 });
+
+it('does not see what a phone did itself as a conflict', function (): void {
+    $phone = offlinePhone($this, $this->user);
+    $patient = offlineChange('patient', offlinePatient());
+    $version = offlinePush($this, $phone, $patient)[0]['version'];
+    $vital = offlineChange('vital', ['patient_uuid' => $patient['uuid'], 'vitals' => ['weight' => '61']]);
+    $edit = fn (string $name): array => offlineChange('patient', offlinePatient(['code' => $patient['data']['code'], 'name' => $name]), ['uuid' => $patient['uuid'], 'base_version' => $version]);
+
+    // The vital signs also changed the patient's weight, so the patient is newer than the phone knows.
+    expect(array_column(offlinePush($this, $phone, $vital, $edit('Rahela Begum')), 'status'))->toBe(['applied', 'applied']);
+
+    DoctorPatient::query()->sole()->update(['notes' => 'Changed on the website']);
+    expect(offlinePush($this, $phone, $edit('Rahela Akter'))[0]['status'])->toBe('conflict');
+});
+
+it('tells a signed-out phone whether the device was removed or only the sign-in ended', function (): void {
+    $phone = offlinePhone($this, $this->user);
+    $removed = fn (): bool => $this->getJson('/api/v1/desktop/devices/'.$phone['device']->uid)->assertOk()->json('data.removed');
+
+    $this->user->tokens()->delete();
+    expect($removed())->toBeFalse();
+
+    $phone['device']->update(['revoked_at' => now()]);
+    expect($removed())->toBeTrue();
+});
