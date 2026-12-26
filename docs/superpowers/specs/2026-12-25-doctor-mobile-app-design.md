@@ -11,7 +11,7 @@ patients and write prescriptions. It must feel fast on a cheap Android phone wit
 
 ## Not in version 1
 
-- Patient app (separate app later)
+- Patient screens (same app, later: see `2026-12-26-clinic-and-one-app-design.md`)
 - Paying Docora in the app. The app shows the plan status only; payment stays on the website because Apple and Google have
   their own rules for selling subscriptions
 - Writing without internet. Saved data can be read offline; changes need a connection

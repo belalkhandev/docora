@@ -162,7 +162,9 @@ export function AppointmentModal({ open, chambers: ownChambers = [], doctors, pr
               <div>
                 <div className="mb-1.5 flex h-7 items-center justify-between gap-3">
                   <span className="flex items-center gap-2 text-sm font-medium text-gray-700">
-                    Age
+                    <span>
+                      Age <span className="text-red-600">*</span>
+                    </span>
                     {patient.ageMode === "dob" && dobAge ? (
                       <span className="rounded bg-blue-50 px-1.5 py-0.5 text-xs font-semibold text-blue-700">
                         {dobAge.years}y {dobAge.months}m

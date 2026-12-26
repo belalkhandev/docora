@@ -56,6 +56,12 @@ final class AppointmentInputData extends Data
         ];
     }
 
+    /** @return array<string, string> */
+    public static function messages(): array
+    {
+        return ['patient_age.between' => "Enter the patient's age (0 to 120 years) or date of birth."];
+    }
+
     public function normalizedPhone(): string
     {
         $digits = preg_replace('/\D/', '', $this->patient_phone) ?? '';
