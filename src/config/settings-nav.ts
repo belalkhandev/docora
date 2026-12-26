@@ -26,7 +26,7 @@ export function printTabFromUrl(url: string): PrintTab {
 export const settingsSections = [
   { href: routes.dashboardSettings, label: "General" },
   { href: routes.dashboardSmsSettings, label: "SMS" },
-  { href: routes.dashboardDevices, label: "Desktop devices" },
+  { href: routes.dashboardDevices, label: "Devices" },
 ];
 
 export function isPrescriptionSettingsPath(path: string) {

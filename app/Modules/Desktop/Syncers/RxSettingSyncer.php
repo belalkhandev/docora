@@ -2,9 +2,16 @@
 
 namespace App\Modules\Desktop\Syncers;
 
+use App\Modules\Assistants\Enums\AssistantPermission;
 use App\Modules\Desktop\Enums\SyncType;
+use App\Modules\Doctors\Support\DoctorScope;
 use App\Modules\Prescriptions\Models\RxSetting;
+use App\Modules\Prescriptions\Services\RxSettingsService;
+use App\Modules\Prescriptions\Support\RxRules;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Validator;
 
 final class RxSettingSyncer extends BaseSyncer
 {
@@ -15,7 +22,12 @@ final class RxSettingSyncer extends BaseSyncer
 
     public function find(int $doctorId, string $uuid): ?Model
     {
-        return RxSetting::query()->where('doctor_id', $doctorId)->first();
+        return RxSetting::query()->where('doctor_id', $doctorId)->lockForUpdate()->first();
+    }
+
+    public function visible(DoctorScope $scope): Builder
+    {
+        return $this->ownedIf($scope, AssistantPermission::PrescriptionsDraft, AssistantPermission::PrescriptionsView);
     }
 
     public function export(Model $model): array
@@ -23,7 +35,7 @@ final class RxSettingSyncer extends BaseSyncer
         return $this->envelope($model, $model->only(['layout', 'print', 'presets']));
     }
 
-    public function rules(): array
+    public function rules(array $data): array
     {
         return [
             'layout' => ['required', 'array'],
@@ -32,10 +44,14 @@ final class RxSettingSyncer extends BaseSyncer
         ];
     }
 
-    public function store(int $doctorId, ?Model $existing, string $uuid, array $data): Model
+    public function store(DoctorScope $scope, ?Model $existing, string $uuid, array $data, CarbonImmutable $madeAt): Model
     {
-        $setting = $existing ?? new RxSetting(['doctor_id' => $doctorId, 'uuid' => $uuid]);
+        $this->doctorOnly($scope);
 
-        return $this->save($setting, $data);
+        return app(RxSettingsService::class)->saveAll($scope, [
+            'layout' => RxRules::validateLayout($data['layout']),
+            'print' => Validator::make($data['print'], RxRules::print())->validate(),
+            'presets' => Validator::make($data['presets'], RxRules::presets())->validate(),
+        ]);
     }
 }

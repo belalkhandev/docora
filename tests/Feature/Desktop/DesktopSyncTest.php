@@ -178,7 +178,7 @@ it('applies pushed patients, appointments and prescriptions in dependency order'
         ['type' => 'prescription', 'uuid' => $prescription, 'operation' => 'upsert', 'base_updated_at' => null, 'data' => [
             'patient_uuid' => $patient, 'appointment_uuid' => $appointment, 'chamber_id' => $chamber->id, 'amends_uuid' => null,
             'number' => 'RX-ABCD-000001', 'status' => 'finalized', 'revision' => 1, 'lock_version' => 2, 'date' => now()->toDateString(),
-            'content' => RxDefaults::content(), 'finalized_at' => now()->toIso8601String(), 'void_reason' => null,
+            'content' => [...RxDefaults::content(), 'advices' => ['Rest']], 'finalized_at' => now()->toIso8601String(), 'void_reason' => null,
         ]],
     ]], $headers)->assertOk();
 

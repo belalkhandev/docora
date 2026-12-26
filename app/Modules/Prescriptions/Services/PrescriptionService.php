@@ -359,35 +359,60 @@ final readonly class PrescriptionService
                 throw ValidationException::withMessages(['content' => __('prescriptions::messages.empty')]);
             }
 
-            $suffix = $prescription->revision > 1 ? "-R{$prescription->revision}" : '';
-
             $prescription->update([
                 'status' => RxStatus::Finalized,
-                'number' => $prescription->number ?? sprintf('RX-%06d%s', $prescription->id, $suffix),
+                'number' => $prescription->number ?? $this->newNumber($prescription),
                 'finalized_at' => now(),
                 'lock_version' => $prescription->lock_version + 1,
             ]);
 
-            if ($firstSave && $prescription->amends_id) {
-                Prescription::query()
-                    ->where('doctor_id', $scope->doctorId)
-                    ->whereKey($prescription->amends_id)
-                    ->get()
-                    ->each->update(['status' => RxStatus::Voided->value, 'void_reason' => 'Amended by '.$prescription->number]);
-            }
-
-            if ($firstSave && $prescription->appointment_id) {
-                ScopedAppointments::for($scope)
-                    ->whereKey($prescription->appointment_id)
-                    ->where('status', AppointmentStatus::Confirmed->value)
-                    ->get()
-                    ->each->update(['status' => AppointmentStatus::Completed->value]);
+            if ($firstSave) {
+                $this->settle($scope, $prescription);
             }
 
             $this->forgetDosageHistory($scope);
 
             return PrescriptionData::fromModel($prescription);
         });
+    }
+
+    /** The rest of a save that happened on a device: what online saving does around the prescription itself. */
+    public function afterSync(DoctorScope $scope, Prescription $prescription, bool $firstSave): void
+    {
+        if ($prescription->number === null) {
+            $prescription->update(['number' => $this->newNumber($prescription)]);
+        }
+
+        if ($firstSave) {
+            $this->settle($scope, $prescription);
+        }
+
+        $this->forgetDosageHistory($scope);
+    }
+
+    private function newNumber(Prescription $prescription): string
+    {
+        return sprintf('RX-%06d%s', $prescription->id, $prescription->revision > 1 ? "-R{$prescription->revision}" : '');
+    }
+
+    /** On the first save, the prescription it corrects is cancelled and the visit is done. */
+    private function settle(DoctorScope $scope, Prescription $prescription): void
+    {
+        if ($prescription->amends_id) {
+            Prescription::query()
+                ->where('doctor_id', $scope->doctorId)
+                ->whereKey($prescription->amends_id)
+                ->get()
+                ->each->update(['status' => RxStatus::Voided->value, 'void_reason' => 'Amended by '.$prescription->number]);
+        }
+
+        if ($prescription->appointment_id) {
+            ScopedAppointments::for($scope)
+                ->whereKey($prescription->appointment_id)
+                ->where('status', AppointmentStatus::Confirmed->value)
+                ->get()
+                ->each->update(['status' => AppointmentStatus::Completed->value]);
+        }
     }
 
     public function amend(DoctorScope $scope, int $id, string $reason): PrescriptionData
@@ -507,7 +532,7 @@ final readonly class PrescriptionService
         return PatientData::fromModel($prescription->patientRecord());
     }
 
-    private function visible(DoctorScope $scope): Builder
+    public function visible(DoctorScope $scope): Builder
     {
         $draft = RxStatus::Draft->value;
 

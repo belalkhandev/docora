@@ -16,6 +16,8 @@ final class SyncerRegistry
             SyncType::Prescription->value => new PrescriptionSyncer,
             SyncType::RxTemplate->value => new RxTemplateSyncer,
             SyncType::RxSetting->value => new RxSettingSyncer,
+            SyncType::Vital->value => new VitalSyncer,
+            SyncType::DosageDefault->value => new DosageDefaultSyncer,
             SyncType::Drug->value => new DrugSyncer,
         ];
     }

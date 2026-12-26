@@ -16,16 +16,22 @@ final class RxSettingsService
 
     public function save(DoctorScope $scope, string $part, array $value): array
     {
-        if ($part === 'print') {
+        return $this->saveAll($scope, [$part => $value])->only(['layout', 'print', 'presets']);
+    }
+
+    /** @param  array{layout?: array, print?: array, presets?: array}  $parts */
+    public function saveAll(DoctorScope $scope, array $parts): RxSetting
+    {
+        if (isset($parts['print'])) {
             foreach (['headerCells', 'footerCells'] as $key) {
-                $value[$key] = array_map($this->cleanCell(...), $value[$key] ?? []);
+                $parts['print'][$key] = array_map($this->cleanCell(...), $parts['print'][$key] ?? []);
             }
         }
 
         $record = $this->record($scope);
-        $record->update([$part => $value]);
+        $record->update($parts);
 
-        return $record->only(['layout', 'print', 'presets']);
+        return $record;
     }
 
     private function cleanCell(array $cell): array

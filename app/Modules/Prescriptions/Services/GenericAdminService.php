@@ -2,9 +2,11 @@
 
 namespace App\Modules\Prescriptions\Services;
 
+use App\Modules\Organizations\Jobs\OrgDrugFanout;
 use App\Modules\Prescriptions\Data\GenericInputData;
 use App\Modules\Prescriptions\Models\Drug;
 use App\Modules\Prescriptions\Models\DrugGeneric;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -65,11 +67,35 @@ final class GenericAdminService
             $generic->fill(['name' => $name, 'classes' => $classes, 'sections' => $sections])->save();
 
             if ($changed) {
-                Drug::query()->where('generic', $name)->update(['classes' => json_encode($classes)]);
+                $this->giveBrands($name, $classes);
             }
         });
 
         return $generic;
+    }
+
+    /**
+     * One by one, so devices hear of it: the classes are what an allergy warning is matched against.
+     *
+     * @param  list<string>  $classes
+     */
+    private function giveBrands(string $name, array $classes): void
+    {
+        $organizations = [];
+
+        Drug::query()->where('generic', $name)->chunkById(500, function (Collection $drugs) use ($classes, &$organizations): void {
+            foreach ($drugs as $drug) {
+                $drug->update(['classes' => $classes]);
+
+                if ($drug->organization_id !== null) {
+                    $organizations[$drug->organization_id][] = $drug->id;
+                }
+            }
+        });
+
+        foreach ($organizations as $organizationId => $ids) {
+            OrgDrugFanout::dispatch($organizationId, 'upsert', $ids)->afterCommit();
+        }
     }
 
     public function delete(int $id): void

@@ -39,7 +39,7 @@ class Prescription extends Model
     protected static function booted(): void
     {
         static::creating(function (self $prescription): void {
-            $prescription->setAttribute('ref', PrescriptionRef::unused());
+            $prescription->setAttribute('ref', PrescriptionRef::keepOrUnused($prescription->getAttribute('ref')));
         });
 
         static::saving(function (self $prescription): void {

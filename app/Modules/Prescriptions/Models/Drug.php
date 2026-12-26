@@ -2,6 +2,7 @@
 
 namespace App\Modules\Prescriptions\Models;
 
+use App\Modules\Desktop\Services\SyncRecorder;
 use App\Modules\Prescriptions\Concerns\HasCatalogOwner;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -21,6 +22,14 @@ class Drug extends Model
         static::creating(function (Drug $drug): void {
             $drug->uuid ??= (string) Str::uuid();
         });
+
+        static::saved(function (Drug $drug): void {
+            if ($drug->wasRecentlyCreated || $drug->wasChanged()) {
+                app(SyncRecorder::class)->drug($drug);
+            }
+        });
+
+        static::deleted(fn (Drug $drug) => app(SyncRecorder::class)->drug($drug, 'delete'));
     }
 
     /**

@@ -21,6 +21,7 @@ tags:
   - name: Patient
   - name: Doctor
   - name: Prescriptions
+  - name: Device sync
   - name: Content
   - name: AI
 components:
@@ -406,6 +407,105 @@ paths:
       responses:
         '204': { description: Password changed }
         '422': { $ref: '#/components/responses/Invalid' }
+  /desktop/devices:
+    post:
+      tags: [Device sync]
+      summary: Register this phone for offline use
+      description: For a signed-in doctor or assistant. The phone keeps using its own token. Rules for sending and receiving are in `docs/desktop-sync.md`.
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [device]
+              properties:
+                device:
+                  type: object
+                  required: [uid, name]
+                  properties:
+                    uid: { type: string, format: uuid }
+                    name: { type: string, maxLength: 120 }
+                    platform: { type: string, maxLength: 40 }
+                    app_version: { type: string, maxLength: 20 }
+      responses:
+        '201': { description: The device with its 4 character code, the profile, chambers, permissions, and how many days it may stay offline }
+        '403': { description: No subscription, or not a doctor or assistant }
+  /desktop/devices/{uid}:
+    get:
+      tags: [Device sync]
+      summary: Whether a device was removed
+      description: Needs no sign-in, because it is asked after the sign-in ended. The uid is a random id only the device knows.
+      parameters:
+        - { name: uid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: "`removed`, also true for an unknown device" }
+  /desktop/bootstrap/{dataset}:
+    get:
+      tags: [Device sync]
+      summary: Reference lists in pages
+      description: Needs `prescriptions.draft` for assistants. Continue with `after` set to `next_after` until it is null.
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: dataset, in: path, required: true, schema: { type: string, enum: [drugs, drug_generics, complaints, diagnoses, investigations, advices, examinations, frequencies, instructions, observations, exam_findings, allergies, surgeries, lifestyles, units] } }
+        - { name: after, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 5000, default: 2000 } }
+      responses:
+        '200': { description: "`rows` and `next_after`" }
+  /desktop/sync/pull:
+    get:
+      tags: [Device sync]
+      summary: Changes after a cursor
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: cursor, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 200 } }
+      responses:
+        '200': { description: "`changes`, `cursor`, `has_more` and `reset`" }
+  /desktop/sync/push:
+    post:
+      tags: [Device sync]
+      summary: Send up to 100 changes made on the device
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [changes]
+              properties:
+                changes:
+                  type: array
+                  maxItems: 100
+                  items:
+                    type: object
+                    required: [type, uuid, operation]
+                    properties:
+                      id: { type: string, format: uuid }
+                      type: { type: string, enum: [patient, appointment, prescription, rx_template, rx_setting, vital, dosage_default] }
+                      uuid: { type: string, format: uuid }
+                      operation: { type: string, enum: [upsert, delete] }
+                      base_version: { type: integer }
+                      updated_at: { type: string, format: date-time }
+                      data: { type: object }
+      responses:
+        '200': { description: "One result per change: `applied`, `conflict`, `rejected` or `failed`" }
+  /desktop/sync/status:
+    post:
+      tags: [Device sync]
+      summary: Report what is still waiting on the device
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: "`server_time`, `offline_days`, `head` and `pending_pull`" }
+  /desktop/logout:
+    post:
+      tags: [Device sync]
+      summary: Remove this device and end its sign-in
+      security: [{ bearer: [] }]
+      responses:
+        '200': { description: Removed }
   /doctor/register:
     post:
       tags: [Doctor]
