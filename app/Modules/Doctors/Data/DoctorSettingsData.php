@@ -21,7 +21,6 @@ final class DoctorSettingsData extends Data
         public ?int $follow_up_days_before = null,
         public ?bool $reminder_sms = null,
         public ?string $reminder_timing = null,
-        public ?bool $prescription_sms = null,
     ) {}
 
     public static function rules(): array
@@ -39,7 +38,6 @@ final class DoctorSettingsData extends Data
             'follow_up_days_before' => ['nullable', 'integer', 'between:0,'.NotificationSettings::MAX_DAYS_BEFORE],
             'reminder_sms' => ['nullable', 'boolean'],
             'reminder_timing' => ['nullable', 'string', Rule::in(NotificationSettings::REMINDER_TIMINGS)],
-            'prescription_sms' => ['nullable', 'boolean'],
         ];
     }
 
@@ -57,7 +55,6 @@ final class DoctorSettingsData extends Data
             'follow_up_days_before' => $this->follow_up_days_before,
             'reminder_sms' => $this->reminder_sms,
             'reminder_timing' => $this->reminder_timing,
-            'prescription_sms' => $this->prescription_sms,
         ], static fn (mixed $value): bool => $value !== null);
     }
 }

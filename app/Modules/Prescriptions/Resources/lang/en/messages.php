@@ -19,7 +19,6 @@ return [
     'medicine_forbidden' => 'Only the medicine section has medicine options.',
     'custom_required' => 'Custom sections need their search, duration and note options.',
     'custom_forbidden' => 'Standard sections cannot have custom options.',
-    'sms_ready' => 'Your prescription :number from :doctor is ready. View it at :url',
     'verify' => [
         'title' => 'Prescription check',
         'valid' => 'This prescription is genuine',

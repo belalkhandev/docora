@@ -59,6 +59,5 @@ it('keeps appointment sms off for a doctor who had switched off the old single o
 
     expect($settings->sends(SmsKind::Confirmed))->toBeFalse()
         ->and($settings->sends(SmsKind::Cancelled))->toBeFalse()
-        ->and($settings->sends(SmsKind::Prescription))->toBeTrue()
         ->and(NotificationSettings::from([...$settings->toArray(), 'confirmed_sms' => true])->sends(SmsKind::Confirmed))->toBeTrue();
 });

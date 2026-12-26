@@ -30,7 +30,7 @@ final readonly class PrescriptionService
 {
     private const array SUMMARY_COLUMNS = ['id', 'doctor_id', 'patient_id', 'number', 'status', 'revision', 'chamber_id', 'date', 'created_at', 'finalized_at', 'follow_up_date', 'follow_up_of_id', 'submitted_at'];
 
-    public function __construct(private PatientService $patients, private PrescriptionComposer $composer, private PatientNotifier $notifier, private DosageSuggestionService $dosages) {}
+    public function __construct(private PatientService $patients, private PrescriptionComposer $composer, private DosageSuggestionService $dosages) {}
 
     public function list(DoctorScope $scope, RxFilterData $filters): LengthAwarePaginator
     {
@@ -374,10 +374,6 @@ final readonly class PrescriptionService
                     ->whereKey($prescription->amends_id)
                     ->get()
                     ->each->update(['status' => RxStatus::Voided->value, 'void_reason' => 'Amended by '.$prescription->number]);
-            }
-
-            if ($firstSave) {
-                $this->notifier->ready($prescription);
             }
 
             if ($firstSave && $prescription->appointment_id) {
