@@ -8,6 +8,7 @@ enum OrgCapability: string
     case Investigations = 'investigations';
     case Terms = 'terms';
     case Appointments = 'appointments';
+    case PatientBills = 'patient_bills';
     case Sms = 'sms';
     case Letterhead = 'letterhead';
     case LandingPage = 'landing_page';

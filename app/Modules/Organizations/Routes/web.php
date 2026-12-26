@@ -11,6 +11,7 @@ use App\Modules\Organizations\Http\Controllers\JoinController;
 use App\Modules\Organizations\Http\Controllers\MedicineController;
 use App\Modules\Organizations\Http\Controllers\OverviewController;
 use App\Modules\Organizations\Http\Controllers\PageController;
+use App\Modules\Organizations\Http\Controllers\PatientBillController;
 use App\Modules\Organizations\Http\Controllers\QueueController;
 use App\Modules\Organizations\Http\Controllers\ReportController;
 use App\Modules\Organizations\Http\Controllers\SettingsController;
@@ -107,6 +108,25 @@ Route::middleware(['auth', 'role:organization', 'org', 'inertia'])
                 Route::post('{chamber}/call/{appointment}', [QueueController::class, 'call'])->name('call');
                 Route::post('{chamber}/recall', [QueueController::class, 'recall'])->name('recall');
                 Route::post('{chamber}/token', [QueueController::class, 'token'])->name('token');
+            });
+        });
+
+        Route::get('day-closing', [PatientBillController::class, 'closing'])->middleware('org.capability:patient_bills')->name('closing');
+
+        Route::middleware('org.capability:patient_bills')->prefix('bills')->whereNumber('id')->name('bills.')->group(function (): void {
+            Route::middleware('org.can:bills.manage')->group(function (): void {
+                Route::get('/', [PatientBillController::class, 'index'])->name('index');
+                Route::get('new', [PatientBillController::class, 'create'])->name('create');
+                Route::post('/', [PatientBillController::class, 'store'])->name('store');
+                Route::get('{id}', [PatientBillController::class, 'show'])->name('show');
+                Route::get('{id}/receipt', [PatientBillController::class, 'receipt'])->name('receipt');
+                Route::post('{id}/payments', [PatientBillController::class, 'pay'])->name('pay');
+            });
+
+            Route::middleware('org.can:bills.adjust')->group(function (): void {
+                Route::post('{id}/refunds', [PatientBillController::class, 'refund'])->name('refund');
+                Route::post('{id}/discount', [PatientBillController::class, 'discount'])->name('discount');
+                Route::post('{id}/cancel', [PatientBillController::class, 'cancel'])->name('cancel');
             });
         });
 

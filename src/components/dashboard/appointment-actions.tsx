@@ -2,7 +2,7 @@
 
 import { useTransition } from "react";
 import Link from "next/link";
-import { CalendarPlus, Check, CheckCheck, FileText, Pencil, X } from "lucide-react";
+import { CalendarPlus, Check, CheckCheck, FileText, Pencil, ReceiptText, X } from "lucide-react";
 import { updateAppointmentStatus } from "@/actions/appointments";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { routes } from "@/config/site";
@@ -19,9 +19,11 @@ export interface AppointmentActionsProps {
   canEdit?: boolean;
   onFollowUp?: () => void;
   basePath?: string;
+  /** Where to make or open this patient's bill. */
+  billHref?: string;
 }
 
-export function AppointmentActions({ id, status, patientName, canPrescribe = true, canBook = true, canChangeStatus = true, canEdit = true, onFollowUp, basePath = routes.dashboardAppointments }: AppointmentActionsProps) {
+export function AppointmentActions({ id, status, patientName, canPrescribe = true, canBook = true, canChangeStatus = true, canEdit = true, onFollowUp, billHref, basePath = routes.dashboardAppointments }: AppointmentActionsProps) {
   const [isPending, startTransition] = useTransition();
   const closed = status === "completed" || status === "cancelled";
 
@@ -68,6 +70,11 @@ export function AppointmentActions({ id, status, patientName, canPrescribe = tru
           <FileText className="h-4 w-4" />
         </Link>
       )}
+      {billHref ? (
+        <Link href={billHref} title="Bill" aria-label={`Bill for ${patientName}`} className={buttonStyles({ variant: "ghost", size: "icon" })}>
+          <ReceiptText className="h-4 w-4" />
+        </Link>
+      ) : null}
       {onFollowUp && canBook && (status === "confirmed" || status === "completed") ? (
         <Button variant="ghost" size="icon" onClick={onFollowUp} title="Book follow-up" aria-label={`Book a follow-up for ${patientName}`}>
           <CalendarPlus className="h-4 w-4" />

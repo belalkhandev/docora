@@ -9,8 +9,10 @@ use App\Modules\Appointments\Services\AppointmentService;
 use App\Modules\Chambers\Data\ChamberData;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Organizations\Enums\OrgPermission;
+use App\Modules\Organizations\Models\PatientBill;
 use App\Modules\Organizations\Services\ManagedChambers;
 use App\Modules\Organizations\Services\OrgActivityLogger;
+use App\Modules\Organizations\Services\PatientBillService;
 use App\Modules\Organizations\Support\OrgScope;
 use App\Support\Http\Paginate;
 use Illuminate\Database\Eloquent\Collection;
@@ -27,6 +29,7 @@ final class AppointmentController extends Controller
         private readonly ManagedChambers $chambers,
         private readonly AppointmentService $appointments,
         private readonly OrgActivityLogger $activity,
+        private readonly PatientBillService $bills,
     ) {}
 
     public function index(AppointmentFilterData $filters, OrgScope $scope): Response
@@ -41,6 +44,9 @@ final class AppointmentController extends Controller
             'stats' => $this->appointments->statsInChambers($chambers->modelKeys()),
             'filters' => $filters,
             'doctors' => $this->doctors($chambers),
+            'bills' => $scope->can(OrgPermission::BillsManage)
+                ? $this->bills->forAppointments($scope->organizationId(), array_column($page->items(), 'id'))->map(fn (PatientBill $bill): array => ['id' => $bill->id, 'appointment_id' => $bill->appointment_id, 'due' => $bill->due()])->values()->all()
+                : null,
             'canBook' => $scope->can(OrgPermission::AppointmentsManage),
             'canChangeStatus' => $scope->can(OrgPermission::AppointmentsStatus),
         ]);

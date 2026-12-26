@@ -15,7 +15,7 @@ import { buildAppointmentQuery, type AppointmentQuery } from "@/lib/appointments
 import { mapAppointment, mapChamber } from "@/lib/map";
 import { capitalize, cn } from "@/lib/utils";
 import type { PaginationMeta } from "@/types/api";
-import { APPOINTMENT_VIEWS, type AppointmentView } from "@/types/appointment";
+import { APPOINTMENT_VIEWS, type Appointment, type AppointmentView } from "@/types/appointment";
 
 interface Props {
   appointments: unknown[];
@@ -23,11 +23,12 @@ interface Props {
   stats: { today: number; pending: number; upcoming: number; completed: number };
   filters: { view: AppointmentView; search: string | null; doctor_id: number | null; chamber_id: number | null; status: AppointmentQuery["status"] | null; visit_type: AppointmentQuery["visitType"] | null; from: string | null; to: string | null; page: number };
   doctors: { id: number; name: string; chambers: Parameters<typeof mapChamber>[0][] }[];
+  bills: { id: number; appointment_id: number; due: number }[] | null;
   canBook: boolean;
   canChangeStatus: boolean;
 }
 
-export default function OrgAppointments({ appointments, pagination, stats, filters, doctors: rawDoctors, canBook, canChangeStatus }: Props) {
+export default function OrgAppointments({ appointments, pagination, stats, filters, doctors: rawDoctors, bills, canBook, canChangeStatus }: Props) {
   const [adding, setAdding] = useState(false);
   const [followUp, setFollowUp] = useState<AppointmentPrefill | null>(null);
   const doctors = rawDoctors.map((doctor) => ({ ...doctor, chambers: doctor.chambers.map(mapChamber) }));
@@ -46,6 +47,11 @@ export default function OrgAppointments({ appointments, pagination, stats, filte
   const ranged = Boolean(query.from || query.to);
   const filtered = Boolean(query.search || query.doctorId || query.chamberId || query.status || query.visitType || ranged);
   const chambers = doctors.filter((doctor) => !query.doctorId || doctor.id === query.doctorId).flatMap((doctor) => doctor.chambers.map((chamber) => ({ id: chamber.id, name: query.doctorId ? chamber.name : `${doctor.name} · ${chamber.name}` })));
+  const billOf = (appointment: Appointment) => {
+    const own = (bills ?? []).filter((bill) => bill.appointment_id === appointment.id);
+    if (own.length === 0) return { href: appointment.status === "cancelled" ? undefined : `${routes.orgBillNew}?appointment=${appointment.id}`, due: null };
+    return { href: routes.orgBill((own.find((bill) => bill.due > 0) ?? own[0]).id), due: own.reduce((sum, bill) => sum + bill.due, 0) };
+  };
   const cards = [
     { label: "Today", value: stats.today, icon: CalendarDays },
     { label: "Awaiting confirmation", value: stats.pending, icon: Hourglass },
@@ -128,6 +134,7 @@ export default function OrgAppointments({ appointments, pagination, stats, filte
               appointments={appointments.map(mapAppointment)}
               showDate={query.view !== "today" || ranged}
               showDoctor
+              billOf={bills ? billOf : undefined}
               canPrescribe={false}
               onFollowUp={(appointment) => setFollowUp(followUpOf(appointment))}
               actions={{ basePath: routes.orgAppointments, canBook, canChangeStatus, canEdit: canBook }}

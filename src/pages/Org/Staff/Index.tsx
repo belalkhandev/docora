@@ -46,8 +46,8 @@ interface Props {
 const roleHelp: Record<string, string> = {
   owner: "Everything, including other owners",
   admin: "Everything except changing owners",
-  manager: "Doctors, seats, appointments, SMS, public page and reports",
-  reception: "Takes appointments and runs the live queue",
+  manager: "Doctors, seats, appointments, patient bills, SMS, public page and reports",
+  reception: "Takes appointments and payments, and runs the live queue",
   catalog: "Medicines, investigations, other lists and reports",
   viewer: "Reports only",
 };

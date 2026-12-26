@@ -2,6 +2,7 @@ import { CalendarX } from "lucide-react";
 import { formatAge } from "@/lib/patient";
 import { capitalize, formatDay, formatTime } from "@/lib/utils";
 import { visitTypeLabel, type Appointment } from "@/types/appointment";
+import { formatTaka } from "@/lib/billing";
 import { Badge } from "@/components/ui/badge";
 import { AppointmentActions, type AppointmentActionsProps } from "./appointment-actions";
 import { AppointmentStatusBadge } from "./appointment-status-badge";
@@ -13,6 +14,8 @@ interface AppointmentListProps {
   canPrescribe?: boolean;
   showDoctor?: boolean;
   onFollowUp?: (appointment: Appointment) => void;
+  /** The bill of each appointment, or where to make one. Left out for people who cannot make bills. */
+  billOf?: (appointment: Appointment) => { href?: string; due: number | null };
   actions?: Pick<AppointmentActionsProps, "basePath" | "canBook" | "canChangeStatus" | "canEdit">;
 }
 
@@ -26,6 +29,7 @@ export function AppointmentList({
   canPrescribe = true,
   showDoctor = false,
   onFollowUp,
+  billOf,
   actions,
 }: AppointmentListProps) {
   if (appointments.length === 0) {
@@ -53,7 +57,9 @@ export function AppointmentList({
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          {appointments.map((appointment) => (
+          {appointments.map((appointment) => {
+            const bill = billOf?.(appointment);
+            return (
             <tr key={appointment.id}>
               <td className={`${cell} whitespace-nowrap`}>
                 <span className="flex items-center gap-3">
@@ -116,6 +122,9 @@ export function AppointmentList({
               <td className={cell}>{appointment.chamberName}</td>
               <td className={cell}>
                 <AppointmentStatusBadge status={appointment.status} />
+                {bill && bill.due !== null ? (
+                  <span className={`mt-1 block text-xs font-medium ${bill.due > 0 ? "text-amber-700" : "text-emerald-700"}`}>{bill.due > 0 ? `Due ${formatTaka(bill.due)}` : "Bill paid"}</span>
+                ) : null}
               </td>
               <td className={cell}>
                 <AppointmentActions
@@ -124,11 +133,13 @@ export function AppointmentList({
                   patientName={appointment.patientName}
                   canPrescribe={canPrescribe}
                   onFollowUp={onFollowUp ? () => onFollowUp(appointment) : undefined}
+                  billHref={bill?.href}
                   {...actions}
                 />
               </td>
             </tr>
-          ))}
+            );
+          })}
         </tbody>
       </table>
     </div>

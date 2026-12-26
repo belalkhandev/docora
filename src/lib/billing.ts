@@ -1,5 +1,5 @@
 export function formatTaka(amount: number) {
-  return `৳${new Intl.NumberFormat("en", { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(amount)}`;
+  return `${amount < 0 ? "-" : ""}৳${new Intl.NumberFormat("en", { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Math.abs(amount))}`;
 }
 
 export function formatInvoiceTime(iso: string) {
