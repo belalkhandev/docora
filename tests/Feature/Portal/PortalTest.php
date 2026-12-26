@@ -84,6 +84,19 @@ it('shows no family tabs data when the phone has a single patient', function ():
     $this->get('/patient')->assertInertia(fn (Assert $page) => $page->has('people', 1)->where('last', null)->where('next_appointment', null));
 });
 
+it('lets in somebody who has only booked a visit, whatever way the number was written', function (): void {
+    [, $doctor, $chamber] = portalDoctor();
+    Appointment::factory()->create(['chamber_id' => $chamber->id, 'doctor_id' => $doctor->id, 'patient_name' => 'Karim Uddin', 'patient_phone' => '+8801811223344']);
+
+    portalLogin($this, '01811223344');
+
+    $this->get('/patient')->assertInertia(fn (Assert $page) => $page->has('people', 0)->where('account.name', 'Karim Uddin')->where('last', null));
+    $props = $this->get('/patient/appointments')->viewData('page')['props'];
+    expect([...$props['upcoming'], ...$props['history']])->toHaveCount(1);
+    $this->get('/patient/prescriptions')->assertInertia(fn (Assert $page) => $page->has('prescriptions', 0));
+    $this->get('/patient/reports')->assertOk();
+});
+
 it('rejects a wrong code, an unknown number and anonymous visitors', function (): void {
     [, $doctor] = portalDoctor();
     sharedPatient($doctor, ['name' => 'Karim', 'phone' => '01811223344']);

@@ -32,6 +32,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { routes } from "@/config/site";
 import { isPrescriptionSettingsPath } from "@/config/settings-nav";
 import { submit } from "@/lib/api/client";
+import { myHealthRecords } from "@/components/layout/my-health-records";
 import type { BillingAccess } from "@/types/billing";
 import { capitalize } from "@/lib/utils";
 
@@ -180,6 +181,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         account={{
           name: assistant.name,
           caption: `Assistant · ${doctor.fullName}`,
+          links: [myHealthRecords],
           avatar: <Avatar firstName={first} lastName={rest.join(" ")} src={null} />,
           email: assistant.email,
           badge: { label: "Assistant", tone: "neutral" },
@@ -213,6 +215,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         ],
         links: [
           { href: routes.dashboardProfile, label: "My profile", icon: <UserRound /> },
+          myHealthRecords,
           ...(doctor.status === "published"
             ? [{ href: routes.doctorProfile(doctor.slug), label: "View public profile", icon: <ExternalLink />, external: true }]
             : []),

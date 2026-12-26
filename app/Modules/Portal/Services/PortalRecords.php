@@ -9,6 +9,8 @@ use App\Modules\Chambers\Services\ChamberService;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Services\DoctorSignature;
 use App\Modules\Doctors\Support\DoctorScope;
+use App\Modules\Organizations\Models\LabOrder;
+use App\Modules\Organizations\Models\PatientBill;
 use App\Modules\Organizations\Services\OrganizationDirectory;
 use App\Modules\Prescriptions\Data\PatientData;
 use App\Modules\Prescriptions\Enums\RxStatus;
@@ -37,6 +39,34 @@ final readonly class PortalRecords
             ->orderByRaw('parent_id IS NOT NULL')
             ->orderBy('id')
             ->get();
+    }
+
+    /** Somebody who only booked a visit, or only gave a sample at a clinic, has no patient record yet. */
+    public function exist(string $phone): bool
+    {
+        return Patient::query()->where('phone', $phone)->exists()
+            || $this->visits($phone)->exists()
+            || $this->labBills($phone)->exists();
+    }
+
+    public function holderName(Collection $family, string $phone): string
+    {
+        return (string) ($family->first()?->name
+            ?? $this->visits($phone)->latest('id')->value('patient_name')
+            ?? $this->labBills($phone)->latest('id')->value('patient_name'));
+    }
+
+    /** @return Builder<Appointment> */
+    private function visits(string $phone): Builder
+    {
+        return Appointment::query()->whereIn('patient_phone', PhoneNumber::variants($phone));
+    }
+
+    /** @return Builder<PatientBill> */
+    private function labBills(string $phone): Builder
+    {
+        return PatientBill::query()->whereIn('patient_phone', PhoneNumber::variants($phone))
+            ->whereIn('id', LabOrder::query()->select('patient_bill_id'));
     }
 
     public function people(Collection $family): array
@@ -79,8 +109,7 @@ final readonly class PortalRecords
     {
         $today = CarbonImmutable::now()->toDateString();
 
-        $rows = Appointment::query()
-            ->whereIn('patient_phone', PhoneNumber::variants($phone))
+        $rows = $this->visits($phone)
             ->when($person !== null, fn (Builder $query) => $query->whereRaw('LOWER(TRIM(patient_name)) = ?', [mb_strtolower(trim($person))]))
             ->with(['doctor:id,title,first_name,last_name', 'chamber:id,name'])
             ->orderByDesc('date')

@@ -1,6 +1,7 @@
 import { usePage } from "@inertiajs/react";
 import { Banknote, BarChart3, CalendarDays, CreditCard, FlaskConical, Globe, LayoutDashboard, ListChecks, MessageSquareText, Pill, ReceiptText, Settings, Stethoscope, UsersRound } from "lucide-react";
 import type { ReactNode } from "react";
+import { myHealthRecords } from "@/components/layout/my-health-records";
 import { AppToaster } from "@/components/layout/toaster";
 import { PanelShell, type PanelNavItem } from "@/components/layout/panel-shell";
 import { Avatar } from "@/components/ui/avatar";
@@ -58,6 +59,7 @@ export default function OrgLayout({ children }: { children: ReactNode }) {
         caption: organization.name,
         avatar: <Avatar firstName={first} lastName={rest.join(" ")} src={null} />,
         email: user.email,
+        links: [myHealthRecords],
         badge: { label: organization.role, tone: "neutral" },
         details: [
           { label: "Organization", value: organization.name },
