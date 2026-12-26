@@ -25,6 +25,14 @@ final readonly class OrgScope
         return in_array($permission, $this->permissions(), true);
     }
 
+    /** Also whether the organization's type offers what the permission is for. */
+    public function mayUse(OrgPermission $permission): bool
+    {
+        $needs = $permission->capability();
+
+        return $this->can($permission) && ($needs === null || $this->organization->type->can($needs));
+    }
+
     /** @return list<OrgPermission> */
     public function permissions(): array
     {

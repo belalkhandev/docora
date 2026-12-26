@@ -16,11 +16,13 @@ use App\Modules\Organizations\Models\Organization;
 use App\Modules\Organizations\Models\OrganizationDoctor;
 use App\Modules\Organizations\Models\PatientBill;
 use App\Modules\Organizations\Models\PatientBillPayment;
+use App\Modules\Organizations\Support\OfflineBill;
 use App\Modules\Organizations\Support\OrgScope;
 use App\Modules\Prescriptions\Enums\RxStatus;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionInvestigation;
 use App\Modules\Sms\Support\SmsNumbers;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +33,7 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class PatientBillService
 {
-    public function __construct(private ManagedChambers $chambers, private OrgActivityLogger $activity) {}
+    public function __construct(private ManagedChambers $chambers, private OrgActivityLogger $activity, private LabTestService $labTests) {}
 
     /** @param  array{search?: ?string, state?: ?string, from?: ?string, to?: ?string}  $filters */
     public function paginate(int $organizationId, array $filters, int $perPage = 20): LengthAwarePaginator
@@ -86,13 +88,16 @@ final readonly class PatientBillService
             ->sortBy('name')->values()->all();
     }
 
-    /** The request key makes a double click, or a retry on a slow connection, return the bill it already made. */
-    public function create(OrgScope $scope, PatientBillInputData $data): PatientBill
+    /**
+     * The request key makes a double click, or a retry on a slow connection, return the bill it already made. The money of
+     * a bill made without internet was taken already, so it is recorded on the day it was made and as it was made.
+     */
+    public function create(OrgScope $scope, PatientBillInputData $data, ?OfflineBill $offline = null): PatientBill
     {
         $organizationId = $scope->organizationId();
         $appointment = $data->appointment_id === null ? null : $this->appointment($scope, $data->appointment_id);
         $doctor = $appointment?->doctor ?? $this->doctor($organizationId, $data->doctor_id);
-        $items = $this->priced($organizationId, $data->items);
+        $items = $this->priced($organizationId, $data->items, $offline);
         $lines = array_map(fn (array $item): array => [
             'kind' => $item['kind'],
             'name' => trim($item['name']),
@@ -112,17 +117,22 @@ final readonly class PatientBillService
             throw ValidationException::withMessages(['discount' => 'The discount is more than the bill.']);
         }
 
-        return DB::transaction(function () use ($scope, $data, $organizationId, $appointment, $doctor, $items, $lines, $subtotal, $discount, $total): PatientBill {
+        return DB::transaction(function () use ($scope, $data, $offline, $organizationId, $appointment, $doctor, $items, $lines, $subtotal, $discount, $total): PatientBill {
             // One bill at a time per organization keeps the numbers in order and without gaps.
             Organization::query()->whereKey($organizationId)->lockForUpdate()->firstOrFail(['id']);
 
             $made = PatientBill::query()->where('organization_id', $organizationId)->where('request_key', $data->request_key)->first();
 
             if ($made !== null) {
+                // It was saved, but the answer never arrived, so the desk gave a temporary receipt.
+                if ($offline !== null && $made->temporary_number === null) {
+                    $made->update(['temporary_number' => $offline->temporaryNumber]);
+                }
+
                 return $made;
             }
 
-            if ($appointment !== null && in_array(BillItemKind::Consultation->value, array_column($lines, 'kind'), true)) {
+            if ($offline === null && $appointment !== null && in_array(BillItemKind::Consultation->value, array_column($lines, 'kind'), true)) {
                 $this->refuseSecondFee($organizationId, $appointment->id);
             }
 
@@ -130,9 +140,10 @@ final readonly class PatientBillService
                 'organization_id' => $organizationId,
                 'sequence' => (int) PatientBill::query()->where('organization_id', $organizationId)->max('sequence') + 1,
                 'request_key' => $data->request_key,
+                'temporary_number' => $offline?->temporaryNumber,
                 'appointment_id' => $appointment?->id,
                 'doctor_id' => $doctor?->id,
-                'doctor_name' => $doctor?->fullName(),
+                'doctor_name' => $doctor?->fullName() ?? $offline?->doctorName,
                 'patient_name' => trim($data->patient_name),
                 'patient_phone' => $data->patient_phone === null ? null : (SmsNumbers::normalize($data->patient_phone) ?? $data->patient_phone),
                 'patient_age' => $data->patient_age,
@@ -142,6 +153,7 @@ final readonly class PatientBillService
                 'discount_reason' => $discount > 0 ? $data->discount_reason : null,
                 'total' => $total,
                 'created_by' => $scope->userId,
+                ...($offline === null ? [] : ['created_at' => $offline->madeAt]),
             ]);
             $saved = $bill->items()->createMany($lines);
 
@@ -154,7 +166,7 @@ final readonly class PatientBillService
             $this->log($scope, 'bill.created', $bill, $total);
 
             if ($data->pay_amount > 0) {
-                $this->receive($scope, $bill, $data->request_key, $data->pay_amount, PatientPaymentMethod::from($data->pay_method ?? PatientPaymentMethod::Cash->value), $data->pay_reference, 'pay_amount');
+                $this->receive($scope, $bill, $data->request_key, $data->pay_amount, PatientPaymentMethod::from($data->pay_method ?? PatientPaymentMethod::Cash->value), $data->pay_reference, 'pay_amount', $offline);
             }
 
             return $bill;
@@ -274,7 +286,7 @@ final readonly class PatientBillService
         });
     }
 
-    private function receive(OrgScope $scope, PatientBill $bill, string $key, float $amount, PatientPaymentMethod $method, ?string $reference, string $field): void
+    private function receive(OrgScope $scope, PatientBill $bill, string $key, float $amount, PatientPaymentMethod $method, ?string $reference, string $field, ?OfflineBill $offline = null): void
     {
         $amount = $this->money($amount);
 
@@ -282,7 +294,7 @@ final readonly class PatientBillService
             throw ValidationException::withMessages([$field => sprintf('Only %s taka is still due.', $this->format($bill->due()))]);
         }
 
-        $bill->payments()->create(['organization_id' => $bill->organization_id, 'request_key' => $key, 'method' => $method, 'amount' => $amount, 'reference' => $reference, 'received_by' => $scope->userId]);
+        $bill->payments()->create(['organization_id' => $bill->organization_id, 'request_key' => $key, 'method' => $method, 'amount' => $amount, 'reference' => $reference, 'received_by' => $scope->userId, ...($offline === null ? [] : ['created_at' => $offline->madeAt])]);
         $bill->update(['paid' => $this->money($bill->paid + $amount)]);
         $this->log($scope, 'bill.paid', $bill, $amount);
     }
@@ -296,6 +308,40 @@ final readonly class PatientBillService
     {
         return PatientBill::query()->where('organization_id', $organizationId)->where('appointment_id', $appointmentId)->whereNull('cancelled_at')
             ->whereHas('items', fn ($query) => $query->where('kind', BillItemKind::Consultation->value))->first();
+    }
+
+    /**
+     * Bills of a day whose doctor's fee is on another bill of the same appointment too.
+     *
+     * @return list<array{id: int, number: string, patient_name: string, also_on: list<string>}>
+     */
+    public function feesTakenTwice(int $organizationId, string $date, ?int $userId): array
+    {
+        $withFee = fn (): Builder => PatientBill::query()->where('organization_id', $organizationId)->whereNotNull('appointment_id')->whereNull('cancelled_at')
+            ->whereHas('items', fn ($items) => $items->where('kind', BillItemKind::Consultation->value));
+
+        return $withFee()->whereBetween('created_at', [$date.' 00:00:00', $date.' 23:59:59'])
+            ->when($userId, fn (Builder $query, int $id) => $query->where('created_by', $id))
+            ->whereIn('appointment_id', $withFee()->groupBy('appointment_id')->havingRaw('COUNT(*) > 1')->select('appointment_id'))
+            ->oldest('id')->get()
+            ->map(fn (PatientBill $bill): array => ['id' => $bill->id, 'number' => $bill->number(), 'patient_name' => $bill->patient_name, 'also_on' => $this->feeAlsoOn($bill)])->all();
+    }
+
+    /**
+     * Other bills with the doctor's fee of the same appointment. Two desks without internet can both take it.
+     *
+     * @return list<string>
+     */
+    public function feeAlsoOn(PatientBill $bill): array
+    {
+        $hasFee = fn (Builder $query): Builder => $query->whereHas('items', fn ($items) => $items->where('kind', BillItemKind::Consultation->value));
+
+        if ($bill->appointment_id === null || $bill->cancelled_at !== null || $hasFee(PatientBill::query()->whereKey($bill->id))->doesntExist()) {
+            return [];
+        }
+
+        return $hasFee(PatientBill::query()->where('organization_id', $bill->organization_id)->where('appointment_id', $bill->appointment_id)->whereNull('cancelled_at')->whereKeyNot($bill->id))
+            ->oldest('id')->get()->map(fn (PatientBill $other): string => $other->number())->all();
     }
 
     private function refuseSecondFee(int $organizationId, int $appointmentId): void
@@ -341,19 +387,25 @@ final readonly class PatientBillService
      * @param  list<array<string, mixed>>  $items
      * @return list<array<string, mixed>>
      */
-    private function priced(int $organizationId, array $items): array
+    private function priced(int $organizationId, array $items, ?OfflineBill $offline): array
     {
         $ids = array_filter(array_column($items, 'lab_test_id'));
-        $tests = $ids === [] ? collect() : LabTest::query()->where('organization_id', $organizationId)->where('is_active', true)->whereIn('id', $ids)->get()->keyBy('id');
+        $tests = $ids === [] ? collect() : LabTest::query()->where('organization_id', $organizationId)->when($offline === null, fn ($query) => $query->where('is_active', true))->whereIn('id', $ids)->get()->keyBy('id');
 
-        return array_map(function (array $item, int $index) use ($tests): array {
+        return array_map(function (array $item, int $index) use ($tests, $offline): array {
             if ($item['kind'] !== BillItemKind::Lab->value) {
                 return $item;
             }
 
             $test = $tests->get((int) $item['lab_test_id']) ?? throw ValidationException::withMessages(["items.{$index}.lab_test_id" => 'This test is no longer in your list.']);
 
-            return ['kind' => $item['kind'], 'lab_test_id' => $test->id, 'name' => $test->name, 'quantity' => 1, 'unit_price' => $test->price];
+            $price = $offline === null ? $test->price : (float) $item['unit_price'];
+
+            if ($offline !== null && ! in_array($price, $this->labTests->pricesBefore($test, $offline->madeAt), true)) {
+                throw ValidationException::withMessages(["items.{$index}.unit_price" => sprintf('%s costs %s taka in your list.', $test->name, $this->format($test->price))]);
+            }
+
+            return ['kind' => $item['kind'], 'lab_test_id' => $test->id, 'name' => $test->name, 'quantity' => 1, 'unit_price' => $price];
         }, array_values($items), array_keys(array_values($items)));
     }
 

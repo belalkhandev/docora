@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Desktop\Http\Controllers\Api\AuthController;
+use App\Modules\Desktop\Http\Controllers\Api\ClinicSyncController;
 use App\Modules\Desktop\Http\Controllers\Api\SyncController;
 use App\Modules\Desktop\Http\Middleware\EnsureDesktopDevice;
 use Illuminate\Support\Facades\Route;
@@ -25,5 +26,17 @@ Route::prefix('desktop')->name('desktop.')->group(function (): void {
         Route::get('sync/patients', [SyncController::class, 'patients'])->name('sync.patients');
         Route::get('sync/pull', [SyncController::class, 'pull'])->name('sync.pull');
         Route::post('sync/status', [SyncController::class, 'status'])->name('sync.status');
+    });
+
+    Route::prefix('clinic')->middleware(['auth:sanctum', 'role:organization'])->name('clinic.')->group(function (): void {
+        Route::post('devices', [ClinicSyncController::class, 'register'])->middleware(['org', 'throttle:10,1'])->name('devices.store');
+
+        Route::middleware(EnsureDesktopDevice::class)->group(function (): void {
+            Route::get('profile', [ClinicSyncController::class, 'profile'])->name('profile');
+            Route::get('sync/pull', [ClinicSyncController::class, 'pull'])->name('sync.pull');
+            Route::post('sync/push', [ClinicSyncController::class, 'push'])->name('sync.push');
+            Route::post('sync/status', [ClinicSyncController::class, 'status'])->name('sync.status');
+            Route::post('logout', [ClinicSyncController::class, 'logout'])->name('logout');
+        });
     });
 });

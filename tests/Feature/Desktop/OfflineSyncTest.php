@@ -315,7 +315,7 @@ it('keeps saving the rest when one record breaks', function (): void {
 
 it('stops in front of a save that is still in progress, so the device never skips it', function (): void {
     $device = offlinePhone($this, $this->user)['device'];
-    $cursor = app(SyncFeed::class)->head($this->doctor->id);
+    $cursor = app(SyncFeed::class)->head($device);
     $main = DB::getDefaultConnection();
     config(['database.connections.reader' => [...config("database.connections.{$main}"), 'database' => DB::connection()->getDatabaseName()]]);
     $reader = DB::connection('reader');

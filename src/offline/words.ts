@@ -37,6 +37,23 @@ const words: Record<string, [string, string]> = {
     "The patient is allergic to {allergy}. {drug} may not be safe.",
     "রোগীর {allergy}-এ অ্যালার্জি আছে। {drug} নিরাপদ নাও হতে পারে।",
   ],
+  no_access_clinic: ["Your organization has not given you access to this.", "আপনার প্রতিষ্ঠান আপনাকে এটির অনুমতি দেয়নি।"],
+  other_desk_books: [
+    "Without internet, only the computer of {name} gives serials, so two patients never get the same one.",
+    "ইন্টারনেট না থাকলে শুধু {name}-এর কম্পিউটার সিরিয়াল দেয়, যাতে দুজন রোগী একই সিরিয়াল না পান।",
+  ],
+  no_desk_books: [
+    "No computer of your organization may take appointments without internet. It can be turned on under Devices.",
+    "ইন্টারনেট ছাড়া অ্যাপয়েন্টমেন্ট নেওয়ার জন্য কোনো কম্পিউটার ঠিক করা নেই। Devices পাতা থেকে চালু করা যায়।",
+  ],
+  items_needed: ["Add at least one item.", "অন্তত একটি আইটেম যোগ করুন।"],
+  item_wrong: ["Check the name, quantity and price of each item.", "প্রতিটি আইটেমের নাম, সংখ্যা ও দাম দেখে নিন।"],
+  test_gone: ["This test is not in your list any more.", "এই টেস্টটি আপনার তালিকায় আর নেই।"],
+  cash_only: ["Without internet, only cash can be taken.", "ইন্টারনেট না থাকলে শুধু নগদ টাকা নেওয়া যায়।"],
+  no_discount: ["You are not allowed to give a discount.", "আপনার ছাড় দেওয়ার অনুমতি নেই।"],
+  discount_wrong: ["The discount is more than the bill.", "ছাড় বিলের চেয়ে বেশি।"],
+  paid_wrong: ["Only {due} taka is still due.", "বাকি আছে মাত্র {due} টাকা।"],
+  fee_billed: ["The doctor's fee of this appointment is already on bill {number}.", "এই অ্যাপয়েন্টমেন্টের ডাক্তারের ফি {number} নম্বর বিলে আছে।"],
   no_access: ["The doctor has not given you access to this.", "ডাক্তার আপনাকে এটি দেখার অনুমতি দেননি।"],
   needs_connection: [
     "Connect to the internet once to continue. This computer was offline too long, or its clock is wrong.",

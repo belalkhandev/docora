@@ -8,7 +8,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
-interface Syncer
+interface Syncer extends Exporter
 {
     public function type(): SyncType;
 
@@ -19,8 +19,6 @@ interface Syncer
     public function find(int $doctorId, string $uuid): ?Model;
 
     public function wasDeleted(int $doctorId, string $uuid): bool;
-
-    public function export(Model $model): array;
 
     /** @param  array<string, mixed>  $data */
     public function rules(array $data): array;
@@ -41,7 +39,4 @@ interface Syncer
     public function deletable(): bool;
 
     public function delete(DoctorScope $scope, Model $existing): void;
-
-    /** The id the rest of the API knows the record by. */
-    public function onlineId(Model $model): int;
 }

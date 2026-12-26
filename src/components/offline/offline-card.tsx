@@ -9,7 +9,7 @@ import { Notice } from "./notice";
 const failed = (error: unknown) => toast.error(error instanceof Error ? error.message : "That did not work. Try again.");
 
 /** Where a person says that this is their own computer. */
-export function OfflineCard({ user }: { user: number }) {
+export function OfflineCard({ user, isClinic = false }: { user: number; isClinic?: boolean }) {
   const sync = useOffline();
   const isKnown = useOfflineKnown();
   const [isBusy, setBusy] = useState(false);
@@ -63,8 +63,11 @@ export function OfflineCard({ user }: { user: number }) {
             Work without internet on this computer
           </h2>
           <p className="mt-1 text-sm leading-6 text-slate-600">
-            Keeps your appointments, patients and prescriptions of the last 90 days here. Without internet you can go on working, and your work is sent when the internet is back.
+            {isClinic
+              ? "Keeps the appointments and patient bills of the last 90 days here. Without internet you can book, run the queue and make cash bills with a temporary receipt. All of it is sent when the internet is back."
+              : "Keeps your appointments, patients and prescriptions of the last 90 days here. Without internet you can go on working, and your work is sent when the internet is back."}
           </p>
+          {sync.on && sync.organization ? <p className="mt-1 text-sm text-slate-600">This computer keeps the work of {sync.organization}.</p> : null}
         </div>
         <Switch checked={sync.on} onChange={(on) => void change(on)} disabled={isBusy || problem !== null || !isKnown} label="Work without internet on this computer" />
       </div>
@@ -77,14 +80,14 @@ export function OfflineCard({ user }: { user: number }) {
 
       <ConfirmDialog
         open={asks === "on"}
-        title="Is this your own computer?"
+        title={isClinic ? "Is this a computer of your front desk?" : "Is this your own computer?"}
         description={
           <>
             <p>Patient data will be kept in this browser. Docora cannot protect it from someone who can use your account on this computer.</p>
-            <p className="mt-3">Do not turn this on at a shared computer. Signing out deletes the data from here.</p>
+            <p className="mt-3">{isClinic ? "Turn it on only where patients and visitors cannot reach. Everyone signs in with their own account, and signing out deletes the data from here." : "Do not turn this on at a shared computer. Signing out deletes the data from here."}</p>
           </>
         }
-        confirmLabel="This is my own computer"
+        confirmLabel={isClinic ? "It is ours" : "This is my own computer"}
         pending={isBusy}
         onConfirm={() => void turnOn()}
         onCancel={() => setAsks(null)}

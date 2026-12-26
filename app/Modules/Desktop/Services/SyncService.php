@@ -13,6 +13,7 @@ use App\Modules\Desktop\Models\SyncChange;
 use App\Modules\Desktop\Models\SyncReceipt;
 use App\Modules\Desktop\Support\SyncContext;
 use App\Modules\Desktop\Support\SyncRejected;
+use App\Modules\Desktop\Syncers\Exporter;
 use App\Modules\Desktop\Syncers\Syncer;
 use App\Modules\Desktop\Syncers\SyncerRegistry;
 use App\Modules\Doctors\Support\DoctorScope;
@@ -45,15 +46,30 @@ final readonly class SyncService
 
     public function pull(Device $device, DoctorScope $scope, int $cursor, int $limit): array
     {
-        if ($cursor > 0 && $device->scope_key !== null && $device->scope_key !== $this->scopeKey($scope)) {
+        return $this->page($device, $cursor, $limit, $this->scopeKey($scope), function (SyncType $type) use ($scope): array {
+            $syncer = $this->syncers->for($type);
+
+            return [$syncer, $syncer->visible($scope)];
+        });
+    }
+
+    /**
+     * The next changes for a device. A new scope key means that what the person may see has changed, so it starts again.
+     *
+     * @param  callable(SyncType): array{0: Exporter, 1: Builder}  $reads  how a type is written, and which records may be seen
+     * @param  list<int>  $doctorIds  of whom a clinic's device gets the appointments
+     */
+    public function page(Device $device, int $cursor, int $limit, string $scopeKey, callable $reads, array $doctorIds = []): array
+    {
+        if ($cursor > 0 && $device->scope_key !== null && $device->scope_key !== $scopeKey) {
             return ['changes' => [], 'cursor' => 0, 'has_more' => true, 'reset' => true];
         }
 
-        ['changes' => $page, 'has_more' => $hasMore] = $this->feed->after($device, $cursor, $limit);
+        ['changes' => $page, 'has_more' => $hasMore] = $this->feed->after($device, $cursor, $limit, $doctorIds);
         $items = [];
 
         foreach ($page->groupBy('syncable_type') as $type => $changes) {
-            $items = [...$items, ...$this->export(SyncType::from($type), $scope, $changes)];
+            $items = [...$items, ...$this->export(SyncType::from($type), $changes, ...$reads(SyncType::from($type)))];
         }
 
         $next = $page->isEmpty() ? $cursor : (int) $page->last()->id;
@@ -62,7 +78,7 @@ final readonly class SyncService
             'cursor' => $cursor === 0 ? $next : max($device->cursor, $next),
             'last_pulled_at' => now(),
             'last_seen_at' => now(),
-            ...($cursor === 0 ? ['scope_key' => $this->scopeKey($scope)] : []),
+            ...($cursor === 0 ? ['scope_key' => $scopeKey] : []),
         ]);
 
         return ['changes' => collect($items)->sortBy('position')->map(fn (array $item): array => array_diff_key($item, ['position' => true]))->values()->all(), 'cursor' => $next, 'has_more' => $hasMore, 'reset' => false];
@@ -133,14 +149,14 @@ final readonly class SyncService
         return [
             'server_time' => now()->toIso8601String(),
             'offline_days' => self::OFFLINE_DAYS,
-            'head' => $this->head($device->doctor_id),
+            'head' => $this->feed->head($device),
             'pending_pull' => $this->pendingPull($device),
         ];
     }
 
-    public function head(int $doctorId): int
+    public function head(Device $device): int
     {
-        return $this->feed->head($doctorId);
+        return $this->feed->head($device);
     }
 
     public function pendingPull(Device $device): int
@@ -168,13 +184,12 @@ final readonly class SyncService
      * @param  Collection<int, SyncChange>  $changes
      * @return list<array<string, mixed>>
      */
-    private function export(SyncType $type, DoctorScope $scope, Collection $changes): array
+    private function export(SyncType $type, Collection $changes, Exporter $syncer, Builder $visible): array
     {
-        $syncer = $this->syncers->for($type);
         $latest = $changes->keyBy('syncable_id');
         // Versions first: if a record changes in between, the device holds an old version and gets a conflict, never a lost change.
         $versions = $type === SyncType::Drug ? $latest->map->id : $this->versions($type, $latest->keys()->all());
-        $models = $syncer->visible($scope)->whereIn('id', $latest->keys())->get()->keyBy('id');
+        $models = $visible->whereIn('id', $latest->keys())->get()->keyBy('id');
 
         return $latest->map(function (SyncChange $change, int $id) use ($type, $syncer, $versions, $models): array {
             $model = $change->operation === 'upsert' ? $models->get($id) : null;
@@ -200,8 +215,7 @@ final readonly class SyncService
     private function apply(Device $device, DoctorScope $scope, array $change, ?CarbonInterface $paidUntil): array
     {
         $type = SyncType::tryFrom($change['type']);
-        $base = [...(isset($change['id']) ? ['id' => $change['id']] : []), 'type' => $change['type'], 'uuid' => $change['uuid']];
-        $refuse = fn (string $reason, string $message, array $extra = []): array => [...$base, 'status' => 'rejected', 'record' => null, 'version' => null, 'code' => $reason, 'message' => $message, ...$extra];
+        $refuse = fn (string $reason, string $message): array => $this->refusal($change, $reason, $message);
 
         if ($type === null) {
             return $refuse('unknown_type', 'Unknown type.');
@@ -219,10 +233,36 @@ final readonly class SyncService
 
         $syncer = $this->syncers->for($type);
 
+        return $this->attempt($device, $change, fn (): array => $this->save($device, $scope, $syncer, $change), fn (): array => $this->current($scope, $syncer, $change['uuid']));
+    }
+
+    /** @param  array<string, mixed>  $extra */
+    public function refusal(array $change, string $reason, string $message, array $extra = []): array
+    {
+        return [...$this->named($change), 'status' => 'rejected', 'record' => null, 'version' => null, 'code' => $reason, 'message' => $message, ...$extra];
+    }
+
+    /** @return array<string, string> */
+    private function named(array $change): array
+    {
+        return [...(isset($change['id']) ? ['id' => $change['id']] : []), 'type' => $change['type'], 'uuid' => $change['uuid']];
+    }
+
+    /**
+     * Saves one change in one step and answers for it, also when it cannot be saved.
+     *
+     * @param  callable(): array<string, mixed>  $save
+     * @param  (callable(): array<string, mixed>)|null  $current  the server's copy, for a refusal that has to show it
+     * @return array<string, mixed>
+     */
+    public function attempt(Device $device, array $change, callable $save, ?callable $current = null): array
+    {
+        $refuse = fn (string $reason, string $message, array $extra = []): array => $this->refusal($change, $reason, $message, $extra);
+
         try {
-            return [...$base, ...DB::transaction(fn (): array => $this->context->within($device->id, fn (): array => $this->save($device, $scope, $syncer, $change, $madeAt)), 3)];
+            return [...$this->named($change), ...DB::transaction(fn (): array => $this->context->within($device->id, $save), 3)];
         } catch (SyncRejected $exception) {
-            return $refuse($exception->reason, $exception->getMessage(), $exception->showRecord ? $this->current($scope, $syncer, $change['uuid']) : []);
+            return $refuse($exception->reason, $exception->getMessage(), $exception->showRecord && $current !== null ? $current() : []);
         } catch (ValidationException $exception) {
             return $refuse('invalid', collect($exception->errors())->flatten()->implode(' '), ['errors' => $exception->errors()]);
         } catch (ModelNotFoundException) {
@@ -243,7 +283,7 @@ final readonly class SyncService
     }
 
     /** @return array<string, mixed> */
-    private function save(Device $device, DoctorScope $scope, Syncer $syncer, array $change, CarbonImmutable $madeAt): array
+    public function save(Device $device, DoctorScope $scope, Syncer $syncer, array $change): array
     {
         $receipt = $this->claim($device, $change['id'] ?? null);
 
@@ -252,7 +292,7 @@ final readonly class SyncService
         }
 
         $type = $syncer->type();
-        $existing = $syncer->find($device->doctor_id, $change['uuid']);
+        $existing = $syncer->find($scope->doctorId, $change['uuid']);
         $deletes = ($change['operation'] ?? 'upsert') === 'delete';
         $data = $change['data'] ?? [];
 
@@ -264,7 +304,7 @@ final readonly class SyncService
             throw SyncRejected::notAllowed();
         }
 
-        if ($existing === null && ! $deletes && $syncer->wasDeleted($device->doctor_id, $change['uuid'])) {
+        if ($existing === null && ! $deletes && $syncer->wasDeleted($scope->doctorId, $change['uuid'])) {
             throw SyncRejected::deleted();
         }
 
@@ -285,11 +325,11 @@ final readonly class SyncService
             return ['status' => 'applied', 'record' => null, 'version' => $version, 'message' => null];
         }
 
-        $saved = $syncer->store($scope, $existing, $change['uuid'], $this->validated($syncer, $data), $madeAt);
+        $saved = $syncer->store($scope, $existing, $change['uuid'], $this->validated($syncer, $data), $this->madeAt($change));
         $merged = $existing === null && $saved->uuid !== $change['uuid'];
 
         if ($merged) {
-            SyncAlias::query()->firstOrCreate(['doctor_id' => $device->doctor_id, 'syncable_type' => $type->value, 'uuid' => $change['uuid']], ['syncable_id' => $saved->getKey()]);
+            SyncAlias::query()->firstOrCreate(['doctor_id' => $scope->doctorId, 'syncable_type' => $type->value, 'uuid' => $change['uuid']], ['syncable_id' => $saved->getKey()]);
         }
 
         $version = $this->version($type, $saved);
@@ -346,7 +386,7 @@ final readonly class SyncService
     }
 
     /** The id of the last change recorded for it. Two changes in the same second still get different versions. */
-    private function version(SyncType $type, Model $model): int
+    public function version(SyncType $type, Model $model): int
     {
         return $this->versions($type, [$model->getKey()])[$model->getKey()] ?? 0;
     }
@@ -363,7 +403,7 @@ final readonly class SyncService
     }
 
     /** The device's own time for the change, within the days it may be offline, and never in the future. */
-    private function madeAt(array $change): CarbonImmutable
+    public function madeAt(array $change): CarbonImmutable
     {
         $now = CarbonImmutable::now();
 

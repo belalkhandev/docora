@@ -3,11 +3,15 @@ import type { Page } from "./pages.ts";
 
 const PREFIX = "docora-site-";
 const IMAGES = "docora-images";
+/** The empty page is kept under one name, although a clinic gets it from its own panel. */
 const SHELL = "/dashboard/offline";
 const APP = "src/app.tsx";
 const PAGE_JSON = /(<script data-page="app" type="application\/json">)([\s\S]*?)(<\/script>)/;
 /** The website's pages that open without internet. */
-const KEPT_PAGES = /^src\/pages\/Dashboard\/(Overview|Offline|Appointments\/\w+|Prescriptions\/\w+)\.tsx$/;
+const KEPT_PAGES: Record<string, RegExp> = {
+  "/dashboard": /^src\/pages\/Dashboard\/(Overview|Offline|Appointments\/\w+|Prescriptions\/\w+)\.tsx$/,
+  "/org": /^src\/pages\/Org\/(Offline|Appointments\/\w+|Bills\/\w+)\.tsx$/,
+};
 const LOGOS = ["/images/icon.svg", "/images/logo.svg", "/images/logo-white.svg", "/favicon.svg", "/favicon.ico"];
 
 interface Chunk {
@@ -19,7 +23,7 @@ interface Chunk {
 }
 
 /** Every file that the kept pages need, from the list that the build makes. */
-export function filesOf(manifest: Record<string, Chunk>): string[] {
+export function filesOf(manifest: Record<string, Chunk>, home = "/dashboard"): string[] {
   const files = new Set<string>();
   const seen = new Set<string>();
   const walk = (key: string) => {
@@ -30,7 +34,7 @@ export function filesOf(manifest: Record<string, Chunk>): string[] {
     for (const file of [chunk.file, ...(chunk.css ?? []), ...(chunk.assets ?? [])]) if (!file.endsWith(".woff")) files.add(`/build/${file}`);
     chunk.imports?.forEach(walk);
     // The start file names all pages of the website. Only the ones that open without internet are kept.
-    chunk.dynamicImports?.filter((next) => !next.startsWith("src/pages/") || KEPT_PAGES.test(next)).forEach(walk);
+    chunk.dynamicImports?.filter((next) => !next.startsWith("src/pages/") || KEPT_PAGES[home].test(next)).forEach(walk);
   };
   walk(APP);
   walk("src/css/app.css");
@@ -51,6 +55,8 @@ export function pageIn(content: string): (Page & { url: string; version: string 
 export class Shell {
   /** The version of the website whose files are here. */
   version: string | null = null;
+  /** The panel of the person who uses this browser. */
+  home = "/dashboard";
   private busy: Promise<void> | null = null;
 
   async open(): Promise<void> {
@@ -79,7 +85,7 @@ export class Shell {
   }
 
   private async download(): Promise<void> {
-    const [page, manifest] = await Promise.all([fetch(SHELL, { headers: { Accept: "text/html" }, cache: "no-store" }), fetch("/build/manifest.json", { cache: "no-store" })]);
+    const [page, manifest] = await Promise.all([fetch(`${this.home}/offline`, { headers: { Accept: "text/html" }, cache: "no-store" }), fetch("/build/manifest.json", { cache: "no-store" })]);
     if (!page.ok || page.redirected || !manifest.ok) return;
     const html = await page.text();
     const version = pageIn(html)?.version;
@@ -87,7 +93,7 @@ export class Shell {
     const name = PREFIX + version;
     const cache = await caches.open(name);
     const missing: string[] = [];
-    for (const file of filesOf(await manifest.json())) if (!(await cache.match(file))) missing.push(file);
+    for (const file of filesOf(await manifest.json(), this.home)) if (!(await cache.match(file))) missing.push(file);
     // In small groups, so a slow connection is not filled up.
     while (missing.length > 0) await cache.addAll(missing.splice(0, 8));
     // Last: a page is only used when its files are complete.

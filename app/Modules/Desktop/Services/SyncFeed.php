@@ -9,19 +9,23 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-/** The changes a device has not seen: its doctor's own, and those meant for everyone. */
+/**
+ * The changes a device has not seen. For a doctor's device: the doctor's own, and those meant for everyone. For a clinic's:
+ * its bills, and the appointments of the doctors it takes appointments for.
+ */
 final class SyncFeed
 {
     /**
      * Ids are given out before a save is committed, so a slower save can appear behind a faster one. The page stops in
      * front of the first save still in progress; otherwise the device's cursor would pass it and never return.
      *
+     * @param  list<int>  $doctorIds  of whom a clinic's device gets the appointments
      * @return array{changes: Collection<int, SyncChange>, has_more: bool}
      */
-    public function after(Device $device, int $cursor, int $limit): array
+    public function after(Device $device, int $cursor, int $limit, array $doctorIds = []): array
     {
-        $started = $this->startedIds($device, $cursor, $limit + 1);
-        $saved = $this->merged($device, $cursor, $limit + 1, fn (Builder $query): Collection => $query->get());
+        $started = $this->startedIds($device, $cursor, $limit + 1, $doctorIds);
+        $saved = $this->merged($device, $cursor, $limit + 1, $doctorIds, fn (Builder $query): Collection => $query->get());
         $unfinished = $started->diff($saved->pluck('id'))->min();
 
         if ($unfinished !== null) {
@@ -31,20 +35,26 @@ final class SyncFeed
         return ['changes' => $saved->take($limit), 'has_more' => $saved->count() > $limit];
     }
 
-    public function count(Device $device, int $cursor): int
+    /** @param  list<int>  $doctorIds */
+    public function count(Device $device, int $cursor, array $doctorIds = []): int
     {
-        return $this->own($device)->where('id', '>', $cursor)->count() + $this->forEveryone($device)->where('id', '>', $cursor)->count();
+        return array_sum(array_map(fn (Builder $source): int => $source->where('id', '>', $cursor)->count(), $this->sources($device, $doctorIds)));
     }
 
-    public function head(int $doctorId): int
+    /** @param  list<int>  $doctorIds */
+    public function head(Device $device, array $doctorIds = []): int
     {
-        return max((int) SyncChange::query()->where('doctor_id', $doctorId)->max('id'), (int) SyncChange::query()->whereNull('doctor_id')->max('id'));
+        return max(array_map(fn (Builder $source): int => (int) $source->max('id'), $this->sources($device, $doctorIds)));
     }
 
-    /** Ids including those of saves that are not committed yet. */
-    private function startedIds(Device $device, int $cursor, int $limit): Collection
+    /**
+     * Ids including those of saves that are not committed yet.
+     *
+     * @param  list<int>  $doctorIds
+     */
+    private function startedIds(Device $device, int $cursor, int $limit, array $doctorIds): Collection
     {
-        return $this->merged($device, $cursor, $limit, function (Builder $query): Collection {
+        return $this->merged($device, $cursor, $limit, $doctorIds, function (Builder $query): Collection {
             if (DB::transactionLevel() === 0) {
                 DB::statement('SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED');
             }
@@ -53,26 +63,33 @@ final class SyncFeed
         })->pluck('id');
     }
 
-    private function merged(Device $device, int $cursor, int $limit, callable $read): Collection
+    /** @param  list<int>  $doctorIds */
+    private function merged(Device $device, int $cursor, int $limit, array $doctorIds, callable $read): Collection
     {
-        $page = fn (Builder $query): Collection => $read($query->where('id', '>', $cursor)->orderBy('id')->limit($limit))->toBase();
-
-        return $page($this->own($device))->merge($page($this->forEveryone($device)))->sortBy('id')->take($limit)->values();
+        return collect($this->sources($device, $doctorIds))
+            ->flatMap(fn (Builder $source): Collection => $read($source->where('id', '>', $cursor)->orderBy('id')->limit($limit))->toBase())
+            ->sortBy('id')->take($limit)->values();
     }
 
-    private function own(Device $device): Builder
+    /**
+     * @param  list<int>  $doctorIds
+     * @return list<Builder>
+     */
+    private function sources(Device $device, array $doctorIds): array
     {
-        return $this->understood($device)->where('doctor_id', $device->doctor_id);
-    }
+        if ($device->organization_id !== null) {
+            return [
+                SyncChange::query()->where('organization_id', $device->organization_id),
+                SyncChange::query()->whereIn('doctor_id', $doctorIds)->where('syncable_type', SyncType::Appointment->value),
+            ];
+        }
 
-    private function forEveryone(Device $device): Builder
-    {
-        return $this->understood($device)->whereNull('doctor_id')
-            ->when($device->protocol < SyncType::OFFLINE_PROTOCOL, fn (Builder $query) => $query->whereRaw('1 = 0'));
-    }
+        $understood = fn (): Builder => SyncChange::query()->whereNotIn('syncable_type', SyncType::unknownTo($device->protocol));
 
-    private function understood(Device $device): Builder
-    {
-        return SyncChange::query()->whereNotIn('syncable_type', SyncType::unknownTo($device->protocol));
+        return [
+            $understood()->where('doctor_id', $device->doctor_id),
+            $understood()->whereNull('doctor_id')->whereNull('organization_id')
+                ->when($device->protocol < SyncType::OFFLINE_PROTOCOL, fn (Builder $query) => $query->whereRaw('1 = 0')),
+        ];
     }
 }

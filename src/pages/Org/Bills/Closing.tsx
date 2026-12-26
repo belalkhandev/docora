@@ -1,12 +1,13 @@
-import { Head, router, usePage } from "@inertiajs/react";
+import { Head, Link, router, usePage } from "@inertiajs/react";
 import { Printer } from "lucide-react";
 import { cell, DataTable } from "@/components/admin/data-table";
 import { PageHeader } from "@/components/layout/page-header";
+import { Notice } from "@/components/offline/notice";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { DatePicker } from "@/components/ui/date-picker";
 import { routes } from "@/config/site";
-import { formatTaka } from "@/lib/billing";
+import { formatInvoiceTime, formatTaka } from "@/lib/billing";
 import type { PayMethod } from "@/lib/bills";
 import type { OrgPanel } from "@/layouts/org-layout";
 import { formatDay } from "@/lib/utils";
@@ -23,10 +24,13 @@ interface Props {
   today: string;
   everyone: boolean;
   methods: PayMethod[];
+  /** Computers that may still hold bills of this day. */
+  unsent: { name: string; used_by: string | null; last_seen_at: string | null; bills: number }[];
+  feesTakenTwice: { id: number; number: string; patient_name: string; also_on: string[] }[];
   closing: Sums & { rows: (Sums & { id: number; name: string })[]; bills: { count: number; total: number; discount: number; due: number } };
 }
 
-export default function OrgDayClosing({ date, today, everyone, methods, closing }: Props) {
+export default function OrgDayClosing({ date, today, everyone, methods, closing, unsent, feesTakenTwice }: Props) {
   const panel = usePage<{ panel: OrgPanel | null }>().props.panel;
   const tiles = [
     { label: "Money taken", value: formatTaka(closing.net) },
@@ -60,6 +64,31 @@ export default function OrgDayClosing({ date, today, everyone, methods, closing 
             {everyone ? "" : ". Only the money you took is shown."}
           </p>
         </div>
+        {unsent.length > 0 ? (
+          <Notice tone="warning">
+            <span className="font-semibold">These totals may not be complete.</span> Connect these computers to the internet, open Docora on them, and look again:
+            {unsent.map((device) => (
+              <span key={`${device.name} ${device.used_by}`} className="block">
+                {[device.name, device.used_by].filter(Boolean).join(", ")}:{" "}
+                {device.bills > 0 ? `${device.bills} ${device.bills === 1 ? "bill" : "bills"} not sent, ` : ""}
+                {device.last_seen_at ? `no news since ${formatInvoiceTime(device.last_seen_at)}` : ""}
+              </span>
+            ))}
+          </Notice>
+        ) : null}
+        {feesTakenTwice.length > 0 ? (
+          <Notice tone="problem">
+            <span className="font-semibold">The doctor's fee of one visit is on two bills.</span> Two computers without internet may both have taken it. Refund one if the patient paid twice.
+            {feesTakenTwice.map((bill) => (
+              <span key={bill.id} className="block">
+                <Link href={routes.orgBill(bill.id)} className="font-semibold underline">
+                  {bill.number}
+                </Link>{" "}
+                {bill.patient_name}, also on {bill.also_on.join(", ")}
+              </span>
+            ))}
+          </Notice>
+        ) : null}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           {tiles.map((tile) => (
             <Card key={tile.label} className="p-4">

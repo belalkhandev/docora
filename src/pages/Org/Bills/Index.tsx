@@ -61,6 +61,8 @@ export default function OrgBills({ bills: rawBills, pagination, filters }: Props
                 <Link href={routes.orgBill(bill.id)} onClick={(event) => event.stopPropagation()} className="font-medium text-brand-700 hover:underline">
                   {bill.number}
                 </Link>
+                {bill.isTemporary ? <span className="block text-xs font-medium text-amber-700">Temporary number</span> : null}
+                {bill.temporaryNumber ? <span className="block text-xs text-slate-500">Receipt {bill.temporaryNumber}</span> : null}
                 <span className="block text-xs text-slate-500">{formatInvoiceTime(bill.createdAt)}</span>
               </td>
               <td className={cell}>

@@ -3,6 +3,7 @@
 namespace App\Modules\Organizations\Http\Controllers;
 
 use App\Modules\Appointments\Enums\VisitType;
+use App\Modules\Desktop\Services\UnsentBills;
 use App\Modules\Organizations\Data\PatientBillInputData;
 use App\Modules\Organizations\Enums\OrgPermission;
 use App\Modules\Organizations\Enums\PatientPaymentMethod;
@@ -24,7 +25,7 @@ use Inertia\Response;
 
 final class PatientBillController extends Controller
 {
-    public function __construct(private readonly PatientBillService $bills, private readonly LabTestService $labTests) {}
+    public function __construct(private readonly PatientBillService $bills, private readonly LabTestService $labTests, private readonly UnsentBills $unsent) {}
 
     public function index(Request $request, OrgScope $scope): Response
     {
@@ -87,6 +88,7 @@ final class PatientBillController extends Controller
             'bill' => [
                 ...self::row($bill),
                 'appointment_id' => $bill->appointment_id,
+                'fee_also_on' => $this->bills->feeAlsoOn($bill),
                 'patient_age' => $bill->patient_age,
                 'patient_gender' => $bill->patient_gender,
                 'subtotal' => $bill->subtotal,
@@ -117,11 +119,9 @@ final class PatientBillController extends Controller
 
     public function receipt(int $id, Request $request, OrgScope $scope): View
     {
-        $organization = $scope->organization;
-
         return view('organizations::receipt', [
             'bill' => $this->bills->find($scope->organizationId(), $id),
-            'letterhead' => $organization->letterhead() ?? ['name' => $organization->name, 'subtitle' => '', 'address' => (string) $organization->address, 'phone' => (string) $organization->phone, 'email' => '', 'logo' => null],
+            'letterhead' => $scope->organization->receiptHead(),
             'narrow' => $request->query('paper') === '80mm',
         ]);
     }
@@ -165,12 +165,16 @@ final class PatientBillController extends Controller
 
         $date = $request->validate(['date' => ['nullable', 'date_format:Y-m-d']])['date'] ?? now()->toDateString();
 
+        $userId = $everyone ? null : $scope->userId;
+
         return Inertia::render('Org/Bills/Closing', [
             'date' => $date,
             'today' => now()->toDateString(),
             'everyone' => $everyone,
             'methods' => $this->methods(),
-            'closing' => $this->bills->closing($scope->organizationId(), $date, $everyone ? null : $scope->userId),
+            'closing' => $this->bills->closing($scope->organizationId(), $date, $userId),
+            'feesTakenTwice' => $this->bills->feesTakenTwice($scope->organizationId(), $date, $userId),
+            'unsent' => $this->unsent->of($scope->organizationId(), $date, $userId),
         ]);
     }
 
@@ -180,6 +184,7 @@ final class PatientBillController extends Controller
         return [
             'id' => $bill->id,
             'number' => $bill->number(),
+            'temporary_number' => $bill->temporary_number,
             'state' => $bill->state(),
             'patient_name' => $bill->patient_name,
             'patient_phone' => $bill->patient_phone,

@@ -18,13 +18,26 @@ const SCHEDULE_DAYS = 14;
 const monthBefore = (month: string) => addDays(`${month}-01`, -1).slice(0, 7);
 
 /** The filters of a list page, as the server reads them from the address. */
-function filtersOf(query: Json, blank: Json): Json {
+export function filtersOf(query: Json, blank: Json): Json {
   const found: Json = { ...blank };
   for (const key of Object.keys(blank)) {
-    const value = text(query[key] ?? (key === "search" ? query.q : key === "chamber_id" ? query.chamber : undefined));
-    if (value !== "") found[key] = ["page", "chamber_id"].includes(key) ? int(value, blank[key] ?? 1) : value;
+    const value = text(query[key] ?? (key === "search" ? query.q : key === "chamber_id" ? query.chamber : key === "doctor_id" ? query.doctor : undefined));
+    if (value !== "") found[key] = ["page", "chamber_id", "doctor_id"].includes(key) ? int(value, blank[key] ?? 1) : value;
   }
   return found;
+}
+
+/** What the live queue shows, for a doctor and for a clinic. */
+export function queueProps(desk: Desk, visits: VisitsDesk, query: Json): Json {
+  const urls = desk.db.meta<Json>("queue_urls") ?? {};
+  const chamber = desk.chamber(query.chamber) ?? desk.chambers[0] ?? null;
+  return {
+    chambers: desk.chambers.map(({ id, name, doctor_name }) => ({ id, name: doctor_name ? `${doctor_name} · ${name}` : name, display_url: urls[id] ?? "" })),
+    chamberId: chamber?.id ?? null,
+    state: chamber && visits.queueState(chamber.id),
+    today: chamber ? visits.roster(chamber.id) : [],
+    date: desk.today,
+  };
 }
 
 /** The website's pages from what is in this browser, with the props the server would give. */
@@ -48,7 +61,7 @@ export class Pages {
     const area = path.replace(/^\/dashboard\/?/, "");
     if (area === "appointments") return this.appointments(query);
     if (area === "appointments/new") return this.appointmentForm(null);
-    if (area === "appointments/queue") return this.queue(query);
+    if (area === "appointments/queue") return this.page("Appointments/Queue", queueProps(this.desk, this.visits, query));
     const edited = idIn(area, "appointments/*/edit");
     if (edited !== null) {
       const visit = this.desk.records.find("appointment", edited);
@@ -88,18 +101,6 @@ export class Pages {
 
   private appointmentForm(visit: Rec | null): Page {
     return this.page("Appointments/Form", { appointment: visit && this.visits.show(visit), chambers: this.desk.chambers });
-  }
-
-  private queue(query: Json): Page {
-    const urls = this.desk.db.meta<Json>("queue_urls") ?? {};
-    const chamber = this.desk.chamber(query.chamber) ?? this.desk.chambers[0] ?? null;
-    return this.page("Appointments/Queue", {
-      chambers: this.desk.chambers.map(({ id, name }) => ({ id, name, display_url: urls[id] ?? "" })),
-      chamberId: chamber?.id ?? null,
-      state: chamber && this.visits.queueState(chamber.id),
-      today: chamber ? this.visits.roster(chamber.id) : [],
-      date: this.desk.today,
-    });
   }
 
   private prescriptions(query: Json): Page {

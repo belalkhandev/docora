@@ -43,11 +43,12 @@ export class VisitsDesk {
   show(visit: Rec): Json {
     const { data } = visit;
     const waits = this.records.lineOf("appointment", visit.uuid).length > 0;
+    const chamber = this.desk.chamber(data.chamber_id);
     return {
       id: idOf(visit),
-      doctor_id: this.desk.doctorId,
-      chamber_name: this.desk.chamber(data.chamber_id)?.name ?? null,
-      doctor_name: null,
+      doctor_id: this.desk.isClinic ? (chamber?.doctor_id ?? null) : this.desk.doctorId,
+      chamber_name: chamber?.name ?? null,
+      doctor_name: chamber?.doctor_name ?? null,
       patient_email: null,
       ...pick(data, ["reference", "chamber_id", "patient_name", "patient_phone", "patient_dob", "patient_gender", "patient_blood_group", "reason", "date", "serial", "status", "created_at"]),
       ...Object.fromEntries([...AGE, "session"].map((key) => [key, int(data[key])])),
@@ -74,6 +75,7 @@ export class VisitsDesk {
         return false;
       }
       return (
+        (!query.doctor_id || this.desk.chamber(data.chamber_id)?.doctor_id === int(query.doctor_id)) &&
         (!query.chamber_id || data.chamber_id === int(query.chamber_id)) &&
         (!query.status || data.status === query.status) &&
         (!query.visit_type || (data.visit_type ?? "new") === query.visit_type) &&
@@ -193,6 +195,7 @@ export class VisitsDesk {
   }
 
   private serial(visit: Json, chamber: Json, except: string | null = null): Json {
+    this.desk.needsSerials();
     const series = seriesOf(visit.visit_type);
     const given = this.ofDay(chamber.id, visit.date).filter(({ uuid, data }) => uuid !== except && data.serial && seriesOf(data.visit_type) === series);
     const seated = given.filter(({ data }) => int(data.session) === int(visit.session)).length;
@@ -204,6 +207,7 @@ export class VisitsDesk {
 
   async book(body: Json): Promise<Rec> {
     this.desk.needs(this.desk.can("appointments.book"));
+    this.desk.needsSerials();
     const status = body.status ?? "pending";
     if (status !== "pending") this.desk.needs(this.desk.can("appointments.status"));
     const { chamber, phone } = this.checked(body);

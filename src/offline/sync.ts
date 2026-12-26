@@ -51,9 +51,11 @@ export interface SyncState {
   /** The sign-in ended. Nothing is shown or sent until the person signs in again. */
   signedOut: boolean;
   moved: MovedSerial[];
+  /** The organization whose work this computer keeps, when it is a front desk. */
+  organization: string | null;
 }
 
-export const OFF: SyncState = { on: false, user: null, step: "off", ready: false, online: true, waiting: 0, problems: 0, done: 0, total: 0, error: null, needsConnection: false, signedOut: false, moved: [] };
+export const OFF: SyncState = { on: false, user: null, step: "off", ready: false, online: true, waiting: 0, problems: 0, done: 0, total: 0, error: null, needsConnection: false, signedOut: false, moved: [], organization: null };
 
 export interface Device {
   name: string;
@@ -96,6 +98,20 @@ export class SyncEngine {
 
   get profile(): Json | undefined {
     return this.db.meta<Json>("profile");
+  }
+
+  /** The front desk of a clinic uses this browser. */
+  get isClinic(): boolean {
+    return this.db.meta<boolean>("clinic") === true;
+  }
+
+  /** Where the panel of this person is. */
+  get home(): string {
+    return this.isClinic ? "/org" : "/dashboard";
+  }
+
+  private get api(): string {
+    return this.isClinic ? `${API}/clinic` : API;
   }
 
   get code(): string | undefined {
@@ -141,11 +157,12 @@ export class SyncEngine {
   }
 
   /** The person said that this is their own computer. */
-  async turnOn(user: number, device: Device): Promise<void> {
+  async turnOn(user: number, device: Device, isClinic = false): Promise<void> {
     if (this.state.user !== null && this.state.user !== user) await this.erase();
     await this.db.change(() => {
       this.db.setMeta("user", user);
       this.db.setMeta("device", device);
+      this.db.setMeta("clinic", isClinic || null);
       this.db.setMeta("format", FORMAT);
       this.db.setMeta("left", null);
       if (!this.db.meta("uid")) this.db.setMeta("uid", crypto.randomUUID());
@@ -166,7 +183,7 @@ export class SyncEngine {
 
   /** Tells the server that this browser no longer keeps anything, then forgets it. */
   async leave(): Promise<void> {
-    if (this.code) await this.data("POST", `${API}/logout`).catch(() => undefined);
+    if (this.code) await this.data("POST", `${this.api}/logout`).catch(() => undefined);
     await this.erase();
     await this.db.change(() => this.db.setMeta("left", true));
   }
@@ -302,7 +319,7 @@ export class SyncEngine {
   }
 
   count() {
-    this.set({ ...this.records.count(), needsConnection: this.needsConnection });
+    this.set({ ...this.records.count(), needsConnection: this.needsConnection, organization: this.profile?.organization?.name ?? null });
   }
 
   private async data(method: string, path: string, options: { query?: Json; body?: Json } = {}): Promise<Json> {
@@ -311,7 +328,7 @@ export class SyncEngine {
 
   private async register(session: number) {
     const device = this.db.meta<Json>("device");
-    const data = await this.data("POST", `${API}/devices`, { body: { device: { uid: this.db.meta("uid"), name: device?.name ?? "Browser", platform: "web", app_version: device?.version } } });
+    const data = await this.data("POST", `${this.api}/devices`, { body: { device: { uid: this.db.meta("uid"), name: device?.name ?? "Browser", platform: "web", app_version: device?.version } } });
     this.check(session);
     await this.db.change(() => {
       this.useProfile(data);
@@ -322,7 +339,7 @@ export class SyncEngine {
   }
 
   private useProfile(data: Json) {
-    const keys = ["user", "doctor", "chambers", "permissions", "pad", "packs", "medicine_organizations"];
+    const keys = ["user", "doctor", "chambers", "permissions", "pad", "packs", "medicine_organizations", "organization", "doctors", "lab_tests", "takes_bookings", "booking_device"];
     this.db.setMeta("profile", Object.fromEntries(keys.map((key) => [key, data[key]])));
     this.db.setMeta("profile_at", this.clock.time);
   }
@@ -403,7 +420,7 @@ export class SyncEngine {
         }
       });
       const sent = part.flatMap(({ seq }) => this.db.get("outbox", seq) ?? []);
-      const answer = await this.data("POST", `${API}/sync/push`, {
+      const answer = await this.data("POST", `${this.api}/sync/push`, {
         body: {
           changes: sent.map((change) => ({
             id: change.changeId,
@@ -463,7 +480,7 @@ export class SyncEngine {
     for (;;) {
       const cursor = this.db.meta<number>("cursor") ?? 0;
       if (!this.state.ready) this.set({ step: "records", done: cursor, total: this.db.meta<number>("head") ?? 0, error: null });
-      const page = await this.data("GET", `${API}/sync/pull`, { query: { cursor, limit: PULL_SIZE } });
+      const page = await this.data("GET", `${this.api}/sync/pull`, { query: { cursor, limit: PULL_SIZE } });
       this.check(session);
       if (page.reset) {
         await this.db.change(() => {
@@ -487,7 +504,7 @@ export class SyncEngine {
       if (!page.has_more) break;
     }
     // Only after everything came: a patient can come long before the visit that shows they were seen lately.
-    if (this.db.meta("complete") && received) await this.askForStrangers(session);
+    if (!this.isClinic && this.db.meta("complete") && received) await this.askForStrangers(session);
     const today = this.clock.today;
     if (!this.db.meta("complete") || this.db.meta("pruned") !== today) {
       await this.db.change(() => {
@@ -554,7 +571,7 @@ export class SyncEngine {
     const all = this.records.waiting();
     const pending: Record<string, number> = {};
     for (const change of all) pending[change.type] = (pending[change.type] ?? 0) + 1;
-    const data = await this.data("POST", `${API}/sync/status`, {
+    const data = await this.data("POST", `${this.api}/sync/status`, {
       body: { pending, failed: all.filter(isProblem).length, last_synced_at: this.clock.iso, app_version: this.db.meta<Json>("device")?.version },
     });
     this.check(session);
@@ -566,8 +583,9 @@ export class SyncEngine {
       this.db.setMeta("clock", this.clock.saved());
     });
 
-    if (this.isOlder("profile_at", HOUR)) {
-      const fresh = await this.data("GET", `${API}/profile`);
+    const booksChanged = data.takes_bookings !== undefined && data.takes_bookings !== this.profile?.takes_bookings;
+    if (booksChanged || this.isOlder("profile_at", HOUR)) {
+      const fresh = await this.data("GET", `${this.api}/profile`);
       this.check(session);
       await this.db.change(() => this.useProfile(fresh));
       await this.saveAnswers(session);

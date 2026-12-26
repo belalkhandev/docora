@@ -89,6 +89,16 @@ class Organization extends Model
         ];
     }
 
+    /**
+     * What stands on top of a money receipt.
+     *
+     * @return array{name: string, subtitle: string, address: string, phone: string, email: string, logo: ?string}
+     */
+    public function receiptHead(): array
+    {
+        return $this->letterhead() ?? ['name' => $this->name, 'subtitle' => '', 'address' => (string) $this->address, 'phone' => (string) $this->phone, 'email' => '', 'logo' => null];
+    }
+
     /** @return HasOne<OrganizationPage, $this> */
     public function page(): HasOne
     {

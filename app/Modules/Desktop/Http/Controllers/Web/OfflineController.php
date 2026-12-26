@@ -17,6 +17,11 @@ final class OfflineController extends Controller
         return Inertia::render('Dashboard/Offline');
     }
 
+    public function clinicPage(): Page
+    {
+        return Inertia::render('Org/Offline');
+    }
+
     /**
      * Answers from the site's root, because a browser lets a worker look after only the pages below its own address.
      * The file name of the built worker changes with its content, which is how the browser notices a new one.
