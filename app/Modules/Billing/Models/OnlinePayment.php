@@ -2,6 +2,7 @@
 
 namespace App\Modules\Billing\Models;
 
+use App\Modules\Billing\Enums\OnlinePaymentPurpose;
 use App\Modules\Billing\Enums\OnlinePaymentStatus;
 use App\Modules\Doctors\Models\Doctor;
 use Illuminate\Database\Eloquent\Model;
@@ -13,6 +14,8 @@ class OnlinePayment extends Model
 
     protected $casts = [
         'items' => 'array',
+        'meta' => 'array',
+        'purpose' => OnlinePaymentPurpose::class,
         'status' => OnlinePaymentStatus::class,
         'amount' => 'float',
         'checked_at' => 'datetime',

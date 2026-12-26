@@ -4,17 +4,17 @@ namespace App\Modules\Billing\Services;
 
 use App\Modules\Billing\Contracts\PaymentGateway;
 use App\Modules\Billing\Data\GatewayStatus;
+use App\Modules\Billing\Enums\OnlinePaymentPurpose;
 use App\Modules\Billing\Enums\OnlinePaymentStatus;
 use App\Modules\Billing\Exceptions\PaymentGatewayException;
 use App\Modules\Billing\Models\OnlinePayment;
-use App\Modules\Doctors\Models\Doctor;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 final readonly class OnlinePaymentService
 {
-    public function __construct(private PaymentGateway $gateway, private DoctorBillingService $billing) {}
+    public function __construct(private PaymentGateway $gateway) {}
 
     public function enabled(): bool
     {
@@ -24,30 +24,28 @@ final readonly class OnlinePaymentService
     /**
      * No invoice is made until the money is confirmed, so an abandoned payment page never blocks another payment.
      *
-     * @param  list<string>  $features
+     * @param  array{doctor_id?: int, organization_id?: int}  $payer
+     * @param  list<array{label: string, amount: float|int}>  $items
+     * @param  array{name: string, email: string, phone: string, address: string, city: string}  $customer
+     * @param  array<string, mixed>  $meta
      */
-    public function start(Doctor $doctor, array $features, int $months): string
+    public function start(OnlinePaymentPurpose $purpose, array $payer, array $items, array $customer, array $meta = []): string
     {
-        $items = $this->billing->payableItems($doctor, $features, $months);
-        $amount = round(array_sum(array_column($items, 'amount')), 2);
-
-        if ($amount <= 0) {
-            throw ValidationException::withMessages(['features' => 'There is nothing to pay online for this plan.']);
-        }
-
         $payment = OnlinePayment::query()->create([
-            'doctor_id' => $doctor->id,
+            ...$payer,
+            'purpose' => $purpose,
             'reference' => now()->format('YmdHis').random_int(100000, 999999),
             'items' => $items,
-            'amount' => $amount,
+            'meta' => $meta ?: null,
+            'amount' => round(array_sum(array_column($items, 'amount')), 2),
         ]);
 
         try {
             return $this->gateway->start(
                 $payment->reference,
-                $amount,
+                $payment->amount,
                 'Docora: '.implode(', ', array_column($items, 'label')),
-                $this->customer($doctor),
+                $customer,
                 route('payments.eps.return', $payment->reference),
             );
         } catch (PaymentGatewayException $exception) {
@@ -130,32 +128,11 @@ final readonly class OnlinePaymentService
         $reference = $answer->gatewayReference ?? $payment->reference;
         $matches = $answer->amount !== null && abs($answer->amount - $payment->amount) < 0.01;
 
-        $invoice = $this->billing->recordOnline(
-            $payment->doctor_id,
-            $payment->items,
-            $payment->amount,
-            $reference,
-            $matches ? null : sprintf('EPS reports %s taka paid, but the plan costs %s taka. Check this in the EPS dashboard.', $answer->amount ?? 'an unknown amount of', $payment->amount),
-        );
+        $problem = $matches ? null : sprintf('EPS reports %s taka paid, but the price is %s taka. Check this in the EPS dashboard.', $answer->amount ?? 'an unknown amount of', $payment->amount);
 
         $payment->fill([
+            ...$payment->purpose->handler()->settle($payment, $reference, $problem),
             'status' => $matches ? OnlinePaymentStatus::Paid : OnlinePaymentStatus::Review,
-            'doctor_invoice_id' => $invoice->id,
         ]);
-    }
-
-    /** @return array{name: string, email: string, phone: string, address: string, city: string} */
-    private function customer(Doctor $doctor): array
-    {
-        $doctor->loadMissing(['user', 'chambers.area.city']);
-        $chamber = $doctor->chambers->first();
-
-        return [
-            'name' => $doctor->fullName(),
-            'email' => $doctor->user?->email ?: ($doctor->email ?: config('docora.site.support_email')),
-            'phone' => $doctor->user?->phone ?: ($doctor->phone ?: config('docora.site.support_phone')),
-            'address' => $chamber?->address ?: 'Bangladesh',
-            'city' => $chamber?->area?->city?->name ?: 'Dhaka',
-        ];
     }
 }

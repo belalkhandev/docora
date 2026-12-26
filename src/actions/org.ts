@@ -1,3 +1,4 @@
+import { payOnline } from "@/actions/billing";
 import { failure } from "@/lib/actions";
 import { api, snake, submit, submitForm } from "@/lib/api/client";
 import type { ActionResult } from "@/types/api";
@@ -174,6 +175,8 @@ export interface SeatPayment {
   accountName: string;
   accountNo: string;
 }
+
+export const paySeatsOnline = (order: SeatOrder) => payOnline("/org/billing/online", orderBody(order));
 
 export const submitSeatPayment = (order: SeatOrder, payment: SeatPayment) =>
   run(

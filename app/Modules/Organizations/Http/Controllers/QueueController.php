@@ -5,6 +5,7 @@ namespace App\Modules\Organizations\Http\Controllers;
 use App\Modules\Appointments\Services\QueueService;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Organizations\Services\ManagedChambers;
+use App\Modules\Organizations\Services\WaitingRoomScreen;
 use App\Modules\Organizations\Support\OrgScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,7 +15,7 @@ use Inertia\Response;
 
 final class QueueController extends Controller
 {
-    public function __construct(private readonly QueueService $queue, private readonly ManagedChambers $chambers) {}
+    public function __construct(private readonly QueueService $queue, private readonly ManagedChambers $chambers, private readonly WaitingRoomScreen $screen) {}
 
     public function index(Request $request, OrgScope $scope): Response
     {
@@ -28,6 +29,7 @@ final class QueueController extends Controller
                 'name' => "{$item->doctor->fullName()} · {$item->name}",
                 'display_url' => route('queue.display', ['token' => $this->queue->token($item)]),
             ])->values()->all(),
+            'screenUrl' => $this->screen->url($scope->organization),
             'chamberId' => $chamber?->id,
             'state' => $chamber === null ? QueueService::blank() : $this->queue->state($chamber, $date),
             'today' => $chamber === null ? [] : $this->queue->roster($chamber, $date),
@@ -56,6 +58,13 @@ final class QueueController extends Controller
         $this->queue->recall($this->chambers->scopeForChamber($scope, $chamber), $chamber);
 
         return back();
+    }
+
+    public function screen(OrgScope $scope): RedirectResponse
+    {
+        $this->screen->rotate($scope->organization);
+
+        return back()->with('success', __('appointments::messages.queue_token_rotated'));
     }
 
     public function token(int $chamber, OrgScope $scope): RedirectResponse

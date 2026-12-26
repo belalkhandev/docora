@@ -3,11 +3,13 @@
 namespace App\Modules\Organizations\Http\Controllers;
 
 use App\Modules\Billing\Enums\Feature;
+use App\Modules\Billing\Services\OnlinePaymentService;
 use App\Modules\Organizations\Enums\OrgPermission;
 use App\Modules\Organizations\Models\OrganizationInvoice;
 use App\Modules\Organizations\Models\OrganizationSubscription;
 use App\Modules\Organizations\Services\OrgBillingService;
 use App\Modules\Organizations\Services\OrgPricingService;
+use App\Modules\Organizations\Services\OrgSeatPayments;
 use App\Modules\Organizations\Support\OrgScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -19,7 +21,7 @@ use Inertia\Response;
 
 final class BillingController extends Controller
 {
-    public function __construct(private readonly OrgBillingService $billing, private readonly OrgPricingService $pricing) {}
+    public function __construct(private readonly OrgBillingService $billing, private readonly OrgPricingService $pricing, private readonly OnlinePaymentService $online) {}
 
     public function index(OrgScope $scope): Response
     {
@@ -38,8 +40,9 @@ final class BillingController extends Controller
                 'created_at' => $invoice->created_at?->toIso8601String(),
             ])->values()->all(),
             'tiers' => $this->pricing->tiers(),
-            'methods' => config('billing.methods'),
+            'methods' => $this->methods(),
             'accounts' => config('billing.accounts'),
+            'paymentNotice' => session('payment_notice'),
             'maxMonths' => (int) config('billing.max_months'),
             'canPay' => $scope->can(OrgPermission::BillingManage) && $scope->organization->isActive(),
         ]);
@@ -67,6 +70,30 @@ final class BillingController extends Controller
         $this->billing->submit($scope, $order, [...$payment, 'transaction_ref' => trim($payment['transaction_ref'])]);
 
         return back()->with('success', 'Payment submitted. Docora will check it and activate your seats.');
+    }
+
+    /** Send the browser to the EPS payment page. */
+    public function online(Request $request, OrgScope $scope, OrgSeatPayments $seats): JsonResponse
+    {
+        abort_unless($this->online->enabled(), 404);
+
+        return response()->json(['redirect_url' => $seats->start($scope, $this->order($request))]);
+    }
+
+    /**
+     * EPS when it is set up, then the accounts that have a real number to send money to.
+     *
+     * @return list<string>
+     */
+    private function methods(): array
+    {
+        $manual = array_filter(config('billing.methods'), function (string $method): bool {
+            $account = (string) config("billing.accounts.{$method}");
+
+            return $account !== '' && ! str_contains($account, 'XXXX');
+        });
+
+        return [...($this->online->enabled() ? ['eps'] : []), ...array_values($manual)];
     }
 
     /** @return array{kind: string, feature?: string, seats?: int, months?: int, covers_profile_fee?: bool, subscription_id?: int} */

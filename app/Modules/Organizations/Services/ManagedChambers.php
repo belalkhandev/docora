@@ -31,11 +31,17 @@ final readonly class ManagedChambers
     /** @return Collection<int, Chamber> */
     public function forOrganization(OrgScope $scope): Collection
     {
-        if (! $scope->organization->isActive()) {
+        return $this->of($scope->organization);
+    }
+
+    /** @return Collection<int, Chamber> */
+    public function of(Organization $organization): Collection
+    {
+        if (! $organization->isActive()) {
             return new Collection;
         }
 
-        $memberships = $this->memberships()->where('organization_id', $scope->organizationId())->with('doctor')->get()
+        $memberships = $this->memberships()->where('organization_id', $organization->id)->with('doctor')->get()
             ->filter(fn (OrganizationDoctor $membership): bool => $this->access->has($membership->doctor, Feature::Appointments));
 
         return $this->chambersOf($memberships)->with(['doctor:id,title,first_name,last_name', 'area.city', 'hospital:id,slug,name,name_bn'])->orderBy('doctor_id')->orderBy('position')->get();

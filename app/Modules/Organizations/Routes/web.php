@@ -19,6 +19,7 @@ use App\Modules\Organizations\Http\Controllers\SmsSettingsController;
 use App\Modules\Organizations\Http\Controllers\StaffController;
 use App\Modules\Organizations\Http\Controllers\SwitchController;
 use App\Modules\Organizations\Http\Controllers\Web\OrganizationPageController;
+use App\Modules\Organizations\Http\Controllers\Web\WaitingRoomScreenController;
 use Illuminate\Support\Facades\Route;
 
 Route::localized(function (): void {
@@ -32,6 +33,11 @@ Route::localized(function (): void {
     Route::get('organizations', [OrganizationPageController::class, 'index'])->name('organizations.index');
     Route::get('organizations/{organization}', [OrganizationPageController::class, 'show'])->name('organizations.show');
     Route::get('organizations/{organization}/doctors', [OrganizationPageController::class, 'doctors'])->name('organizations.doctors');
+
+    Route::middleware('throttle:120,1,queue')->where(['token' => '[A-Za-z0-9]{40}'])->group(function (): void {
+        Route::get('q/all/{token}', [WaitingRoomScreenController::class, 'show'])->name('organizations.screen');
+        Route::get('q/all/{token}/state', [WaitingRoomScreenController::class, 'state'])->name('organizations.screen.state');
+    });
 });
 
 Route::get('join/org/{token}', JoinController::class)->where('token', '[A-Za-z0-9]{40}')->name('organizations.join');
@@ -70,6 +76,7 @@ Route::middleware(['auth', 'role:organization', 'org', 'inertia'])
             Route::post('send', [SmsController::class, 'send'])->name('send');
             Route::get('buy', [SmsController::class, 'buy'])->name('buy');
             Route::post('buy', [SmsController::class, 'purchase'])->name('purchase');
+            Route::post('buy/online', [SmsController::class, 'purchaseOnline'])->middleware('throttle:10,1')->name('purchase.online');
 
             Route::prefix('settings')->name('settings.')->group(function (): void {
                 Route::get('/', [SmsSettingsController::class, 'edit'])->name('edit');
@@ -95,6 +102,7 @@ Route::middleware(['auth', 'role:organization', 'org', 'inertia'])
 
             Route::middleware('org.can:appointments.status')->prefix('queue')->whereNumber(['chamber', 'appointment'])->name('queue.')->group(function (): void {
                 Route::get('/', [QueueController::class, 'index'])->name('index');
+                Route::post('screen', [QueueController::class, 'screen'])->name('screen');
                 Route::post('{chamber}/next', [QueueController::class, 'next'])->name('next');
                 Route::post('{chamber}/call/{appointment}', [QueueController::class, 'call'])->name('call');
                 Route::post('{chamber}/recall', [QueueController::class, 'recall'])->name('recall');
@@ -108,6 +116,7 @@ Route::middleware(['auth', 'role:organization', 'org', 'inertia'])
             Route::get('/', [BillingController::class, 'index'])->name('index');
             Route::get('quote', [BillingController::class, 'quote'])->name('quote');
             Route::post('/', [BillingController::class, 'store'])->middleware('throttle:10,1')->name('store');
+            Route::post('online', [BillingController::class, 'online'])->middleware('throttle:10,1')->name('online');
         });
 
         Route::middleware('org.capability:medicines')->prefix('medicines')->name('medicines.')->group(function (): void {

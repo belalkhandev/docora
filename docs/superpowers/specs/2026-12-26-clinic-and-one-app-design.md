@@ -1,6 +1,6 @@
 # Clinics and one app for everyone: design and plan
 
-**Status:** waiting for approval
+**Status:** approved 26 December 2026
 **Agreed by the owner:** one website and one mobile app for doctors, assistants, clinics and patients; clinics also get
 patient fees with receipts, and lab bills with reports. Pharmacies join the same system later.
 **Replaces:** "Patient app (separate app later)" in `2026-12-25-doctor-mobile-app-design.md`
@@ -43,7 +43,7 @@ call, TV screen. Found and fixed:
 
 Not walked: medicine import, clinical lists, SMS sending, public page editing, inviting a doctor who is already on Docora.
 
-## Step 2. Clinic website gaps
+## Step 2. Clinic website gaps (built 26 December 2026)
 
 1. **One TV screen for many doctors.** One link per clinic, showing each doctor's room, current and next serials. Serial
    numbers only, never patient names. The one-chamber screen stays.

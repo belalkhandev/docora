@@ -23,7 +23,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Seats: an organization pays (manual payment, admin approval) for a pool of seats per feature and period,
+ * Seats: an organization pays (online, or by hand with admin approval) for a pool of seats per feature and period,
  * then gives each seat to one member doctor at a time.
  */
 final readonly class OrgBillingService
@@ -74,10 +74,12 @@ final readonly class OrgBillingService
     }
 
     /**
+     * What an order costs and what it changes, once the organization is allowed to pay for it.
+     *
      * @param  array{kind: string, feature?: string, seats?: int, months?: int, covers_profile_fee?: bool, subscription_id?: int}  $order
-     * @param  array{method: string, transaction_ref: string, sender_phone?: ?string, bank_name?: ?string, account_name?: ?string, account_no?: ?string}  $payment
+     * @return array{subscription_id: ?int, kind: string, items: list<array<string, mixed>>, meta: array<string, mixed>, total: float}
      */
-    public function submit(OrgScope $scope, array $order, array $payment): OrganizationInvoice
+    public function payable(OrgScope $scope, array $order): array
     {
         if (! $scope->organization->isActive()) {
             throw ValidationException::withMessages(['transaction_ref' => __('organizations::messages.not_approved')]);
@@ -89,21 +91,33 @@ final readonly class OrgBillingService
 
         $quote = $this->quote($scope->organizationId(), $order);
 
-        return DB::transaction(function () use ($scope, $order, $payment, $quote): OrganizationInvoice {
-            $invoice = OrganizationInvoice::query()->create([
+        return [
+            'subscription_id' => $quote['subscription']?->id,
+            'kind' => $order['kind'],
+            'items' => $quote['items'],
+            'meta' => [
+                'feature' => $quote['subscription']?->feature->value ?? ($order['feature'] ?? null),
+                'seats' => (int) ($order['seats'] ?? 0),
+                'months' => (int) ($order['months'] ?? 0),
+                'covers_profile_fee' => (bool) ($order['covers_profile_fee'] ?? false),
+            ],
+            'total' => $quote['total'],
+        ];
+    }
+
+    /**
+     * @param  array{kind: string, feature?: string, seats?: int, months?: int, covers_profile_fee?: bool, subscription_id?: int}  $order
+     * @param  array{method: string, transaction_ref: string, sender_phone?: ?string, bank_name?: ?string, account_name?: ?string, account_no?: ?string}  $payment
+     */
+    public function submit(OrgScope $scope, array $order, array $payment): OrganizationInvoice
+    {
+        $details = $this->payable($scope, $order);
+
+        return DB::transaction(function () use ($scope, $payment, $details): OrganizationInvoice {
+            $invoice = $this->invoice([
+                ...$details,
                 'organization_id' => $scope->organizationId(),
-                'subscription_id' => $quote['subscription']?->id,
                 'submitted_by' => $scope->userId,
-                'number' => 'TMP'.Str::random(18),
-                'kind' => $order['kind'],
-                'items' => $quote['items'],
-                'meta' => [
-                    'feature' => $quote['subscription']?->feature->value ?? ($order['feature'] ?? null),
-                    'seats' => (int) ($order['seats'] ?? 0),
-                    'months' => (int) ($order['months'] ?? 0),
-                    'covers_profile_fee' => (bool) ($order['covers_profile_fee'] ?? false),
-                ],
-                'total' => $quote['total'],
                 'method' => $payment['method'],
                 'transaction_ref' => $payment['transaction_ref'],
                 'sender_phone' => $payment['sender_phone'] ?? null,
@@ -112,11 +126,58 @@ final readonly class OrgBillingService
                 'account_no' => $payment['account_no'] ?? null,
             ]);
 
-            $invoice->update(['number' => sprintf('ORG-%s-%05d', now()->format('Ym'), $invoice->id)]);
             $this->activity->log($scope->organizationId(), $scope->userId, 'billing.submitted', $invoice, ['total' => $invoice->total]);
 
             return $invoice;
         });
+    }
+
+    /**
+     * Record seats a payment gateway has confirmed and open them. The money can arrive days after the order, so seats
+     * for a plan that has ended since then wait for the team, as does any other problem.
+     *
+     * @param  array{subscription_id: ?int, submitted_by: ?int, kind: string, items: list<array<string, mixed>>, meta: array<string, mixed>, total: float}  $details
+     */
+    public function recordOnline(int $organizationId, array $details, string $reference, ?string $problem): OrganizationInvoice
+    {
+        return DB::transaction(function () use ($organizationId, $details, $reference, $problem): OrganizationInvoice {
+            if ($details['kind'] !== 'new') {
+                $subscription = OrganizationSubscription::query()->whereKey($details['subscription_id'])->lockForUpdate()->first();
+                $details['subscription_id'] = $subscription?->id;
+
+                if ($subscription === null || ($details['kind'] === 'add' && ! $subscription->isRunning())) {
+                    $problem ??= 'The plan these seats were bought for has ended. Agree with the organization what to do with this payment.';
+                }
+            }
+
+            $invoice = $this->invoice([
+                ...$details,
+                'organization_id' => $organizationId,
+                'status' => $problem === null ? InvoiceStatus::Paid : InvoiceStatus::Pending,
+                'method' => 'eps',
+                'transaction_ref' => $reference,
+                'note' => $problem,
+                'paid_at' => $problem === null ? now() : null,
+            ]);
+
+            if ($problem === null) {
+                $this->apply($invoice);
+            }
+
+            $this->activity->log($organizationId, $details['submitted_by'], $problem === null ? 'billing.paid_online' : 'billing.submitted', $invoice, ['total' => $invoice->total]);
+            DB::afterCommit(fn () => $this->directory->forgetOrganization($organizationId));
+
+            return $invoice;
+        });
+    }
+
+    /** @param  array<string, mixed>  $attributes */
+    private function invoice(array $attributes): OrganizationInvoice
+    {
+        $invoice = OrganizationInvoice::query()->create([...$attributes, 'number' => 'TMP'.Str::random(18)]);
+        $invoice->update(['number' => sprintf('ORG-%s-%05d', now()->format('Ym'), $invoice->id)]);
+
+        return $invoice;
     }
 
     /** @return Collection<int, OrganizationInvoice> */

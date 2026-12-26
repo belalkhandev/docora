@@ -1,12 +1,16 @@
 import { Head } from "@inertiajs/react";
 import { useState, useTransition, type FormEvent } from "react";
+import { payOnline } from "@/actions/billing";
 import { requestSmsPurchase } from "@/actions/sms";
+import { EpsNote } from "@/components/billing/eps-note";
+import { PaymentNoticeBanner, type PaymentNotice } from "@/components/billing/payment-notice";
 import { PageHeader } from "@/components/layout/page-header";
 import { SmsMenu } from "@/components/sms/sms-menu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/field";
+import { methodLabel } from "@/lib/billing";
 import { formatSmsTime, formatTaka } from "@/lib/sms";
 import { useSmsPanel } from "@/lib/sms-paths";
 import { toastAction } from "@/lib/toast";
@@ -18,16 +22,15 @@ interface Props {
   minPurchase: number;
   paymentNote: string;
   methods: string[];
+  paymentNotice: PaymentNotice | null;
   purchases: SmsPurchaseRow[];
 }
-
-const methodLabel: Record<string, string> = { bkash: "bKash", nagad: "Nagad", bank: "Bank transfer" };
 
 const statusTone = { pending: "warning", approved: "success", rejected: "danger" } as const;
 
 const statusLabel = { pending: "Waiting for review", approved: "Added to balance", rejected: "Rejected" } as const;
 
-export default function SmsBuy({ account, minPurchase, paymentNote, methods, purchases }: Props) {
+export default function SmsBuy({ account, minPurchase, paymentNote, methods, paymentNotice, purchases }: Props) {
   const { paths, suffix } = useSmsPanel();
   const [amount, setAmount] = useState(String(Math.max(minPurchase, 500)));
   const [method, setMethod] = useState(methods[0] ?? "bkash");
@@ -35,13 +38,17 @@ export default function SmsBuy({ account, minPurchase, paymentNote, methods, pur
   const [result, setResult] = useState<ActionResult | null>(null);
   const [isPending, startTransition] = useTransition();
   const errors = result && !result.ok ? result.fieldErrors : {};
+  const online = method === "eps";
   const value = Number(amount) || 0;
   const rate = account.rates[account.type];
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     startTransition(async () => {
-      const response = await toastAction(requestSmsPurchase(paths.buy, value, method, reference.trim()), "Sending request…");
+      const response = await toastAction(
+        online ? payOnline(`${paths.buy}/online`, { amount: value }) : requestSmsPurchase(paths.buy, value, method, reference.trim()),
+        online ? "Opening the payment page…" : "Sending request…",
+      );
       setResult(response);
       if (response.ok) setReference("");
     });
@@ -51,17 +58,12 @@ export default function SmsBuy({ account, minPurchase, paymentNote, methods, pur
     <>
       <Head title={`Buy SMS · ${suffix}`} />
       <PageHeader title="Buy SMS" actions={<SmsMenu />} />
+      <PaymentNoticeBanner notice={paymentNotice} paid="The credit is in your SMS balance." />
       <div className="grid gap-5 lg:grid-cols-[24rem_1fr] lg:items-start">
         <Card>
           <CardHeader title="Add SMS credit" description={`Current balance ${formatTaka(account.balance)}`} />
           <CardBody>
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="rounded-md bg-slate-50 px-4 py-3 text-sm text-slate-700">
-                <p className="font-semibold text-slate-900">How to pay</p>
-                <p className="mt-1 whitespace-pre-line">
-                  {paymentNote || "Pay the amount to Docora, then enter the transaction ID below. We add the credit after checking the payment."}
-                </p>
-              </div>
               <Field
                 label="Amount (BDT)"
                 htmlFor="sms-amount"
@@ -80,7 +82,7 @@ export default function SmsBuy({ account, minPurchase, paymentNote, methods, pur
                   aria-invalid={Boolean(errors.amount)}
                 />
               </Field>
-              <Field label="Paid with" htmlFor="sms-method" error={errors.method}>
+              <Field label="Pay with" htmlFor="sms-method" error={errors.method}>
                 <Select id="sms-method" value={method} onChange={(event) => setMethod(event.target.value)}>
                   {methods.map((item) => (
                     <option key={item} value={item}>
@@ -89,19 +91,31 @@ export default function SmsBuy({ account, minPurchase, paymentNote, methods, pur
                   ))}
                 </Select>
               </Field>
-              <Field label="Transaction ID" htmlFor="sms-reference" error={errors.transactionRef} hint="The ID from your payment confirmation message.">
-                <Input
-                  id="sms-reference"
-                  required
-                  minLength={4}
-                  maxLength={60}
-                  value={reference}
-                  onChange={(event) => setReference(event.target.value)}
-                  aria-invalid={Boolean(errors.transactionRef)}
-                />
-              </Field>
+              {online ? (
+                <EpsNote />
+              ) : (
+                <>
+                  <div className="rounded-md bg-slate-50 px-4 py-3 text-sm text-slate-700">
+                    <p className="font-semibold text-slate-900">How to pay</p>
+                    <p className="mt-1 whitespace-pre-line">
+                      {paymentNote || "Pay the amount to Docora, then enter the transaction ID below. We add the credit after checking the payment."}
+                    </p>
+                  </div>
+                  <Field label="Transaction ID" htmlFor="sms-reference" error={errors.transactionRef} hint="The ID from your payment confirmation message.">
+                    <Input
+                      id="sms-reference"
+                      required
+                      minLength={4}
+                      maxLength={60}
+                      value={reference}
+                      onChange={(event) => setReference(event.target.value)}
+                      aria-invalid={Boolean(errors.transactionRef)}
+                    />
+                  </Field>
+                </>
+              )}
               <Button type="submit" disabled={isPending} className="w-full">
-                Send purchase request
+                {online ? "Pay now" : "Send purchase request"}
               </Button>
             </form>
           </CardBody>

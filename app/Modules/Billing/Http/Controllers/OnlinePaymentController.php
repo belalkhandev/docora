@@ -6,6 +6,7 @@ use App\Modules\Billing\Enums\Feature;
 use App\Modules\Billing\Enums\OnlinePaymentStatus;
 use App\Modules\Billing\Exceptions\PaymentGatewayException;
 use App\Modules\Billing\Models\OnlinePayment;
+use App\Modules\Billing\Services\DoctorPlanPayments;
 use App\Modules\Billing\Services\OnlinePaymentService;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Support\DoctorScope;
@@ -19,7 +20,7 @@ final class OnlinePaymentController extends Controller
 {
     public function __construct(private readonly OnlinePaymentService $payments) {}
 
-    public function store(Request $request, DoctorScope $scope): JsonResponse
+    public function store(Request $request, DoctorScope $scope, DoctorPlanPayments $plans): JsonResponse
     {
         abort_unless($this->payments->enabled(), 404);
 
@@ -31,7 +32,7 @@ final class OnlinePaymentController extends Controller
 
         $doctor = Doctor::query()->findOrFail($scope->doctorId);
 
-        return response()->json(['redirect_url' => $this->payments->start($doctor, array_values($data['features'] ?? []), (int) $data['months'])]);
+        return response()->json(['redirect_url' => $plans->start($doctor, array_values($data['features'] ?? []), (int) $data['months'])]);
     }
 
     /**
@@ -55,6 +56,6 @@ final class OnlinePaymentController extends Controller
             default => 'unpaid',
         };
 
-        return redirect()->route('dashboard.billing.index')->with('payment_notice', $notice);
+        return redirect()->to($payment->purpose->handler()->returnUrl($payment))->with('payment_notice', $notice);
     }
 }

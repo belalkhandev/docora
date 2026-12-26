@@ -170,3 +170,43 @@ it('stops staff from handing out more access than they have', function (): void 
 
     expect(OrganizationMember::query()->find($id($manager))->permissions)->toBe(['staff.manage', 'appointments.view']);
 });
+
+it('shows every doctor with a serial today on one screen, without patient names', function (): void {
+    $second = Doctor::factory()->create(['user_id' => User::factory()->create()->id]);
+    $room = Chamber::factory()->create(['doctor_id' => $second->id, 'organization_id' => $this->organization->id]);
+    Chamber::factory()->create(['doctor_id' => $second->id, 'organization_id' => $this->organization->id]);
+    OrganizationDoctor::query()->create([
+        'organization_id' => $this->organization->id, 'doctor_id' => $second->id, 'status' => MembershipStatus::Active, 'joined_at' => now(), 'appointments_enabled' => true,
+    ]);
+    $this->actingAs(frontDesk($this->organization));
+
+    foreach ([$this->shared, $room] as $chamber) {
+        $this->post('/org/appointments', orgBooking($chamber))->assertSessionHasNoErrors();
+    }
+
+    Appointment::factory()->create(['doctor_id' => $this->doctor->id, 'chamber_id' => $this->private->id, 'date' => today(), 'status' => 'confirmed', 'serial' => 1]);
+    $this->post("/org/appointments/queue/{$room->id}/next")->assertSessionHasNoErrors();
+    $url = $this->get('/org/appointments/queue')->inertiaProps('screenUrl');
+    auth()->logout();
+
+    $this->get($url)->assertOk()->assertSee($this->organization->name)->assertDontSee('Rahela Khatun');
+    $rows = $this->getJson("{$url}/state")->assertOk()->assertDontSee('Rahela Khatun')->json();
+
+    expect(array_column($rows, 'id'))->toBe([$this->shared->id, $room->id])
+        ->and(array_column($rows, 'now'))->toBe([null, 1])
+        ->and($rows[0]['next'])->toBe([1])
+        ->and($rows[1]['doctor'])->toBe($second->fullName());
+});
+
+it('closes the old screen link when a new one is made or the organization is suspended', function (): void {
+    $this->actingAs(frontDesk($this->organization));
+    $old = $this->get('/org/appointments/queue')->inertiaProps('screenUrl');
+    $this->post('/org/appointments/queue/screen')->assertSessionHasNoErrors();
+    $new = $this->get('/org/appointments/queue')->inertiaProps('screenUrl');
+
+    $this->get($old)->assertNotFound();
+    $this->get($new)->assertOk();
+
+    $this->organization->update(['status' => 'suspended']);
+    $this->get("{$new}/state")->assertNotFound();
+});
