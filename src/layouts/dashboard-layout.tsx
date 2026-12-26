@@ -11,6 +11,7 @@ import {
   ExternalLink,
   FilePenLine,
   FileText,
+  FlaskConical,
   Hospital,
   LayoutDashboard,
   ListChecks,
@@ -56,6 +57,7 @@ interface Panel {
   assistant: { name: string; email: string } | null;
   pending?: { invoices: number; smsPurchases: number; orgInvoices?: number };
   orgInvites?: number;
+  labReports?: { total: number; unseen: number };
 }
 
 const icon = "h-5 w-5 shrink-0";
@@ -98,6 +100,10 @@ function doctorNav(access?: BillingAccess): PanelNavItem[] {
     return true;
   });
 }
+
+/** Only doctors who have had a report from a clinic see this. */
+const labNav = (reports: Panel["labReports"]): PanelNavItem[] =>
+  reports?.total ? [{ href: routes.dashboardLabReports, label: "Lab reports", icon: <FlaskConical className={icon} />, badge: reports.unseen }] : [];
 
 const assistantNav: PanelNavItem[] = [
   { href: routes.dashboardAppointments, label: "Appointments", icon: <CalendarDays className={icon} /> },
@@ -191,7 +197,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   return (
     <PanelShell
       homeHref={routes.dashboard}
-      navItems={doctorNav(doctor.access).filter((item) => item.href !== routes.dashboardSms || !doctor.smsManagedBy)}
+      navItems={[...doctorNav(doctor.access).filter((item) => item.href !== routes.dashboardSms || !doctor.smsManagedBy), ...labNav(panel.labReports)].sort((a, b) => Number(Boolean(a.section)) - Number(Boolean(b.section)))}
       account={{
         name: doctor.fullName,
         caption: doctor.specialty,

@@ -1,5 +1,5 @@
 import { usePage } from "@inertiajs/react";
-import { Banknote, BarChart3, CalendarDays, CreditCard, Globe, LayoutDashboard, ListChecks, MessageSquareText, Pill, ReceiptText, Settings, Stethoscope, UsersRound } from "lucide-react";
+import { Banknote, BarChart3, CalendarDays, CreditCard, FlaskConical, Globe, LayoutDashboard, ListChecks, MessageSquareText, Pill, ReceiptText, Settings, Stethoscope, UsersRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { AppToaster } from "@/components/layout/toaster";
 import { PanelShell, type PanelNavItem } from "@/components/layout/panel-shell";
@@ -22,6 +22,7 @@ const navItems: (PanelNavItem & { permission?: string; capability?: string })[] 
   { href: routes.orgAppointments, label: "Appointments", icon: <CalendarDays className={icon} />, permission: "appointments.view", capability: "appointments" },
   { href: routes.orgBills, label: "Patient bills", icon: <ReceiptText className={icon} />, permission: "bills.manage", capability: "patient_bills" },
   { href: routes.orgDayClosing, label: "Day closing", icon: <Banknote className={icon} />, permission: "bills.report", capability: "patient_bills" },
+  { href: routes.orgLab, label: "Lab", icon: <FlaskConical className={icon} />, permission: "lab.manage", capability: "lab" },
   { href: routes.orgSms, label: "SMS", icon: <MessageSquareText className={icon} />, permission: "sms.manage", capability: "sms" },
   { href: routes.orgReports, label: "Reports", icon: <BarChart3 className={icon} />, permission: "reports.view" },
   { href: routes.orgMedicines, label: "Medicines", icon: <Pill className={icon} />, capability: "medicines" },

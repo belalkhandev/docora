@@ -6,8 +6,11 @@ use App\Modules\Organizations\Http\Controllers\BillingController;
 use App\Modules\Organizations\Http\Controllers\CatalogController;
 use App\Modules\Organizations\Http\Controllers\ChamberController;
 use App\Modules\Organizations\Http\Controllers\DoctorController;
+use App\Modules\Organizations\Http\Controllers\DoctorLabReportController;
 use App\Modules\Organizations\Http\Controllers\DoctorOrganizationController;
 use App\Modules\Organizations\Http\Controllers\JoinController;
+use App\Modules\Organizations\Http\Controllers\LabController;
+use App\Modules\Organizations\Http\Controllers\LabTestController;
 use App\Modules\Organizations\Http\Controllers\MedicineController;
 use App\Modules\Organizations\Http\Controllers\OverviewController;
 use App\Modules\Organizations\Http\Controllers\PageController;
@@ -130,6 +133,22 @@ Route::middleware(['auth', 'role:organization', 'org', 'inertia'])
             });
         });
 
+        Route::middleware('org.capability:lab')->prefix('lab')->whereNumber('id')->name('lab.')->group(function (): void {
+            Route::middleware('org.can:lab.manage')->group(function (): void {
+                Route::get('/', [LabController::class, 'index'])->name('index');
+                Route::patch('{id}/status', [LabController::class, 'status'])->name('status');
+                Route::post('{id}/report', [LabController::class, 'upload'])->name('report.store');
+                Route::get('{id}/report', [LabController::class, 'report'])->name('report');
+            });
+
+            Route::middleware('org.can:lab.prices')->prefix('tests')->name('tests.')->group(function (): void {
+                Route::get('/', [LabTestController::class, 'index'])->name('index');
+                Route::get('names', [LabTestController::class, 'names'])->name('names');
+                Route::post('/', [LabTestController::class, 'store'])->name('store');
+                Route::put('{id}', [LabTestController::class, 'update'])->name('update');
+            });
+        });
+
         Route::patch('doctors/{id}/seat', [DoctorController::class, 'seat'])->whereNumber('id')->middleware(['org.capability:seats', 'org.can:seats.manage'])->name('doctors.seat');
 
         Route::middleware(['org.capability:seats', 'org.can:billing.manage'])->prefix('billing')->name('billing.')->group(function (): void {
@@ -183,6 +202,14 @@ Route::middleware(['auth', 'role:organization', 'org', 'inertia'])
             Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
             Route::put('settings/letterhead', [SettingsController::class, 'letterhead'])->name('settings.letterhead');
         });
+    });
+
+Route::middleware(['auth', 'role:doctor', 'contacts.verified', 'inertia'])
+    ->prefix('dashboard/lab-reports')
+    ->name('dashboard.lab-reports.')
+    ->group(function (): void {
+        Route::get('/', [DoctorLabReportController::class, 'index'])->name('index');
+        Route::get('{id}', [DoctorLabReportController::class, 'show'])->whereNumber('id')->name('show');
     });
 
 Route::middleware(['auth', 'role:doctor', 'contacts.verified', 'inertia'])

@@ -8,6 +8,7 @@ enum OrgRole: string
     case Admin = 'admin';
     case Manager = 'manager';
     case Reception = 'reception';
+    case Lab = 'lab';
     case Catalog = 'catalog';
     case Viewer = 'viewer';
 
@@ -15,6 +16,7 @@ enum OrgRole: string
     {
         return match ($this) {
             self::Reception => 'Front desk',
+            self::Lab => 'Lab staff',
             self::Catalog => 'Catalog editor',
             default => ucfirst($this->value),
         };
@@ -49,8 +51,9 @@ enum OrgRole: string
     {
         return match ($this) {
             self::Owner, self::Admin => OrgPermission::cases(),
-            self::Manager => [OrgPermission::DoctorsManage, OrgPermission::SeatsManage, OrgPermission::AppointmentsView, OrgPermission::AppointmentsManage, OrgPermission::AppointmentsStatus, OrgPermission::BillsManage, OrgPermission::BillsAdjust, OrgPermission::BillsReport, OrgPermission::SmsManage, OrgPermission::PageEdit, OrgPermission::ReportsView],
-            self::Reception => [OrgPermission::AppointmentsView, OrgPermission::AppointmentsManage, OrgPermission::AppointmentsStatus, OrgPermission::BillsManage],
+            self::Manager => [OrgPermission::DoctorsManage, OrgPermission::SeatsManage, OrgPermission::AppointmentsView, OrgPermission::AppointmentsManage, OrgPermission::AppointmentsStatus, OrgPermission::BillsManage, OrgPermission::BillsAdjust, OrgPermission::BillsReport, OrgPermission::LabManage, OrgPermission::LabPrices, OrgPermission::SmsManage, OrgPermission::PageEdit, OrgPermission::ReportsView],
+            self::Reception => [OrgPermission::AppointmentsView, OrgPermission::AppointmentsManage, OrgPermission::AppointmentsStatus, OrgPermission::BillsManage, OrgPermission::LabManage],
+            self::Lab => [OrgPermission::LabManage],
             self::Catalog => [OrgPermission::MedicinesManage, OrgPermission::CatalogManage, OrgPermission::ReportsView],
             self::Viewer => [OrgPermission::ReportsView],
         };
