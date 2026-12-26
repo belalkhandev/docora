@@ -2,9 +2,12 @@
 
 namespace App\Modules\Organizations\Services;
 
+use App\Modules\Desktop\Services\SyncService;
 use App\Modules\Organizations\Models\LabTest;
+use App\Modules\Organizations\Models\OrganizationActivity;
 use App\Modules\Organizations\Support\OrgScope;
 use App\Modules\Prescriptions\Models\Catalog\Investigation;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Validation\ValidationException;
@@ -28,6 +31,22 @@ final readonly class LabTestService
     {
         return LabTest::query()->where('organization_id', $organizationId)->where('is_active', true)->orderBy('name')->get(['id', 'name', 'price'])
             ->map(fn (LabTest $test): array => $test->only(['id', 'name', 'price']))->all();
+    }
+
+    /**
+     * What a test cost in the days before a moment, for a computer that has not heard of a new price yet.
+     *
+     * @return list<float>
+     */
+    public function pricesBefore(LabTest $test, CarbonImmutable $moment): array
+    {
+        $changes = fn () => OrganizationActivity::query()->where('organization_id', $test->organization_id)->whereIn('action', ['lab.test_added', 'lab.test_updated'])->where('target_type', class_basename($test))->where('target_id', $test->id);
+        $from = $moment->subDays(SyncService::OFFLINE_DAYS);
+
+        return $changes()->where('created_at', '>=', $from)->get()->toBase()
+            ->push($changes()->where('created_at', '<', $from)->latest('id')->first())->filter()
+            ->map(fn (OrganizationActivity $change): float => (float) ($change->meta['price'] ?? 0))
+            ->push($test->price)->unique()->values()->all();
     }
 
     /**

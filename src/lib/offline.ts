@@ -13,6 +13,8 @@ let state: SyncState = OFF;
 /** Null until the worker told how things are, so the panel does not show the wrong switch for a moment. */
 let isKnown = false;
 let user: number | null = null;
+/** The front desk of a clinic, whose browser keeps other things than a doctor's. */
+let isClinic = false;
 let startedFor: number | null = null;
 let stop: (() => void) | null = null;
 const listeners = new Set<() => void>();
@@ -109,15 +111,16 @@ async function connect(owner: number): Promise<ServiceWorkerRegistration> {
 }
 
 /** Called by the panel with the person who is signed in. Does nothing where offline use was not turned on. */
-export async function startOffline(owner: number): Promise<void> {
+export async function startOffline(owner: number, clinic = false): Promise<void> {
   user = owner;
+  isClinic = clinic;
   if (startedFor === owner) return;
   startedFor = owner;
   if (offlineProblem()) return set(OFF);
   const kept = localStorage.getItem(KEY);
   if (kept === null && !(await navigator.serviceWorker.getRegistration("/"))) return set(OFF);
   const registration = await connect(owner);
-  if (kept === String(owner) && !(await send<boolean>("resume", { user: owner, device: device() }))) return localStorage.removeItem(KEY);
+  if (kept === String(owner) && !(await send<boolean>("resume", { user: owner, device: device(), clinic: isClinic }))) return localStorage.removeItem(KEY);
   await send("ping", { now: true });
   await update(registration);
 }
@@ -126,7 +129,7 @@ export async function startOffline(owner: number): Promise<void> {
 export async function turnOnOffline(owner: number): Promise<boolean> {
   user = owner;
   await connect(owner);
-  await send("turnOn", { user: owner, device: device() });
+  await send("turnOn", { user: owner, device: device(), clinic: isClinic });
   localStorage.setItem(KEY, String(owner));
   return isLasting(true);
 }

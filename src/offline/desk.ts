@@ -3,6 +3,9 @@ import type { Records } from "./records.ts";
 import type { SyncEngine } from "./sync.ts";
 import { say, type Language } from "./words.ts";
 
+/** What the staff of a clinic may do, by the names the doctors' part uses. */
+const CLINIC_NAMES: Record<string, string> = { "appointments.book": "appointments.manage" };
+
 /** What every part of the browser's own answers needs: the records, who is asking, and the words for a refusal. */
 export class Desk {
   readonly engine: SyncEngine;
@@ -29,6 +32,15 @@ export class Desk {
     return this.engine.profile ?? {};
   }
 
+  /** The front desk of a clinic, and not a doctor or an assistant. */
+  get isClinic(): boolean {
+    return this.engine.isClinic;
+  }
+
+  get home(): string {
+    return this.engine.home;
+  }
+
   get doctorId(): number {
     return this.profile.doctor.id;
   }
@@ -38,7 +50,7 @@ export class Desk {
   }
 
   can(permission: string): boolean {
-    return this.profile.permissions.includes(permission);
+    return this.profile.permissions.includes((this.isClinic && CLINIC_NAMES[permission]) || permission);
   }
 
   get chambers(): Json[] {
@@ -55,7 +67,14 @@ export class Desk {
   }
 
   needs(allowed: boolean) {
-    if (!allowed) throw this.refusal("no_access", null, {}, 403);
+    if (!allowed) throw this.refusal(this.isClinic ? "no_access_clinic" : "no_access", null, {}, 403);
+  }
+
+  /** Two computers of a clinic without internet would give the same serial, so only one of them does. */
+  needsSerials() {
+    if (!this.isClinic || this.profile.takes_bookings) return;
+    const name = this.profile.booking_device;
+    throw name ? this.refusal("other_desk_books", null, { name }) : this.refusal("no_desk_books");
   }
 
   /** Runs a change, unless this browser has been without internet for too long. */

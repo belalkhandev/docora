@@ -33,6 +33,8 @@ export class FakeServer {
   /** What the person may see has changed, so everything has to come again. */
   reset = false;
   signedOut = false;
+  /** What a front desk computer is told besides, when the browser belongs to a clinic. */
+  clinic: Json | null = null;
   user = 2;
   role = "doctor";
   permissions = ["appointments.view", "appointments.book", "appointments.status", "patients.manage", "prescriptions.view", "prescriptions.draft", "stats.view"];
@@ -94,6 +96,7 @@ export class FakeServer {
       return result;
     };
     if (change.operation === "delete" && old) return answer(this.keep({ ...old, version: old.version + 1, data: null }));
+    if (type === "patient_bill" && !old) data = { ...data, number: `B-${String(this.all("patient_bill").length + 1).padStart(5, "0")}` };
     if (type === "patient" && !old) {
       const same = this.all("patient").find((row) => row.data.phone === data.phone && row.data.name === data.name);
       if (same) {
@@ -134,6 +137,7 @@ export class FakeServer {
       pad: { doctor: { name: "Dr. Tahmina Akter", signature: "data:image/png;base64,AA==" }, letterheads: {} },
       packs: [],
       medicine_organizations: { names: { 5: "Square" }, first: [5] },
+      ...this.clinic,
     };
   }
 
@@ -151,7 +155,7 @@ export class FakeServer {
     }
     if (route === `GET ${API}/sync/patients`) return { changes: this.strangers };
     if (route === `POST ${API}/sync/push`) return { results: body.changes.map((change: Json) => this.push(change)) };
-    if (route === `POST ${API}/sync/status`) return { server_time: `${wall(this.now() + 6 * 3_600_000)}+06:00`, offline_days: 7 };
+    if (route === `POST ${API}/sync/status`) return { server_time: `${wall(this.now() + 6 * 3_600_000)}+06:00`, offline_days: 7, takes_bookings: this.clinic?.takes_bookings };
     if (route === "GET /api/v1/doctor/rx/settings") return { layout: {}, print: {}, presets: {} };
     if (route === "GET /api/v1/doctor/rx/specialty") return { packs: [], findings: {} };
     if (route === `GET ${API}/bootstrap/drugs`) return { rows: this.drugs, next_after: null };
@@ -165,7 +169,7 @@ export class FakeServer {
     const route = `${method} ${path}`;
     this.requests.push(route);
     if ((this.signedOut || this.removed) && !path.startsWith(`${API}/devices/`)) throw new Refusal(401, "Unauthenticated.");
-    const answer = structuredClone(this.respond(route, query, structuredClone(body)));
+    const answer = structuredClone(this.respond(this.clinic ? route.replace("/desktop/clinic/", "/desktop/") : route, query, structuredClone(body)));
     if (this.loseAnswer && path.endsWith("/push")) {
       this.loseAnswer = false;
       throw new Refusal(0, "closed");

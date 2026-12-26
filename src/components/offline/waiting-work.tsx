@@ -62,7 +62,7 @@ function Problem({ change, onAct, onLeave }: { change: ChangeRow; onAct: (work: 
         </>
       ) : asks ? (
         <div className="flex flex-wrap items-center gap-2">
-          <p className="text-sm text-slate-700">Delete this change? It cannot be brought back.</p>
+          <p className="text-sm text-slate-700">{change.type === "patient_bill" ? "Delete this bill? Its money will not be counted in Docora, and it cannot be brought back." : "Delete this change? It cannot be brought back."}</p>
           <Button size="sm" variant="destructive" onClick={() => onAct(() => discardChange(change.seq))}>
             Delete
           </Button>

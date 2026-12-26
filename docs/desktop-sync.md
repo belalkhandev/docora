@@ -78,3 +78,20 @@ Prescription and template `content` may include `custom` (custom section key to 
 
 Doctors manage devices, their own and their assistants', from `Dashboard > Settings > Devices`: what each device still has to upload or download, failures, last
 activity, and removal (which revokes the token).
+
+## Clinics (`/api/v1/desktop/clinic`)
+
+The front desk of an organization uses the same calls under `/clinic`: `devices`, `profile`, `sync/pull`, `sync/push`,
+`sync/status` and `logout`. Only browsers can be set up. The device belongs to the organization and not to a doctor, and it
+keeps working for that organization when the person switches to another one.
+
+* Pulled: `appointment` of the chambers the organization runs, and `patient_bill`. Each only with the permission to see it
+* Pushed: `appointment` by the rules above, and new `patient_bill`s. Payments, refunds, discounts and cancelling need internet
+* A bill's `uuid` is the `request_key` of the request that made it, so a request whose answer was lost is never a second bill
+* A pushed bill needs `temporary_number` (`A7K2-0012`: device code and counter) and is always cash. It is recorded at
+  `updated_at`, so the day closing counts it on the day the money was taken
+* The money was taken already. So a doctor's fee that is on another bill too, a doctor who left, or a lab test with a new
+  price does not stop a bill. Day closing lists fees that were taken twice
+* `takes_bookings` in the profile and status: only this computer gives serials without internet. The first one of an
+  organization gets it, and it stays with the computer when the next person signs in. It is changed under `/org/devices`
+* Day closing lists computers that reported unsent bills, or were not heard from since that day

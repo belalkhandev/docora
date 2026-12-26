@@ -29,24 +29,7 @@ final class DeviceController extends Controller
             ->get();
 
         return Inertia::render('Dashboard/Devices/Index', [
-            'devices' => $devices->map(fn (Device $device): array => [
-                'id' => $device->id,
-                'name' => $device->name,
-                'code' => $device->code,
-                'used_by' => $device->user_id === $request->user()->id ? null : $device->user?->name,
-                'platform' => $device->platform,
-                'app_version' => $device->app_version,
-                'last_seen_at' => $device->last_seen_at?->toIso8601String(),
-                'last_pulled_at' => $device->last_pulled_at?->toIso8601String(),
-                'last_pushed_at' => $device->last_pushed_at?->toIso8601String(),
-                'last_synced_at' => $device->last_synced_at?->toIso8601String(),
-                'registered_at' => $device->created_at->toIso8601String(),
-                'revoked' => $device->isRevoked(),
-                'pending' => $device->pending ?? [],
-                'pending_push' => array_sum($device->pending ?? []),
-                'failed' => $device->failed_count,
-                'pending_pull' => $device->isRevoked() ? 0 : $this->sync->pendingPull($device),
-            ])->all(),
+            'devices' => $devices->map(fn (Device $device): array => $this->devices->summary($device, $request->user()->id, $this->sync->pendingPull($device)))->all(),
         ]);
     }
 

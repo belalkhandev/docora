@@ -21,15 +21,15 @@ interface Auth {
 }
 
 /** On top of every page of a browser where offline use is on. Opens the list of what was not sent yet. */
-export function OfflineLine({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+export function OfflineLine({ open, onOpenChange, isClinic = false }: { open: boolean; onOpenChange: (open: boolean) => void; isClinic?: boolean }) {
   const { auth, impersonating } = usePage<Auth & Record<string, unknown>>().props;
   const sync = useOffline();
   const user = impersonating ? null : (auth?.user?.id ?? null);
   const [close] = useState(() => () => onOpenChange(false));
 
   useEffect(() => {
-    if (user !== null) void startOffline(user).catch((error) => console.error(error));
-  }, [user]);
+    if (user !== null) void startOffline(user, isClinic).catch((error) => console.error(error));
+  }, [user, isClinic]);
 
   if (user === null) return null;
   const { text, look } = offlineWords(sync);
@@ -58,7 +58,7 @@ export function OfflineLine({ open, onOpenChange }: { open: boolean; onOpenChang
       <Modal open={open} onClose={close} title="Offline use" className="max-w-xl">
         <div className="max-h-[70vh] space-y-6 overflow-y-auto px-6 py-5 sm:px-8">
           {sync.on ? <WaitingWork onLeave={close} /> : null}
-          <OfflineCard user={user} />
+          <OfflineCard user={user} isClinic={isClinic} />
         </div>
       </Modal>
     </>

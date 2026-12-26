@@ -3,6 +3,7 @@
 namespace App\Modules\Desktop\Enums;
 
 use App\Modules\Appointments\Models\Appointment;
+use App\Modules\Organizations\Models\PatientBill;
 use App\Modules\Prescriptions\Models\DoctorPatient;
 use App\Modules\Prescriptions\Models\Drug;
 use App\Modules\Prescriptions\Models\PatientVital;
@@ -23,6 +24,8 @@ enum SyncType: string
     case DosageDefault = 'dosage_default';
     // Server-to-device only: organization medicines reaching member doctors, and Docora's own. A delete means hide from search, keep for old prescriptions.
     case Drug = 'drug';
+    // Belongs to an organization and not to a doctor. Only a clinic's devices know it.
+    case PatientBill = 'patient_bill';
 
     /** Devices from this protocol on know every type. Docora Desktop registers with protocol 1. */
     public const int OFFLINE_PROTOCOL = 2;
@@ -38,13 +41,14 @@ enum SyncType: string
             self::Vital => PatientVital::class,
             self::DosageDefault => RxDosageDefault::class,
             self::Drug => Drug::class,
+            self::PatientBill => PatientBill::class,
         };
     }
 
-    /** Whether devices may push changes of this type. */
+    /** Whether a doctor's devices may push changes of this type. */
     public function pushable(): bool
     {
-        return $this !== self::Drug;
+        return ! in_array($this, [self::Drug, self::PatientBill], true);
     }
 
     /** @return list<string> types an older device would not understand */

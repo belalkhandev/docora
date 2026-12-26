@@ -32,7 +32,6 @@ const { origin } = location;
 
 const DEVICE = "X-Docora-Device";
 const RX = "/dashboard/rx-api/";
-const BOOKINGS = "/dashboard/appointments";
 const PATIENCE = 45_000;
 const QUIET = 25_000;
 const DAY = 86_400_000;
@@ -70,6 +69,8 @@ router.desk.site = origin;
 let shared: Json | null = null;
 /** An admin looks at a doctor's panel. Nothing is kept or answered here then. */
 let isGuest = false;
+/** The person works for more than one organization, and looks at another one than this browser keeps. */
+const isElsewhere = () => engine.db.meta<boolean>("elsewhere") === true;
 let syncedAt = 0;
 
 engine.show = (state) => void broadcast({ state });
@@ -107,6 +108,7 @@ function start(): Promise<void> {
 /** Sends, receives, and keeps the files of the website up to date. */
 async function sync(): Promise<void> {
   if (isGuest) return;
+  shell.home = engine.home;
   await engine.sync();
   syncedAt = Date.now();
   if (!engine.answers || !engine.state.online) return;
@@ -117,13 +119,14 @@ async function sync(): Promise<void> {
 
 /** Opens the pages whose content cannot be worked out here, and keeps what is needed of them. */
 async function keepPages() {
-  for (const path of ["/dashboard", `${BOOKINGS}/queue`]) {
-    if (path === "/dashboard" && !router.desk.isDoctor) continue;
+  const pages = [...(router.desk.isDoctor ? ["/dashboard"] : []), ...(router.desk.can("appointments.status") || !engine.isClinic ? [`${engine.home}/appointments/queue`] : [])];
+  // Another organization's pages come now, so these wait for the next day.
+  for (const path of isElsewhere() ? [] : pages) {
     const answer = await within(fetch(path, { headers: { Accept: "text/html" }, cache: "no-store" }), PATIENCE);
     if (answer.ok) await inspect(answer);
   }
   const letterheads = Object.values(engine.profile?.pad?.letterheads ?? {}).map((row) => (row as Json)?.logo);
-  await shell.keepImages([shared?.panel?.doctor?.profilePhotoUrl, engine.profile?.pad?.doctor?.signature, ...letterheads]);
+  await shell.keepImages([shared?.panel?.doctor?.profilePhotoUrl, engine.profile?.pad?.doctor?.signature, engine.profile?.organization?.letterhead?.logo, ...letterheads]);
   await engine.db.change(() => engine.db.setMeta("pages_at", Date.now()));
 }
 
@@ -154,6 +157,11 @@ async function inspect(answer: Response): Promise<void> {
   if (!user) return engine.ended();
   await engine.seen(user);
   if (!engine.state.on) return;
+  const organization = page.props.panel?.organizations?.find((row: Json) => row.current)?.id;
+  const mine = engine.profile?.organization?.id;
+  const elsewhere = mine !== undefined && organization !== undefined && organization !== mine;
+  if (organization !== undefined && elsewhere !== isElsewhere()) await engine.db.change(() => engine.db.setMeta("elsewhere", elsewhere || null));
+  if (elsewhere) return;
 
   const now = Object.fromEntries(SHARED.map((key) => [key, page.props[key] ?? null]));
   if (JSON.stringify(now) !== JSON.stringify(shared)) {
@@ -165,7 +173,7 @@ async function inspect(answer: Response): Promise<void> {
 }
 
 function offlinePage(reason?: string): Page {
-  return { component: "Dashboard/Offline", props: reason ? { reason } : {} };
+  return { component: engine.isClinic ? "Org/Offline" : "Dashboard/Offline", props: reason ? { reason } : {} };
 }
 
 async function show(page: Page, url: string, request: Request): Promise<Response> {
@@ -214,7 +222,7 @@ async function answer(event: FetchEvent): Promise<Response> {
     if (request.mode === "navigate" || request.headers.has("X-Inertia")) await inspect(found);
     return found;
   }
-  if (!engine.answers) return withoutAnswers(request);
+  if (!engine.answers || isElsewhere()) return withoutAnswers(request);
 
   const content = request.method === "GET" ? "" : await request.clone().text();
   let body: Json = {};
@@ -252,11 +260,14 @@ async function withoutAnswers(request: Request): Promise<Response> {
     if (isPage) await inspect(found);
     return found;
   } catch (error) {
+    engine.wentOffline();
     if (!isPage) throw error;
     const url = new URL(request.url);
     const reason = engine.state.signedOut
       ? "You were signed out. Connect to the internet and sign in again. Work that was not sent is still on this computer."
-      : "This computer has not finished getting ready for offline use. Connect to the internet to continue.";
+      : isElsewhere()
+        ? `This computer keeps the work of ${engine.profile?.organization?.name} for offline use. Connect to the internet to go on with your other organization.`
+        : "This computer has not finished getting ready for offline use. Connect to the internet to continue.";
     return show(offlinePage(reason), url.pathname + url.search, request);
   }
 }
@@ -271,11 +282,11 @@ worker.addEventListener("fetch", (event) => {
   if (request.method === "GET" && pathname.startsWith("/build/")) return event.respondWith(shell.file(request));
   if (request.method === "GET" && request.destination === "image") return event.respondWith(shell.image(request));
 
-  const isDashboard = pathname === "/dashboard" || pathname.startsWith("/dashboard/");
+  const isPanel = /^\/(dashboard|org)(\/|$)/.test(pathname);
   const isPage = request.method === "GET" && (request.mode === "navigate" || request.headers.has("X-Inertia"));
-  const isWrite = request.method !== "GET" && (pathname === BOOKINGS || pathname.startsWith(`${BOOKINGS}/`));
+  const isWrite = request.method !== "GET" && /^\/(dashboard\/appointments|org\/appointments|org\/bills)(\/|$)/.test(pathname);
   const isAvailability = request.method === "GET" && /^\/api\/v1\/chambers\/\d+\/availability$/.test(pathname);
-  if (pathname.startsWith(RX) || isAvailability || (isDashboard && (isPage || isWrite))) event.respondWith(answer(event));
+  if (pathname.startsWith(RX) || isAvailability || (isPanel && (isPage || isWrite))) event.respondWith(answer(event));
 });
 
 // Messages of the pages
@@ -294,17 +305,17 @@ async function decide(run: () => void) {
 
 const actions: Record<string, (message: Json) => Promise<unknown>> = {
   state: async () => undefined,
-  turnOn: async ({ user, device }) => {
-    await engine.turnOn(user, device);
+  turnOn: async ({ user, device, clinic }) => {
+    await engine.turnOn(user, device, clinic === true);
     background = sync();
   },
   /** The same person signed in again. False when this browser was removed meanwhile, so they have to turn it on again. */
-  resume: async ({ user, device }) => {
+  resume: async ({ user, device, clinic }) => {
     if (engine.state.on && engine.state.user === user) return true;
     const uid = engine.db.meta("uid");
     // The server forgets a browser that signs out, which is not the same as somebody removing it.
     if (uid && !engine.db.meta("left") && (await ask("GET", `/api/v1/desktop/devices/${uid}`)).data?.removed) return false;
-    await actions.turnOn({ user, device });
+    await actions.turnOn({ user, device, clinic });
     return true;
   },
   /** From every open page, each minute and when the internet is back. */
@@ -313,7 +324,7 @@ const actions: Record<string, (message: Json) => Promise<unknown>> = {
   },
   offline: async () => engine.wentOffline(),
   sync,
-  changes: async () => changeRows(records),
+  changes: async () => changeRows(records, engine.home),
   keepMine: async ({ seq }) => {
     const change = lineOf(seq);
     if (change) await decide(() => records.sendAgain(change));

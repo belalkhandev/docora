@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { cell, DataTable } from "@/components/admin/data-table";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
+import { Notice } from "@/components/offline/notice";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/field";
@@ -80,6 +81,16 @@ export default function OrgBillShow({ bill: rawBill, methods, canAdjust }: Props
           </div>
         }
       />
+      {bill.isTemporary ? (
+        <div className="mb-5">
+          <Notice tone="warning">This bill is only on this computer. It gets its own number when the internet is back. Refunds, discounts, more payments and cancelling need the internet.</Notice>
+        </div>
+      ) : null}
+      {bill.feeAlsoOn.length > 0 ? (
+        <div className="mb-5">
+          <Notice tone="problem">The doctor's fee of this visit is also on {bill.feeAlsoOn.join(", ")}. If it was taken twice, refund one of them.</Notice>
+        </div>
+      ) : null}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-5">
           <Card>
@@ -137,7 +148,7 @@ export default function OrgBillShow({ bill: rawBill, methods, canAdjust }: Props
                 <dd className={`text-2xl font-semibold tabular-nums ${bill.due > 0 ? "text-amber-700" : "text-slate-900"}`}>{formatTaka(bill.due)}</dd>
               </div>
             </dl>
-            {live ? (
+            {live && !bill.isTemporary ? (
               <div className="grid gap-2">
                 {bill.due > 0 ? <Button onClick={() => start("payments")}>Take payment</Button> : null}
                 {canAdjust && bill.due > 0 ? (
@@ -156,7 +167,7 @@ export default function OrgBillShow({ bill: rawBill, methods, canAdjust }: Props
                   </Button>
                 ) : null}
               </div>
-            ) : (
+            ) : live ? null : (
               <p className="rounded-md bg-slate-50 px-3 py-2.5 text-sm text-slate-600">
                 Cancelled{bill.cancelledBy ? ` by ${bill.cancelledBy}` : ""}
                 {bill.cancelledAt ? `, ${formatInvoiceTime(bill.cancelledAt)}` : ""}. {bill.cancelReason}
@@ -171,6 +182,7 @@ export default function OrgBillShow({ bill: rawBill, methods, canAdjust }: Props
             <p className="text-xs text-slate-500">
               Made {formatInvoiceTime(bill.createdAt)}
               {bill.createdBy ? ` by ${bill.createdBy}` : ""}
+              {bill.temporaryNumber ? `. Temporary receipt ${bill.temporaryNumber}` : ""}
             </p>
           </CardBody>
         </Card>

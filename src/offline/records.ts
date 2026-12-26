@@ -332,8 +332,17 @@ export class Records {
     }
     this.drop(record);
     for (const child of this.waiting()) {
-      if (Object.keys(PARENTS).some((field) => PARENTS[field] === type && child.data[field] === uuid)) this.discard(child.type, child.uuid);
+      if (!Object.keys(PARENTS).some((field) => PARENTS[field] === type && child.data[field] === uuid)) continue;
+      // The money was taken, so a bill goes without the visit it was made for.
+      if (child.type === "patient_bill") this.withoutVisit(child);
+      else this.discard(child.type, child.uuid);
     }
+  }
+
+  private withoutVisit(change: Waiting) {
+    const bill = this.byUuid(change.type, change.uuid);
+    if (bill) this.put({ ...bill, data: { ...bill.data, appointment_uuid: null } });
+    this.db.set("outbox", change.seq, { ...change, data: { ...change.data, appointment_uuid: null } });
   }
 
   /** The visit that was only shown as completed because of a prescription that is gone now. */
@@ -382,6 +391,7 @@ export class Records {
       ...this.all("prescription").filter((rx) => !seen.has(rx.data.patient_uuid)),
       ...this.all("vital").filter((vital) => !seen.has(vital.data.patient_uuid)),
       ...this.all("patient").filter((patient) => !seen.has(patient.uuid)),
+      ...this.all("patient_bill").filter((bill) => !recent(bill.data.created_at)),
     ];
     for (const record of unneeded) if (!waits.has(keyOf(record.type, record.uuid))) this.drop(record);
   }

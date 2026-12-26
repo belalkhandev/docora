@@ -16,7 +16,7 @@ use Laravel\Sanctum\PersonalAccessToken;
 
 final class AuthController extends ApiController
 {
-    private const array DEVICE_RULES = [
+    public const array DEVICE_RULES = [
         'device.uid' => ['required', 'uuid'],
         'device.name' => ['required', 'string', 'max:120'],
         'device.platform' => ['nullable', 'string', 'max:40'],
@@ -44,7 +44,7 @@ final class AuthController extends ApiController
             'device' => ['id' => $result['device']->id, 'uid' => $result['device']->uid, 'code' => $result['device']->code],
             ...$this->profiles->for($result['user'], $result['doctor'], new DoctorScope($result['doctor']->id)),
             'cursor' => 0,
-            'head' => $this->sync->head($result['doctor']->id),
+            'head' => $this->sync->head($result['device']),
         ]);
     }
 
@@ -64,7 +64,7 @@ final class AuthController extends ApiController
             'device' => ['id' => $device->id, 'uid' => $device->uid, 'code' => $device->code],
             ...$this->profiles->forOffline($request->user(), $device->doctor, $scope),
             'cursor' => 0,
-            'head' => $this->sync->head($device->doctor_id),
+            'head' => $this->sync->head($device),
             'offline_days' => SyncService::OFFLINE_DAYS,
         ]);
     }

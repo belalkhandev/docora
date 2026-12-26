@@ -44,6 +44,7 @@
         <dl class="{{ $narrow ? '' : 'grid grid-cols-2 gap-x-6' }}">
             @foreach (array_filter([
                 'Bill no.' => $bill->number(),
+                'Temporary no.' => $bill->temporary_number,
                 'Date' => $bill->created_at->format('d M Y, g:i A'),
                 'Patient' => $bill->patient_name,
                 'Phone' => $bill->patient_phone,

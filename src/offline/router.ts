@@ -1,3 +1,5 @@
+import { BillsDesk } from "./bills.ts";
+import { ClinicPages } from "./clinic-pages.ts";
 import { FIRST_LOCAL_ID, Refusal, idIn, int, type Json, type Rec } from "./data.ts";
 import { Desk, idOf } from "./desk.ts";
 import { ListsDesk } from "./lists.ts";
@@ -34,7 +36,7 @@ export type Answer<T> =
 export type Send<T> = (change?: Change) => Promise<T>;
 
 const RX = "/dashboard/rx-api/";
-const BOOKINGS = "/dashboard/appointments";
+const BILLS = "/org/bills";
 const WRITE = "/dashboard/prescriptions/write";
 const FIND = "/dashboard/prescriptions/find";
 
@@ -60,6 +62,8 @@ export class Router {
   readonly lists: ListsDesk;
   readonly rx: RxDesk;
   readonly pages: Pages;
+  readonly bills: BillsDesk;
+  readonly clinic: ClinicPages;
   private readonly engine: SyncEngine;
   /** The prescription in the server's own session. Undefined until the server told it. */
   private serverDraft: number | null | undefined;
@@ -72,6 +76,12 @@ export class Router {
     this.lists = new ListsDesk(this.desk);
     this.rx = new RxDesk(this.desk, this.patients, this.lists);
     this.pages = new Pages(this.desk, this.visits, this.patients, this.rx, this.lists);
+    this.bills = new BillsDesk(this.desk);
+    this.clinic = new ClinicPages(this.desk, this.visits, this.bills);
+  }
+
+  private get bookings(): string {
+    return `${this.desk.home}/appointments`;
   }
 
   async answer<T>(asked: Asked, send: Send<T>): Promise<Answer<T>> {
@@ -79,6 +89,7 @@ export class Router {
       if (asked.path.startsWith(RX)) return await this.prescribing(asked.path.slice(RX.length), asked, send);
       const chamber = idIn(asked.path, "/api/v1/chambers/*/availability");
       if (chamber !== null) return await this.either(send, () => this.found(this.visits.availability(chamber)), READ);
+      if (asked.method !== "GET" && this.desk.isClinic && asked.path.startsWith(BILLS)) return await this.billing(asked, send);
       if (asked.method !== "GET") return await this.booking(asked, send);
       return await this.page(asked, send);
     } catch (error) {
@@ -276,8 +287,9 @@ export class Router {
 
   private async booking<T>({ method, path, body }: Asked, send: Send<T>): Promise<Answer<T>> {
     const { records } = this.desk;
-    const area = path.slice(BOOKINGS.length + 1);
-    if (path === BOOKINGS && method === "POST") {
+    if (!path.startsWith(this.bookings)) return this.server(send);
+    const area = path.slice(this.bookings.length + 1);
+    if (path === this.bookings && method === "POST") {
       const before = records.find("appointment", body.follow_up_of_id);
       await this.flush();
       const online = { ...body, follow_up_of_id: before ? this.now(before).onlineId : (body.follow_up_of_id ?? null) };
@@ -319,6 +331,21 @@ export class Router {
     return this.changed(await this.either(send, here, CHANGE, { path: this.serverPath(path) }));
   }
 
+  // Bills
+
+  private async billing<T>({ method, path, body }: Asked, send: Send<T>): Promise<Answer<T>> {
+    const { records } = this.desk;
+    if (path !== BILLS || method !== "POST") {
+      const bill = records.find("patient_bill", idIn(path, `${BILLS}/*/\\w+`));
+      return this.onlyServer(send, bill, { path: this.serverPath(path) });
+    }
+    await this.flush();
+    const here = async (): Promise<Answer<T>> => json({ id: idOf(await this.bills.create(body)) }, 201);
+    const visit = records.find("appointment", body.appointment_id);
+    if (visit && (this.now(visit).onlineId === null || this.waits(visit))) return here();
+    return this.changed(await this.either(send, here, CHANGE, { body: { ...body, appointment_id: visit?.onlineId ?? body.appointment_id ?? null } }));
+  }
+
   private changed<T>(answer: Answer<T>): Answer<T> {
     if (answer.is === "server") void this.engine.sync();
     return answer;
@@ -329,9 +356,10 @@ export class Router {
   private async page<T>({ path, query }: Asked, send: Send<T>): Promise<Answer<T>> {
     if (path === WRITE || path.startsWith(`${WRITE}/`)) return this.writer(path, query, send);
     if (path === FIND) return this.either(send, () => this.find(query), READ);
-    if (path === "/dashboard" && !this.desk.isDoctor && !this.engine.state.online) return { is: "redirect", to: BOOKINGS };
+    if (this.desk.isClinic) return this.clinicPage(path, query, send);
+    if (path === "/dashboard" && !this.desk.isDoctor && !this.engine.state.online) return { is: "redirect", to: this.bookings };
     await this.flush();
-    const visit = this.desk.records.find("appointment", idIn(path, `${BOOKINGS}/*/edit`));
+    const visit = this.desk.records.find("appointment", idIn(path, `${this.bookings}/*/edit`));
     const patient = this.desk.records.find("patient", idIn(path, "/dashboard/prescriptions/patients/*"));
     const record = visit ?? patient;
     const here = () => this.local<T>(path, query);
@@ -339,9 +367,23 @@ export class Router {
     return this.either(send, here, READ, { path: this.serverPath(path) });
   }
 
+  private async clinicPage<T>(path: string, query: Json, send: Send<T>): Promise<Answer<T>> {
+    const { records } = this.desk;
+    const { start } = this.clinic;
+    if (path === "/org" && start !== null && !this.engine.state.online) return { is: "redirect", to: start };
+    await this.flush();
+    const visit = records.find("appointment", idIn(path, `${this.bookings}/*/edit`) ?? (path === `${BILLS}/new` ? int(query.appointment) : null));
+    const record = visit ?? records.find("patient_bill", idIn(path, `${BILLS}/*`) ?? idIn(path, `${BILLS}/*/receipt`));
+    const here = () => this.local<T>(path, query);
+    if (record && (record.onlineId === null || this.waits(record))) return here();
+    const change: Change = { path: this.serverPath(path) };
+    if (record && query.appointment) change.query = { ...query, appointment: record.onlineId };
+    return this.either(send, here, READ, change);
+  }
+
   private async local<T>(path: string, query: Json): Promise<Answer<T>> {
-    const page = this.pages.show(path.replace(/\/$/, ""), query);
-    return { is: "page", page: page ?? { component: "Dashboard/Offline", props: {} } };
+    const page = (this.desk.isClinic ? this.clinic : this.pages).show(path.replace(/\/$/, ""), query);
+    return { is: "page", page: page ?? { component: this.desk.isClinic ? "Org/Offline" : "Dashboard/Offline", props: {} } };
   }
 
   private find<T>(query: Json): Answer<T> {
@@ -421,7 +463,8 @@ export class Router {
       const { profile, chambers, specialties, overview } = props;
       await db.change(() => db.setMeta("overview", { profile, chambers, specialties, overview }));
     }
-    if (component === "Dashboard/Appointments/Queue") {
+    if (component === "Org/Appointments/Queue" && props.screenUrl && props.screenUrl !== db.meta("screen_url")) await db.change(() => db.setMeta("screen_url", props.screenUrl));
+    if (component === "Dashboard/Appointments/Queue" || component === "Org/Appointments/Queue") {
       if (props.chambers) {
         const urls = Object.fromEntries(props.chambers.map((chamber: Json) => [chamber.id, chamber.display_url]));
         if (JSON.stringify(urls) !== JSON.stringify(db.meta("queue_urls"))) await db.change(() => db.setMeta("queue_urls", urls));
@@ -440,7 +483,7 @@ export class Router {
     return path.replace(/\/(\d+)(?=\/|$)/g, (whole, digits) => {
       const id = Number(digits);
       if (id < FIRST_LOCAL_ID) return whole;
-      const record = ["prescription", "patient", "appointment", "vital"].map((type) => this.desk.records.find(type, id)).find(Boolean);
+      const record = ["prescription", "patient", "appointment", "vital", "patient_bill"].map((type) => this.desk.records.find(type, id)).find(Boolean);
       return `/${record?.onlineId ?? id}`;
     });
   }

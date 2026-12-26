@@ -28,6 +28,7 @@ const KINDS: Record<string, string> = {
   dosage_default: "Default dose",
   rx_template: "Template",
   rx_setting: "Prescription settings",
+  patient_bill: "Bill",
 };
 
 const PATIENT: Record<string, string> = {
@@ -116,20 +117,20 @@ function title(records: Records, change: Waiting): string {
   const { data, type } = change;
   const kind = KINDS[type] ?? type;
   const about = data.patient_name ?? data.medicine_name ?? data.name ?? records.byUuid("patient", data.patient_uuid)?.data.name;
-  return [change.operation === "delete" ? `Removed ${kind.toLowerCase()}` : kind, about, type === "prescription" ? data.number : null, type === "appointment" ? data.date : null].map(text).filter(Boolean).join(" · ");
+  return [change.operation === "delete" ? `Removed ${kind.toLowerCase()}` : kind, about, type === "prescription" ? data.number : null, type === "appointment" ? data.date : null, type === "patient_bill" ? `${data.temporary_number} · ${data.paid} taka taken` : null].map(text).filter(Boolean).join(" · ");
 }
 
-function place(records: Records, change: Waiting): string | null {
+function place(records: Records, change: Waiting, home: string): string | null {
   const id = idOf(records.byUuid(change.type, change.uuid));
   if (id === null) return null;
   if (change.type === "patient") return `/dashboard/prescriptions/patients/${id}`;
   if (change.type === "prescription") return `/dashboard/prescriptions/write/${id}`;
-  if (change.type === "appointment") return `/dashboard/appointments/${id}/edit`;
+  if (change.type === "appointment") return `${home}/appointments/${id}/edit`;
   return null;
 }
 
 /** One row for each record, with its newest change. */
-export function changeRows(records: Records): ChangeRow[] {
+export function changeRows(records: Records, home = "/dashboard"): ChangeRow[] {
   const latest = new Map<string, Waiting>();
   for (const change of records.waiting()) {
     const key = `${change.type} ${change.uuid}`;
@@ -149,7 +150,7 @@ export function changeRows(records: Records): ChangeRow[] {
       canRetry: ["subscription_required", "invalid", "not_allowed", "missing"].includes(change.code ?? ""),
       canKeepMine: canKeepMine(change),
       hasServerCopy: change.server !== null,
-      href: change.code === "invalid" ? place(records, change) : null,
+      href: change.code === "invalid" ? place(records, change, home) : null,
       parts:
         change.state === "conflict"
           ? parts(change.type, change.data)

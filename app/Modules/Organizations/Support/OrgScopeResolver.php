@@ -25,6 +25,17 @@ final class OrgScopeResolver
             ->oldest('id')
             ->first();
 
-        return $member ? new OrgScope($member->organization, $member->role, $user->id, $member->permissions) : null;
+        return $this->scopeOf($member);
+    }
+
+    /** A device keeps working for the organization it was set up for, whichever one the person looks at. */
+    public function inOrganization(User $user, int $organizationId): ?OrgScope
+    {
+        return $this->scopeOf(OrganizationMember::query()->with('organization')->where('user_id', $user->id)->where('organization_id', $organizationId)->first());
+    }
+
+    private function scopeOf(?OrganizationMember $member): ?OrgScope
+    {
+        return $member ? new OrgScope($member->organization, $member->role, $member->user_id, $member->permissions) : null;
     }
 }

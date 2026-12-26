@@ -91,6 +91,8 @@ export default function OrgBillNew({ appointment: rawAppointment, doctors, labTe
     setTestSearch("");
   }
 
+  const cashOnly = methods.length === 1;
+
   function submit(event: FormEvent) {
     event.preventDefault();
     const problems: Record<string, string> = {};
@@ -307,6 +309,7 @@ export default function OrgBillNew({ appointment: rawAppointment, doctors, labTe
               <span className="text-slate-600">Due</span>
               <span className={`font-semibold tabular-nums ${due > 0 ? "text-amber-700" : "text-slate-900"}`}>{formatTaka(due)}</span>
             </p>
+            {cashOnly ? <p className="text-sm text-amber-700">No internet, so only cash can be taken. The patient gets a temporary receipt.</p> : null}
             <Button type="submit" className="w-full" disabled={isPending}>
               {isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null}
               Save bill

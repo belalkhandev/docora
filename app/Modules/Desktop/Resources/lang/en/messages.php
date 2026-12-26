@@ -6,6 +6,7 @@ return [
     'device_revoked' => 'This device has been removed. Sign in again to set it up.',
     'device_removed' => 'Device removed.',
     'not_allowed' => 'You do not have permission for this.',
+    'nothing_offline' => 'This account sees neither appointments nor bills, so there is nothing to keep for offline use.',
     'deleted_online' => 'This record was deleted online.',
     'patient_deleted' => 'This patient was deleted online.',
     'patient_missing' => 'The patient has not been sent yet.',

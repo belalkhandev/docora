@@ -2,7 +2,9 @@
 
 namespace App\Modules\Organizations\Models;
 
+use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Auth\Models\User;
+use App\Modules\Desktop\Services\SyncRecorder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -24,6 +26,21 @@ class PatientBill extends Model
         'refunded' => 'float',
         'cancelled_at' => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        static::saved(function (PatientBill $bill): void {
+            if ($bill->wasRecentlyCreated || $bill->wasChanged()) {
+                app(SyncRecorder::class)->bill($bill);
+            }
+        });
+    }
+
+    /** @return BelongsTo<Appointment, $this> */
+    public function appointment(): BelongsTo
+    {
+        return $this->belongsTo(Appointment::class);
+    }
 
     /** @return HasMany<PatientBillItem, $this> */
     public function items(): HasMany
@@ -67,6 +84,7 @@ class PatientBill extends Model
         $query->where(fn (Builder $inner) => $inner
             ->where('patient_name', 'like', $like)
             ->orWhere('patient_phone', 'like', $like)
+            ->orWhere('temporary_number', 'like', addcslashes($search, '%_\\').'%')
             ->when(preg_match('/^(?:b-?)?0*(\d{1,9})$/i', $search, $match) === 1, fn (Builder $number) => $number->orWhere('sequence', (int) $match[1])));
     }
 

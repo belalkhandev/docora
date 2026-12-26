@@ -30,7 +30,7 @@ export interface Store {
 
 const LISTS: TableName[] = ["drugs", "terms"];
 /** Kept when everything else is erased, so the same browser gets the same code and never gives a number twice. */
-const KEPT = ["uid", "rx_number", "patient_number", "next_id", "left"];
+const KEPT = ["uid", "rx_number", "patient_number", "bill_number", "next_id", "left"];
 
 /**
  * Everything is held in memory and written through. A change is made in memory in one go, then saved in one step; when
