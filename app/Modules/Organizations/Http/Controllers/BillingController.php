@@ -26,7 +26,7 @@ final class BillingController extends Controller
     public function index(OrgScope $scope): Response
     {
         return Inertia::render('Org/Billing/Index', [
-            'subscriptions' => $this->billing->subscriptions($scope->organizationId())->map(fn (OrganizationSubscription $subscription): array => self::subscription($subscription))->values()->all(),
+            'subscriptions' => $this->billing->subscriptions($scope->organizationId())->map(fn (OrganizationSubscription $subscription): array => OrgBillingService::subscriptionRow($subscription))->values()->all(),
             'invoices' => $this->billing->history($scope->organizationId())->map(fn (OrganizationInvoice $invoice): array => [
                 'id' => $invoice->id,
                 'number' => $invoice->number,
@@ -109,21 +109,5 @@ final class BillingController extends Controller
             'months' => ['exclude_if:kind,add', 'required', 'integer', 'min:1', "max:{$max}"],
             'subscription_id' => ['exclude_if:kind,new', 'required', 'integer'],
         ]);
-    }
-
-    /** @return array<string, mixed> */
-    public static function subscription(OrganizationSubscription $subscription): array
-    {
-        return [
-            'id' => $subscription->id,
-            'feature' => $subscription->feature->value,
-            'label' => $subscription->feature->label(),
-            'seats' => $subscription->seats,
-            'used' => (int) ($subscription->getAttribute('used') ?? 0),
-            'covers_profile_fee' => $subscription->covers_profile_fee,
-            'starts_at' => $subscription->starts_at->toIso8601String(),
-            'ends_at' => $subscription->ends_at->toIso8601String(),
-            'running' => $subscription->isRunning(),
-        ];
     }
 }

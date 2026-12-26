@@ -11,7 +11,7 @@ use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Organizations\Enums\OrgPermission;
 use App\Modules\Organizations\Models\PatientBill;
 use App\Modules\Organizations\Services\ManagedChambers;
-use App\Modules\Organizations\Services\OrgActivityLogger;
+use App\Modules\Organizations\Services\OrgAppointmentDesk;
 use App\Modules\Organizations\Services\PatientBillService;
 use App\Modules\Organizations\Support\OrgScope;
 use App\Support\Http\Paginate;
@@ -28,7 +28,7 @@ final class AppointmentController extends Controller
     public function __construct(
         private readonly ManagedChambers $chambers,
         private readonly AppointmentService $appointments,
-        private readonly OrgActivityLogger $activity,
+        private readonly OrgAppointmentDesk $desk,
         private readonly PatientBillService $bills,
     ) {}
 
@@ -54,8 +54,7 @@ final class AppointmentController extends Controller
 
     public function store(AppointmentInputData $data, OrgScope $scope): RedirectResponse
     {
-        $appointment = $this->appointments->create($this->chambers->scopeForChamber($scope, $data->chamber_id), $data);
-        $this->log($scope, 'appointment.booked', $appointment->id, $appointment->reference);
+        $this->desk->book($scope, $data);
 
         return redirect()->route('org.appointments.index')->with('success', __('organizations::messages.appointment_added'));
     }
@@ -72,8 +71,7 @@ final class AppointmentController extends Controller
 
     public function update(int $id, AppointmentInputData $data, OrgScope $scope): RedirectResponse
     {
-        $appointment = $this->appointments->update($this->chambers->scopeForAppointment($scope, $id), $id, $data);
-        $this->log($scope, 'appointment.updated', $id, $appointment->reference);
+        $this->desk->update($scope, $id, $data);
 
         return redirect()->route('org.appointments.index', ['view' => 'all'])->with('success', __('organizations::messages.appointment_updated'));
     }
@@ -82,8 +80,7 @@ final class AppointmentController extends Controller
     {
         $validated = $request->validate(['status' => ['required', Rule::enum(AppointmentStatus::class)]]);
 
-        $appointment = $this->appointments->changeStatus($this->chambers->scopeForAppointment($scope, $id), $id, AppointmentStatus::from($validated['status']));
-        $this->log($scope, 'appointment.status', $id, $appointment->reference, ['status' => $validated['status']]);
+        $this->desk->changeStatus($scope, $id, AppointmentStatus::from($validated['status']));
 
         return back()->with('success', __('organizations::messages.appointment_updated'));
     }
@@ -99,11 +96,5 @@ final class AppointmentController extends Controller
             'name' => $group->first()->doctor->fullName(),
             'chambers' => $group->map(ChamberData::fromModel(...))->values()->all(),
         ])->values()->all();
-    }
-
-    /** @param  array<string, mixed>  $extra */
-    private function log(OrgScope $scope, string $action, int $id, string $reference, array $extra = []): void
-    {
-        $this->activity->log($scope->organizationId(), $scope->userId, $action, null, ['appointment_id' => $id, 'reference' => $reference, ...$extra]);
     }
 }

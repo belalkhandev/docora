@@ -379,4 +379,20 @@ final readonly class OrgBillingService
             ->values()
             ->all();
     }
+
+    /** @return array<string, mixed> */
+    public static function subscriptionRow(OrganizationSubscription $subscription): array
+    {
+        return [
+            'id' => $subscription->id,
+            'feature' => $subscription->feature->value,
+            'label' => $subscription->feature->label(),
+            'seats' => $subscription->seats,
+            'used' => (int) ($subscription->getAttribute('used') ?? 0),
+            'covers_profile_fee' => $subscription->covers_profile_fee,
+            'starts_at' => $subscription->starts_at->toIso8601String(),
+            'ends_at' => $subscription->ends_at->toIso8601String(),
+            'running' => $subscription->isRunning(),
+        ];
+    }
 }

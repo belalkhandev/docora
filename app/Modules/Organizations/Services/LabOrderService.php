@@ -25,6 +25,24 @@ final readonly class LabOrderService
 {
     public function __construct(private OrgActivityLogger $activity) {}
 
+    /** @return array<string, mixed> */
+    public static function row(LabOrder $order): array
+    {
+        return [
+            'id' => $order->id,
+            'name' => $order->name,
+            'status' => $order->status->value,
+            'bill_id' => $order->patient_bill_id,
+            'bill_number' => $order->bill->number(),
+            'due' => $order->bill->due(),
+            'patient_name' => $order->bill->patient_name,
+            'patient_phone' => $order->bill->patient_phone,
+            'doctor_name' => $order->bill->doctor_name,
+            'created_at' => $order->created_at->toIso8601String(),
+            'ready_at' => $order->ready_at?->toIso8601String(),
+        ];
+    }
+
     public function paginate(int $organizationId, ?string $search, ?string $status, int $perPage = 25): LengthAwarePaginator
     {
         return $this->search(LabOrder::query()->where('organization_id', $organizationId)->live(), $search)

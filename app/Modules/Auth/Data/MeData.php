@@ -22,9 +22,11 @@ final class MeData extends Data
         public ?array $doctor,
         public array $chambers,
         public array $permissions,
+        public array $organizations = [],
     ) {}
 
-    public static function fromModel(User $user, ?DoctorScope $scope): self
+    /** @param  list<array<string, mixed>>  $organizations */
+    public static function fromModel(User $user, ?DoctorScope $scope, array $organizations = []): self
     {
         $base = AuthUserData::fromModel($user);
         $doctor = $scope === null ? null : Doctor::query()->find($scope->doctorId, ['id', 'title', 'first_name', 'last_name']);
@@ -43,6 +45,7 @@ final class MeData extends Data
                 $scope->isAssistant() => $scope->permissions,
                 default => AssistantPermission::forDoctor(),
             },
+            $organizations,
         );
     }
 

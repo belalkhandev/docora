@@ -10,6 +10,7 @@ use App\Modules\Auth\Data\RegisterData;
 use App\Modules\Auth\Services\AuthService;
 use App\Modules\Auth\Services\ContactVerificationService;
 use App\Modules\Doctors\Support\DoctorScopeResolver;
+use App\Modules\Organizations\Services\OrgMemberships;
 use App\Support\Http\Controllers\ApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -57,11 +58,11 @@ final class AuthController extends ApiController
         return $this->ok(['message' => 'A new code was sent to your email and phone.']);
     }
 
-    public function me(Request $request, DoctorScopeResolver $scopes): JsonResponse
+    public function me(Request $request, DoctorScopeResolver $scopes, OrgMemberships $memberships): JsonResponse
     {
         $user = $request->user();
 
-        return $this->ok(MeData::fromModel($user, $scopes->find($user)));
+        return $this->ok(MeData::fromModel($user, $scopes->find($user), $memberships->of($user)));
     }
 
     public function logout(Request $request, AuthService $auth): Response
