@@ -19,6 +19,7 @@ tags:
   - name: Directory
   - name: Booking
   - name: Patient
+  - name: Patient app
   - name: Doctor
   - name: Clinic
   - name: Prescriptions
@@ -30,6 +31,10 @@ components:
     bearer:
       type: http
       scheme: bearer
+    patient:
+      type: http
+      scheme: bearer
+      description: The token of /patient/login
   parameters:
     Organization:
       name: X-Docora-Organization
@@ -650,6 +655,170 @@ paths:
       responses:
         '200': { description: Cancelled }
         '422': { $ref: '#/components/responses/Invalid' }
+  /patient/code:
+    post:
+      tags: [Patient app]
+      summary: Send a sign-in code to a mobile number
+      description: Any Bangladesh mobile number can sign in. Asking again within a minute sends nothing new; the first code still works.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [phone], properties: { phone: { type: string } } } } }
+      responses:
+        '200': { description: The number as Docora writes it, and resend_in, the wait in seconds before another code }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /patient/login:
+    post:
+      tags: [Patient app]
+      summary: Sign in with the code
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [phone, code], properties: { phone: { type: string }, code: { type: string }, device_name: { type: string } } } } }
+      responses:
+        '201': { description: 'The token. It starts with "patient_", opens only the /patient addresses, and ends after 90 days without use.' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /patient/me:
+    get:
+      tags: [Patient app]
+      summary: The mobile number, the name on it and the family members who share it
+      security: [{ patient: [] }]
+      responses:
+        '200': { description: OK }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /patient/logout:
+    post:
+      tags: [Patient app]
+      summary: End this sign-in
+      security: [{ patient: [] }]
+      responses:
+        '204': { description: Signed out }
+  /patient/home:
+    get:
+      tags: [Patient app]
+      summary: Next visit, latest prescription and what is new, for one family member
+      security: [{ patient: [] }]
+      parameters: [{ name: person, in: query, schema: { type: integer }, description: One of the people of /patient/me. Without it, the first one. }]
+      responses:
+        '200': { description: OK }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /patient/appointments:
+    get:
+      tags: [Patient app]
+      summary: Upcoming and past visits of the mobile number
+      security: [{ patient: [] }]
+      responses:
+        '200': { description: OK }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    post:
+      tags: [Patient app]
+      summary: Book a visit
+      description: The visit is booked with the mobile number of the sign-in. A patient_phone in the request is ignored, and no booking code is needed.
+      security: [{ patient: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AppointmentInput' } } }
+      responses:
+        '201': { description: Booked, content: { application/json: { schema: { type: object, properties: { data: { $ref: '#/components/schemas/Appointment' } } } } } }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /patient/appointments/{id}/serial:
+    get:
+      tags: [Patient app]
+      summary: Live serial of a visit of today or later
+      security: [{ patient: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /patient/prescriptions:
+    get:
+      tags: [Patient app]
+      summary: Finished prescriptions of the whole family
+      security: [{ patient: [] }]
+      responses:
+        '200': { description: OK }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /patient/prescriptions/{id}:
+    get:
+      tags: [Patient app]
+      summary: Everything needed to draw one prescription as the doctor prints it
+      security: [{ patient: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /patient/reports:
+    get:
+      tags: [Patient app]
+      summary: Lab reports
+      security: [{ patient: [] }]
+      responses:
+        '200': { description: OK }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /patient/reports/{id}:
+    get:
+      tags: [Patient app]
+      summary: One lab report, a PDF or a picture
+      security: [{ patient: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /patient/bills:
+    get:
+      tags: [Patient app]
+      summary: Bills of clinics
+      security: [{ patient: [] }]
+      responses:
+        '200': { description: OK }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /patient/bills/{id}:
+    get:
+      tags: [Patient app]
+      summary: One bill with its items, payments and letterhead
+      security: [{ patient: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /patient/specialties:
+    get:
+      tags: [Patient app]
+      summary: The same as /specialties, counted by sign-in
+      security: [{ patient: [] }]
+      responses:
+        '200': { description: OK }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /patient/doctors:
+    get:
+      tags: [Patient app]
+      summary: The same as /doctors, counted by sign-in
+      security: [{ patient: [] }]
+      responses:
+        '200': { description: OK }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /patient/doctors/{doctor}:
+    get:
+      tags: [Patient app]
+      summary: The same as /doctors/{doctor}, counted by sign-in
+      security: [{ patient: [] }]
+      parameters: [{ $ref: '#/components/parameters/DoctorSlug' }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+  /patient/chambers/{chamber}/availability:
+    get:
+      tags: [Patient app]
+      summary: The same as /chambers/{chamber}/availability, counted by sign-in
+      security: [{ patient: [] }]
+      parameters: [{ name: chamber, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
   /doctors/{doctor}/reviews:
     get:
       tags: [Content]

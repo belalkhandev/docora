@@ -4,6 +4,7 @@ namespace App\Modules\Portal\Services;
 
 use App\Modules\Appointments\Enums\AppointmentStatus;
 use App\Modules\Appointments\Models\Appointment;
+use App\Modules\Appointments\Services\QueueService;
 use App\Modules\Auth\Support\PhoneNumber;
 use App\Modules\Chambers\Services\ChamberService;
 use App\Modules\Doctors\Models\Doctor;
@@ -11,6 +12,7 @@ use App\Modules\Doctors\Services\DoctorSignature;
 use App\Modules\Doctors\Support\DoctorScope;
 use App\Modules\Organizations\Models\LabOrder;
 use App\Modules\Organizations\Models\PatientBill;
+use App\Modules\Organizations\Services\LabOrderService;
 use App\Modules\Organizations\Services\OrganizationDirectory;
 use App\Modules\Prescriptions\Data\PatientData;
 use App\Modules\Prescriptions\Enums\RxStatus;
@@ -25,7 +27,7 @@ use Illuminate\Support\Collection;
 
 final readonly class PortalRecords
 {
-    public function __construct(private RxSettingsService $settings, private ChamberService $chambers) {}
+    public function __construct(private RxSettingsService $settings, private ChamberService $chambers, private QueueService $queue, private LabOrderService $labOrders) {}
 
     /**
      * Every patient on this phone: the account holder first, then the family members under them.
@@ -136,6 +138,39 @@ final readonly class PortalRecords
         ];
     }
 
+    /**
+     * Where a visit of today or later stands in the queue.
+     *
+     * @return array<string, mixed>
+     */
+    public function serial(string $phone, int $id): array
+    {
+        $appointment = $this->visits($phone)->where('date', '>=', CarbonImmutable::now()->toDateString())->with('chamber.doctor')->findOrFail($id);
+
+        return [
+            ...$this->queue->patient($appointment),
+            'patient' => $appointment->patient_name,
+            'doctor' => $appointment->chamber->doctor->fullName(),
+            'chamber' => $appointment->chamber->name,
+            'address' => $appointment->chamber->address,
+            'phone' => $appointment->chamber->phone,
+            'date' => $appointment->date->toDateString(),
+        ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function reports(string $phone): array
+    {
+        return $this->labOrders->forPhone($phone)->with(['bill', 'organization:id,name'])->latest('ready_at')->latest('id')->limit(200)->get()
+            ->map(fn (LabOrder $order): array => [
+                'id' => $order->id,
+                'name' => $order->name,
+                'patient' => $order->bill->patient_name,
+                'place' => $order->organization->name,
+                'date' => $order->ready_at->toDateString(),
+            ])->all();
+    }
+
     public function prescriptions(Collection $family): array
     {
         return $this->completed($family)
@@ -218,6 +253,9 @@ final readonly class PortalRecords
         if ($last->finalized_at !== null && $last->finalized_at->gte(now()->subDays(7))) {
             $alerts[] = [
                 'kind' => 'prescription',
+                'prescription_id' => $last->id,
+                'doctor' => $doctor,
+                'date' => $last->date->toDateString(),
                 'title' => "New prescription from {$doctor}",
                 'text' => $last->date->format('j M Y'),
                 'href' => "/patient/prescriptions/{$last->id}",
@@ -228,6 +266,9 @@ final readonly class PortalRecords
         if ($last->follow_up_date !== null && $last->follow_up_date->gte(CarbonImmutable::now()->startOfDay())) {
             $alerts[] = [
                 'kind' => 'follow_up',
+                'prescription_id' => $last->id,
+                'doctor' => $doctor,
+                'date' => $last->follow_up_date->toDateString(),
                 'title' => 'Follow-up visit on '.$last->follow_up_date->format('j F'),
                 'text' => trim("{$doctor}".($last->chamber ? ", {$last->chamber->name}" : '')),
                 'href' => "/patient/prescriptions/{$last->id}",

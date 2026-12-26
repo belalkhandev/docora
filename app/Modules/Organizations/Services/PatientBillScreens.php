@@ -14,6 +14,8 @@ use App\Modules\Organizations\Support\OrgScope;
 /** What the bill screens of the website and the app show. */
 final readonly class PatientBillScreens
 {
+    public const array RELATIONS = ['items.labOrder', 'payments.receiver:id,name', 'creator:id,name', 'canceller:id,name'];
+
     public function __construct(private PatientBillService $bills, private LabTestService $labTests, private UnsentBills $unsent) {}
 
     /**
@@ -58,31 +60,8 @@ final readonly class PatientBillScreens
 
         return [
             'bill' => [
-                ...self::row($bill),
-                'appointment_id' => $bill->appointment_id,
+                ...self::bill($bill),
                 'fee_also_on' => $this->bills->feeAlsoOn($bill),
-                'patient_age' => $bill->patient_age,
-                'patient_gender' => $bill->patient_gender,
-                'subtotal' => $bill->subtotal,
-                'discount' => $bill->discount,
-                'discount_reason' => $bill->discount_reason,
-                'refunded' => $bill->refunded,
-                'held' => $bill->held(),
-                'created_by' => $bill->creator?->name,
-                'cancelled_at' => $bill->cancelled_at?->toIso8601String(),
-                'cancelled_by' => $bill->canceller?->name,
-                'cancel_reason' => $bill->cancel_reason,
-                'items' => $bill->items->map(fn (PatientBillItem $item): array => [...$item->only(['id', 'name', 'quantity', 'unit_price', 'amount']), 'lab_status' => $item->labOrder?->status->value])->all(),
-                'payments' => $bill->payments->map(fn (PatientBillPayment $payment): array => [
-                    'id' => $payment->id,
-                    'is_refund' => $payment->is_refund,
-                    'method' => $payment->method->label(),
-                    'amount' => $payment->amount,
-                    'reference' => $payment->reference,
-                    'note' => $payment->note,
-                    'by' => $payment->receiver?->name,
-                    'created_at' => $payment->created_at->toIso8601String(),
-                ])->all(),
             ],
             'methods' => self::methods(),
             'canAdjust' => $scope->can(OrgPermission::BillsAdjust),
@@ -110,6 +89,41 @@ final readonly class PatientBillScreens
             'closing' => $this->bills->closing($scope->organizationId(), $date, $userId),
             'feesTakenTwice' => $this->bills->feesTakenTwice($scope->organizationId(), $date, $userId),
             'unsent' => $this->unsent->of($scope->organizationId(), $date, $userId),
+        ];
+    }
+
+    /**
+     * A bill with its lines and money, loaded with RELATIONS.
+     *
+     * @return array<string, mixed>
+     */
+    public static function bill(PatientBill $bill): array
+    {
+        return [
+            ...self::row($bill),
+            'appointment_id' => $bill->appointment_id,
+            'patient_age' => $bill->patient_age,
+            'patient_gender' => $bill->patient_gender,
+            'subtotal' => $bill->subtotal,
+            'discount' => $bill->discount,
+            'discount_reason' => $bill->discount_reason,
+            'refunded' => $bill->refunded,
+            'held' => $bill->held(),
+            'created_by' => $bill->creator?->name,
+            'cancelled_at' => $bill->cancelled_at?->toIso8601String(),
+            'cancelled_by' => $bill->canceller?->name,
+            'cancel_reason' => $bill->cancel_reason,
+            'items' => $bill->items->map(fn (PatientBillItem $item): array => [...$item->only(['id', 'name', 'quantity', 'unit_price', 'amount']), 'lab_status' => $item->labOrder?->status->value])->all(),
+            'payments' => $bill->payments->map(fn (PatientBillPayment $payment): array => [
+                'id' => $payment->id,
+                'is_refund' => $payment->is_refund,
+                'method' => $payment->method->label(),
+                'amount' => $payment->amount,
+                'reference' => $payment->reference,
+                'note' => $payment->note,
+                'by' => $payment->receiver?->name,
+                'created_at' => $payment->created_at->toIso8601String(),
+            ])->all(),
         ];
     }
 
