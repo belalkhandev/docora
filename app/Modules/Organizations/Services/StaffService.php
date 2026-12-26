@@ -31,6 +31,37 @@ final readonly class StaffService
     }
 
     /**
+     * What the staff screen of the website and the app shows.
+     *
+     * @return array<string, mixed>
+     */
+    public function screen(OrgScope $scope): array
+    {
+        return [
+            'staff' => $this->list($scope)->map(fn (OrganizationMember $member): array => [
+                'id' => $member->id,
+                'name' => $member->user->name,
+                'email' => $member->user->email,
+                'phone' => $member->user->phone,
+                'role' => $member->role->value,
+                'permissions' => array_column($member->effectivePermissions(), 'value'),
+                'is_you' => $member->user_id === $scope->userId,
+            ])->values()->all(),
+            'roles' => array_map(fn (OrgRole $role): array => [
+                'value' => $role->value,
+                'label' => $role->label(),
+                'fixed' => $role->hasFixedPermissions(),
+                'permissions' => array_column($role->permissions(), 'value'),
+            ], OrgRole::cases()),
+            'permissions' => collect(OrgPermission::cases())
+                ->filter(fn (OrgPermission $permission): bool => $permission->capability() === null || $scope->organization->type->can($permission->capability()))
+                ->map(fn (OrgPermission $permission): array => ['value' => $permission->value, 'label' => $permission->label(), 'grantable' => $scope->can($permission)])
+                ->values()->all(),
+            'isOwner' => $scope->role === OrgRole::Owner,
+        ];
+    }
+
+    /**
      * Add a staff member. An existing organization login is attached; otherwise a login is created and its password sent by SMS.
      */
     public function add(OrgScope $scope, string $name, string $email, string $phone, OrgRole $role, ?array $permissions = null): OrganizationMember

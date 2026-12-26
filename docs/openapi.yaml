@@ -20,6 +20,7 @@ tags:
   - name: Booking
   - name: Patient
   - name: Doctor
+  - name: Clinic
   - name: Prescriptions
   - name: Device sync
   - name: Content
@@ -30,6 +31,11 @@ components:
       type: http
       scheme: bearer
   parameters:
+    Organization:
+      name: X-Docora-Organization
+      in: header
+      description: The organization to work in, one of the organizations of /auth/me. Without it, the first one.
+      schema: { type: integer }
     Page:
       name: page
       in: query
@@ -121,6 +127,10 @@ components:
               type: array
               description: All of the doctor's chambers for a doctor, the assigned chambers for an assistant, empty otherwise
               items: { type: object, properties: { id: { type: integer }, name: { type: string } } }
+            organizations:
+              type: array
+              description: 'Where a person with the role organization works. permissions holds only what they may use there, chambers only the active ones the organization runs. A suspended organization has neither.'
+              items: { type: object, properties: { id: { type: integer }, name: { type: string }, type: { type: string }, role: { type: string }, suspended: { type: boolean }, permissions: { type: array, items: { type: string } }, chambers: { type: array, items: { type: object, properties: { id: { type: integer }, name: { type: string }, doctor_id: { type: integer }, doctor_name: { type: string } } } } } }
             permissions:
               type: array
               description: 'The assistant''s granted keys. Doctors get every assistant key plus prescriptions.finalize, prescriptions.amend and prescriptions.void. Empty for other roles.'
@@ -856,6 +866,431 @@ paths:
         '200': { description: OK }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /org/today:
+    get:
+      tags: [Clinic]
+      summary: Every chamber the clinic runs with its live serials
+      description: 'Returns { date, chambers }, each chamber with doctor_name, now, next, waiting and served.'
+      security: [{ bearer: [] }]
+      x-organization-permission: [appointments.view]
+      parameters: [{ $ref: '#/components/parameters/Organization' }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /org/appointments:
+    get:
+      tags: [Clinic]
+      summary: Appointments of all doctors
+      description: 'Same filters and rows as /doctor/appointments, with doctor_name. bill is { id, due } or null.'
+      security: [{ bearer: [] }]
+      x-organization-permission: [appointments.view]
+      parameters: [{ $ref: '#/components/parameters/Organization' }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Clinic]
+      summary: Book an appointment
+      description: 'Same body as /doctor/appointments.'
+      security: [{ bearer: [] }]
+      x-organization-permission: [appointments.manage]
+      parameters: [{ $ref: '#/components/parameters/Organization' }]
+      responses:
+        '201': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /org/appointments/{id}/status:
+    patch:
+      tags: [Clinic]
+      summary: Change the status of an appointment
+      description: 'Body { status }. Confirming and completing need appointments.status.'
+      security: [{ bearer: [] }]
+      x-organization-permission: [appointments.view]
+      parameters: [{ $ref: '#/components/parameters/Organization' }, { name: id, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /org/queue/{chamber}:
+    get:
+      tags: [Clinic]
+      summary: Today's live queue of a chamber
+      description: 'Same body as /doctor/queue/{chamber}.'
+      security: [{ bearer: [] }]
+      x-organization-permission: [appointments.status]
+      parameters: [{ $ref: '#/components/parameters/Organization' }, { name: chamber, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /org/queue/{chamber}/next:
+    post:
+      tags: [Clinic]
+      summary: Call the next patient
+      description: 'Same body as /doctor/queue/{chamber}.'
+      security: [{ bearer: [] }]
+      x-organization-permission: [appointments.status]
+      parameters: [{ $ref: '#/components/parameters/Organization' }, { name: chamber, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /org/queue/{chamber}/call/{appointment}:
+    post:
+      tags: [Clinic]
+      summary: Call one patient
+      description: 'Same body as /doctor/queue/{chamber}.'
+      security: [{ bearer: [] }]
+      x-organization-permission: [appointments.status]
+      parameters: [{ $ref: '#/components/parameters/Organization' }, { name: chamber, in: path, required: true, schema: { type: integer } }, { name: appointment, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /org/queue/{chamber}/recall:
+    post:
+      tags: [Clinic]
+      summary: Call the current patient again
+      description: 'Same body as /doctor/queue/{chamber}.'
+      security: [{ bearer: [] }]
+      x-organization-permission: [appointments.status]
+      parameters: [{ $ref: '#/components/parameters/Organization' }, { name: chamber, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /org/bills:
+    get:
+      tags: [Clinic]
+      summary: Patient bills
+      description: 'Filters: search, state (due, paid, cancelled), from, to, page.'
+      security: [{ bearer: [] }]
+      x-organization-permission: [bills.manage]
+      parameters: [{ $ref: '#/components/parameters/Organization' }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Clinic]
+      summary: Make a bill and take money
+      description: 'Bill body: request_key (uuid, a repeated one answers with the bill it already made), patient_name, items[{ kind: consultation|lab|other, name, quantity, unit_price, lab_test_id }], and optionally appointment_id, doctor_id, patient_phone, patient_age, patient_gender, discount, discount_reason, pay_amount, pay_method, pay_reference.'
+      security: [{ bearer: [] }]
+      x-organization-permission: [bills.manage]
+      parameters: [{ $ref: '#/components/parameters/Organization' }]
+      responses:
+        '201': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /org/bills/draft:
+    get:
+      tags: [Clinic]
+      summary: What a new bill starts with
+      description: 'Query appointment (optional). Returns { appointment, doctors, lab_tests, methods, can_discount }.'
+      security: [{ bearer: [] }]
+      x-organization-permission: [bills.manage]
+      parameters: [{ $ref: '#/components/parameters/Organization' }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /org/bills/{id}:
+    get:
+      tags: [Clinic]
+      summary: One bill with its items, payments and letterhead
+      security: [{ bearer: [] }]
+      x-organization-permission: [bills.manage]
+      parameters: [{ $ref: '#/components/parameters/Organization' }, { name: id, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /org/bills/{id}/payments:
+    post:
+      tags: [Clinic]
+      summary: Take a payment
+      description: 'Body { request_key, amount, method, reference }. Answers with the bill.'
+      security: [{ bearer: [] }]
+      x-organization-permission: [bills.manage]
+      parameters: [{ $ref: '#/components/parameters/Organization' }, { name: id, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /org/bills/{id}/refunds:
+    post:
+      tags: [Clinic]
+      summary: Give money back
+      description: 'Body { request_key, amount, method, reason }. Answers with the bill.'
+      security: [{ bearer: [] }]
+      x-organization-permission: [bills.adjust]
+      parameters: [{ $ref: '#/components/parameters/Organization' }, { name: id, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /org/bills/{id}/discount:
+    post:
+      tags: [Clinic]
+      summary: Take money off what is still due
+      description: 'Body { amount, reason }. Answers with the bill.'
+      security: [{ bearer: [] }]
+      x-organization-permission: [bills.adjust]
+      parameters: [{ $ref: '#/components/parameters/Organization' }, { name: id, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /org/bills/{id}/cancel:
+    post:
+      tags: [Clinic]
+      summary: Cancel a bill without money on it
+      description: 'Body { reason }. Answers with the bill.'
+      security: [{ bearer: [] }]
+      x-organization-permission: [bills.adjust]
+      parameters: [{ $ref: '#/components/parameters/Organization' }, { name: id, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /org/day-closing:
+    get:
+      tags: [Clinic]
+      summary: Money taken on one day
+      description: 'Query date. People with bills.report see everyone, others with bills.manage see their own.'
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Organization' }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /org/lab:
+    get:
+      tags: [Clinic]
+      summary: Lab tests on patient bills
+      description: 'Filters: search, status (ordered, collected, ready, delivered, all), page. Without a status: not delivered yet.'
+      security: [{ bearer: [] }]
+      x-organization-permission: [lab.manage]
+      parameters: [{ $ref: '#/components/parameters/Organization' }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /org/lab/{id}/status:
+    patch:
+      tags: [Clinic]
+      summary: Move a lab test on, or one step back
+      description: 'Body { status }.'
+      security: [{ bearer: [] }]
+      x-organization-permission: [lab.manage]
+      parameters: [{ $ref: '#/components/parameters/Organization' }, { name: id, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /org/lab/{id}/report:
+    get:
+      tags: [Clinic]
+      summary: Open the report file
+      description: 'The PDF or picture itself.'
+      security: [{ bearer: [] }]
+      x-organization-permission: [lab.manage]
+      parameters: [{ $ref: '#/components/parameters/Organization' }, { name: id, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Clinic]
+      summary: Upload or replace the report
+      description: 'multipart/form-data with report: a PDF or a JPG, PNG or WebP picture up to 10 MB.'
+      security: [{ bearer: [] }]
+      x-organization-permission: [lab.manage]
+      parameters: [{ $ref: '#/components/parameters/Organization' }, { name: id, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /org/doctors:
+    get:
+      tags: [Clinic]
+      summary: Doctors, open invitations and running seat plans
+      security: [{ bearer: [] }]
+      parameters: [{ $ref: '#/components/parameters/Organization' }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Clinic]
+      summary: Add a doctor who is new to Docora
+      description: 'Body { title, full_name, email, phone, gender, doctor_type, registration_number, specialties, degrees }. The doctor gets their password by SMS.'
+      security: [{ bearer: [] }]
+      x-organization-permission: [doctors.manage]
+      parameters: [{ $ref: '#/components/parameters/Organization' }]
+      responses:
+        '201': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /org/doctors/invitations:
+    post:
+      tags: [Clinic]
+      summary: Invite a doctor who is on Docora
+      description: 'Body { by: phone|bmdc, value }. Sends an SMS.'
+      security: [{ bearer: [] }]
+      x-organization-permission: [doctors.manage]
+      parameters: [{ $ref: '#/components/parameters/Organization' }]
+      responses:
+        '201': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /org/doctors/invitations/{id}:
+    delete:
+      tags: [Clinic]
+      summary: Cancel an invitation
+      security: [{ bearer: [] }]
+      x-organization-permission: [doctors.manage]
+      parameters: [{ $ref: '#/components/parameters/Organization' }, { name: id, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /org/doctors/invitations/{id}/resend:
+    post:
+      tags: [Clinic]
+      summary: Send an invitation again
+      security: [{ bearer: [] }]
+      x-organization-permission: [doctors.manage]
+      parameters: [{ $ref: '#/components/parameters/Organization' }, { name: id, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /org/doctors/{id}/seat:
+    patch:
+      tags: [Clinic]
+      summary: Give or free a seat
+      description: 'id is the membership id. Body { subscription_id } or null.'
+      security: [{ bearer: [] }]
+      x-organization-permission: [seats.manage]
+      parameters: [{ $ref: '#/components/parameters/Organization' }, { name: id, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /org/doctors/{membershipId}/chambers:
+    get:
+      tags: [Clinic]
+      summary: Chambers the clinic added for a doctor
+      description: 'Same fields as /doctor/chambers. Answers with { doctor_name, chambers, areas }.'
+      security: [{ bearer: [] }]
+      x-organization-permission: [doctors.manage]
+      parameters: [{ $ref: '#/components/parameters/Organization' }, { name: membershipId, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Clinic]
+      summary: Add a chamber
+      description: 'Same fields as /doctor/chambers. Answers with { doctor_name, chambers, areas }.'
+      security: [{ bearer: [] }]
+      x-organization-permission: [doctors.manage]
+      parameters: [{ $ref: '#/components/parameters/Organization' }, { name: membershipId, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /org/doctors/{membershipId}/chambers/{id}:
+    put:
+      tags: [Clinic]
+      summary: Change a chamber
+      description: 'Same fields as /doctor/chambers. Answers with { doctor_name, chambers, areas }.'
+      security: [{ bearer: [] }]
+      x-organization-permission: [doctors.manage]
+      parameters: [{ $ref: '#/components/parameters/Organization' }, { name: membershipId, in: path, required: true, schema: { type: integer } }, { name: id, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /org/doctors/{membershipId}/chambers/{id}/active:
+    patch:
+      tags: [Clinic]
+      summary: Switch a chamber on or off
+      description: 'Body { active }.'
+      security: [{ bearer: [] }]
+      x-organization-permission: [doctors.manage]
+      parameters: [{ $ref: '#/components/parameters/Organization' }, { name: membershipId, in: path, required: true, schema: { type: integer } }, { name: id, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /org/staff:
+    get:
+      tags: [Clinic]
+      summary: Staff, roles and permissions
+      security: [{ bearer: [] }]
+      x-organization-permission: [staff.manage]
+      parameters: [{ $ref: '#/components/parameters/Organization' }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Clinic]
+      summary: Add a staff member
+      description: 'Body { name, email, phone, role, permissions }. A new login gets its password by SMS.'
+      security: [{ bearer: [] }]
+      x-organization-permission: [staff.manage]
+      parameters: [{ $ref: '#/components/parameters/Organization' }]
+      responses:
+        '201': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /org/staff/{id}:
+    patch:
+      tags: [Clinic]
+      summary: Change a role or permissions
+      description: 'Body { role, permissions }. Without permissions the role decides.'
+      security: [{ bearer: [] }]
+      x-organization-permission: [staff.manage]
+      parameters: [{ $ref: '#/components/parameters/Organization' }, { name: id, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+    delete:
+      tags: [Clinic]
+      summary: Remove a staff member
+      security: [{ bearer: [] }]
+      x-organization-permission: [staff.manage]
+      parameters: [{ $ref: '#/components/parameters/Organization' }, { name: id, in: path, required: true, schema: { type: integer } }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /org/reports:
+    get:
+      tags: [Clinic]
+      summary: Counts per doctor for the last six months
+      security: [{ bearer: [] }]
+      x-organization-permission: [reports.view]
+      parameters: [{ $ref: '#/components/parameters/Organization' }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /me/devices:
     post:
       tags: [Auth]
