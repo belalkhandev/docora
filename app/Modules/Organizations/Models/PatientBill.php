@@ -55,6 +55,21 @@ class PatientBill extends Model
         $query->whereNull('cancelled_at')->whereColumn('paid', '<', 'total');
     }
 
+    /**
+     * Bills whose patient, phone or number fits what someone typed.
+     *
+     * @param  Builder<PatientBill>  $query
+     */
+    public function scopeMatching(Builder $query, string $search): void
+    {
+        $like = '%'.addcslashes($search, '%_\\').'%';
+
+        $query->where(fn (Builder $inner) => $inner
+            ->where('patient_name', 'like', $like)
+            ->orWhere('patient_phone', 'like', $like)
+            ->when(preg_match('/^(?:b-?)?0*(\d{1,9})$/i', $search, $match) === 1, fn (Builder $number) => $number->orWhere('sequence', (int) $match[1])));
+    }
+
     public function number(): string
     {
         return sprintf('B-%05d', $this->sequence);

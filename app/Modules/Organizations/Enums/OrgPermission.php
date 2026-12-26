@@ -17,6 +17,8 @@ enum OrgPermission: string
     case BillsManage = 'bills.manage';
     case BillsAdjust = 'bills.adjust';
     case BillsReport = 'bills.report';
+    case LabManage = 'lab.manage';
+    case LabPrices = 'lab.prices';
     case SmsManage = 'sms.manage';
     case PageEdit = 'page.edit';
     case ReportsView = 'reports.view';
@@ -37,6 +39,8 @@ enum OrgPermission: string
             self::BillsManage => 'Make patient bills and take payments',
             self::BillsAdjust => 'Give discounts and refunds, cancel bills',
             self::BillsReport => 'See the day closing of all staff',
+            self::LabManage => 'Run the lab: samples and reports',
+            self::LabPrices => 'Change the lab test list and prices',
             self::SmsManage => 'Manage SMS and its balance',
             self::PageEdit => 'Edit the public page',
             self::ReportsView => 'See reports',
@@ -52,6 +56,7 @@ enum OrgPermission: string
             self::CatalogManage => OrgCapability::Terms,
             self::AppointmentsView, self::AppointmentsManage, self::AppointmentsStatus => OrgCapability::Appointments,
             self::BillsManage, self::BillsAdjust, self::BillsReport => OrgCapability::PatientBills,
+            self::LabManage, self::LabPrices => OrgCapability::Lab,
             self::SmsManage => OrgCapability::Sms,
             self::PageEdit => OrgCapability::LandingPage,
             default => null,

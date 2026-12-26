@@ -9,6 +9,7 @@ use App\Modules\Organizations\Enums\PatientPaymentMethod;
 use App\Modules\Organizations\Models\PatientBill;
 use App\Modules\Organizations\Models\PatientBillItem;
 use App\Modules\Organizations\Models\PatientBillPayment;
+use App\Modules\Organizations\Services\LabTestService;
 use App\Modules\Organizations\Services\PatientBillService;
 use App\Modules\Organizations\Support\OrgScope;
 use App\Support\Http\Paginate;
@@ -23,7 +24,7 @@ use Inertia\Response;
 
 final class PatientBillController extends Controller
 {
-    public function __construct(private readonly PatientBillService $bills) {}
+    public function __construct(private readonly PatientBillService $bills, private readonly LabTestService $labTests) {}
 
     public function index(Request $request, OrgScope $scope): Response
     {
@@ -62,9 +63,12 @@ final class PatientBillController extends Controller
                 },
                 'patient_gender' => $appointment->patient_gender,
                 // Chambers have one fee, for a full visit. What a report or follow-up costs is up to the front desk.
+                'fee_billed' => $this->bills->feeBilled($scope->organizationId(), $appointment->id),
+                'prescribed' => $this->bills->prescribedTests($scope->organizationId(), $appointment),
                 'fee' => $appointment->visit_type === VisitType::New ? $appointment->chamber->fee : null,
             ],
             'doctors' => $this->bills->doctors($scope->organizationId()),
+            'labTests' => $this->labTests->offered($scope->organizationId()),
             'methods' => $this->methods(),
             'canDiscount' => $scope->can(OrgPermission::BillsAdjust),
         ]);
@@ -82,6 +86,7 @@ final class PatientBillController extends Controller
         return Inertia::render('Org/Bills/Show', [
             'bill' => [
                 ...self::row($bill),
+                'appointment_id' => $bill->appointment_id,
                 'patient_age' => $bill->patient_age,
                 'patient_gender' => $bill->patient_gender,
                 'subtotal' => $bill->subtotal,
@@ -93,7 +98,7 @@ final class PatientBillController extends Controller
                 'cancelled_at' => $bill->cancelled_at?->toIso8601String(),
                 'cancelled_by' => $bill->canceller?->name,
                 'cancel_reason' => $bill->cancel_reason,
-                'items' => $bill->items->map(fn (PatientBillItem $item): array => $item->only(['id', 'name', 'quantity', 'unit_price', 'amount']))->all(),
+                'items' => $bill->items->map(fn (PatientBillItem $item): array => [...$item->only(['id', 'name', 'quantity', 'unit_price', 'amount']), 'lab_status' => $item->labOrder?->status->value])->all(),
                 'payments' => $bill->payments->map(fn (PatientBillPayment $payment): array => [
                     'id' => $payment->id,
                     'is_refund' => $payment->is_refund,

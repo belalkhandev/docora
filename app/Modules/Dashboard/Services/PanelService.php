@@ -13,6 +13,7 @@ use App\Modules\Organizations\Enums\OrgPermission;
 use App\Modules\Organizations\Models\Organization;
 use App\Modules\Organizations\Models\OrganizationMember;
 use App\Modules\Organizations\Services\InvitationService;
+use App\Modules\Organizations\Services\LabOrderService;
 use App\Modules\Organizations\Services\ManagedChambers;
 use App\Modules\Organizations\Services\OrganizationDirectory;
 use App\Modules\Organizations\Services\OrgBillingService;
@@ -28,6 +29,7 @@ final class PanelService
         private readonly InvitationService $invitations,
         private readonly OrgBillingService $orgBilling,
         private readonly ManagedChambers $managedChambers,
+        private readonly LabOrderService $labOrders,
     ) {}
 
     public function for(?User $user): ?array
@@ -103,6 +105,7 @@ final class PanelService
             'doctor' => $this->doctor($doctor),
             'assistant' => null,
             'orgInvites' => $this->directory->openInvitationCount($doctor),
+            'labReports' => $this->labOrders->doctorCounts($doctor->id),
         ];
     }
 

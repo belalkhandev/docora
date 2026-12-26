@@ -6,14 +6,21 @@ use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Organizations\Data\PatientBillInputData;
 use App\Modules\Organizations\Enums\BillItemKind;
+use App\Modules\Organizations\Enums\LabOrderStatus;
 use App\Modules\Organizations\Enums\MembershipStatus;
 use App\Modules\Organizations\Enums\OrgPermission;
 use App\Modules\Organizations\Enums\PatientPaymentMethod;
+use App\Modules\Organizations\Models\LabOrder;
+use App\Modules\Organizations\Models\LabTest;
 use App\Modules\Organizations\Models\Organization;
 use App\Modules\Organizations\Models\OrganizationDoctor;
 use App\Modules\Organizations\Models\PatientBill;
 use App\Modules\Organizations\Models\PatientBillPayment;
 use App\Modules\Organizations\Support\OrgScope;
+use App\Modules\Prescriptions\Enums\RxStatus;
+use App\Modules\Prescriptions\Models\Prescription;
+use App\Modules\Prescriptions\Models\PrescriptionInvestigation;
+use App\Modules\Sms\Support\SmsNumbers;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -33,13 +40,7 @@ final readonly class PatientBillService
 
         return PatientBill::query()
             ->where('organization_id', $organizationId)
-            ->when($search !== '', function ($query) use ($search): void {
-                $like = '%'.addcslashes($search, '%_\\').'%';
-                $query->where(fn ($inner) => $inner
-                    ->where('patient_name', 'like', $like)
-                    ->orWhere('patient_phone', 'like', $like)
-                    ->when(preg_match('/^(?:b-?)?0*(\d{1,9})$/i', $search, $match) === 1, fn ($number) => $number->orWhere('sequence', (int) $match[1])));
-            })
+            ->when($search !== '', fn ($query) => $query->matching($search))
             ->when($filters['state'] ?? null, fn ($query, string $state) => match ($state) {
                 'due' => $query->unpaid(),
                 'paid' => $query->whereNull('cancelled_at')->whereColumn('paid', '>=', 'total'),
@@ -55,7 +56,7 @@ final readonly class PatientBillService
 
     public function find(int $organizationId, int $id): PatientBill
     {
-        return PatientBill::query()->where('organization_id', $organizationId)->with(['items', 'payments.receiver:id,name', 'creator:id,name', 'canceller:id,name'])->findOrFail($id);
+        return PatientBill::query()->where('organization_id', $organizationId)->with(['items.labOrder', 'payments.receiver:id,name', 'creator:id,name', 'canceller:id,name'])->findOrFail($id);
     }
 
     /**
@@ -91,13 +92,14 @@ final readonly class PatientBillService
         $organizationId = $scope->organizationId();
         $appointment = $data->appointment_id === null ? null : $this->appointment($scope, $data->appointment_id);
         $doctor = $appointment?->doctor ?? $this->doctor($organizationId, $data->doctor_id);
+        $items = $this->priced($organizationId, $data->items);
         $lines = array_map(fn (array $item): array => [
             'kind' => $item['kind'],
             'name' => trim($item['name']),
             'quantity' => (int) $item['quantity'],
             'unit_price' => (float) $item['unit_price'],
             'amount' => $this->money((int) $item['quantity'] * (float) $item['unit_price']),
-        ], $data->items);
+        ], $items);
         $subtotal = $this->money(array_sum(array_column($lines, 'amount')));
         $discount = $this->money($data->discount);
         $total = $this->money($subtotal - $discount);
@@ -110,7 +112,7 @@ final readonly class PatientBillService
             throw ValidationException::withMessages(['discount' => 'The discount is more than the bill.']);
         }
 
-        return DB::transaction(function () use ($scope, $data, $organizationId, $appointment, $doctor, $lines, $subtotal, $discount, $total): PatientBill {
+        return DB::transaction(function () use ($scope, $data, $organizationId, $appointment, $doctor, $items, $lines, $subtotal, $discount, $total): PatientBill {
             // One bill at a time per organization keeps the numbers in order and without gaps.
             Organization::query()->whereKey($organizationId)->lockForUpdate()->firstOrFail(['id']);
 
@@ -132,7 +134,7 @@ final readonly class PatientBillService
                 'doctor_id' => $doctor?->id,
                 'doctor_name' => $doctor?->fullName(),
                 'patient_name' => trim($data->patient_name),
-                'patient_phone' => $data->patient_phone,
+                'patient_phone' => $data->patient_phone === null ? null : (SmsNumbers::normalize($data->patient_phone) ?? $data->patient_phone),
                 'patient_age' => $data->patient_age,
                 'patient_gender' => $data->patient_gender,
                 'subtotal' => $subtotal,
@@ -141,7 +143,14 @@ final readonly class PatientBillService
                 'total' => $total,
                 'created_by' => $scope->userId,
             ]);
-            $bill->items()->createMany($lines);
+            $saved = $bill->items()->createMany($lines);
+
+            foreach ($items as $index => $item) {
+                if ($item['kind'] === BillItemKind::Lab->value) {
+                    $saved[$index]->labOrder()->create(['organization_id' => $organizationId, 'patient_bill_id' => $bill->id, 'lab_test_id' => $item['lab_test_id'], 'name' => $item['name'], 'status' => LabOrderStatus::Ordered]);
+                }
+            }
+
             $this->log($scope, 'bill.created', $bill, $total);
 
             if ($data->pay_amount > 0) {
@@ -283,13 +292,69 @@ final readonly class PatientBillService
         return PatientBillPayment::query()->where('organization_id', $bill->organization_id)->where('request_key', $key)->exists();
     }
 
+    private function feeBill(int $organizationId, int $appointmentId): ?PatientBill
+    {
+        return PatientBill::query()->where('organization_id', $organizationId)->where('appointment_id', $appointmentId)->whereNull('cancelled_at')
+            ->whereHas('items', fn ($query) => $query->where('kind', BillItemKind::Consultation->value))->first();
+    }
+
     private function refuseSecondFee(int $organizationId, int $appointmentId): void
     {
-        $existing = $this->forAppointments($organizationId, [$appointmentId])->first(fn (PatientBill $bill): bool => $bill->items()->where('kind', BillItemKind::Consultation->value)->exists());
+        $existing = $this->feeBill($organizationId, $appointmentId);
 
         if ($existing !== null) {
             throw ValidationException::withMessages(['items' => "The doctor's fee for this appointment is already on bill {$existing->number()}."]);
         }
+    }
+
+    /**
+     * Tests the doctor prescribed in this visit that are not on a bill yet, each with the organization's own test of the same name when it has one.
+     *
+     * @return list<array{name: string, test_id: int|null}>
+     */
+    public function prescribedTests(int $organizationId, Appointment $appointment): array
+    {
+        $offered = LabTest::query()->where('organization_id', $organizationId)->where('is_active', true)->get(['id', 'name'])
+            ->mapWithKeys(fn (LabTest $test): array => [mb_strtolower($test->name) => $test->id]);
+
+        $billed = LabOrder::query()->live()->whereHas('bill', fn ($bill) => $bill->where('organization_id', $organizationId)->where('appointment_id', $appointment->id))
+            ->pluck('name')->map(fn (string $name): string => mb_strtolower($name))->all();
+
+        return Prescription::query()
+            ->where('appointment_id', $appointment->id)->where('doctor_id', $appointment->doctor_id)->where('status', RxStatus::Finalized->value)
+            ->with('investigations.investigation')->get()
+            ->flatMap(fn (Prescription $prescription) => $prescription->investigations->map(fn (PrescriptionInvestigation $row): string => trim($row->investigation->label())))
+            ->unique(fn (string $name): string => mb_strtolower($name))
+            ->reject(fn (string $name): bool => in_array(mb_strtolower($name), $billed, true))
+            ->map(fn (string $name): array => ['name' => $name, 'test_id' => $offered[mb_strtolower($name)] ?? null])
+            ->values()->all();
+    }
+
+    public function feeBilled(int $organizationId, int $appointmentId): bool
+    {
+        return $this->feeBill($organizationId, $appointmentId) !== null;
+    }
+
+    /**
+     * Lab tests always cost what the test list says. A lower price is a discount, which has its own permission.
+     *
+     * @param  list<array<string, mixed>>  $items
+     * @return list<array<string, mixed>>
+     */
+    private function priced(int $organizationId, array $items): array
+    {
+        $ids = array_filter(array_column($items, 'lab_test_id'));
+        $tests = $ids === [] ? collect() : LabTest::query()->where('organization_id', $organizationId)->where('is_active', true)->whereIn('id', $ids)->get()->keyBy('id');
+
+        return array_map(function (array $item, int $index) use ($tests): array {
+            if ($item['kind'] !== BillItemKind::Lab->value) {
+                return $item;
+            }
+
+            $test = $tests->get((int) $item['lab_test_id']) ?? throw ValidationException::withMessages(["items.{$index}.lab_test_id" => 'This test is no longer in your list.']);
+
+            return ['kind' => $item['kind'], 'lab_test_id' => $test->id, 'name' => $test->name, 'quantity' => 1, 'unit_price' => $test->price];
+        }, array_values($items), array_keys(array_values($items)));
     }
 
     private function doctor(int $organizationId, ?int $id): ?Doctor

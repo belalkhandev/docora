@@ -1,4 +1,5 @@
 import { api, camel, snake, submit } from "@/lib/api/client";
+import type { LabStatus } from "@/lib/lab";
 import { failure } from "@/lib/actions";
 import type { ActionResult } from "@/types/api";
 
@@ -18,6 +19,7 @@ export interface BillRow {
 }
 
 export interface BillDetails extends BillRow {
+  appointmentId: number | null;
   patientAge: string | null;
   patientGender: string | null;
   subtotal: number;
@@ -29,7 +31,7 @@ export interface BillDetails extends BillRow {
   cancelledAt: string | null;
   cancelledBy: string | null;
   cancelReason: string | null;
-  items: { id: number; name: string; quantity: number; unitPrice: number; amount: number }[];
+  items: { id: number; name: string; quantity: number; unitPrice: number; amount: number; labStatus: LabStatus | null }[];
   payments: { id: number; isRefund: boolean; method: string; amount: number; reference: string | null; note: string | null; by: string | null; createdAt: string }[];
 }
 
@@ -46,7 +48,7 @@ export interface NewBill {
   patientPhone: string | null;
   patientAge: string | null;
   patientGender: string | null;
-  items: { kind: "consultation" | "other"; name: string; quantity: number; unitPrice: number }[];
+  items: { kind: "consultation" | "lab" | "other"; name: string; quantity: number; unitPrice: number; labTestId?: number }[];
   discount: number;
   discountReason: string | null;
   payAmount: number;

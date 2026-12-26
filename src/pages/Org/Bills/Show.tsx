@@ -1,5 +1,5 @@
-import { Head } from "@inertiajs/react";
-import { Printer } from "lucide-react";
+import { Head, Link } from "@inertiajs/react";
+import { Plus, Printer } from "lucide-react";
 import { useState, useTransition } from "react";
 import { cell, DataTable } from "@/components/admin/data-table";
 import { PageHeader } from "@/components/layout/page-header";
@@ -12,6 +12,7 @@ import { routes } from "@/config/site";
 import { camel } from "@/lib/api/client";
 import { formatInvoiceTime, formatTaka } from "@/lib/billing";
 import { billStateLabel, billStateTone, changeBill, requestKey, type BillChange, type BillDetails, type PayMethod } from "@/lib/bills";
+import { labStatusLabel, labStatusTone } from "@/lib/lab";
 import { toastAction } from "@/lib/toast";
 import { capitalize } from "@/lib/utils";
 
@@ -86,7 +87,12 @@ export default function OrgBillShow({ bill: rawBill, methods, canAdjust }: Props
             <DataTable headers={[{ label: "Item" }, { label: "Quantity", align: "right" }, { label: "Price", align: "right" }, { label: "Amount", align: "right" }]} minWidth={480} isEmpty={false} empty="">
               {bill.items.map((item) => (
                 <tr key={item.id}>
-                  <td className={`${cell} text-slate-900`}>{item.name}</td>
+                  <td className={`${cell} text-slate-900`}>
+                    <span className="flex flex-wrap items-center gap-2">
+                      {item.name}
+                      {live && item.labStatus ? <Badge tone={labStatusTone[item.labStatus]}>{labStatusLabel[item.labStatus]}</Badge> : null}
+                    </span>
+                  </td>
                   <td className={`${cell} text-right tabular-nums`}>{item.quantity}</td>
                   <td className={`${cell} text-right tabular-nums`}>{formatTaka(item.unitPrice)}</td>
                   <td className={`${cell} text-right tabular-nums text-slate-900`}>{formatTaka(item.amount)}</td>
@@ -156,6 +162,12 @@ export default function OrgBillShow({ bill: rawBill, methods, canAdjust }: Props
                 {bill.cancelledAt ? `, ${formatInvoiceTime(bill.cancelledAt)}` : ""}. {bill.cancelReason}
               </p>
             )}
+            {bill.appointmentId ? (
+              <Link href={`${routes.orgBillNew}?appointment=${bill.appointmentId}`} className={buttonStyles({ variant: "ghost", className: "w-full" })}>
+                <Plus className="h-4 w-4" />
+                Another bill for this visit
+              </Link>
+            ) : null}
             <p className="text-xs text-slate-500">
               Made {formatInvoiceTime(bill.createdAt)}
               {bill.createdBy ? ` by ${bill.createdBy}` : ""}
