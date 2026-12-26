@@ -319,18 +319,6 @@ export function SmsSettingsForm({ type, rates, balance, templates, switches, man
             {templates.system.map((template) => (
               <SystemTemplate key={`${template.kind}:${template.body ?? ""}`} template={template} rate={rate} disabled={isPending} run={run} values={values} change={change} />
             ))}
-            <li className="flex items-start justify-between gap-3 px-5 py-4 sm:px-6">
-              <div>
-                <p className="text-sm font-semibold text-slate-900">Prescription ready</p>
-                <p className="mt-0.5 text-xs text-slate-500">Sent when a prescription is finalized, with a link to read it in the patient portal.</p>
-              </div>
-              <Switch
-                checked={values.prescription_sms}
-                disabled={isPending || !values.sms_enabled}
-                onChange={(next) => change({ prescription_sms: next }, `Prescription SMS ${next ? "on" : "off"}.`)}
-                label="Prescription ready SMS"
-              />
-            </li>
           </ul>
         </Card>
 

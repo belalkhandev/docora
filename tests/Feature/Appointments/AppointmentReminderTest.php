@@ -6,9 +6,6 @@ use App\Modules\Auth\Models\User;
 use App\Modules\Catalog\Database\Seeders\CatalogSeeder;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Models\Doctor;
-use App\Modules\Prescriptions\Models\Prescription;
-use App\Modules\Prescriptions\Services\PatientNotifier;
-use App\Modules\Prescriptions\Support\RxDefaults;
 use App\Modules\Sms\Models\SmsLog;
 use Carbon\CarbonImmutable;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -88,32 +85,16 @@ it('sends no reminder while the doctor keeps reminders off', function (): void {
     expect(SmsLog::query()->where('kind', 'reminder')->exists())->toBeFalse();
 });
 
-it('lets the doctor switch the prescription SMS off', function (): void {
-    $doctor = Doctor::factory()->create();
-    $patient = sharedPatient($doctor, ['code' => 'P-1', 'name' => 'Karim', 'phone' => '01712345678', 'gender' => 'male']);
-    $prescription = Prescription::query()->create([
-        'doctor_id' => $doctor->id, 'patient_id' => $patient->id, 'status' => 'finalized', 'number' => 'RX-000001',
-        'date' => CarbonImmutable::now()->toDateString(), 'content' => RxDefaults::content(),
-    ]);
-
-    app(PatientNotifier::class)->ready($prescription->load('patient', 'doctor'));
-    $doctor->update(['notification_settings' => ['prescription_sms' => false]]);
-    app(PatientNotifier::class)->ready($prescription->fresh()->load('patient', 'doctor'));
-
-    expect(SmsLog::query()->where('kind', 'prescription')->count())->toBe(1);
-});
-
-it('saves the reminder and prescription SMS settings', function (): void {
+it('saves the reminder SMS settings', function (): void {
     $user = User::factory()->create(['role' => 'doctor']);
     $doctor = Doctor::factory()->create(['user_id' => $user->id]);
 
     $this->actingAs($user)->get('/dashboard/settings')->assertInertia(fn (Assert $page) => $page
         ->where('settings.notifications.reminder_sms', false)
-        ->where('settings.notifications.reminder_timing', 'day_before')
-        ->where('settings.notifications.prescription_sms', true));
+        ->where('settings.notifications.reminder_timing', 'day_before'));
 
-    $this->actingAs($user)->put('/dashboard/settings', ['accepts_appointments' => true, 'reminder_sms' => true, 'reminder_timing' => 'same_day', 'prescription_sms' => false])->assertSessionHasNoErrors();
+    $this->actingAs($user)->put('/dashboard/settings', ['accepts_appointments' => true, 'reminder_sms' => true, 'reminder_timing' => 'same_day'])->assertSessionHasNoErrors();
     $this->actingAs($user)->put('/dashboard/settings', ['accepts_appointments' => true, 'reminder_timing' => 'noon'])->assertSessionHasErrors('reminder_timing');
 
-    expect($doctor->refresh()->notification_settings)->toMatchArray(['reminder_sms' => true, 'reminder_timing' => 'same_day', 'prescription_sms' => false, 'confirmed_sms' => true]);
+    expect($doctor->refresh()->notification_settings)->toMatchArray(['reminder_sms' => true, 'reminder_timing' => 'same_day', 'confirmed_sms' => true]);
 });

@@ -20,7 +20,6 @@ export interface SmsSwitches {
   cancelled_sms: boolean;
   reminder_sms: boolean;
   follow_up_sms: boolean;
-  prescription_sms: boolean;
   reminder_timing: "day_before" | "same_day";
   follow_up_days_before: number;
 }

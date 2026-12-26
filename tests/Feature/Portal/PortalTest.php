@@ -143,25 +143,17 @@ it('lists appointments by phone and opens only the family prescriptions', functi
     $this->get("/patient/prescriptions/{$theirs->id}")->assertNotFound();
 });
 
-it('sends the patient an sms when a prescription is completed', function (): void {
+it('sends no sms when a prescription is completed, and shows it in the patient portal', function (): void {
     [, $doctor] = portalDoctor();
     $patient = sharedPatient($doctor, ['name' => 'Rahela Khatun', 'phone' => '01711223344']);
     $draft = portalRx($doctor, $patient->id, 'draft');
 
     app(PrescriptionService::class)->finalize(new DoctorScope($doctor->id), $draft->id);
 
-    $log = SmsLog::query()->where('kind', 'prescription')->first();
+    expect(SmsLog::query()->exists())->toBeFalse();
 
-    expect($log)->not->toBeNull()->and($log->recipient)->toBe('01711223344')->and($log->body)->toContain('/patient/login');
-});
-
-it('does not send a prescription sms when the patient has no phone', function (): void {
-    [, $doctor] = portalDoctor();
-    $patient = sharedPatient($doctor, ['name' => 'No Phone']);
-
-    app(PrescriptionService::class)->finalize(new DoctorScope($doctor->id), portalRx($doctor, $patient->id, 'draft')->id);
-
-    expect(SmsLog::query()->where('kind', 'prescription')->count())->toBe(0);
+    portalLogin($this, '01711223344');
+    $this->get("/patient/prescriptions/{$draft->id}")->assertOk();
 });
 
 it('keeps the doctor login and the patient login apart', function (): void {

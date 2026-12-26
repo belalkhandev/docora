@@ -14,7 +14,7 @@ final readonly class NotificationSettings
 
     public const array REMINDER_TIMINGS = [self::REMIND_DAY_BEFORE, self::REMIND_SAME_DAY];
 
-    public const array SMS_SWITCHES = ['sms_enabled', 'received_sms', 'confirmed_sms', 'rescheduled_sms', 'cancelled_sms', 'reminder_sms', 'follow_up_sms', 'prescription_sms'];
+    public const array SMS_SWITCHES = ['sms_enabled', 'received_sms', 'confirmed_sms', 'rescheduled_sms', 'cancelled_sms', 'reminder_sms', 'follow_up_sms'];
 
     public function __construct(
         public bool $smsEnabled = true,
@@ -28,7 +28,6 @@ final readonly class NotificationSettings
         public int $followUpDaysBefore = 1,
         public bool $reminderSms = false,
         public string $reminderTiming = self::REMIND_DAY_BEFORE,
-        public bool $prescriptionSms = true,
     ) {}
 
     public static function from(?array $stored): self
@@ -49,7 +48,6 @@ final readonly class NotificationSettings
             followUpDaysBefore: max(0, min(self::MAX_DAYS_BEFORE, (int) ($stored['follow_up_days_before'] ?? 1))),
             reminderSms: (bool) ($stored['reminder_sms'] ?? false),
             reminderTiming: in_array($timing, self::REMINDER_TIMINGS, true) ? $timing : self::REMIND_DAY_BEFORE,
-            prescriptionSms: (bool) ($stored['prescription_sms'] ?? true),
         );
     }
 
@@ -62,7 +60,6 @@ final readonly class NotificationSettings
             SmsKind::Cancelled => $this->cancelledSms,
             SmsKind::Reminder => $this->reminderSms,
             SmsKind::FollowUp => $this->followUpSms,
-            SmsKind::Prescription => $this->prescriptionSms,
             default => true,
         };
     }
@@ -87,7 +84,6 @@ final readonly class NotificationSettings
             'follow_up_days_before' => $this->followUpDaysBefore,
             'reminder_sms' => $this->reminderSms,
             'reminder_timing' => $this->reminderTiming,
-            'prescription_sms' => $this->prescriptionSms,
         ];
     }
 }
