@@ -46,6 +46,9 @@ return [
     'otp' => [
         'daily_per_phone' => (int) env('OTP_DAILY_PER_PHONE', 8),
         'daily_per_ip' => (int) env('OTP_DAILY_PER_IP', 60),
+        // App store reviewers cannot receive an SMS here. This one number signs in as a patient with this fixed code.
+        'review_phone' => env('OTP_REVIEW_PHONE'),
+        'review_code' => env('OTP_REVIEW_CODE'),
     ],
 
     'booking' => [

@@ -3,7 +3,7 @@
 return [
     'title' => 'Privacy policy',
     'description' => 'What information Docora collects, why we need it, who can see it and what you can ask us to do with it.',
-    'updated' => 'Last updated: 24 December 2026',
+    'updated' => 'Last updated: 26 December 2026',
     'sections' => [
         [
             'title' => 'Information we collect',
@@ -55,11 +55,31 @@ return [
             ],
         ],
         [
+            'title' => 'The Docora mobile app',
+            'text' => ['The app shows and saves the same information as the website. The points below are only about the app.'],
+            'list' => [
+                'Patients sign in with their mobile number and a code sent by SMS. Everyone who uses the same number sees the same family records.',
+                'So that the app works without internet, it keeps an encrypted copy on the phone: a doctor\'s recent patients, visits and prescriptions, or the pages a patient or clinic has opened. Signing out removes it.',
+                'If the phone has a fingerprint, face or screen lock, doctors and staff use it to open the app again. That check stays on the phone. We never receive it.',
+                'The app opens only the photos and files you choose, for example a lab report or a signature. It does not read your location, contacts, messages or call history.',
+                'The app has no advertising and no tracking by other companies.',
+            ],
+        ],
+        [
             'title' => 'Your choices',
             'list' => [
                 'Ask for a copy of your information, or ask us to correct it.',
                 'Ask us to close your account or delete your information. Some medical and payment records may have to be kept, and we will tell you if so.',
                 'For a mistake in a prescription or medical record, please ask the doctor who wrote it.',
+            ],
+        ],
+        [
+            'id' => 'delete',
+            'title' => 'How to delete your information',
+            'list' => [
+                'Write to us or call, using the contact details at the end of this page. Say whether you want your whole account deleted or only some information.',
+                'Doctors and clinics write from the email of the account. Patients call from, or write down, the mobile number their records are kept under. We check that it is you.',
+                'We answer within 30 days. We delete the account, the sign-ins and the contact details. Prescriptions, medical records and payment records are kept when the doctor or the law needs them, and we tell you which.',
             ],
         ],
         [

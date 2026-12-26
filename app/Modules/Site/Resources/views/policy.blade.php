@@ -11,7 +11,7 @@
         <div class="mx-auto max-w-site px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
             <div class="max-w-3xl space-y-10">
                 @foreach ($copy['sections'] as $section)
-                    <section>
+                    <section @isset($section['id']) id="{{ $section['id'] }}" class="scroll-mt-24" @endisset>
                         <h2 class="font-display text-2xl font-bold leading-tight tracking-tight text-slate-900">{{ $section['title'] }}</h2>
                         @foreach ($section['text'] ?? [] as $paragraph)
                             <p class="mt-3 text-base leading-7 text-slate-700">{{ $paragraph }}</p>
