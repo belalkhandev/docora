@@ -1,0 +1,5 @@
+{
+    "(and :count more error)": "(আরও :countটি ভুল আছে)",
+    "(and :count more errors)": "(আরও :countটি ভুল আছে)",
+    "The given data was invalid.": "দেওয়া তথ্য সঠিক নয়।"
+}
