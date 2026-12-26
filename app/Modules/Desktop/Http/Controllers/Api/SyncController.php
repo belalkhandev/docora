@@ -41,6 +41,19 @@ final class SyncController extends ApiController
         return $this->ok($this->sync->pull($this->device($request), $scope, (int) ($validated['cursor'] ?? 0), (int) ($validated['limit'] ?? 200)));
     }
 
+    /** Patients a browser had let go, because they were not seen for long, and needs again. */
+    public function patients(Request $request, DoctorScope $scope): JsonResponse
+    {
+        $validated = $request->validate([
+            'uuids' => ['nullable', 'array', 'max:50'],
+            'uuids.*' => ['uuid'],
+            'phones' => ['nullable', 'array', 'max:50'],
+            'phones.*' => ['string', 'max:20'],
+        ]);
+
+        return $this->ok(['changes' => $this->sync->patients($scope, $validated['uuids'] ?? [], $validated['phones'] ?? [])]);
+    }
+
     public function push(Request $request, DoctorScope $scope): JsonResponse
     {
         $validated = $request->validate([

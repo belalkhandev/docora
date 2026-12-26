@@ -22,6 +22,7 @@ Route::prefix('desktop')->name('desktop.')->group(function (): void {
     Route::middleware(['auth:sanctum', 'role:doctor,assistant', 'doctor.access:prescriptions', EnsureDesktopDevice::class])->group(function (): void {
         Route::get('profile', [AuthController::class, 'profile'])->name('profile');
         Route::get('bootstrap/{dataset}', [SyncController::class, 'bootstrap'])->name('bootstrap');
+        Route::get('sync/patients', [SyncController::class, 'patients'])->name('sync.patients');
         Route::get('sync/pull', [SyncController::class, 'pull'])->name('sync.pull');
         Route::post('sync/status', [SyncController::class, 'status'])->name('sync.status');
     });

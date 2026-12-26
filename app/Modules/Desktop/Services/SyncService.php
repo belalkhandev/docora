@@ -2,6 +2,7 @@
 
 namespace App\Modules\Desktop\Services;
 
+use App\Modules\Auth\Support\PhoneNumber;
 use App\Modules\Billing\Enums\Feature;
 use App\Modules\Billing\Enums\Stage;
 use App\Modules\Billing\Services\DoctorAccess;
@@ -15,8 +16,12 @@ use App\Modules\Desktop\Support\SyncRejected;
 use App\Modules\Desktop\Syncers\Syncer;
 use App\Modules\Desktop\Syncers\SyncerRegistry;
 use App\Modules\Doctors\Support\DoctorScope;
+use App\Modules\Prescriptions\Models\DoctorPatient;
+use App\Modules\Prescriptions\Models\PatientVital;
+use App\Modules\Prescriptions\Models\Prescription;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Collection;
@@ -61,6 +66,48 @@ final readonly class SyncService
         ]);
 
         return ['changes' => collect($items)->sortBy('position')->map(fn (array $item): array => array_diff_key($item, ['position' => true]))->values()->all(), 'cursor' => $next, 'has_more' => $hasMore, 'reset' => false];
+    }
+
+    /**
+     * Patients with their prescriptions and vital signs, in the words of the list of changes.
+     *
+     * @param  list<string>  $uuids
+     * @param  list<string>  $phones
+     * @return list<array<string, mixed>>
+     */
+    public function patients(DoctorScope $scope, array $uuids, array $phones): array
+    {
+        $numbers = array_merge([], ...array_map(PhoneNumber::variants(...), $phones));
+        $links = DoctorPatient::query()->where('doctor_id', $scope->doctorId)
+            ->where(fn (Builder $query) => $query->whereIn('uuid', $uuids)->orWhereHas('patient', fn (Builder $patient) => $patient->whereIn('phone', $numbers)))
+            ->pluck('patient_id', 'id');
+        $ofThem = fn (string $model): array => $model::query()->where('doctor_id', $scope->doctorId)->whereIn('patient_id', $links->values())->pluck('id')->all();
+
+        return [
+            ...$this->records(SyncType::Patient, $scope, $links->keys()->all()),
+            ...$this->records(SyncType::Prescription, $scope, $ofThem(Prescription::class)),
+            ...$this->records(SyncType::Vital, $scope, $ofThem(PatientVital::class)),
+        ];
+    }
+
+    /**
+     * @param  list<int>  $ids
+     * @return list<array<string, mixed>>
+     */
+    private function records(SyncType $type, DoctorScope $scope, array $ids): array
+    {
+        $syncer = $this->syncers->for($type);
+        // Versions first, for the same reason as in the list of changes.
+        $versions = $this->versions($type, $ids);
+
+        return $syncer->visible($scope)->whereIn('id', $ids)->get()->map(fn (Model $model): array => [
+            'type' => $type->value,
+            'uuid' => $model->getAttribute('uuid'),
+            'operation' => 'upsert',
+            'version' => $versions[$model->getKey()] ?? 0,
+            'online_id' => $syncer->onlineId($model),
+            'data' => $syncer->export($model),
+        ])->values()->all();
     }
 
     public function push(Device $device, DoctorScope $scope, array $changes): array

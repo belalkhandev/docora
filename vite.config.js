@@ -12,6 +12,7 @@ export default defineConfig({
                 'resources/js/app.js',
                 'src/css/app.css',
                 'src/app.tsx',
+                'src/offline/worker.ts',
             ],
             refresh: true,
         }),

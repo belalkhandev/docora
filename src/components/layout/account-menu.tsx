@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
-import { Check, ChevronRight, ChevronsUpDown, LogOut, MapPin, X } from "lucide-react";
+import { Check, ChevronRight, ChevronsUpDown, CloudOff, LogOut, MapPin, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useStoredState } from "@/lib/use-stored-state";
 import { Tooltip } from "./tooltip";
@@ -45,6 +45,8 @@ export interface PanelAccount {
   details: { label: string; value: string }[];
   chambers?: { id: number; name: string; area: string }[];
   links?: { href: string; label: string; icon: ReactNode; external?: boolean }[];
+  /** Opens the panel for work without internet. */
+  onOffline?: () => void;
   logout?: () => Promise<void>;
 }
 
@@ -200,7 +202,7 @@ export function AccountMenu({ account, collapsed, theme, onThemeChange, dark = f
                   </div>
                 ) : null}
 
-                {links.length > 0 ? (
+                {links.length > 0 || account.onOffline ? (
                   <ul className="border-t border-slate-100 p-2">
                     {links.map((link) => (
                       <li key={link.href}>
@@ -219,6 +221,24 @@ export function AccountMenu({ account, collapsed, theme, onThemeChange, dark = f
                         </Link>
                       </li>
                     ))}
+                    {account.onOffline ? (
+                      <li>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpen(false);
+                            account.onOffline?.();
+                          }}
+                          className="group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+                        >
+                          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-500 group-hover:bg-white">
+                            <CloudOff className="h-4 w-4" />
+                          </span>
+                          <span className="flex-1">Offline use</span>
+                          <ChevronRight className="h-4 w-4 text-slate-300 group-hover:text-slate-500" />
+                        </button>
+                      </li>
+                    ) : null}
                   </ul>
                 ) : null}
 
