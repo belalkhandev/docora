@@ -31,7 +31,8 @@ final readonly class ChangeAppointmentStatusAction
         });
     }
 
-    public function transition(Appointment $appointment, AppointmentStatus $status): Appointment
+    /** Without $tell no SMS goes out, for a change the patient made and sees in the app. */
+    public function transition(Appointment $appointment, AppointmentStatus $status, bool $tell = true): Appointment
     {
         if ($appointment->status === $status) {
             return $appointment;
@@ -46,7 +47,7 @@ final readonly class ChangeAppointmentStatusAction
         match ($status) {
             AppointmentStatus::Confirmed => $this->confirm($appointment),
             AppointmentStatus::Pending => $this->serials->clear($appointment),
-            AppointmentStatus::Cancelled => $this->notifier->notify(SmsKind::Cancelled, $appointment),
+            AppointmentStatus::Cancelled => $tell ? $this->notifier->notify(SmsKind::Cancelled, $appointment) : null,
             AppointmentStatus::Completed => null,
         };
 

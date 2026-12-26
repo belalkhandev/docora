@@ -21,6 +21,7 @@ Route::prefix('patient')->name('patient.')->group(function (): void {
         Route::get('appointments', [PatientController::class, 'appointments'])->name('appointments.index');
         Route::post('appointments', [PatientController::class, 'book'])->name('appointments.store');
         Route::get('appointments/{id}/serial', [PatientController::class, 'serial'])->whereNumber('id')->name('appointments.serial');
+        Route::post('appointments/{id}/cancel', [PatientController::class, 'cancel'])->whereNumber('id')->name('appointments.cancel');
 
         Route::get('prescriptions', [PatientController::class, 'prescriptions'])->name('prescriptions.index');
         Route::get('prescriptions/{id}', [PatientController::class, 'prescription'])->whereNumber('id')->name('prescriptions.show');

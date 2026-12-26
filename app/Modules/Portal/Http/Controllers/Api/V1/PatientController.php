@@ -43,6 +43,13 @@ final class PatientController extends ApiController
         return $this->ok($this->records->serial($session->phone, $id));
     }
 
+    public function cancel(int $id, PatientSession $session): JsonResponse
+    {
+        $this->records->cancel($session->phone, $id);
+
+        return $this->ok($this->records->serial($session->phone, $id));
+    }
+
     public function prescriptions(PatientSession $session): JsonResponse
     {
         return $this->ok($this->records->prescriptions($this->records->family($session->phone)));

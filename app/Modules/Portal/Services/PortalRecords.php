@@ -2,6 +2,7 @@
 
 namespace App\Modules\Portal\Services;
 
+use App\Modules\Appointments\Actions\ChangeAppointmentStatusAction;
 use App\Modules\Appointments\Enums\AppointmentStatus;
 use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Appointments\Services\QueueService;
@@ -25,10 +26,12 @@ use App\Modules\Prescriptions\Support\RxDefaults;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 final readonly class PortalRecords
 {
-    public function __construct(private RxSettingsService $settings, private ChamberService $chambers, private QueueService $queue, private LabOrderService $labOrders) {}
+    public function __construct(private RxSettingsService $settings, private ChamberService $chambers, private QueueService $queue, private LabOrderService $labOrders, private ChangeAppointmentStatusAction $status) {}
 
     /**
      * Every patient on this phone: the account holder first, then the family members under them.
@@ -158,7 +161,30 @@ final readonly class PortalRecords
             'address' => $appointment->chamber->address,
             'phone' => $appointment->chamber->phone,
             'date' => $appointment->date->toDateString(),
+            'can_cancel' => $this->canCancel($appointment),
         ];
+    }
+
+    public function cancel(string $phone, int $id): void
+    {
+        DB::transaction(function () use ($phone, $id): void {
+            $appointment = $this->visits($phone)->lockForUpdate()->findOrFail($id);
+
+            if (! $this->canCancel($appointment)) {
+                throw ValidationException::withMessages(['appointment' => __('appointments::messages.not_cancellable')]);
+            }
+
+            $this->status->transition($appointment, AppointmentStatus::Cancelled, tell: false);
+        });
+    }
+
+    /** Once the patient is called in, or the clinic made a bill for the visit, only the chamber can cancel it. */
+    private function canCancel(Appointment $appointment): bool
+    {
+        return in_array($appointment->status, [AppointmentStatus::Pending, AppointmentStatus::Confirmed], true)
+            && $appointment->date->toDateString() >= CarbonImmutable::now()->toDateString()
+            && $appointment->called_at === null
+            && PatientBill::query()->where('appointment_id', $appointment->id)->whereNull('cancelled_at')->doesntExist();
     }
 
     /** @return list<array<string, mixed>> */

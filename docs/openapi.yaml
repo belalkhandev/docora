@@ -729,6 +729,18 @@ paths:
         '200': { description: OK }
         '404': { $ref: '#/components/responses/NotFound' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+  /patient/appointments/{id}/cancel:
+    post:
+      tags: [Patient app]
+      summary: Cancel a visit
+      description: Possible while can_cancel of the live serial is true. Not after the patient is called in, and not once the clinic made a bill for the visit. No SMS is sent. Answers with the live serial.
+      security: [{ patient: [] }]
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: Cancelled }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
   /patient/prescriptions:
     get:
       tags: [Patient app]

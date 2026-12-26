@@ -184,6 +184,44 @@ it('opens a finished lab report for its own patient only', function (): void {
     $this->get("/api/v1/patient/reports/{$theirs->id}")->assertNotFound();
 });
 
+it('cancels an own visit without an SMS', function (string $status): void {
+    $visit = Appointment::factory()->create(['doctor_id' => $this->doctor->id, 'chamber_id' => $this->chamber->id, 'patient_phone' => '01711223344', 'date' => today(), 'status' => $status]);
+    patientApp($this);
+
+    $this->getJson("/api/v1/patient/appointments/{$visit->id}/serial")->assertJsonPath('data.can_cancel', true);
+    $this->postJson("/api/v1/patient/appointments/{$visit->id}/cancel")->assertOk()
+        ->assertJsonPath('data.status', 'cancelled')->assertJsonPath('data.can_cancel', false);
+
+    expect($visit->refresh()->status)->toBe(AppointmentStatus::Cancelled)->and(SmsLog::query()->count())->toBe(0);
+    $this->getJson('/api/v1/patient/appointments')->assertJsonCount(0, 'data.upcoming')->assertJsonCount(1, 'data.history');
+})->with(['pending', 'confirmed']);
+
+it('leaves a visit alone that the patient may not cancel', function (array $values, int $answer): void {
+    $visit = Appointment::factory()->create(['doctor_id' => $this->doctor->id, 'chamber_id' => $this->chamber->id, 'patient_phone' => '01711223344', 'date' => today(), 'status' => 'confirmed', ...$values]);
+    patientApp($this);
+
+    $this->postJson("/api/v1/patient/appointments/{$visit->id}/cancel")->assertStatus($answer);
+    expect($visit->refresh()->status->value)->toBe($values['status'] ?? 'confirmed');
+})->with([
+    'somebody else\'s' => [['patient_phone' => '01955555555'], 404],
+    'already called in' => [['called_at' => '2026-01-01 10:00:00'], 422],
+    'already done' => [['status' => 'completed'], 422],
+    'in the past' => [['date' => '2020-01-01'], 422],
+]);
+
+it('leaves a visit to the clinic once there is a bill for it', function (): void {
+    $visit = Appointment::factory()->create(['doctor_id' => $this->doctor->id, 'chamber_id' => $this->chamber->id, 'patient_phone' => '01711223344', 'date' => today(), 'status' => 'confirmed']);
+    $bill = patientBill(User::factory()->role(UserRole::Organization)->create(), '01711223344');
+    $bill->update(['appointment_id' => $visit->id]);
+    patientApp($this);
+
+    $this->getJson("/api/v1/patient/appointments/{$visit->id}/serial")->assertJsonPath('data.can_cancel', false);
+    $this->postJson("/api/v1/patient/appointments/{$visit->id}/cancel")->assertUnprocessable();
+
+    $bill->update(['cancelled_at' => now()]);
+    $this->postJson("/api/v1/patient/appointments/{$visit->id}/cancel")->assertOk();
+});
+
 it('counts requests by sign-in, so patients behind one address do not block each other', function (): void {
     patientApp($this);
     foreach (range(1, 120) as $time) {
