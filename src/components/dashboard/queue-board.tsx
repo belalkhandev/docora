@@ -26,6 +26,8 @@ interface QueueState {
 interface QueueRow {
   id: number;
   serial: number | string;
+  /** Given without internet, so the server may still change it. */
+  serial_temporary?: boolean;
   visit_type: VisitType;
   patient_name: string;
   status: "confirmed" | "completed";
@@ -248,6 +250,7 @@ export function QueueBoard({ chambers, screenUrl, chamberId, state, today, date,
                         <p className="text-xs text-slate-500">
                           {row.expected_time ? `Expected ${formatTime(row.expected_time)}` : visitTypeLabel[row.visit_type]}
                           {row.called_at ? ` · called ${clock(row.called_at)}` : ""}
+                          {row.serial_temporary ? <span className="font-medium text-amber-700"> · temporary serial</span> : null}
                         </p>
                       </div>
                       {row.status === "completed" ? (

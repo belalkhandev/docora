@@ -88,6 +88,7 @@ export function AppointmentList({
                             ? "Report serial"
                             : "No serial"}
                     </span>
+                    {appointment.serialTemporary ? <span className="block text-xs font-medium text-amber-700">Temporary serial</span> : null}
                     {showDate ? (
                       <span className="text-xs text-slate-500">
                         {formatDay(appointment.date, {

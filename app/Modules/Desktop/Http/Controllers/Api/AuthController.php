@@ -2,6 +2,7 @@
 
 namespace App\Modules\Desktop\Http\Controllers\Api;
 
+use App\Modules\Auth\Services\ImpersonationService;
 use App\Modules\Desktop\Enums\SyncType;
 use App\Modules\Desktop\Models\Device;
 use App\Modules\Desktop\Services\DeviceService;
@@ -47,15 +48,17 @@ final class AuthController extends ApiController
         ]);
     }
 
-    /** For the mobile app, whose user has signed in already. */
+    /** For the mobile app and for a browser, whose user has signed in already. */
     public function register(Request $request, DoctorScope $scope): JsonResponse
     {
         $validated = $request->validate(self::DEVICE_RULES);
         $token = $request->user()->currentAccessToken();
 
-        abort_unless($token instanceof PersonalAccessToken, 403);
+        abort_if(! $token instanceof PersonalAccessToken && (! $request->hasSession() || $request->session()->has(ImpersonationService::SESSION_KEY)), 403);
 
-        $device = $this->devices->registerSignedIn($request->user(), $scope, $token, $validated['device']);
+        $device = $token instanceof PersonalAccessToken
+            ? $this->devices->registerSignedIn($request->user(), $scope, $token, $validated['device'])
+            : $this->devices->registerBrowser($request->user(), $scope, $request->session()->getId(), $validated['device']);
 
         return $this->created([
             'device' => ['id' => $device->id, 'uid' => $device->uid, 'code' => $device->code],

@@ -4,7 +4,8 @@
     "type": "module",
     "scripts": {
         "build": "bash scripts/malware-gate.sh && vite build",
-        "dev": "vite"
+        "dev": "vite",
+        "test": "node --test tests/offline/*.test.ts"
     },
     "devDependencies": {
         "@tailwindcss/vite": "^4.0.0",

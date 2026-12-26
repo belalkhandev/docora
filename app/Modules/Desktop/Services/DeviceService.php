@@ -46,7 +46,23 @@ final readonly class DeviceService
     }
 
     /**
-     * Sets up the phone or browser the person is already signed in on. It keeps using that sign-in's token.
+     * Sets up the browser the person is already signed in on. It keeps using that sign-in.
+     *
+     * @param  array{uid: string, name: string, platform?: string|null, app_version?: string|null}  $info
+     */
+    public function registerBrowser(User $user, DoctorScope $scope, string $sessionId, array $info): Device
+    {
+        return DB::transaction(function () use ($user, $scope, $sessionId, $info): Device {
+            $device = $this->remember($user, $scope->doctorId, $info, SyncType::OFFLINE_PROTOCOL);
+            $device->update(['session_id' => $sessionId, 'cursor' => 0, 'scope_key' => null]);
+            $this->settings->get($scope);
+
+            return $device->refresh();
+        });
+    }
+
+    /**
+     * Sets up the phone the person is already signed in on. It keeps using that sign-in's token.
      *
      * @param  array{uid: string, name: string, platform?: string|null, app_version?: string|null}  $info
      */
@@ -82,6 +98,12 @@ final readonly class DeviceService
         $device->code ??= $this->code();
         $device->save();
 
+        if ($protocol >= SyncType::OFFLINE_PROTOCOL) {
+            // It keeps the data of one person only. Another one's old entry would make it look active after it was removed.
+            Device::query()->where('uid', $device->uid)->whereKeyNot($device->id)->whereNull('revoked_at')
+                ->update(['revoked_at' => now(), 'token_id' => null, 'session_id' => null]);
+        }
+
         return $device;
     }
 
@@ -91,7 +113,22 @@ final readonly class DeviceService
             User::query()->find($device->user_id)?->tokens()->whereKey($device->token_id)->delete();
         }
 
-        $device->update(['revoked_at' => now(), 'token_id' => null]);
+        if ($device->session_id !== null) {
+            $this->endSession($device);
+        }
+
+        $device->update(['revoked_at' => now(), 'token_id' => null, 'session_id' => null]);
+    }
+
+    /** A person who removes the browser in front of them stays signed in there. */
+    private function endSession(Device $device): void
+    {
+        if (session()->getId() === $device->session_id) {
+            return;
+        }
+
+        session()->getHandler()->destroy($device->session_id);
+        User::query()->whereKey($device->user_id)->toBase()->update(['remember_token' => Str::random(60)]);
     }
 
     /** Also true for a device nobody knows. */

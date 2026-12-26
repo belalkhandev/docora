@@ -1,7 +1,8 @@
-import { Head } from "@inertiajs/react";
+import { Head, usePage } from "@inertiajs/react";
 import { CloudDownload, CloudUpload, MonitorSmartphone, Trash2 } from "lucide-react";
 import { useTransition } from "react";
 import { removeDevice } from "@/actions/devices";
+import { OfflineCard } from "@/components/offline/offline-card";
 import { SettingsHeader } from "@/components/settings/settings-header";
 import { settingsPage } from "@/components/settings/settings-layout";
 import { Button } from "@/components/ui/button";
@@ -66,6 +67,7 @@ function Counter({ icon, label, value }: { icon: React.ReactNode; label: string;
 }
 
 export default function DevicesIndex({ devices }: Props) {
+  const { auth, impersonating } = usePage<{ auth: { user: { id: number } | null }; impersonating: unknown }>().props;
   const [isPending, startTransition] = useTransition();
 
   function remove(device: Device) {
@@ -80,6 +82,13 @@ export default function DevicesIndex({ devices }: Props) {
       <Head title="Devices · Settings · Dashboard" />
       <SettingsHeader />
       <div className="space-y-5">
+        {auth.user && !impersonating ? (
+          <Card>
+            <CardBody>
+              <OfflineCard user={auth.user.id} />
+            </CardBody>
+          </Card>
+        ) : null}
         {devices.length === 0 ? (
           <Card className="flex flex-col items-center px-6 py-14 text-center">
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-brand-700">

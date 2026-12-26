@@ -4,6 +4,7 @@ use App\Modules\Assistants\Http\Middleware\EnsureAssistantPermission;
 use App\Modules\Auth\Http\Middleware\EnsureContactsVerified;
 use App\Modules\Auth\Http\Middleware\EnsureRole;
 use App\Modules\Billing\Http\Middleware\EnsureDoctorAccess;
+use App\Modules\Desktop\Http\Middleware\RunAsDevice;
 use App\Modules\Locale\Http\Middleware\SetLocale;
 use App\Modules\Organizations\Http\Middleware\EnsureOrgCapability;
 use App\Modules\Organizations\Http\Middleware\EnsureOrgMember;
@@ -37,7 +38,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->encryptCookies(except: ['mp_near', 'locale']);
 
-        $middleware->web(append: [SetLocale::class, SecurityHeaders::class]);
+        $middleware->web(append: [SetLocale::class, SecurityHeaders::class, RunAsDevice::class]);
         $middleware->api(prepend: [SetLocale::class], append: [SecurityHeaders::class]);
 
         $middleware->redirectGuestsTo(fn () => locale_route('login'));

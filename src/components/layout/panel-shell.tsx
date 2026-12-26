@@ -35,6 +35,8 @@ interface PanelShellProps {
   homeHref: string;
   navItems: PanelNavItem[];
   account: PanelAccount;
+  /** Beside the bell, for example whether everything was saved. */
+  status?: ReactNode;
   children: ReactNode;
 }
 
@@ -180,7 +182,7 @@ function NavItems({ items, collapsed, dark = false }: { items: PanelNavItem[]; c
   );
 }
 
-export function PanelShell({ homeHref, navItems, account, children }: PanelShellProps) {
+export function PanelShell({ homeHref, navItems, account, status, children }: PanelShellProps) {
   const [sidebar, setSidebar] = useStoredState<"open" | "collapsed">("panel-sidebar", "open");
   const [theme, setTheme] = useStoredState<PanelTheme>("panel-theme", "light");
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -311,6 +313,7 @@ export function PanelShell({ homeHref, navItems, account, children }: PanelShell
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <div id={PANEL_ACTIONS_SLOT} className="flex shrink-0 items-center gap-2" />
+            {status}
             {notifications ? <NotificationBell config={notifications} /> : null}
           </div>
         </header>
