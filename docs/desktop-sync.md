@@ -1,7 +1,11 @@
-# Docora Desktop sync
+# Device sync
 
-Docora Desktop is the offline doctor panel (separate repository `docora-desktop`). This app is the remote: it registers
-devices, hands out the data needed to sign in offline, and exchanges changes in both directions.
+For devices that keep working without internet: Docora Desktop (separate repository `docora-desktop`) and the mobile app.
+This app is the remote: it registers devices, hands out the data they need offline, and exchanges changes in both directions.
+
+Devices register with a protocol. Desktop signs in through `login` and gets protocol 1: the same calls and answers as before,
+now checked by the online rules. The mobile app registers through `devices` and gets protocol 2: change ids, versions, vitals,
+saved doses and medicine changes.
 
 ## Pieces
 
@@ -10,7 +14,7 @@ devices, hands out the data needed to sign in offline, and exchanges changes in 
   records created offline, such as `RX-A7K2-000012`), token, pull cursor, last seen/pulled/pushed times and the unsynced counts
   the device reports.
 * `sync_changes` is the polymorphic change log (`syncable_type`, `syncable_id`, `uuid`, `operation`, `origin_device_id`). Models
-  that use the `Syncable` trait (Patient, Appointment, Prescription, RxTemplate, RxSetting) get a `uuid` and write a row on every
+  that use the `Syncable` trait (Patient, Appointment, Prescription, RxTemplate, RxSetting, PatientVital, RxDosageDefault) get a `uuid` and write a row on every
   save or delete, so changes made on the website, by the API and by other devices all reach the desktop through one feed.
 * Query level updates do not fire model events, so code that changes synced records must update models, not query builders.
 * `appointments.called_at` is live queue state that lives on the server only. It is not part of the appointment payload and
@@ -22,19 +26,51 @@ devices, hands out the data needed to sign in offline, and exchanges changes in 
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| POST | `login` | Verify email and password (doctors only), register or refresh the device, issue a token with the `desktop` ability, return user, doctor profile and chambers |
+| POST | `devices` | Register the phone the person is signed in on, doctor or assistant. It keeps its own token; removing the device ends that sign-in |
+| POST | `login` | For Desktop. Verify email and password (doctors only), register or refresh the device, issue a token with the `desktop` ability, return user, doctor profile and chambers |
 | GET | `profile` | Same profile payload |
 | POST | `logout` | Revoke the device |
-| GET | `bootstrap/{drugs,drug_generics,rx_terms}` | Reference data in pages (`after`, `limit`) |
+| GET | `bootstrap/{dataset}` | Reference data in pages (`after`, `limit`) |
 | GET | `sync/pull` | Changes after `cursor`; `cursor=0` returns everything |
-| POST | `sync/push` | Up to 100 changes; every item answers `applied`, `conflict` or `rejected` |
+| POST | `sync/push` | Up to 100 changes; every item answers `applied`, `conflict`, `rejected` or `failed` |
 | POST | `sync/status` | Device reports unsynced counts; answers with the pending download count |
 
-Conflicts: when the device sends `base_updated_at` older than the server copy, or tries to reopen a prescription that is
-final on the server, the server copy wins and is returned for the device to adopt. Appointment serials that collide are
-reassigned. Only templates can be deleted from a device.
+Conflicts: every record has a `version`. When the device sends a `base_version` (Desktop: `base_updated_at`) older than the
+server's, or tries to reopen a prescription that is final on the server, nothing is saved and the server copy is returned.
 
 Prescription and template `content` may include `custom` (custom section key to a list of `{ text, duration, note }`); `rx_setting.layout.sections` may include up to 30 `custom_xxxx` sections. Both pass through sync unchanged.
 
-Doctors manage devices from `Dashboard > Desktop devices`: what each device still has to upload or download, failures, last
+## Rules for protocol 2 devices
+
+**Sending**
+
+* Give each change its own `id` (uuid) and send the same `id` again until an answer arrives. It is saved once; a repeat answers
+  `applied` with `repeated: true`
+* Send `base_version`, the `version` last received for that record, and `updated_at`, the time the person made the change
+* Keep one waiting change per record. After `applied`, use the answer's `version` (not the record's) as the next base
+* `conflict`: show both copies. To keep the device's, send it again with a new `id` and the answer's `version` as base
+* `rejected`: look at `code`. `missing` (send the other record first), `patient_deleted`, `deleted`, `not_allowed`, `locked`,
+  `invalid` (with `errors`), `subscription_required`, `read_only`, `unknown_type`
+* `failed`: a fault on the server. Send it again later with the same `id`
+* `merged: true`: the record was on the server already, under the `uuid` in `record`. Take that uuid over. The device's own
+  uuid keeps working for changes that still use it. This happens for a patient with the same phone and name, and for a second
+  booking of the same person on the same day
+
+**Receiving**
+
+* `reset: true`: what the person may see has changed. Erase everything downloaded, keep the waiting changes, and pull from 0
+* `delete` also means "no longer visible to this person". For a medicine it means hide it from search
+* The answer can stop early without `has_more` when a save is still in progress. The next pull brings the rest
+* Medicines carry `match_key`: equal keys are alternatives when the key starts with `generic|`, and saved doses use the same key
+
+**What the server decides**
+
+* The person's permissions and chambers, again for every change. Assistants can write drafts but never finalize
+* The serial. A free one is kept, otherwise the next is given, so compare the answer with what the device showed
+* A prescription number, once given, never changes. Devices number their own: `RX-{device code}-000001`
+* A saved prescription can be edited on the day it was finalized, judged by `updated_at`, which is believed up to 7 days back
+* Changes made before a subscription ended are accepted for 7 days after it ended
+* No SMS is sent for bookings that arrive through sync
+
+Doctors manage devices, their own and their assistants', from `Dashboard > Settings > Devices`: what each device still has to upload or download, failures, last
 activity, and removal (which revokes the token).

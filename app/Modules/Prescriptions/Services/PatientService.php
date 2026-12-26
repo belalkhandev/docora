@@ -259,7 +259,7 @@ final class PatientService
             $link = $owned(DoctorPatient::query())->lockForUpdate()->firstOrFail();
 
             $owned(Prescription::query())->lockForUpdate()->get()->each->delete();
-            $owned(PatientVital::query())->delete();
+            $owned(PatientVital::query())->get()->each->delete();
             $link->delete();
 
             DB::afterCommit(fn () => $this->dosages->forget($scope->doctorId));

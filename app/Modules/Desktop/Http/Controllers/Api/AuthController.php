@@ -6,12 +6,21 @@ use App\Modules\Desktop\Models\Device;
 use App\Modules\Desktop\Services\DeviceService;
 use App\Modules\Desktop\Services\ProfileService;
 use App\Modules\Desktop\Services\SyncService;
+use App\Modules\Doctors\Support\DoctorScope;
 use App\Support\Http\Controllers\ApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Laravel\Sanctum\PersonalAccessToken;
 
 final class AuthController extends ApiController
 {
+    private const array DEVICE_RULES = [
+        'device.uid' => ['required', 'uuid'],
+        'device.name' => ['required', 'string', 'max:120'],
+        'device.platform' => ['nullable', 'string', 'max:40'],
+        'device.app_version' => ['nullable', 'string', 'max:20'],
+    ];
+
     public function __construct(
         private readonly DeviceService $devices,
         private readonly ProfileService $profiles,
@@ -23,10 +32,7 @@ final class AuthController extends ApiController
         $validated = $request->validate([
             'email' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string'],
-            'device.uid' => ['required', 'uuid'],
-            'device.name' => ['required', 'string', 'max:120'],
-            'device.platform' => ['nullable', 'string', 'max:40'],
-            'device.app_version' => ['nullable', 'string', 'max:20'],
+            ...self::DEVICE_RULES,
         ]);
 
         $result = $this->devices->register($validated['email'], $validated['password'], $validated['device']);
@@ -34,17 +40,36 @@ final class AuthController extends ApiController
         return $this->created([
             'token' => $result['token'],
             'device' => ['id' => $result['device']->id, 'uid' => $result['device']->uid, 'code' => $result['device']->code],
-            ...$this->profiles->for($result['user'], $result['doctor']),
+            ...$this->profiles->for($result['user'], $result['doctor'], new DoctorScope($result['doctor']->id)),
             'cursor' => 0,
             'head' => $this->sync->head($result['doctor']->id),
         ]);
     }
 
-    public function profile(Request $request): JsonResponse
+    /** For the mobile app, whose user has signed in already. */
+    public function register(Request $request, DoctorScope $scope): JsonResponse
+    {
+        $validated = $request->validate(self::DEVICE_RULES);
+        $token = $request->user()->currentAccessToken();
+
+        abort_unless($token instanceof PersonalAccessToken, 403);
+
+        $device = $this->devices->registerSignedIn($request->user(), $scope, $token, $validated['device']);
+
+        return $this->created([
+            'device' => ['id' => $device->id, 'uid' => $device->uid, 'code' => $device->code],
+            ...$this->profiles->for($request->user(), $device->doctor, $scope),
+            'cursor' => 0,
+            'head' => $this->sync->head($device->doctor_id),
+            'offline_days' => SyncService::OFFLINE_DAYS,
+        ]);
+    }
+
+    public function profile(Request $request, DoctorScope $scope): JsonResponse
     {
         $device = $this->device($request);
 
-        return $this->ok($this->profiles->for($request->user(), $device->doctor));
+        return $this->ok($this->profiles->for($request->user(), $device->doctor, $scope));
     }
 
     public function logout(Request $request): JsonResponse

@@ -13,6 +13,7 @@ interface Device {
   id: number;
   name: string;
   code: string;
+  used_by: string | null;
   platform: string | null;
   app_version: string | null;
   last_seen_at: string | null;
@@ -37,6 +38,8 @@ const typeLabels: Record<string, string> = {
   prescription: "Prescriptions",
   rx_template: "Templates",
   rx_setting: "Settings",
+  vital: "Vitals",
+  dosage_default: "Saved doses",
 };
 
 const formatter = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -74,7 +77,7 @@ export default function DevicesIndex({ devices }: Props) {
 
   return (
     <>
-      <Head title="Desktop devices · Settings · Dashboard" />
+      <Head title="Devices · Settings · Dashboard" />
       <SettingsHeader />
       <div className="space-y-5">
         {devices.length === 0 ? (
@@ -82,9 +85,9 @@ export default function DevicesIndex({ devices }: Props) {
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-brand-700">
               <MonitorSmartphone className="h-6 w-6" />
             </span>
-            <p className="mt-4 text-base font-semibold text-slate-900">No desktop devices yet</p>
+            <p className="mt-4 text-base font-semibold text-slate-900">No devices yet</p>
             <p className="mt-1 max-w-md text-sm text-slate-500">
-              Install Docora Desktop and sign in with this account. Each computer you set up appears here with what it has and has not synced.
+              Computers and phones that keep your data for offline use appear here, yours and your assistants', with what each has not synced yet.
             </p>
           </Card>
         ) : null}
@@ -103,7 +106,7 @@ export default function DevicesIndex({ devices }: Props) {
                       <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-600">{device.code}</span>
                     </div>
                     <p className="mt-1 text-sm text-slate-500">
-                      {[device.platform, device.app_version ? `v${device.app_version}` : null, `Registered ${when(device.registered_at)}`].filter(Boolean).join(" · ")}
+                      {[device.used_by, device.platform, device.app_version ? `v${device.app_version}` : null, `Registered ${when(device.registered_at)}`].filter(Boolean).join(" · ")}
                     </p>
                   </div>
                   {!device.revoked ? (

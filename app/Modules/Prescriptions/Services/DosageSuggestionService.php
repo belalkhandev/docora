@@ -71,12 +71,19 @@ final class DosageSuggestionService
 
     public function saveDefault(int $doctorId, string $name, array $steps, ?int $age): RxDosageDefault
     {
-        $target = $this->target($doctorId, $name);
+        return $this->saveFor($doctorId, $name, $steps, AgeBand::fromYears($age));
+    }
 
-        return RxDosageDefault::query()->updateOrCreate(
-            ['doctor_id' => $doctorId, 'match_key' => $target['key'], 'age_band' => AgeBand::fromYears($age)->value],
-            ['medicine_name' => trim($name), 'steps' => $this->cleanSteps($steps)],
+    /** One default per medicine and age group. The uuid is only used when there is none yet. */
+    public function saveFor(int $doctorId, string $name, array $steps, AgeBand $band, ?string $uuid = null): RxDosageDefault
+    {
+        $default = RxDosageDefault::query()->firstOrNew(
+            ['doctor_id' => $doctorId, 'match_key' => $this->target($doctorId, $name)['key'], 'age_band' => $band->value],
+            array_filter(['uuid' => $uuid]),
         );
+        $default->fill(['medicine_name' => trim($name), 'steps' => $this->cleanSteps($steps)])->save();
+
+        return $default;
     }
 
     public function deleteDefault(int $doctorId, int $id): void

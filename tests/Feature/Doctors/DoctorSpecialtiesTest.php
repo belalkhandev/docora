@@ -6,6 +6,7 @@ use App\Modules\Catalog\Database\Seeders\CatalogSeeder;
 use App\Modules\Catalog\Models\Specialty;
 use App\Modules\Desktop\Services\ProfileService;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Support\DoctorScope;
 
 function specialtiesPayload(array $specialties): array
 {
@@ -59,7 +60,7 @@ it('rejects an invalid specialty list', function (array $specialties, string $fi
 it('keeps the single specialty fields the desktop app reads', function (): void {
     $this->doctor->syncSpecialties(Specialty::idsFor(['medicine', 'gynecology']));
 
-    expect(app(ProfileService::class)->for($this->user, $this->doctor->refresh())['doctor'])
+    expect(app(ProfileService::class)->for($this->user, $this->doctor->refresh(), new DoctorScope($this->doctor->id))['doctor'])
         ->toMatchArray(['specialty' => 'gynecology', 'specialty_name' => 'Medicine, Gynecology', 'specialties' => ['medicine', 'gynecology']]);
 });
 

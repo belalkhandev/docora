@@ -2,9 +2,11 @@
 
 namespace App\Modules\Desktop\Http\Controllers\Api;
 
+use App\Modules\Assistants\Enums\AssistantPermission;
 use App\Modules\Desktop\Models\Device;
 use App\Modules\Desktop\Services\BootstrapService;
 use App\Modules\Desktop\Services\SyncService;
+use App\Modules\Doctors\Support\DoctorScope;
 use App\Support\Http\Controllers\ApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,41 +18,44 @@ final class SyncController extends ApiController
         private readonly BootstrapService $bootstrap,
     ) {}
 
-    public function bootstrap(Request $request, string $dataset): JsonResponse
+    public function bootstrap(Request $request, string $dataset, DoctorScope $scope): JsonResponse
     {
         abort_unless(in_array($dataset, BootstrapService::DATASETS, true), 404);
+        abort_unless($scope->can(AssistantPermission::PrescriptionsDraft), 403);
 
         $validated = $request->validate([
             'after' => ['nullable', 'integer', 'min:0'],
             'limit' => ['nullable', 'integer', 'between:1,5000'],
         ]);
 
-        return $this->ok($this->bootstrap->page($dataset, (int) ($validated['after'] ?? 0), (int) ($validated['limit'] ?? 2000), $this->device($request)->doctor_id));
+        return $this->ok($this->bootstrap->page($dataset, (int) ($validated['after'] ?? 0), (int) ($validated['limit'] ?? 2000), $this->device($request)));
     }
 
-    public function pull(Request $request): JsonResponse
+    public function pull(Request $request, DoctorScope $scope): JsonResponse
     {
         $validated = $request->validate([
             'cursor' => ['nullable', 'integer', 'min:0'],
             'limit' => ['nullable', 'integer', 'between:1,500'],
         ]);
 
-        return $this->ok($this->sync->pull($this->device($request), (int) ($validated['cursor'] ?? 0), (int) ($validated['limit'] ?? 200)));
+        return $this->ok($this->sync->pull($this->device($request), $scope, (int) ($validated['cursor'] ?? 0), (int) ($validated['limit'] ?? 200)));
     }
 
-    public function push(Request $request): JsonResponse
+    public function push(Request $request, DoctorScope $scope): JsonResponse
     {
         $validated = $request->validate([
             'changes' => ['required', 'array', 'max:100'],
+            'changes.*.id' => ['nullable', 'uuid', 'distinct'],
             'changes.*.type' => ['required', 'string'],
             'changes.*.uuid' => ['required', 'uuid'],
             'changes.*.operation' => ['required', 'in:upsert,delete'],
             'changes.*.data' => ['nullable', 'array'],
+            'changes.*.base_version' => ['nullable', 'integer', 'min:0'],
             'changes.*.base_updated_at' => ['nullable', 'date'],
             'changes.*.updated_at' => ['nullable', 'date'],
         ]);
 
-        return $this->ok($this->sync->push($this->device($request), $validated['changes']));
+        return $this->ok($this->sync->push($this->device($request), $scope, $validated['changes']));
     }
 
     public function status(Request $request): JsonResponse

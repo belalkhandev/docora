@@ -2,9 +2,14 @@
 
 namespace App\Modules\Desktop\Syncers;
 
+use App\Modules\Assistants\Enums\AssistantPermission;
 use App\Modules\Desktop\Enums\SyncType;
+use App\Modules\Doctors\Support\DoctorScope;
+use App\Modules\Prescriptions\Data\TemplateInputData;
 use App\Modules\Prescriptions\Models\RxTemplate;
 use App\Modules\Prescriptions\Support\RxDefaults;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 final class RxTemplateSyncer extends BaseSyncer
@@ -19,23 +24,29 @@ final class RxTemplateSyncer extends BaseSyncer
         return true;
     }
 
+    public function visible(DoctorScope $scope): Builder
+    {
+        return $this->ownedIf($scope, AssistantPermission::PrescriptionsDraft);
+    }
+
     public function export(Model $model): array
     {
         return $this->envelope($model, ['name' => $model->name, 'group' => $model->group_name, 'content' => RxDefaults::expose($model->content)]);
     }
 
-    public function rules(): array
+    public function rules(array $data): array
     {
         return [
-            'name' => ['required', 'string', 'max:80'],
-            'group' => ['nullable', 'string', 'max:60'],
-            'content' => ['required', 'array'],
+            ...TemplateInputData::rules(),
         ];
     }
 
-    public function store(int $doctorId, ?Model $existing, string $uuid, array $data): Model
+    public function store(DoctorScope $scope, ?Model $existing, string $uuid, array $data, CarbonImmutable $madeAt): Model
     {
-        $template = $existing ?? new RxTemplate(['doctor_id' => $doctorId, 'uuid' => $uuid]);
+        $this->doctorOnly($scope);
+
+        unset($data['content']['history'], $data['content']['vitals'], $data['content']['bodyMetrics']);
+        $template = $existing ?? new RxTemplate(['doctor_id' => $scope->doctorId, 'uuid' => $uuid]);
 
         return $this->save($template, [
             'name' => $data['name'],

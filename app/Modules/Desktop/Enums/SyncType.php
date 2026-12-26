@@ -5,7 +5,9 @@ namespace App\Modules\Desktop\Enums;
 use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Prescriptions\Models\DoctorPatient;
 use App\Modules\Prescriptions\Models\Drug;
+use App\Modules\Prescriptions\Models\PatientVital;
 use App\Modules\Prescriptions\Models\Prescription;
+use App\Modules\Prescriptions\Models\RxDosageDefault;
 use App\Modules\Prescriptions\Models\RxSetting;
 use App\Modules\Prescriptions\Models\RxTemplate;
 use Illuminate\Database\Eloquent\Model;
@@ -17,8 +19,13 @@ enum SyncType: string
     case Prescription = 'prescription';
     case RxTemplate = 'rx_template';
     case RxSetting = 'rx_setting';
-    // Server-to-device only: organization medicines reaching member doctors. A delete means hide from search, keep for old prescriptions.
+    case Vital = 'vital';
+    case DosageDefault = 'dosage_default';
+    // Server-to-device only: organization medicines reaching member doctors, and Docora's own. A delete means hide from search, keep for old prescriptions.
     case Drug = 'drug';
+
+    /** Devices from this protocol on know every type. Docora Desktop registers with protocol 1. */
+    public const int OFFLINE_PROTOCOL = 2;
 
     public function model(): string
     {
@@ -28,6 +35,8 @@ enum SyncType: string
             self::Prescription => Prescription::class,
             self::RxTemplate => RxTemplate::class,
             self::RxSetting => RxSetting::class,
+            self::Vital => PatientVital::class,
+            self::DosageDefault => RxDosageDefault::class,
             self::Drug => Drug::class,
         };
     }
@@ -36,6 +45,12 @@ enum SyncType: string
     public function pushable(): bool
     {
         return $this !== self::Drug;
+    }
+
+    /** @return list<string> types an older device would not understand */
+    public static function unknownTo(int $protocol): array
+    {
+        return $protocol >= self::OFFLINE_PROTOCOL ? [] : [self::Vital->value, self::DosageDefault->value];
     }
 
     public static function forModel(Model $model): self

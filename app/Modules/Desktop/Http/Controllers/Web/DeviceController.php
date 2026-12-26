@@ -5,6 +5,7 @@ namespace App\Modules\Desktop\Http\Controllers\Web;
 use App\Modules\Desktop\Models\Device;
 use App\Modules\Desktop\Services\DeviceService;
 use App\Modules\Desktop\Services\SyncService;
+use App\Modules\Doctors\Models\Doctor;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -21,7 +22,8 @@ final class DeviceController extends Controller
     public function index(Request $request): Response
     {
         $devices = Device::query()
-            ->where('user_id', $request->user()->id)
+            ->where('doctor_id', $this->doctorId($request))
+            ->with('user:id,name')
             ->orderByRaw('revoked_at is not null')
             ->orderByDesc('last_seen_at')
             ->get();
@@ -31,6 +33,7 @@ final class DeviceController extends Controller
                 'id' => $device->id,
                 'name' => $device->name,
                 'code' => $device->code,
+                'used_by' => $device->user_id === $request->user()->id ? null : $device->user?->name,
                 'platform' => $device->platform,
                 'app_version' => $device->app_version,
                 'last_seen_at' => $device->last_seen_at?->toIso8601String(),
@@ -49,10 +52,15 @@ final class DeviceController extends Controller
 
     public function destroy(int $id, Request $request): RedirectResponse
     {
-        $device = Device::query()->where('user_id', $request->user()->id)->findOrFail($id);
+        $device = Device::query()->where('doctor_id', $this->doctorId($request))->findOrFail($id);
 
         $this->devices->revoke($device);
 
         return back()->with('success', __('desktop::messages.device_removed'));
+    }
+
+    private function doctorId(Request $request): int
+    {
+        return (int) Doctor::query()->where('user_id', $request->user()->id)->value('id');
     }
 }

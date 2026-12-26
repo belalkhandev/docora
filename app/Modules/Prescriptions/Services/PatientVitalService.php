@@ -8,6 +8,7 @@ use App\Modules\Prescriptions\Models\DoctorPatient;
 use App\Modules\Prescriptions\Models\PatientVital;
 use App\Modules\Prescriptions\Support\Units;
 use App\Modules\Prescriptions\Support\VitalsRow;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -49,7 +50,7 @@ final class PatientVitalService
      *
      * @return array{id: int|null, prescription_id: int|null, recorded_at: string, vitals: array<string, string>}
      */
-    public function record(DoctorScope $scope, int $patientId, VitalsInputData $data): array
+    public function record(DoctorScope $scope, int $patientId, VitalsInputData $data, ?string $uuid = null, ?CarbonImmutable $recordedAt = null): array
     {
         $patient = $this->patients->find($scope, $patientId);
         $columns = VitalsRow::columns(array_filter($data->toArray(), fn (mixed $value): bool => $value !== null));
@@ -58,20 +59,24 @@ final class PatientVitalService
             throw ValidationException::withMessages(['vitals' => __('prescriptions::messages.vitals_empty')]);
         }
 
-        return DB::transaction(function () use ($scope, $patient, $columns): array {
+        return DB::transaction(function () use ($scope, $patient, $columns, $uuid, $recordedAt): array {
             $vital = PatientVital::query()->create([
                 'doctor_id' => $scope->doctorId,
                 'patient_id' => $patient->id,
                 'recorded_by_user_id' => $scope->userId,
                 ...$columns,
+                ...array_filter(['uuid' => $uuid, 'created_at' => $recordedAt]),
             ]);
+
+            $hasNewer = $recordedAt !== null && PatientVital::query()
+                ->where('doctor_id', $scope->doctorId)->where('patient_id', $patient->id)->where('created_at', '>', $recordedAt)->exists();
 
             $current = array_filter([
                 'weight' => $columns['weight'] === null ? null : (string) round((float) Units::kg($columns['weight'], $columns['weight_unit']), 2),
                 'height' => $columns['height'] === null ? null : (string) round((float) Units::cm($columns['height'], $columns['height_unit']), 1),
             ]);
 
-            if ($current !== []) {
+            if ($current !== [] && ! $hasNewer) {
                 DoctorPatient::query()
                     ->where('doctor_id', $scope->doctorId)
                     ->where('patient_id', $patient->id)
