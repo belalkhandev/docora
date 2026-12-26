@@ -46,6 +46,7 @@ return [
         'next_reports' => 'Reports and follow-ups',
         'waiting' => 'Waiting',
         'no_one_waiting' => 'No one is waiting.',
+        'no_serials_today' => 'No serials yet today.',
         'not_started' => 'Not started yet',
         'sound_on' => 'Turn on sound',
         'display_hint' => 'Serial numbers change here as patients are called in.',

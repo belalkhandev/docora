@@ -18,4 +18,6 @@ export const callPatient = (queuePath: string, chamberId: number, appointmentId:
 
 export const recallCurrent = (queuePath: string, chamberId: number) => post(`${queuePath}/${chamberId}/recall`, "Called again.");
 
+export const rotateScreenLink = (queuePath: string) => post(`${queuePath}/screen`, "New screen link made. The old link no longer works.");
+
 export const rotateQueueLink = (queuePath: string, chamberId: number) => post(`${queuePath}/${chamberId}/token`, "New screen link made. The old link no longer works.");

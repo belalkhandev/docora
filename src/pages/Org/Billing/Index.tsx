@@ -1,8 +1,10 @@
 import { Head } from "@inertiajs/react";
 import { Plus } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
-import { quoteSeats, submitSeatPayment, type SeatOrder, type SeatPayment, type SeatQuoteItem } from "@/actions/org";
+import { paySeatsOnline, quoteSeats, submitSeatPayment, type SeatOrder, type SeatPayment, type SeatQuoteItem } from "@/actions/org";
 import { cell, DataTable } from "@/components/admin/data-table";
+import { EpsNote } from "@/components/billing/eps-note";
+import { PaymentNoticeBanner, type PaymentNotice } from "@/components/billing/payment-notice";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -46,6 +48,7 @@ interface Props {
   tiers: Record<string, { min_seats: number; price_per_seat: number }[]>;
   methods: string[];
   accounts: Record<string, string>;
+  paymentNotice: PaymentNotice | null;
   maxMonths: number;
   canPay: boolean;
 }
@@ -58,7 +61,8 @@ const emptyPayment: SeatPayment = { method: "bkash", reference: "", senderPhone:
 export default function OrgBilling(props: Props) {
   const subscriptions = camel<Subscription[]>(props.subscriptions);
   const invoices = camel<Invoice[]>(props.invoices);
-  const { methods, accounts, maxMonths, canPay } = props;
+  const { methods, accounts, paymentNotice, maxMonths } = props;
+  const canPay = props.canPay && methods.length > 0;
   const pending = invoices.some((invoice) => invoice.status === "pending");
 
   const [order, setOrder] = useState<SeatOrder | null>(null);
@@ -98,10 +102,12 @@ export default function OrgBilling(props: Props) {
     setOrder((current) => (current ? { ...current, ...values } : current));
   }
 
+  const online = payment.method === "eps";
+
   function pay() {
     if (!order) return;
     startTransition(async () => {
-      const result = await toastAction(submitSeatPayment(order, payment), "Submitting…");
+      const result = await toastAction(online ? paySeatsOnline(order) : submitSeatPayment(order, payment), online ? "Opening the payment page…" : "Submitting…");
       if (result.ok) {
         setOrder(null);
         setPayment({ ...emptyPayment, method: methods[0] ?? "bkash" });
@@ -118,7 +124,7 @@ export default function OrgBilling(props: Props) {
       <Head title="Seats and billing · Docora" />
       <PageHeader
         title="Seats and billing"
-        lead="Pay for your doctors' Docora subscription. Each seat goes to one doctor at a time; give or free seats on the Doctors page."
+        lead="Each seat covers one doctor. Give seats on the Doctors page."
         actions={
           canPay ? (
             <Button size="sm" disabled={pending} onClick={() => start({ kind: "new", feature: "prescriptions", seats: 5, months: 1, coversProfileFee: false })}>
@@ -128,7 +134,11 @@ export default function OrgBilling(props: Props) {
           ) : null
         }
       />
+      <PaymentNoticeBanner notice={paymentNotice} paid="Your seats are ready. Give them to doctors on the Doctors page." />
       <div className="space-y-4">
+        {props.canPay && methods.length === 0 ? (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Payments are not open yet. Contact Docora support to buy seats.</div>
+        ) : null}
         {pending ? <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Docora is checking your last payment. You can buy more once it is reviewed.</div> : null}
 
         <Card>
@@ -200,7 +210,7 @@ export default function OrgBilling(props: Props) {
         </Card>
       </div>
 
-      <FormModal open={order !== null} onClose={() => setOrder(null)} title={title} description="Choose what you need, send the payment, then enter its details." submitLabel="Submit payment" pending={isPending} disabled={!quote} onSubmit={pay} className="max-w-2xl">
+      <FormModal open={order !== null} onClose={() => setOrder(null)} title={title} description={online ? "Choose what you need, then pay on the secure EPS page." : "Choose what you need, send the payment, then enter its details."} submitLabel={online ? "Pay now" : "Submit payment"} pending={isPending} disabled={!quote} onSubmit={pay} className="max-w-2xl">
         {order ? (
           <>
             <div className="grid gap-4 sm:grid-cols-3">
@@ -243,19 +253,19 @@ export default function OrgBilling(props: Props) {
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
               {quote ? (
                 <>
-                  {quote.items.map((item) => (
-                    <div key={item.key + item.label} className="flex justify-between gap-4 py-0.5">
-                      <span className="text-slate-600">
-                        {item.label}: {item.seats} × {formatTaka(item.unit)}
-                        {item.months ? ` × ${item.months} mo` : ""}
-                      </span>
-                      <span className="tabular-nums text-slate-900">{formatTaka(item.amount)}</span>
-                    </div>
-                  ))}
-                  <div className="mt-2 flex justify-between border-t border-slate-200 pt-2 font-semibold text-slate-900">
-                    <span>Total</span>
-                    <span className="tabular-nums">{formatTaka(quote.total)}</span>
-                  </div>
+                      {quote.items.map((item) => (
+                        <div key={item.key + item.label} className="flex justify-between gap-4 py-0.5">
+                          <span className="text-slate-600">
+                            {item.label}: {item.seats} × {formatTaka(item.unit)}
+                            {item.months ? ` × ${item.months} mo` : ""}
+                          </span>
+                          <span className="tabular-nums text-slate-900">{formatTaka(item.amount)}</span>
+                        </div>
+                      ))}
+                      <div className="mt-2 flex justify-between border-t border-slate-200 pt-2 font-semibold text-slate-900">
+                        <span>Total</span>
+                        <span className="tabular-nums">{formatTaka(quote.total)}</span>
+                      </div>
                 </>
               ) : (
                 <p className={quoteError ? "text-rose-600" : "text-slate-500"}>{quoteError ?? "Working out the price…"}</p>
@@ -263,20 +273,24 @@ export default function OrgBilling(props: Props) {
             </div>
 
             <div className="space-y-4">
+              <Field label="Pay with" htmlFor="b-method" error={errors.method ?? errors.transactionRef} className="sm:w-1/2">
+                <Select id="b-method" value={payment.method} onChange={(event) => setPayment({ ...payment, method: event.target.value })}>
+                  {methods.map((method) => (
+                    <option key={method} value={method}>
+                      {methodLabel[method] ?? method}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              {online ? (
+                <EpsNote />
+              ) : (
+                <>
               <p className="text-sm text-slate-600">
                 Send the total to {methodLabel[payment.method] ?? payment.method} <span className="font-mono font-medium text-slate-900">{accounts[payment.method]}</span>, then enter the
                 transaction details. Docora checks the payment and activates the seats.
               </p>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Paid with" htmlFor="b-method" error={errors.method}>
-                  <Select id="b-method" value={payment.method} onChange={(event) => setPayment({ ...payment, method: event.target.value })}>
-                    {methods.map((method) => (
-                      <option key={method} value={method}>
-                        {methodLabel[method] ?? method}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
                 <Field label="Transaction ID" htmlFor="b-ref" error={errors.transactionRef}>
                   <Input id="b-ref" value={payment.reference} onChange={(event) => setPayment({ ...payment, reference: event.target.value })} aria-invalid={Boolean(errors.transactionRef)} />
                 </Field>
@@ -298,6 +312,8 @@ export default function OrgBilling(props: Props) {
                   </Field>
                 )}
               </div>
+                </>
+              )}
             </div>
           </>
         ) : null}

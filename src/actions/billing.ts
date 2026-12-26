@@ -1,5 +1,5 @@
 import { failure } from "@/lib/actions";
-import { submitForm, upload } from "@/lib/api/client";
+import { api, submitForm, upload } from "@/lib/api/client";
 import { routes } from "@/config/site";
 import type { ActionResult } from "@/types/api";
 import type { PaymentForm } from "@/types/billing";
@@ -8,6 +8,17 @@ export async function startFreeMonth(): Promise<ActionResult> {
   try {
     await submitForm(`${routes.dashboardBilling}/trial`, "POST", new FormData());
     return { ok: true, message: "Your free month is requested." };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/** Asks the server for the EPS payment page and goes there. */
+export async function payOnline(path: string, body: Record<string, unknown>): Promise<ActionResult> {
+  try {
+    const { redirect_url } = await api<{ redirect_url: string }>(path, { method: "POST", body, raw: true });
+    window.location.assign(redirect_url);
+    return { ok: true, message: "Opening the secure payment page…" };
   } catch (error) {
     return failure(error);
   }

@@ -49,6 +49,7 @@ const actionLabels: Record<string, string> = {
   "medicine.deactivated": "Medicine switched off",
   "medicines.imported": "Medicines imported",
   "billing.submitted": "Payment submitted",
+  "billing.paid_online": "Payment received online",
   "billing.approved": "Payment approved by Docora",
   "billing.rejected": "Payment rejected by Docora",
   "seat.assigned": "Seat given to a doctor",

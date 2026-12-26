@@ -5,6 +5,7 @@ import { submitPayment } from "@/actions/billing";
 import { FreeMonthOfferNote, FreeMonthStatus, StartFreeMonth } from "@/components/billing/free-month";
 import { InvoicesTable } from "@/components/billing/invoices-table";
 import { PaymentPanel, type PaymentLine } from "@/components/billing/payment-panel";
+import { PaymentNoticeBanner, type PaymentNotice } from "@/components/billing/payment-notice";
 import { PlanCards } from "@/components/billing/plan-cards";
 import { RenewModal } from "@/components/billing/renew-modal";
 import { StatusHero } from "@/components/billing/status-hero";
@@ -18,15 +19,6 @@ import { toastAction } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { ActionResult } from "@/types/api";
 import type { BillingAccess, BillingFeatureKey, BillingInvoice, BillingPrices, PaymentForm } from "@/types/billing";
-
-type PaymentNotice = "paid" | "review" | "checking" | "unpaid";
-
-const notices: Record<PaymentNotice, { good: boolean; title: string; body: string }> = {
-  paid: { good: true, title: "Payment received.", body: "Thank you. Your invoice is ready and your plan is updated." },
-  review: { good: false, title: "Payment received, but the amount is different.", body: "Our team is checking it and will update your plan." },
-  checking: { good: false, title: "We are still confirming your payment.", body: "This page updates once EPS confirms it, usually within a few minutes. Please do not pay again." },
-  unpaid: { good: false, title: "The payment was not completed.", body: "You can try again. If money left your account, wait a few minutes: we keep checking with EPS." },
-};
 
 interface Props {
   access: BillingAccess;
@@ -280,11 +272,7 @@ export default function BillingIndex({ access, gaps, prices, methods, accounts, 
       <Head title="Billing · Dashboard" />
       <PageHeader title="Billing and plan" />
 
-      {paymentNotice ? (
-        <section role="status" className={cn("mb-6 rounded-xl border px-5 py-4 text-[15px]", notices[paymentNotice].good ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-amber-200 bg-amber-50 text-amber-900")}>
-          <strong>{notices[paymentNotice].title}</strong> {notices[paymentNotice].body}
-        </section>
-      ) : null}
+      <PaymentNoticeBanner notice={paymentNotice} paid="Your invoice is ready and your plan is updated." />
 
       {access.stage === "profile" ? (
         <section className="rounded-xl border border-brand-200 bg-brand-50 px-6 py-5">

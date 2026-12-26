@@ -2,8 +2,10 @@
 
 namespace App\Modules\Sms\Http\Controllers;
 
+use App\Modules\Billing\Services\OnlinePaymentService;
 use App\Modules\Sms\Enums\SmsType;
 use App\Modules\Sms\Services\SmsAccounts;
+use App\Modules\Sms\Services\SmsCreditPayments;
 use App\Modules\Sms\Services\SmsPurchaseService;
 use App\Modules\Sms\Services\SmsRates;
 use App\Modules\Sms\Services\SmsReportService;
@@ -12,6 +14,7 @@ use App\Modules\Sms\Services\SmsTemplateService;
 use App\Modules\Sms\Services\SmsWalletService;
 use App\Modules\Sms\Support\SmsNumbers;
 use App\Modules\Sms\Support\SmsOwner;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -152,7 +155,7 @@ abstract class SmsPanelController extends Controller
         return back();
     }
 
-    public function buy(SmsPurchaseService $purchases): Response
+    public function buy(SmsPurchaseService $purchases, OnlinePaymentService $online): Response
     {
         $owner = $this->owner();
 
@@ -160,24 +163,45 @@ abstract class SmsPanelController extends Controller
             'account' => $this->account($owner),
             'minPurchase' => $this->rates->minPurchase(),
             'paymentNote' => $this->rates->paymentNote(),
-            'methods' => SmsPurchaseService::METHODS,
+            'methods' => [...($online->enabled() ? ['eps'] : []), ...SmsPurchaseService::METHODS],
+            'paymentNotice' => session('payment_notice'),
             'purchases' => $purchases->history($owner),
         ]);
     }
 
     public function purchase(Request $request, SmsPurchaseService $purchases): RedirectResponse
     {
-        $min = $this->rates->minPurchase();
-
         $data = $request->validate([
-            'amount' => ['required', 'numeric', 'min:'.$min, 'max:1000000'],
+            ...$this->amountRules(),
             'method' => ['required', Rule::in(SmsPurchaseService::METHODS)],
             'transaction_ref' => ['required', 'string', 'min:4', 'max:60'],
-        ], ['amount.min' => __('sms::messages.min_purchase', ['amount' => $min])]);
+        ], $this->amountMessages());
 
         $purchases->request($this->owner(), (float) $data['amount'], $data['method'], trim($data['transaction_ref']));
 
         return back();
+    }
+
+    /** Send the browser to the EPS payment page. */
+    public function purchaseOnline(Request $request, OnlinePaymentService $online, SmsCreditPayments $credit): JsonResponse
+    {
+        abort_unless($online->enabled(), 404);
+
+        $data = $request->validate($this->amountRules(), $this->amountMessages());
+
+        return response()->json(['redirect_url' => $credit->start($this->owner(), (float) $data['amount'])]);
+    }
+
+    /** @return array<string, list<string>> */
+    private function amountRules(): array
+    {
+        return ['amount' => ['required', 'numeric', 'min:'.$this->rates->minPurchase(), 'max:1000000']];
+    }
+
+    /** @return array<string, string> */
+    private function amountMessages(): array
+    {
+        return ['amount.min' => __('sms::messages.min_purchase', ['amount' => $this->rates->minPurchase()])];
     }
 
     private function account(SmsOwner $owner): array

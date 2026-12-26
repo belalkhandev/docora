@@ -24,6 +24,27 @@ final readonly class SmsPurchaseService
         ]);
     }
 
+    /** Record money a payment gateway has confirmed and add the credit. With a problem to look into, it waits for the team. */
+    public function recordOnline(SmsOwner $owner, float $amount, string $reference, ?string $problem): SmsPurchase
+    {
+        return DB::transaction(function () use ($owner, $amount, $reference, $problem): SmsPurchase {
+            $purchase = SmsPurchase::query()->create([
+                ...$owner->attributes(),
+                'amount' => $amount,
+                'method' => 'eps',
+                'transaction_ref' => $reference,
+                'status' => $problem === null ? 'approved' : 'pending',
+                'note' => $problem,
+            ]);
+
+            if ($problem === null) {
+                $this->credit($purchase);
+            }
+
+            return $purchase;
+        });
+    }
+
     public function history(SmsOwner|int $owner, int $limit = 30): array
     {
         return SmsPurchase::query()
@@ -69,7 +90,7 @@ final readonly class SmsPurchaseService
             ]);
 
             if ($approve) {
-                $this->wallets->credit(SmsOwner::fromRow($purchase) ?? throw new LogicException('A purchase always has an owner.'), (float) $purchase->amount, 'purchase', ['sms_purchase_id' => $purchase->id]);
+                $this->credit($purchase);
             }
 
             return true;
@@ -79,5 +100,10 @@ final readonly class SmsPurchaseService
     public function adjust(SmsOwner|int $owner, float $amount, string $note): float
     {
         return $this->wallets->credit($owner, round($amount, 2), 'adjustment', ['note' => $note]);
+    }
+
+    private function credit(SmsPurchase $purchase): void
+    {
+        $this->wallets->credit(SmsOwner::fromRow($purchase) ?? throw new LogicException('A purchase always has an owner.'), (float) $purchase->amount, 'purchase', ['sms_purchase_id' => $purchase->id]);
     }
 }

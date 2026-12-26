@@ -3,7 +3,7 @@ import { useEffect, useTransition } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, BellRing, CheckCheck, ClipboardList, Copy, ExternalLink, Megaphone, RefreshCw, StepForward, Tv } from "lucide-react";
 import { updateAppointmentStatus } from "@/actions/appointments";
-import { callNext, callPatient, recallCurrent, rotateQueueLink } from "@/actions/queue";
+import { callNext, callPatient, recallCurrent, rotateQueueLink, rotateScreenLink } from "@/actions/queue";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonStyles } from "@/components/ui/button";
@@ -35,6 +35,7 @@ interface QueueRow {
 
 export interface QueueProps {
   chambers: { id: number; name: string; display_url: string }[];
+  screenUrl?: string;
   chamberId: number | null;
   state: QueueState | null;
   today: QueueRow[];
@@ -47,7 +48,44 @@ function clock(value: string) {
   return new Date(value).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
-export function QueueBoard({ chambers, chamberId, state, today, date, basePath }: QueueProps & { basePath: string }) {
+function ScreenCard({ title, description, url, disabled, onRotate }: { title: string; description: string; url: string; disabled: boolean; onRotate: () => void }) {
+  function copyLink() {
+    navigator.clipboard.writeText(url).then(
+      () => toast.success("Screen link copied."),
+      () => toast.error("Could not copy the link."),
+    );
+  }
+
+  return (
+    <Card className="p-4">
+      <div className="flex items-start gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
+          <Tv className="h-5 w-5" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-slate-900">{title}</p>
+          <p className="mt-0.5 text-xs text-slate-500">{description}</p>
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <a href={url} target="_blank" rel="noreferrer" className={buttonStyles({ size: "sm" })}>
+          <ExternalLink className="h-3.5 w-3.5" />
+          Open screen
+        </a>
+        <Button size="sm" variant="secondary" onClick={copyLink}>
+          <Copy className="h-3.5 w-3.5" />
+          Copy link
+        </Button>
+        <Button size="sm" variant="ghost" disabled={disabled} onClick={onRotate}>
+          <RefreshCw className="h-3.5 w-3.5" />
+          New link
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
+export function QueueBoard({ chambers, screenUrl, chamberId, state, today, date, basePath }: QueueProps & { basePath: string }) {
   const queuePath = `${basePath}/queue`;
   const [isPending, startTransition] = useTransition();
   const chamber = chambers.find((item) => item.id === chamberId) ?? null;
@@ -64,22 +102,12 @@ export function QueueBoard({ chambers, chamberId, state, today, date, basePath }
   function act(action: Promise<ActionResult>, loading: string) {
     startTransition(async () => {
       const result = await toastAction(action, loading);
-      if (result.ok) router.reload({ only: ["state", "today", "chambers"] });
+      if (result.ok) router.reload({ only: ["state", "today", "chambers", "screenUrl"] });
     });
   }
 
-  function copyLink() {
-    if (!chamber) return;
-    navigator.clipboard.writeText(chamber.display_url).then(
-      () => toast.success("Screen link copied."),
-      () => toast.error("Could not copy the link."),
-    );
-  }
-
-  function rotate() {
-    if (chamber && window.confirm("Make a new screen link? Screens using the old link stop updating until you open the new one.")) {
-      act(rotateQueueLink(queuePath, chamber.id), "Making a new link…");
-    }
+  function rotate(action: () => Promise<ActionResult>) {
+    if (window.confirm("Make a new screen link? Screens using the old link stop updating until you open the new one.")) act(action(), "Making a new link…");
   }
 
   return (
@@ -183,33 +211,22 @@ export function QueueBoard({ chambers, chamberId, state, today, date, basePath }
                   <p className="text-xs text-slate-500">Called so far</p>
                 </Card>
               </div>
-              <Card className="p-4">
-                <div className="flex items-start gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
-                    <Tv className="h-5 w-5" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-slate-900">Waiting room screen</p>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      Open this link on a TV or tablet in the chamber. It shows serial numbers only, never patient names.
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <a href={chamber.display_url} target="_blank" rel="noreferrer" className={buttonStyles({ size: "sm" })}>
-                    <ExternalLink className="h-3.5 w-3.5" />
-                    Open screen
-                  </a>
-                  <Button size="sm" variant="secondary" onClick={copyLink}>
-                    <Copy className="h-3.5 w-3.5" />
-                    Copy link
-                  </Button>
-                  <Button size="sm" variant="ghost" disabled={isPending} onClick={rotate}>
-                    <RefreshCw className="h-3.5 w-3.5" />
-                    New link
-                  </Button>
-                </div>
-              </Card>
+              <ScreenCard
+                title={screenUrl ? "Screen for this doctor" : "Waiting room screen"}
+                description="Open this link on a TV or tablet in the chamber. It shows serial numbers only, never patient names."
+                url={chamber.display_url}
+                disabled={isPending}
+                onRotate={() => rotate(() => rotateQueueLink(queuePath, chamber.id))}
+              />
+              {screenUrl ? (
+                <ScreenCard
+                  title="Screen for all doctors"
+                  description="One TV for the shared waiting room, with every doctor who has a serial today."
+                  url={screenUrl}
+                  disabled={isPending}
+                  onRotate={() => rotate(() => rotateScreenLink(queuePath))}
+                />
+              ) : null}
             </div>
           </div>
 

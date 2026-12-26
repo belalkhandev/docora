@@ -73,6 +73,7 @@ Route::middleware(['auth', 'role:doctor,assistant', 'contacts.verified', 'inerti
                 Route::post('send', [SmsController::class, 'send'])->name('send');
                 Route::get('buy', [SmsController::class, 'buy'])->name('buy');
                 Route::post('buy', [SmsController::class, 'purchase'])->name('purchase');
+                Route::post('buy/online', [SmsController::class, 'purchaseOnline'])->middleware('throttle:10,1')->name('purchase.online');
             });
 
             Route::get('reviews', ReviewController::class)->name('reviews.index');

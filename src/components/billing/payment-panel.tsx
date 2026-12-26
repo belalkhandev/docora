@@ -1,6 +1,7 @@
 import { Banknote, Copy, CreditCard, ExternalLink, Paperclip, ShieldCheck, Smartphone, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { EpsNote } from "@/components/billing/eps-note";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { MAX_ATTACHMENT_BYTES, formatTaka, methodDestination, methodLabel, payLabel } from "@/lib/billing";
@@ -79,13 +80,7 @@ export function PaymentPanel(props: PaymentPanelProps) {
         ) : null}
       </div>
       <div className={variant === "split" ? "flex flex-col gap-5 p-6 sm:p-7" : "flex flex-col gap-4"}>
-        <img src="/images/eps/checkout.png" alt="Pay with EPS: Visa, Mastercard, American Express, bKash, Nagad, Rocket and others" width={1000} height={172} className="h-auto w-full max-w-md" />
-        <p className="text-[15px] leading-6 text-slate-700">You go to the secure EPS page to pay, then come back here. Your payment is confirmed automatically, so there is no transaction ID to enter.</p>
-        <p className="text-sm text-slate-500">
-          Read our{" "}
-          <a href="/refund-policy" target="_blank" rel="noopener" className="font-semibold text-brand-700 hover:underline">refund policy</a> and{" "}
-          <a href="/privacy-policy" target="_blank" rel="noopener" className="font-semibold text-brand-700 hover:underline">privacy policy</a>.
-        </p>
+        <EpsNote />
         {errors.method || errors.transactionRef ? <p className="text-sm text-rose-600">{errors.method ?? errors.transactionRef}</p> : null}
         {variant === "split" && onSubmit ? (
           <Button type="button" onClick={onSubmit} disabled={disabled || pending} className="h-12 text-base font-bold">
