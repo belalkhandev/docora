@@ -9,6 +9,7 @@ use App\Modules\Appointments\Enums\AppointmentStatus;
 use App\Modules\Appointments\Services\AppointmentService;
 use App\Modules\Appointments\Services\QueueService;
 use App\Modules\Chambers\Models\Chamber;
+use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Organizations\Enums\OrgPermission;
 use App\Modules\Organizations\Services\ManagedChambers;
 use App\Modules\Organizations\Services\OrgAppointmentDesk;
@@ -58,13 +59,23 @@ final class AppointmentController extends OrgApiController
 
     public function store(AppointmentInputData $data, OrgScope $scope): JsonResponse
     {
-        return $this->created($this->desk->book($scope, $data));
+        return $this->created($this->named($this->desk->book($scope, $data)));
     }
 
     public function status(int $id, Request $request, OrgScope $scope): JsonResponse
     {
         $validated = $request->validate(['status' => ['required', Rule::enum(AppointmentStatus::class)]]);
 
-        return $this->ok($this->desk->changeStatus($scope, $id, AppointmentStatus::from($validated['status'])));
+        return $this->ok($this->named($this->desk->changeStatus($scope, $id, AppointmentStatus::from($validated['status']))));
+    }
+
+    /**
+     * A clinic has many doctors, so every answer says whose appointment it is.
+     *
+     * @return array<string, mixed>
+     */
+    private function named(AppointmentData $appointment): array
+    {
+        return [...$appointment->toArray(), 'doctor_name' => Doctor::query()->findOrFail($appointment->doctor_id)->fullName()];
     }
 }

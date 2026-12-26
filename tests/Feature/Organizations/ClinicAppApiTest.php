@@ -82,7 +82,7 @@ it('books, calls and finishes a patient in the chambers the clinic runs', functi
     appStaff($this->organization);
     $booking = ['chamber_id' => $this->chamber->id, 'date' => today()->toDateString(), 'patient_name' => 'Rahela Khatun', 'patient_phone' => '01711111111', 'patient_gender' => 'female', 'patient_age' => 40, 'status' => 'confirmed', 'visit_type' => 'new'];
 
-    $id = $this->postJson('/api/v1/org/appointments', $booking)->assertCreated()->assertJsonPath('data.serial', 1)->json('data.id');
+    $id = $this->postJson('/api/v1/org/appointments', $booking)->assertCreated()->assertJsonPath('data.serial', 1)->assertJsonPath('data.doctor_name', $this->doctor->fullName())->json('data.id');
     $this->postJson('/api/v1/org/appointments', [...$booking, 'chamber_id' => $this->private->id])->assertJsonValidationErrors('chamber_id');
     $this->getJson("/api/v1/org/queue/{$this->private->id}")->assertNotFound();
 
