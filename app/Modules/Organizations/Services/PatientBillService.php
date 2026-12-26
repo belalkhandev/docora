@@ -58,7 +58,7 @@ final readonly class PatientBillService
 
     public function find(int $organizationId, int $id): PatientBill
     {
-        return PatientBill::query()->where('organization_id', $organizationId)->with(['items.labOrder', 'payments.receiver:id,name', 'creator:id,name', 'canceller:id,name'])->findOrFail($id);
+        return PatientBill::query()->where('organization_id', $organizationId)->with(PatientBillScreens::RELATIONS)->findOrFail($id);
     }
 
     /**

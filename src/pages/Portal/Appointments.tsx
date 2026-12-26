@@ -1,6 +1,8 @@
+import { useForm } from "@inertiajs/react";
 import { CalendarDays, Clock, Hash, MapPin, Stethoscope } from "lucide-react";
 import { useState } from "react";
 import { DateTile, EmptyState, PageHeader, PersonTabs, PortalLayout, StatusBadge, cardClass, relativeDay, type PortalPerson } from "@/components/portal/portal-layout";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { daysFromToday, firstName, formatShort, formatTime } from "@/lib/portal";
 import { cn } from "@/lib/utils";
 
@@ -13,14 +15,25 @@ interface Item {
   serial: number | string | null;
   time: string | null;
   status: "pending" | "confirmed" | "completed" | "cancelled";
+  can_cancel: boolean;
 }
 
 export default function Appointments({ phone, people, upcoming, history }: { phone: string; people: PortalPerson[]; upcoming: Item[]; history: Item[] }) {
   const [who, setWho] = useState("all");
+  const [leaving, setLeaving] = useState<Item | null>(null);
+  const form = useForm<{ appointment: string }>({ appointment: "" });
   const multiple = people.length > 1;
   const keep = (item: Item) => who === "all" || item.patient.trim().toLowerCase() === who.trim().toLowerCase();
   const next = upcoming.filter(keep);
   const past = history.filter(keep);
+
+  const close = () => {
+    form.clearErrors();
+    setLeaving(null);
+  };
+  const cancel = () => {
+    if (leaving) form.post(`/patient/appointments/${leaving.id}/cancel`, { preserveScroll: true, onSuccess: close });
+  };
 
   return (
     <PortalLayout title="Appointments" phone={phone} active="appointments">
@@ -51,7 +64,19 @@ export default function Appointments({ phone, people, upcoming, history }: { pho
                   {item.doctor ? <Detail icon={Stethoscope}>{item.doctor}</Detail> : null}
                   {item.chamber ? <Detail icon={MapPin}>{item.chamber}</Detail> : null}
                 </div>
-                <p className="mt-5 border-t border-white/20 pt-4 text-[13px] font-medium">{item.status === "confirmed" ? "Confirmed" : "Awaiting confirmation"}</p>
+                <div className="mt-5 flex min-h-9 items-center justify-between gap-3 border-t border-white/20 pt-4 text-[13px] font-medium">
+                  <p>{item.status === "confirmed" ? "Confirmed" : "Awaiting confirmation"}</p>
+                  {item.can_cancel ? (
+                    <button
+                      type="button"
+                      onClick={() => setLeaving(item)}
+                      aria-label={`Cancel the visit with ${item.doctor ?? "the doctor"} on ${formatShort(item.date)}`}
+                      className="rounded-full border border-white/40 px-4 py-2 transition-colors hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                    >
+                      Cancel visit
+                    </button>
+                  ) : null}
+                </div>
               </div>
             </section>
           ))}
@@ -76,6 +101,28 @@ export default function Appointments({ phone, people, upcoming, history }: { pho
           ))}
         </ul>
       </div>
+
+      <ConfirmDialog
+        open={leaving !== null}
+        title="Cancel this visit?"
+        description={
+          leaving ? (
+            <>
+              <p>
+                {leaving.doctor ?? "Doctor"}, {formatShort(leaving.date)}
+                {multiple ? `, for ${leaving.patient}` : ""}. {leaving.serial ? "Your serial is given up." : ""}
+              </p>
+              {form.errors.appointment ? <p role="alert" className="mt-2 font-medium text-rose-600">{form.errors.appointment} Please call the chamber.</p> : null}
+            </>
+          ) : null
+        }
+        confirmLabel="Yes, cancel"
+        cancelLabel="Keep"
+        destructive
+        pending={form.processing}
+        onConfirm={cancel}
+        onCancel={close}
+      />
     </PortalLayout>
   );
 }

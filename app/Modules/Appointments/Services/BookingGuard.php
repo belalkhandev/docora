@@ -6,6 +6,7 @@ use App\Modules\Ai\Models\AppSetting;
 use App\Modules\Auth\Models\User;
 use App\Modules\Sms\Services\PhoneOtpService;
 use App\Modules\Sms\Support\SmsNumbers;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 
@@ -48,19 +49,11 @@ final readonly class BookingGuard
     public function protect(string $phone, ?User $user, ?string $code, callable $book): mixed
     {
         $limits = $this->limits($phone);
-
-        foreach ($limits as $key => $max) {
-            if (RateLimiter::tooManyAttempts($key, $max)) {
-                throw ValidationException::withMessages(['patient_phone' => __('appointments::messages.daily_limit')]);
-            }
-        }
+        $this->assertWithin($limits);
 
         $verifiedNumber = $this->codeNeeded($phone, $user) ? $this->checkCode($phone, $code) : null;
         $result = $book();
-
-        foreach (array_keys($limits) as $key) {
-            RateLimiter::hit($key, self::DAY_IN_SECONDS);
-        }
+        $this->count($limits);
 
         if ($verifiedNumber !== null) {
             $this->otp->consume($verifiedNumber, self::OTP_PURPOSE);
@@ -69,10 +62,42 @@ final readonly class BookingGuard
         return $result;
     }
 
+    /** For a number that has already proved itself with a code. Phones on one mobile network share an address, so only the number counts. */
+    public function protectVerified(string $phone, callable $book): mixed
+    {
+        $limits = Arr::only($this->limits($phone), $this->phoneKey($phone));
+        $this->assertWithin($limits);
+        $result = $book();
+        $this->count($limits);
+
+        return $result;
+    }
+
+    private function assertWithin(array $limits): void
+    {
+        foreach ($limits as $key => $max) {
+            if (RateLimiter::tooManyAttempts($key, $max)) {
+                throw ValidationException::withMessages(['patient_phone' => __('appointments::messages.daily_limit')]);
+            }
+        }
+    }
+
+    private function count(array $limits): void
+    {
+        foreach (array_keys($limits) as $key) {
+            RateLimiter::hit($key, self::DAY_IN_SECONDS);
+        }
+    }
+
+    private function phoneKey(string $phone): string
+    {
+        return "booking:day:phone:{$phone}";
+    }
+
     private function limits(string $phone): array
     {
         return [
-            "booking:day:phone:{$phone}" => (int) config('docora.booking.daily_per_phone'),
+            $this->phoneKey($phone) => (int) config('docora.booking.daily_per_phone'),
             'booking:day:ip:'.request()->ip() => (int) config('docora.booking.daily_per_ip'),
         ];
     }

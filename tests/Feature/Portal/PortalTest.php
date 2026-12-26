@@ -156,6 +156,29 @@ it('lists appointments by phone and opens only the family prescriptions', functi
     $this->get("/patient/prescriptions/{$theirs->id}")->assertNotFound();
 });
 
+it('lets a patient cancel their own visit, but not one they were already called in for', function (): void {
+    [, $doctor, $chamber] = portalDoctor();
+    $visit = fn (array $values = []): Appointment => Appointment::factory()->create(['chamber_id' => $chamber->id, 'doctor_id' => $doctor->id, 'patient_phone' => '01711223344', 'date' => today(), 'status' => 'confirmed', ...$values]);
+    $mine = $visit();
+    $called = $visit(['called_at' => now()]);
+    $theirs = $visit(['patient_phone' => '01955555555']);
+    $this->post("/patient/appointments/{$mine->id}/cancel")->assertRedirect('/patient/login');
+    portalLogin($this, '01711223344');
+
+    $upcoming = collect($this->get('/patient/appointments')->viewData('page')['props']['upcoming'])->pluck('can_cancel', 'id');
+    expect($upcoming->all())->toEqual([$mine->id => true, $called->id => false]);
+
+    $this->from('/patient/appointments')->post("/patient/appointments/{$mine->id}/cancel")->assertRedirect('/patient/appointments')->assertSessionHasNoErrors();
+    $this->from('/patient/appointments')->post("/patient/appointments/{$called->id}/cancel")->assertSessionHasErrors('appointment');
+    $this->post("/patient/appointments/{$theirs->id}/cancel")->assertNotFound();
+
+    expect([$mine, $called, $theirs])->sequence(
+        fn ($one) => $one->refresh()->status->value->toBe('cancelled'),
+        fn ($one) => $one->refresh()->status->value->toBe('confirmed'),
+        fn ($one) => $one->refresh()->status->value->toBe('confirmed'),
+    );
+});
+
 it('sends no sms when a prescription is completed, and shows it in the patient portal', function (): void {
     [, $doctor] = portalDoctor();
     $patient = sharedPatient($doctor, ['name' => 'Rahela Khatun', 'phone' => '01711223344']);

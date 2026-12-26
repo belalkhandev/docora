@@ -2,10 +2,10 @@
 
 namespace App\Modules\Portal\Http\Controllers;
 
-use App\Modules\Organizations\Models\LabOrder;
 use App\Modules\Organizations\Services\LabOrderService;
 use App\Modules\Portal\Http\Middleware\EnsurePatientSession;
 use App\Modules\Portal\Services\PortalRecords;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Inertia\Inertia;
@@ -55,6 +55,13 @@ final class PortalController
         ]);
     }
 
+    public function cancel(Request $request, int $id): RedirectResponse
+    {
+        $this->records->cancel($this->phone($request), $id);
+
+        return back();
+    }
+
     public function prescription(Request $request, int $id): Response
     {
         $phone = $this->phone($request);
@@ -75,14 +82,7 @@ final class PortalController
         return Inertia::render('Portal/Reports', [
             'phone' => $phone,
             'account' => $this->account($family, $phone),
-            'reports' => $this->labOrders->forPhone($phone)->with(['bill', 'organization:id,name'])->latest('ready_at')->latest('id')->limit(200)->get()
-                ->map(fn (LabOrder $order): array => [
-                    'id' => $order->id,
-                    'name' => $order->name,
-                    'patient' => $order->bill->patient_name,
-                    'place' => $order->organization->name,
-                    'date' => $order->ready_at->toDateString(),
-                ])->all(),
+            'reports' => $this->records->reports($phone),
         ]);
     }
 

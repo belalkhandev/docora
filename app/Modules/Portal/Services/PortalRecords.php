@@ -2,8 +2,10 @@
 
 namespace App\Modules\Portal\Services;
 
+use App\Modules\Appointments\Actions\ChangeAppointmentStatusAction;
 use App\Modules\Appointments\Enums\AppointmentStatus;
 use App\Modules\Appointments\Models\Appointment;
+use App\Modules\Appointments\Services\QueueService;
 use App\Modules\Auth\Support\PhoneNumber;
 use App\Modules\Chambers\Services\ChamberService;
 use App\Modules\Doctors\Models\Doctor;
@@ -11,21 +13,25 @@ use App\Modules\Doctors\Services\DoctorSignature;
 use App\Modules\Doctors\Support\DoctorScope;
 use App\Modules\Organizations\Models\LabOrder;
 use App\Modules\Organizations\Models\PatientBill;
+use App\Modules\Organizations\Services\LabOrderService;
 use App\Modules\Organizations\Services\OrganizationDirectory;
 use App\Modules\Prescriptions\Data\PatientData;
 use App\Modules\Prescriptions\Enums\RxStatus;
 use App\Modules\Prescriptions\Models\Patient;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Services\RxSettingsService;
+use App\Modules\Prescriptions\Support\AgeLabel;
 use App\Modules\Prescriptions\Support\MedicineLines;
 use App\Modules\Prescriptions\Support\RxDefaults;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 final readonly class PortalRecords
 {
-    public function __construct(private RxSettingsService $settings, private ChamberService $chambers) {}
+    public function __construct(private RxSettingsService $settings, private ChamberService $chambers, private QueueService $queue, private LabOrderService $labOrders, private ChangeAppointmentStatusAction $status) {}
 
     /**
      * Every patient on this phone: the account holder first, then the family members under them.
@@ -75,6 +81,8 @@ final readonly class PortalRecords
             'id' => $patient->id,
             'name' => $patient->name,
             'is_child' => $patient->parent_id !== null,
+            'gender' => $patient->gender,
+            'age' => $patient->date_of_birth ? AgeLabel::from($patient->date_of_birth) : $patient->age,
         ])->all();
     }
 
@@ -109,13 +117,16 @@ final readonly class PortalRecords
     {
         $today = CarbonImmutable::now()->toDateString();
 
-        $rows = $this->visits($phone)
+        $visits = $this->visits($phone)
             ->when($person !== null, fn (Builder $query) => $query->whereRaw('LOWER(TRIM(patient_name)) = ?', [mb_strtolower(trim($person))]))
             ->with(['doctor:id,title,first_name,last_name', 'chamber:id,name'])
             ->orderByDesc('date')
             ->orderByDesc('id')
             ->limit(200)
-            ->get()
+            ->get();
+        $billed = $this->billed($visits->pluck('id')->all());
+
+        $rows = $visits->toBase()
             ->map(fn (Appointment $appointment): array => [
                 'id' => $appointment->id,
                 'patient' => $appointment->patient_name,
@@ -125,6 +136,7 @@ final readonly class PortalRecords
                 'serial' => $appointment->serialLabel(),
                 'time' => $appointment->expected_time,
                 'status' => $appointment->status->value,
+                'can_cancel' => $this->canCancel($appointment, $billed),
             ]);
 
         $isUpcoming = fn (array $item): bool => $item['date'] >= $today
@@ -134,6 +146,77 @@ final readonly class PortalRecords
             'upcoming' => $rows->filter($isUpcoming)->sortBy('date')->values()->all(),
             'history' => $rows->reject($isUpcoming)->values()->all(),
         ];
+    }
+
+    /**
+     * Where a visit of today or later stands in the queue.
+     *
+     * @return array<string, mixed>
+     */
+    public function serial(string $phone, int $id): array
+    {
+        $appointment = $this->visits($phone)->where('date', '>=', CarbonImmutable::now()->toDateString())->with('chamber.doctor')->findOrFail($id);
+
+        return [
+            ...$this->queue->patient($appointment),
+            'patient' => $appointment->patient_name,
+            'doctor' => $appointment->chamber->doctor->fullName(),
+            'chamber' => $appointment->chamber->name,
+            'address' => $appointment->chamber->address,
+            'phone' => $appointment->chamber->phone,
+            'date' => $appointment->date->toDateString(),
+            'can_cancel' => $this->canCancel($appointment, $this->billed([$appointment->id])),
+        ];
+    }
+
+    public function cancel(string $phone, int $id): void
+    {
+        DB::transaction(function () use ($phone, $id): void {
+            $appointment = $this->visits($phone)->lockForUpdate()->findOrFail($id);
+
+            if (! $this->canCancel($appointment, $this->billed([$appointment->id]))) {
+                throw ValidationException::withMessages(['appointment' => __('appointments::messages.not_cancellable')]);
+            }
+
+            $this->status->transition($appointment, AppointmentStatus::Cancelled, tell: false);
+        });
+    }
+
+    /**
+     * Which of these visits a clinic has made a bill for.
+     *
+     * @param  list<int>  $ids
+     * @return list<int>
+     */
+    private function billed(array $ids): array
+    {
+        return PatientBill::query()->whereIn('appointment_id', $ids)->whereNull('cancelled_at')->pluck('appointment_id')->all();
+    }
+
+    /**
+     * Once the patient is called in, or the clinic made a bill for the visit, only the chamber can cancel it.
+     *
+     * @param  list<int>  $billed
+     */
+    private function canCancel(Appointment $appointment, array $billed): bool
+    {
+        return in_array($appointment->status, [AppointmentStatus::Pending, AppointmentStatus::Confirmed], true)
+            && $appointment->date->toDateString() >= CarbonImmutable::now()->toDateString()
+            && $appointment->called_at === null
+            && ! in_array($appointment->id, $billed, true);
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function reports(string $phone): array
+    {
+        return $this->labOrders->forPhone($phone)->with(['bill', 'organization:id,name'])->latest('ready_at')->latest('id')->limit(200)->get()
+            ->map(fn (LabOrder $order): array => [
+                'id' => $order->id,
+                'name' => $order->name,
+                'patient' => $order->bill->patient_name,
+                'place' => $order->organization->name,
+                'date' => $order->ready_at->toDateString(),
+            ])->all();
     }
 
     public function prescriptions(Collection $family): array
@@ -218,6 +301,9 @@ final readonly class PortalRecords
         if ($last->finalized_at !== null && $last->finalized_at->gte(now()->subDays(7))) {
             $alerts[] = [
                 'kind' => 'prescription',
+                'prescription_id' => $last->id,
+                'doctor' => $doctor,
+                'date' => $last->date->toDateString(),
                 'title' => "New prescription from {$doctor}",
                 'text' => $last->date->format('j M Y'),
                 'href' => "/patient/prescriptions/{$last->id}",
@@ -228,6 +314,9 @@ final readonly class PortalRecords
         if ($last->follow_up_date !== null && $last->follow_up_date->gte(CarbonImmutable::now()->startOfDay())) {
             $alerts[] = [
                 'kind' => 'follow_up',
+                'prescription_id' => $last->id,
+                'doctor' => $doctor,
+                'date' => $last->follow_up_date->toDateString(),
                 'title' => 'Follow-up visit on '.$last->follow_up_date->format('j F'),
                 'text' => trim("{$doctor}".($last->chamber ? ", {$last->chamber->name}" : '')),
                 'href' => "/patient/prescriptions/{$last->id}",
