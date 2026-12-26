@@ -18,8 +18,8 @@ final class NewDoctorData extends Data
         public string $doctor_type,
         public string $registration_number,
         /** @var list<string> */
-        public array $specialties = [],
-        public ?string $degrees = null,
+        public array $specialties,
+        public string $degrees,
     ) {}
 
     public static function rules(): array
@@ -32,9 +32,9 @@ final class NewDoctorData extends Data
             'gender' => ['required', 'in:'.implode(',', RegisterDoctorData::GENDERS)],
             'doctor_type' => ['required', Rule::enum(DoctorType::class)],
             'registration_number' => ['required', 'string', 'max:40'],
-            'specialties' => ['array', 'max:5'],
+            'specialties' => ['required', 'array', 'max:5'],
             'specialties.*' => ['string', 'distinct', 'exists:specialties,slug'],
-            'degrees' => ['nullable', 'string', 'max:255'],
+            'degrees' => ['required', 'string', 'max:255'],
         ];
     }
 }

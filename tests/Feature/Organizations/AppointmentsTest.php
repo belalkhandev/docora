@@ -109,7 +109,8 @@ it('shares a chamber with one organization at a time and never one of another do
 it('registers a doctor directly, texts the login and opens chambers for them', function (): void {
     $payload = ['title' => 'Dr.', 'full_name' => 'Nadia Rahman', 'email' => 'nadia@example.test', 'phone' => '01799999999', 'gender' => 'female', 'doctor_type' => 'medical', 'registration_number' => 'A-99001', 'specialties' => ['cardiology'], 'degrees' => 'MBBS'];
 
-    $this->actingAs($this->owner)->post('/org/doctors', $payload)->assertSessionHasNoErrors();
+    $this->actingAs($this->owner)->post('/org/doctors', [...$payload, 'specialties' => [], 'degrees' => ''])->assertSessionHasErrors(['specialties', 'degrees']);
+    $this->post('/org/doctors', $payload)->assertSessionHasNoErrors();
 
     $doctor = Doctor::query()->where('registration_number', 'A-99001')->sole();
     $membership = OrganizationDoctor::query()->where('doctor_id', $doctor->id)->sole();

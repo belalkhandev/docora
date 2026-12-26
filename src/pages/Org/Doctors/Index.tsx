@@ -144,7 +144,7 @@ export default function OrgDoctors(props: Props) {
                     <Avatar firstName={doctor.firstName} lastName={doctor.lastName} src={doctor.photo} className="object-top" />
                     <div>
                       <div className="font-medium text-slate-900">{doctor.name}</div>
-                      <div className="text-xs text-slate-500">{doctor.specialty ?? "Specialty not set"}</div>
+                      <div className="text-xs text-slate-500">{doctor.specialty || "Specialty not set"}</div>
                     </div>
                   </div>
                 </td>

@@ -86,11 +86,11 @@ export function AddDoctorModal({ titles, specialties, onClose, onInvite }: AddDo
             <option value="other">Other</option>
           </Select>
         </Field>
-        <Field label="Degrees (optional)" htmlFor="d-degrees" error={errors.degrees}>
+        <Field label="Degrees" htmlFor="d-degrees" error={errors.degrees}>
           <Input id="d-degrees" value={values.degrees} placeholder="MBBS, FCPS (Medicine)" onChange={(event) => set("degrees", event.target.value)} aria-invalid={Boolean(errors.degrees)} />
         </Field>
       </div>
-      <Field label="Specialties (optional)" htmlFor="d-specialties" error={specialtyError}>
+      <Field label="Specialties" htmlFor="d-specialties" error={specialtyError}>
         <SpecialtyPicker id="d-specialties" value={values.specialties} options={specialties.map((item) => item.name)} invalid={Boolean(specialtyError)} onChange={(next) => set("specialties", next)} />
       </Field>
     </FormModal>

@@ -68,7 +68,7 @@ final readonly class OrgDoctorService
             ), sendCode: false);
 
             $doctor = Doctor::query()->where('user_id', $user->id)->sole();
-            $doctor->update(['degrees' => $data->degrees ?? '']);
+            $doctor->update(['degrees' => $data->degrees]);
             $doctor->syncSpecialties(Specialty::idsFor($data->specialties));
             $this->index->handle($doctor);
 
