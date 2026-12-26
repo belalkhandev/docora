@@ -52,6 +52,7 @@ Prescription and template `content` may include `custom` (custom section key to 
 * `rejected`: look at `code`. `missing` (send the other record first), `patient_deleted`, `deleted`, `not_allowed`, `locked`,
   `invalid` (with `errors`), `subscription_required`, `read_only`, `unknown_type`
 * `failed`: a fault on the server. Send it again later with the same `id`
+* `online_id`: the id the rest of the API uses for the record, for actions that need internet
 * `merged: true`: the record was on the server already, under the `uuid` in `record`. Take that uuid over. The device's own
   uuid keeps working for changes that still use it. This happens for a patient with the same phone and name, and for a second
   booking of the same person on the same day
@@ -67,7 +68,8 @@ Prescription and template `content` may include `custom` (custom section key to 
 
 * The person's permissions and chambers, again for every change. Assistants can write drafts but never finalize
 * The serial. A free one is kept, otherwise the next is given, so compare the answer with what the device showed
-* A prescription number, once given, never changes. Devices number their own: `RX-{device code}-000001`
+* A prescription number, once given, never changes. Devices number their own: `RX-{device code}-000001`.
+  The `ref` printed on the paper is kept too, unless it is taken
 * A saved prescription can be edited on the day it was finalized, judged by `updated_at`, which is believed up to 7 days back
 * Changes made before a subscription ended are accepted for 7 days after it ended
 * No SMS is sent for bookings that arrive through sync

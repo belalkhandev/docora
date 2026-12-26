@@ -29,6 +29,11 @@ abstract class BaseSyncer implements Syncer
                 ->exists();
     }
 
+    public function onlineId(Model $model): int
+    {
+        return (int) $model->getKey();
+    }
+
     public function isAhead(Model $existing, array $data): bool
     {
         return false;

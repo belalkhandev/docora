@@ -2,6 +2,7 @@
 
 namespace App\Modules\Desktop\Http\Controllers\Api;
 
+use App\Modules\Desktop\Enums\SyncType;
 use App\Modules\Desktop\Models\Device;
 use App\Modules\Desktop\Services\DeviceService;
 use App\Modules\Desktop\Services\ProfileService;
@@ -58,7 +59,7 @@ final class AuthController extends ApiController
 
         return $this->created([
             'device' => ['id' => $device->id, 'uid' => $device->uid, 'code' => $device->code],
-            ...$this->profiles->for($request->user(), $device->doctor, $scope),
+            ...$this->profiles->forOffline($request->user(), $device->doctor, $scope),
             'cursor' => 0,
             'head' => $this->sync->head($device->doctor_id),
             'offline_days' => SyncService::OFFLINE_DAYS,
@@ -69,7 +70,9 @@ final class AuthController extends ApiController
     {
         $device = $this->device($request);
 
-        return $this->ok($this->profiles->for($request->user(), $device->doctor, $scope));
+        return $this->ok($device->protocol >= SyncType::OFFLINE_PROTOCOL
+            ? $this->profiles->forOffline($request->user(), $device->doctor, $scope)
+            : $this->profiles->for($request->user(), $device->doctor, $scope));
     }
 
     public function logout(Request $request): JsonResponse

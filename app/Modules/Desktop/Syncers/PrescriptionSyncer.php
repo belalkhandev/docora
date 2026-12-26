@@ -13,6 +13,7 @@ use App\Modules\Prescriptions\Models\DoctorPatient;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Services\PatientService;
 use App\Modules\Prescriptions\Services\PrescriptionService;
+use App\Modules\Prescriptions\Support\PrescriptionRef;
 use App\Modules\Prescriptions\Support\RxDefaults;
 use App\Modules\Prescriptions\Support\RxRules;
 use Carbon\CarbonImmutable;
@@ -57,6 +58,7 @@ final class PrescriptionSyncer extends BaseSyncer
             'submitted_at' => $model->submitted_at?->toIso8601String(),
             'finalized_at' => $model->finalized_at?->toIso8601String(),
             'void_reason' => $model->void_reason,
+            'ref' => $model->getAttribute('ref'),
         ]);
     }
 
@@ -77,6 +79,7 @@ final class PrescriptionSyncer extends BaseSyncer
             'submitted_at' => ['nullable', 'date'],
             'finalized_at' => ['nullable', 'date'],
             'void_reason' => ['nullable', 'string', 'max:255'],
+            'ref' => ['nullable', 'string', 'regex:'.PrescriptionRef::PATTERN],
         ];
     }
 
@@ -116,7 +119,7 @@ final class PrescriptionSyncer extends BaseSyncer
             throw SyncRejected::locked();
         }
 
-        $prescription = $this->save($existing ?? new Prescription(['doctor_id' => $scope->doctorId, 'uuid' => $uuid, 'created_by_user_id' => $scope->userId]), [
+        $prescription = $this->save($existing ?? new Prescription(['doctor_id' => $scope->doctorId, 'uuid' => $uuid, 'ref' => $data['ref'] ?? null, 'created_by_user_id' => $scope->userId]), [
             'patient_id' => $this->patientId($scope, $data['patient_uuid'] ?? null, $appointment),
             'appointment_id' => $appointment?->id,
             'chamber_id' => $this->chamberId($scope, $data['chamber_id'] ?? null),

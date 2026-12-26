@@ -10,6 +10,14 @@ final class PrescriptionRef
 
     private const int LENGTH = 8;
 
+    public const string PATTERN = '/^['.self::ALPHABET.']{'.self::LENGTH.'}$/';
+
+    /** The ref a device printed already, unless another prescription has it. */
+    public static function keepOrUnused(?string $ref): string
+    {
+        return $ref === null || DB::table('prescriptions')->where('ref', $ref)->exists() ? self::unused() : $ref;
+    }
+
     public static function unused(): string
     {
         do {

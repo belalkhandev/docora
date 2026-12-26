@@ -435,3 +435,24 @@ it('keeps two phones and the website in step when they change the same visit', f
     $seen = fn (array $phone): string => collect(offlinePull($this, $phone)['changes'])->firstWhere('uuid', $visit->uuid)['data']['status'];
     expect([$seen($doctorPhone), $seen($assistantPhone), $visit->refresh()->status->value])->toBe(['completed', 'completed', 'completed']);
 });
+
+it('gives a phone what it needs to print offline, and the ids the rest of the app uses', function (): void {
+    $phone = offlinePhone($this, $this->user);
+    $added = offlineChange('patient', offlinePatient());
+    $rx = offlineChange('prescription', offlineRx($this->chamber, ['patient_uuid' => $added['uuid'], 'status' => 'finalized', 'number' => 'RX-TEST-000001', 'ref' => '7K4M9XQ2']));
+    $results = offlinePush($this, $phone, $added, $rx);
+    $prescription = Prescription::query()->sole();
+
+    expect($results[0]['online_id'])->toBe($prescription->patient_id)
+        ->and($results[1]['online_id'])->toBe($prescription->id)
+        ->and($results[1]['record']['ref'])->toBe('7K4M9XQ2')
+        ->and(collect(offlinePull($this, $phone)['changes'])->firstWhere('type', 'patient')['online_id'])->toBe($prescription->patient_id);
+
+    $second = offlinePush($this, $phone, offlineChange('prescription', offlineRx($this->chamber, ['patient_uuid' => $added['uuid'], 'ref' => '7K4M9XQ2'])))[0];
+    expect($second['status'])->toBe('applied')->and($second['record']['ref'])->not->toBe('7K4M9XQ2');
+
+    $this->app['auth']->forgetGuards();
+    $this->getJson('/api/v1/desktop/profile', $phone['headers'])->assertOk()
+        ->assertJsonPath('data.pad.doctor.name', $this->doctor->fullName())
+        ->assertJsonStructure(['data' => ['chambers' => [['schedule', 'slot_minutes', 'daily_limit']], 'pad' => ['doctor' => ['signature'], 'letterheads'], 'packs', 'medicine_organizations' => ['names', 'first']]]);
+});

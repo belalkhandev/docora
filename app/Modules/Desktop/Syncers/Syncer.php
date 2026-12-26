@@ -41,4 +41,7 @@ interface Syncer
     public function deletable(): bool;
 
     public function delete(DoctorScope $scope, Model $existing): void;
+
+    /** The id the rest of the API knows the record by. */
+    public function onlineId(Model $model): int;
 }

@@ -20,6 +20,11 @@ final class PatientSyncer extends BaseSyncer
         return SyncType::Patient;
     }
 
+    public function onlineId(Model $model): int
+    {
+        return (int) $model->getAttribute('patient_id');
+    }
+
     public function visible(DoctorScope $scope): Builder
     {
         return $this->ownedIf($scope, AssistantPermission::AppointmentsView, AssistantPermission::PrescriptionsDraft);

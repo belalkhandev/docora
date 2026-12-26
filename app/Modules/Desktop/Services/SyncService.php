@@ -137,6 +137,7 @@ final readonly class SyncService
                 'uuid' => $change->uuid,
                 'operation' => $model === null ? 'delete' : 'upsert',
                 'version' => $versions[$id] ?? $change->id,
+                'online_id' => $model === null ? null : $syncer->onlineId($model),
                 'data' => $model === null ? null : $syncer->export($model),
                 'updated_at' => $model === null ? $change->created_at?->toIso8601String() : $model->updated_at?->toIso8601String(),
                 'position' => $change->id,
@@ -223,7 +224,7 @@ final readonly class SyncService
         if ($existing !== null && ((! $deletes && $syncer->isAhead($existing, $data)) || $this->isConflict($type, $existing, $change))) {
             $receipt?->delete();
 
-            return ['status' => 'conflict', 'record' => $syncer->export($existing), 'version' => $this->version($type, $existing), 'message' => 'The server copy is newer.'];
+            return ['status' => 'conflict', 'record' => $syncer->export($existing), 'online_id' => $syncer->onlineId($existing), 'version' => $this->version($type, $existing), 'message' => 'The server copy is newer.'];
         }
 
         if ($deletes) {
@@ -247,7 +248,7 @@ final readonly class SyncService
         $version = $this->version($type, $saved);
         $receipt?->update(['version' => $version]);
 
-        return ['status' => 'applied', 'record' => $syncer->export($saved), 'version' => $version, 'merged' => $merged, 'message' => null];
+        return ['status' => 'applied', 'record' => $syncer->export($saved), 'online_id' => $syncer->onlineId($saved), 'version' => $version, 'merged' => $merged, 'message' => null];
     }
 
     /** Null for older devices. An existing receipt means this change was saved before and only its answer was lost. */
@@ -264,16 +265,16 @@ final readonly class SyncService
         return isset($validated['content']) ? [...$validated, 'content' => $data['content']] : $validated;
     }
 
-    /** @return array{record: array<string, mixed>|null, version: int|null} */
+    /** @return array{record: array<string, mixed>|null, version: int|null, online_id: int|null} */
     private function current(DoctorScope $scope, Syncer $syncer, string $uuid): array
     {
         $model = $syncer->find($scope->doctorId, $uuid);
 
         if ($model === null || ! $syncer->visible($scope)->whereKey($model->getKey())->exists()) {
-            return ['record' => null, 'version' => null];
+            return ['record' => null, 'version' => null, 'online_id' => null];
         }
 
-        return ['record' => $syncer->export($model), 'version' => $this->version($syncer->type(), $model)];
+        return ['record' => $syncer->export($model), 'version' => $this->version($syncer->type(), $model), 'online_id' => $syncer->onlineId($model)];
     }
 
     private function isConflict(SyncType $type, Model $existing, array $change): bool
