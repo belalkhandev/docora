@@ -15,8 +15,11 @@ abstract class ModuleServiceProvider extends ServiceProvider
         $namespace = strtolower($this->module());
 
         $this->loadMigrationsFrom($path.'/Database/Migrations');
-        $this->loadViewsFrom($path.'/Resources/views', $namespace);
         $this->loadTranslationsFrom($path.'/Resources/lang', $namespace);
+
+        if (is_dir($views = $path.'/Resources/views')) {
+            $this->loadViewsFrom($views, $namespace);
+        }
 
         if (! $this->app->routesAreCached()) {
             $this->mapRoutes($path.'/Routes');
