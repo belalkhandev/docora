@@ -997,6 +997,20 @@ paths:
       responses:
         '200': { description: OK }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /doctor/queue/calls:
+    post:
+      tags: [Doctor]
+      summary: Calls made without internet
+      description: 'Send each with the time it was made, after the visits themselves were pushed. A visit that was cancelled, is on another day or was called later already is passed over. Sending a call twice changes nothing. Returns { saved }.'
+      security: [{ bearer: [] }]
+      x-assistant-permission: [appointments.status]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [calls], properties: { calls: { type: array, maxItems: 100, items: { type: object, required: [appointment, called_at], properties: { appointment: { type: integer }, called_at: { type: string, format: date-time } } } } } } } }
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
   /doctor/queue/{chamber}:
     get:
       tags: [Doctor]
