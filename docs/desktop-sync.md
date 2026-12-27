@@ -20,7 +20,8 @@ saved doses and medicine changes.
 * `appointments.called_at` is live queue state that lives on the server only. It is not part of the appointment payload and
   `QueueService` writes it with a query level update on purpose, so calling a patient never adds a change log row and never
   moves `updated_at` (which would turn a device's pending edit into a false conflict). `SerialIssuer` resets it whenever a
-  serial is issued or cleared.
+  serial is issued or cleared. A phone that called patients without internet sends those calls to `POST /doctor/queue/calls`,
+  after its push, each with its own time.
 
 ## API (`/api/v1/desktop`)
 

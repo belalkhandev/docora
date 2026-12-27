@@ -93,3 +93,61 @@ it('keeps the queue to the doctor and assistants who may change visits', functio
 
     expect($visit->refresh()->called_at)->toBeNull();
 });
+
+it('takes the calls a phone made without internet', function (): void {
+    [$user, , $chamber] = queueApiDoctor();
+    [$first, $second, $third] = [queueApiVisit($chamber, 1), queueApiVisit($chamber, 2, AppointmentStatus::Completed), queueApiVisit($chamber, 3)];
+    $changedAt = $first->refresh()->updated_at;
+    $this->actingAs($user, 'sanctum');
+    $calls = [
+        ['appointment' => $first->id, 'called_at' => now()->subMinutes(20)->utc()->format('Y-m-d\TH:i:s.v\Z')],
+        ['appointment' => $second->id, 'called_at' => now()->subMinutes(10)->utc()->format('Y-m-d\TH:i:s.v\Z')],
+    ];
+
+    $this->postJson('/api/v1/doctor/queue/calls', ['calls' => $calls])->assertOk()->assertJsonPath('data.saved', 2);
+    $this->postJson('/api/v1/doctor/queue/calls', ['calls' => $calls])->assertOk()->assertJsonPath('data.saved', 0);
+
+    expect($first->refresh()->called_at->equalTo(now()->subMinutes(20)))->toBeTrue()
+        ->and($first->updated_at->equalTo($changedAt))->toBeTrue()
+        ->and($third->refresh()->called_at)->toBeNull();
+    $this->getJson("/api/v1/doctor/queue/{$chamber->id}")->assertJsonPath('data.state.now', 2)->assertJsonPath('data.state.waiting', 1);
+});
+
+it('keeps a later call and never believes a time in the future', function (): void {
+    [$user, , $chamber] = queueApiDoctor();
+    [$called, $new] = [queueApiVisit($chamber, 1), queueApiVisit($chamber, 2)];
+    $this->actingAs($user, 'sanctum')->postJson("/api/v1/doctor/queue/{$chamber->id}/call/{$called->id}")->assertOk();
+    $at = $called->refresh()->called_at;
+
+    $this->postJson('/api/v1/doctor/queue/calls', ['calls' => [
+        ['appointment' => $called->id, 'called_at' => now()->subHour()->toIso8601String()],
+        ['appointment' => $new->id, 'called_at' => now()->addHours(3)->toIso8601String()],
+    ]])->assertOk()->assertJsonPath('data.saved', 1);
+
+    expect($called->refresh()->called_at->equalTo($at))->toBeTrue()
+        ->and($new->refresh()->called_at->equalTo(now()))->toBeTrue();
+});
+
+it('passes over late calls that no longer fit', function (): void {
+    [$user, $doctor, $chamber] = queueApiDoctor();
+    [, , $elsewhere] = queueApiDoctor();
+    $other = Chamber::factory()->create(['doctor_id' => $doctor->id]);
+    $tomorrow = Appointment::factory()->status(AppointmentStatus::Confirmed, 1)->create(['chamber_id' => $chamber->id, 'date' => now()->addDay()->toDateString()]);
+    $visits = [queueApiVisit($chamber, 1, AppointmentStatus::Cancelled), queueApiVisit($elsewhere, 1), $tomorrow];
+    $send = fn (array $visits) => $this->postJson('/api/v1/doctor/queue/calls', [
+        'calls' => array_map(fn (Appointment $visit): array => ['appointment' => $visit->id, 'called_at' => now()->toIso8601String()], $visits),
+    ]);
+
+    $send($visits)->assertUnauthorized();
+    $this->actingAs($user, 'sanctum');
+    $send($visits)->assertOk()->assertJsonPath('data.saved', 0);
+    $this->postJson('/api/v1/doctor/queue/calls', ['calls' => [['appointment' => 1]]])->assertUnprocessable()->assertJsonValidationErrors('calls.0.called_at');
+
+    $visits[] = $hidden = queueApiVisit($other, 1);
+    $this->actingAs(queueApiAssistant($doctor, $chamber, ['appointments.view']), 'sanctum');
+    $send($visits)->assertForbidden();
+    $this->actingAs(queueApiAssistant($doctor, $chamber, ['appointments.status']), 'sanctum');
+    $send([$hidden])->assertOk()->assertJsonPath('data.saved', 0);
+
+    expect(Appointment::query()->whereNotNull('called_at')->count())->toBe(0);
+});

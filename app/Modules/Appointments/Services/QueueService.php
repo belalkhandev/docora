@@ -7,6 +7,7 @@ use App\Modules\Appointments\Enums\VisitType;
 use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Support\DoctorScope;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -21,6 +22,8 @@ final readonly class QueueService
     private const int UPCOMING = 3;
 
     private const int TOKEN_LENGTH = 40;
+
+    private const string MOMENT = 'Y-m-d H:i:s.v';
 
     public static function blank(): array
     {
@@ -133,6 +136,36 @@ final readonly class QueueService
         return $this->fresh($chamber, $date);
     }
 
+    /**
+     * Calls made without internet, each at its own time. One that no longer fits is passed over: the visit was cancelled, is
+     * on another day, or was called again since.
+     *
+     * @param  list<array{appointment: int, called_at: string}>  $calls
+     */
+    public function takeCalls(DoctorScope $scope, array $calls): int
+    {
+        return collect($calls)->filter(function (array $call) use ($scope): bool {
+            $at = CarbonImmutable::parse($call['called_at'])->setTimezone(config('app.timezone'))->min(now());
+            $date = $at->toDateString();
+            $chamberId = Appointment::query()->whereKey($call['appointment'])->where('doctor_id', $scope->doctorId)->value('chamber_id');
+
+            if ($chamberId === null || ! $scope->allows($chamberId)) {
+                return false;
+            }
+
+            $saved = Appointment::query()
+                ->queueable($chamberId, $date)
+                ->whereKey($call['appointment'])
+                ->where(fn (Builder $query) => $query->whereNull('called_at')->orWhere('called_at', '<', $at->format(self::MOMENT)))
+                ->toBase()
+                ->update(['called_at' => $at->format(self::MOMENT)]);
+
+            Cache::forget($this->key($chamberId, $date));
+
+            return $saved > 0;
+        })->count();
+    }
+
     public function token(Chamber $chamber): string
     {
         $token = $chamber->queue_token;
@@ -231,7 +264,7 @@ final readonly class QueueService
 
     private function stamp(int $appointmentId): void
     {
-        Appointment::query()->whereKey($appointmentId)->toBase()->update(['called_at' => now()->format('Y-m-d H:i:s.v')]);
+        Appointment::query()->whereKey($appointmentId)->toBase()->update(['called_at' => now()->format(self::MOMENT)]);
     }
 
     private function fresh(Chamber $chamber, string $date): array

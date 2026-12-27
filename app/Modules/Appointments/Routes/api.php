@@ -23,6 +23,10 @@ Route::middleware('auth:sanctum')->group(function (): void {
         Route::patch('{id}/status', [DoctorAppointmentController::class, 'status'])->whereNumber('id')->middleware('assistant.can:appointments.book,appointments.status')->name('status');
     });
 
+    Route::post('doctor/queue/calls', [DoctorQueueController::class, 'calls'])
+        ->middleware(['role:doctor,assistant', 'doctor.access:appointments', 'assistant.can:appointments.status'])
+        ->name('doctor.queue.calls');
+
     Route::middleware(['role:doctor,assistant', 'doctor.access:appointments', 'assistant.can:appointments.status'])
         ->prefix('doctor/queue/{chamber}')
         ->whereNumber(['chamber', 'appointment'])
