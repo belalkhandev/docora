@@ -1,0 +1,12 @@
+[Unit]
+Description=Deploy the newest tested Docora commit
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=belal
+UMask=0002
+ExecStart=/usr/local/bin/docora-deploy
+TimeoutStartSec=20min
+Nice=10
