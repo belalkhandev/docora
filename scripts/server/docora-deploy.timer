@@ -1,0 +1,9 @@
+[Unit]
+Description=Look for a new Docora version every minute
+
+[Timer]
+OnCalendar=*-*-* *:*:00
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
