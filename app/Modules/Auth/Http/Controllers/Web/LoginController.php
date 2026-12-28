@@ -13,7 +13,7 @@ final class LoginController extends Controller
 {
     public function create(SeoBuilder $seo): View
     {
-        $seo->title('Doctor login')->noindex();
+        $seo->title(__('auth::messages.login_page.title'))->noindex();
 
         return view('auth::login');
     }

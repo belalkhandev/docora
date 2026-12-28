@@ -62,7 +62,7 @@ final readonly class StaffService
     }
 
     /**
-     * Add a staff member. An existing organization login is attached; otherwise a login is created and its password sent by SMS.
+     * Add a staff member. An existing organization login is attached; otherwise a login is created and they set their own password with the SMS.
      */
     public function add(OrgScope $scope, string $name, string $email, string $phone, OrgRole $role, ?array $permissions = null): OrganizationMember
     {
@@ -72,7 +72,6 @@ final readonly class StaffService
 
         return DB::transaction(function () use ($scope, $name, $email, $phone, $role, $permissions): OrganizationMember {
             $user = User::query()->where('email', $email)->orWhereIn('phone', PhoneNumber::variants($phone))->first();
-            $password = null;
 
             if ($user !== null && ! $user->hasRole(UserRole::Organization)) {
                 throw ValidationException::withMessages(['email' => __('organizations::messages.staff_other_account')]);
@@ -83,20 +82,17 @@ final readonly class StaffService
             }
 
             if ($user === null) {
-                $password = Str::password(10, symbols: false);
-                $user = User::query()->create(['name' => $name, 'email' => $email, 'phone' => $phone, 'password' => $password, 'role' => UserRole::Organization]);
+                $user = User::query()->create(['name' => $name, 'email' => $email, 'phone' => $phone, 'password' => Str::password(32), 'role' => UserRole::Organization]);
             }
 
             $member = OrganizationMember::query()->create(['organization_id' => $scope->organizationId(), 'user_id' => $user->id, 'role' => $role, 'permissions' => $permissions]);
 
             $this->activity->log($scope->organizationId(), $scope->userId, 'staff.added', $member, ['user_id' => $user->id, 'role' => $role->value]);
 
-            if ($password !== null) {
+            if ($user->wasRecentlyCreated) {
                 $this->sms->queue($phone, SmsKind::Invitation, __('organizations::messages.sms_staff', [
                     'name' => $scope->organization->name,
-                    'url' => url('/login'),
-                    'email' => $email,
-                    'password' => $password,
+                    'url' => url('/start'),
                 ], 'en'));
             }
 

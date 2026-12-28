@@ -35,7 +35,8 @@ final class AssistantService
     {
         $chamberIds = $this->ownedChambers($scope, $data->chamber_ids);
 
-        $password = $data->password ?? Str::password(10, symbols: false);
+        // Nobody is told this one. They set their own with a code sent to their phone.
+        $password = $data->password ?? Str::password(32);
 
         return DB::transaction(function () use ($scope, $data, $chamberIds, $password): AssistantData {
             $user = User::query()->create([
@@ -56,7 +57,7 @@ final class AssistantService
             $this->sms->queue(
                 $data->phone,
                 SmsKind::Invitation,
-                'You were added as an assistant on Docora. Log in at '.url('/login')." with {$data->email} and password {$password}",
+                'You were added as an assistant on Docora. Set your password with this phone number: '.url('/start'),
             );
 
             return AssistantData::fromModel($assistant->load(['user', 'chambers:id']));
