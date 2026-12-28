@@ -44,7 +44,7 @@ it('sets a new password with the sms code and signs out every device', function 
         ->and($user->tokens()->count())->toBe(0);
 
     $this->postJson('/api/v1/auth/password/reset', resetBody($code))->assertJsonValidationErrors('code');
-})->with(['doctor' => UserRole::Doctor, 'assistant' => UserRole::Assistant]);
+})->with(['doctor' => UserRole::Doctor, 'assistant' => UserRole::Assistant, 'organization' => UserRole::Organization]);
 
 it('answers the same but sends nothing when the number cannot be reset', function (?array $account): void {
     $this->freezeSecond();

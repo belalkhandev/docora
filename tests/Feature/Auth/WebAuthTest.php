@@ -7,7 +7,7 @@ use App\Modules\Doctors\Models\Doctor;
 
 it('shows noindex login and register pages in both locales', function (): void {
     $this->get('/login')->assertOk()->assertSee('lang="bn"', false);
-    $this->withUnencryptedCookie('locale', 'en')->get('/login')->assertOk()->assertSee('noindex, nofollow', false)->assertSee('Welcome back, doctor');
+    $this->withUnencryptedCookie('locale', 'en')->get('/login?as=doctor')->assertOk()->assertSee('noindex, nofollow', false)->assertSee('Doctor and organization login');
     $this->withUnencryptedCookie('locale', 'en')->get('/register')->assertOk()->assertSee('BMDC registration no.');
 });
 

@@ -5,6 +5,7 @@ import datePicker from './date-picker';
 import { areaPicker, dropdown } from './dropdown';
 import { otpInput } from './otp';
 import { apiForm } from './api-form';
+import { passwordSteps } from './password-steps';
 import { assistantWidget } from './assistant';
 import { initAutoLocate } from './auto-locate';
 import symptoms from './symptoms';
@@ -24,6 +25,7 @@ Alpine.data('areaPicker', areaPicker);
 Alpine.data('overlay', overlay);
 Alpine.data('otpInput', otpInput);
 Alpine.data('apiForm', apiForm);
+Alpine.data('passwordSteps', passwordSteps);
 Alpine.data('assistantWidget', assistantWidget);
 Alpine.start();
 

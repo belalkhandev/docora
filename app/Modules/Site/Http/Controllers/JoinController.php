@@ -51,6 +51,21 @@ final class JoinController extends Controller
         return view('site::join', ['copy' => $copy, 'videos' => config('docora.join.videos')]);
     }
 
+    /** Doctor or organization: the one place every "join" link of the site leads to. */
+    public function choose(SeoBuilder $seo): View
+    {
+        $copy = trans('site::join.choose');
+
+        $seo->title($copy['title'])
+            ->description($copy['description'])
+            ->breadcrumbs([
+                ['name' => __('site::messages.home'), 'url' => locale_route('home')],
+                ['name' => $copy['title'], 'url' => locale_route('join.choose')],
+            ]);
+
+        return view('site::join-choose', ['copy' => $copy]);
+    }
+
     private function money(int|float $amount): string
     {
         return '৳'.ui_number($amount, 0);

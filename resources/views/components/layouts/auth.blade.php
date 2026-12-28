@@ -2,9 +2,9 @@
 
 @php
     $highlights = [
-        ['globe', 'A public profile page patients can find by area'],
-        ['calendar-days', 'Online appointments for every chamber'],
-        ['users-round', 'Assistant access to manage your serial list'],
+        ['globe', __('auth::messages.side.profile')],
+        ['calendar-days', __('auth::messages.side.appointments')],
+        ['users-round', __('auth::messages.side.team')],
     ];
 @endphp
 <!DOCTYPE html>
@@ -24,7 +24,7 @@
         <aside class="hidden flex-col justify-between bg-brand-900 p-12 text-white lg:flex">
             <x-brand tone="light" />
             <div>
-                <h2 class="font-display text-4xl font-bold leading-tight tracking-tight">Your practice, organised in one place.</h2>
+                <h2 class="font-display text-4xl font-bold leading-tight tracking-tight">{{ __('auth::messages.side.title') }}</h2>
                 <ul class="mt-8 space-y-4">
                     @foreach ($highlights as [$icon, $label])
                         <li class="flex items-center gap-3 text-sm text-brand-50">
@@ -34,7 +34,7 @@
                     @endforeach
                 </ul>
             </div>
-            <p class="text-xs text-brand-200">Built for doctors and their chamber teams.</p>
+            <p class="text-xs text-brand-200">{{ __('auth::messages.side.note') }}</p>
         </aside>
         <main class="flex flex-col items-center justify-center bg-white px-4 py-10 sm:px-6">
             <div class="mb-8 lg:hidden"><x-brand /></div>

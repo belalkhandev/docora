@@ -1,6 +1,26 @@
 <?php
 
 return [
+    'choose' => [
+        'title' => 'Join Docora',
+        'question' => 'Who are you joining as?',
+        'description' => 'Join Docora as a doctor or as an organization: a hospital, diagnostic centre, pharmacy, medicine company or other.',
+        'doctor' => [
+            'title' => 'Doctor',
+            'text' => 'For your own chambers and patients.',
+            'points' => ['Your public profile', 'Serials and prescriptions', 'Assistants with their own login'],
+            'cta' => 'Join as a doctor',
+        ],
+        'organization' => [
+            'title' => 'Organization',
+            'text' => 'For a hospital, consultation centre, diagnostic centre, pharmacy, medicine company or other organization.',
+            'points' => ['All your doctors in one place', 'Staff with their own login', 'You choose the type in the form'],
+            'cta' => 'Join as an organization',
+        ],
+        'note' => 'We check every request before it goes public.',
+        'joined' => 'Already joined?',
+        'login' => 'Login',
+    ],
     'seo' => [
         'title' => 'Join as a doctor, plans and pricing',
         'description' => 'How doctors join Docora and what it costs. A one-time profile fee, monthly plans for appointments and prescriptions, and an AI assistant that sends patients to premium doctors.',

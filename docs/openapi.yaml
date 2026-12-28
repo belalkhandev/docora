@@ -403,7 +403,7 @@ paths:
   /auth/password/forgot:
     post:
       tags: [Auth]
-      summary: Send a password reset code by SMS
+      summary: Send a code by SMS to set a first or a new password
       description: For doctors and assistants. The answer is the same when no account uses the number. No new code is sent while resend_in is above 0.
       requestBody:
         required: true
@@ -1363,7 +1363,7 @@ paths:
     post:
       tags: [Clinic]
       summary: Add a doctor who is new to Docora
-      description: 'Body { title, full_name, email, phone, gender, doctor_type, registration_number, specialties, degrees }. The doctor gets their password by SMS.'
+      description: 'Body { title, full_name, email, phone, gender, doctor_type, registration_number, specialties, degrees }. The doctor gets an SMS and sets their own password with a code (/auth/password/forgot).'
       security: [{ bearer: [] }]
       x-organization-permission: [doctors.manage]
       parameters: [{ $ref: '#/components/parameters/Organization' }]
@@ -1483,7 +1483,7 @@ paths:
     post:
       tags: [Clinic]
       summary: Add a staff member
-      description: 'Body { name, email, phone, role, permissions }. A new login gets its password by SMS.'
+      description: 'Body { name, email, phone, role, permissions }. A new login gets an SMS and sets its own password with a code (/auth/password/forgot).'
       security: [{ bearer: [] }]
       x-organization-permission: [staff.manage]
       parameters: [{ $ref: '#/components/parameters/Organization' }]
@@ -1661,7 +1661,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [Doctor]
-      summary: Add an assistant (doctor only); password is required here
+      summary: Add an assistant (doctor only). They get an SMS and set their own password with a code (/auth/password/forgot).
       security: [{ bearer: [] }]
       requestBody:
         required: true
