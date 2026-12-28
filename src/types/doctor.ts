@@ -172,6 +172,8 @@ export type DoctorSummary = Pick<
   areas: string[];
   city: string;
   minFee: number | null;
+  /** Only in the admin panel. */
+  isListed?: boolean;
   distanceKm: number | null;
   visits: Pick<ScheduleDay, "day" | "opensAt" | "closesAt">[];
   bn: Pick<DoctorLocalized, "fullName" | "headline"> | null;

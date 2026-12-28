@@ -63,6 +63,7 @@ final class DoctorController extends Controller
         return Inertia::render('Admin/Doctors/Edit', [
             'doctorId' => $doctor->id,
             'profile' => $this->profiles->show($doctor),
+            'is_listed' => $doctor->is_listed,
             'has_bmdc_certificate' => $doctor->bmdc_certificate_path !== null,
             'chambers' => $chambers->list($doctor->id),
             'specialties' => $catalog->specialties(),
@@ -143,6 +144,14 @@ final class DoctorController extends Controller
         return back()->with('status', 'Status updated.');
     }
 
+    public function listed(int $id, Request $request): RedirectResponse
+    {
+        $listed = (bool) $request->validate(['listed' => ['required', 'boolean']])['listed'];
+        $this->doctors->setListed(Doctor::query()->findOrFail($id), $listed);
+
+        return back()->with('status', $listed ? 'Doctor shown in the public list.' : 'Doctor hidden from the public list.');
+    }
+
     private function summary(Doctor $doctor): array
     {
         return [
@@ -158,6 +167,7 @@ final class DoctorController extends Controller
             'reviewCount' => $doctor->reviews_count,
             'type' => $doctor->type->value,
             'status' => $doctor->status->value,
+            'isListed' => $doctor->is_listed,
             'createdAt' => $doctor->created_at->toIso8601String(),
             'areas' => $doctor->chambers->map(fn (Chamber $chamber): ?string => $chamber->area?->name)->filter()->unique()->values()->all(),
             'city' => (string) $doctor->chambers->first()?->area?->city?->name,

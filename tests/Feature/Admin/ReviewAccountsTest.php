@@ -69,3 +69,10 @@ it('changes nothing with a weak or mistyped password', function (string $passwor
     makeReviewAccounts($this, $password, $again)->assertFailed()->run();
     expect(User::query()->count())->toBe(0);
 })->with(['mistyped' => [REVIEW_PASSWORD, 'another-password']]);
+
+it('keeps the demo doctor as the admin panel left it', function (): void {
+    makeReviewAccounts($this)->assertSuccessful()->run();
+    Doctor::query()->where('slug', 'review-demo-doctor')->update(['is_listed' => true]);
+    makeReviewAccounts($this)->assertSuccessful()->run();
+    expect(Doctor::query()->where('slug', 'review-demo-doctor')->value('is_listed'))->toBeTrue();
+});
