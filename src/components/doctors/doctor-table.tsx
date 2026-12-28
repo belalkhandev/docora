@@ -76,7 +76,7 @@ export function DoctorTable({ doctors }: { doctors: DoctorSummary[] }) {
                 </span>
               </td>
               <td className={cell}>
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex flex-col items-start gap-1">
                   <StatusBadge status={doctor.status} />
                   {doctor.isListed === false ? <HiddenBadge /> : null}
                 </span>
