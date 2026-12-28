@@ -5,7 +5,6 @@ namespace App\Modules\Portal\Http\Controllers\Api\V1;
 use App\Modules\Appointments\Data\AppointmentInputData;
 use App\Modules\Appointments\Services\AppointmentService;
 use App\Modules\Appointments\Services\BookingGuard;
-use App\Modules\Organizations\Services\LabOrderService;
 use App\Modules\Portal\Models\PatientSession;
 use App\Modules\Portal\Services\PortalBills;
 use App\Modules\Portal\Services\PortalRecords;
@@ -65,9 +64,9 @@ final class PatientController extends ApiController
         return $this->ok($this->records->reports($session->phone));
     }
 
-    public function report(int $id, PatientSession $session, LabOrderService $labOrders): StreamedResponse
+    public function report(int $id, PatientSession $session): StreamedResponse
     {
-        return $labOrders->file($labOrders->forPhone($session->phone)->with('bill')->findOrFail($id));
+        return $this->records->reportFile($session->phone, $id);
     }
 
     public function bills(PatientSession $session, PortalBills $bills): JsonResponse

@@ -28,10 +28,11 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final readonly class PortalRecords
 {
-    public function __construct(private RxSettingsService $settings, private ChamberService $chambers, private QueueService $queue, private LabOrderService $labOrders, private ChangeAppointmentStatusAction $status) {}
+    public function __construct(private RxSettingsService $settings, private ChamberService $chambers, private QueueService $queue, private LabOrderService $labOrders, private ChangeAppointmentStatusAction $status, private ClosedAccounts $closed) {}
 
     /**
      * Every patient on this phone: the account holder first, then the family members under them.
@@ -40,8 +41,14 @@ final readonly class PortalRecords
      */
     public function family(string $phone): Collection
     {
+        $closedAt = $this->closed->closedAt($phone);
+
+        // After a deletion, only people who are new since then or got a new prescription.
         return Patient::query()
             ->where('phone', $phone)
+            ->when($closedAt !== null, fn (Builder $query) => $query->where(fn (Builder $new) => $new
+                ->where('created_at', '>', $closedAt)
+                ->orWhereHas('prescriptions', fn (Builder $prescription) => $prescription->where('finalized_at', '>', $closedAt))))
             ->orderByRaw('parent_id IS NOT NULL')
             ->orderBy('id')
             ->get();
@@ -50,7 +57,7 @@ final readonly class PortalRecords
     /** Somebody who only booked a visit, or only gave a sample at a clinic, has no patient record yet. */
     public function exist(string $phone): bool
     {
-        return Patient::query()->where('phone', $phone)->exists()
+        return $this->family($phone)->isNotEmpty()
             || $this->visits($phone)->exists()
             || $this->labBills($phone)->exists();
     }
@@ -65,13 +72,13 @@ final readonly class PortalRecords
     /** @return Builder<Appointment> */
     private function visits(string $phone): Builder
     {
-        return Appointment::query()->whereIn('patient_phone', PhoneNumber::variants($phone));
+        return $this->closed->hideOld(Appointment::query()->whereIn('patient_phone', PhoneNumber::variants($phone)), $phone);
     }
 
     /** @return Builder<PatientBill> */
     private function labBills(string $phone): Builder
     {
-        return PatientBill::query()->whereIn('patient_phone', PhoneNumber::variants($phone))
+        return $this->closed->hideOld(PatientBill::query()->whereIn('patient_phone', PhoneNumber::variants($phone)), $phone)
             ->whereIn('id', LabOrder::query()->select('patient_bill_id'));
     }
 
@@ -206,10 +213,21 @@ final readonly class PortalRecords
             && ! in_array($appointment->id, $billed, true);
     }
 
+    public function reportFile(string $phone, int $id): StreamedResponse
+    {
+        return $this->labOrders->file($this->labReports($phone)->with('bill')->findOrFail($id));
+    }
+
+    /** @return Builder<LabOrder> */
+    private function labReports(string $phone): Builder
+    {
+        return $this->closed->hideOld($this->labOrders->forPhone($phone), $phone, 'ready_at');
+    }
+
     /** @return list<array<string, mixed>> */
     public function reports(string $phone): array
     {
-        return $this->labOrders->forPhone($phone)->with(['bill', 'organization:id,name'])->latest('ready_at')->latest('id')->limit(200)->get()
+        return $this->labReports($phone)->with(['bill', 'organization:id,name'])->latest('ready_at')->latest('id')->limit(200)->get()
             ->map(fn (LabOrder $order): array => [
                 'id' => $order->id,
                 'name' => $order->name,
@@ -329,9 +347,12 @@ final readonly class PortalRecords
 
     private function completed(Collection $family): Builder
     {
-        return Prescription::query()
+        $query = Prescription::query()
             ->whereIn('patient_id', $family->pluck('id'))
             ->where('status', RxStatus::Finalized->value);
+        $phone = $family->first()?->phone;
+
+        return $phone === null ? $query : $this->closed->hideOld($query, $phone, 'finalized_at');
     }
 
     private function lines(array $items): array
