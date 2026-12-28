@@ -54,7 +54,7 @@ beforeEach(function (): void {
 it('shows the registration form inside the public layout with the new fields', function (): void {
     $this->withUnencryptedCookie('locale', 'en')->get('/register')
         ->assertOk()
-        ->assertSee('id="register-menu"', false)
+        ->assertSee(locale_route('join.choose'))
         ->assertSee('Create your doctor account')
         ->assertSee('enctype="multipart/form-data"', false)
         ->assertSee('name="doctor_type" value="medical" required class="peer sr-only" checked', false)

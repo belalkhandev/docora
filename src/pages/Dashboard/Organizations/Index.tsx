@@ -132,7 +132,7 @@ export default function DoctorOrganizations(props: Props) {
   return (
     <>
       <Head title="Organizations · Docora" />
-      <PageHeader title="Organizations" lead="Hospitals, clinics and companies you work with on Docora. Your patients and prescriptions always stay yours." />
+      <PageHeader title="Organizations" lead="Hospitals, diagnostic centres and other organizations you work with on Docora. Your patients and prescriptions always stay yours." />
       <div className="max-w-3xl space-y-4">
         {invitations.length > 0 ? (
           <Card>
@@ -165,7 +165,7 @@ export default function DoctorOrganizations(props: Props) {
             <CardBody className="flex flex-col items-center py-12 text-center">
               <Building className="h-8 w-8 text-slate-300" />
               <p className="mt-3 font-medium text-slate-900">No organizations yet</p>
-              <p className="mt-1 max-w-sm text-sm text-slate-500">When a hospital, clinic or company invites you, the invitation shows up here and by SMS.</p>
+              <p className="mt-1 max-w-sm text-sm text-slate-500">When an organization invites you, the invitation shows up here and by SMS.</p>
             </CardBody>
           </Card>
         ) : null}

@@ -44,19 +44,14 @@
                 </p>
                 <div class="flex items-center gap-3">
                     <x-theme.switch />
-                    <span class="hidden md:inline">{{ ui('header.areYouDoctor') }}</span>
-                    <a href="{{ locale_route('join') }}" class="hidden font-semibold text-white hover:underline md:inline">{{ ui('header.listPractice') }}</a>
-                    <span class="hidden text-brand-300 md:inline" aria-hidden="true">|</span>
-                    @if (session()->has(\App\Modules\Portal\Http\Middleware\EnsurePatientSession::KEY))
-                        <a href="{{ url('/patient') }}" class="hidden font-semibold text-white hover:underline md:inline">{{ ui('header.myHealth') }}</a>
-                    @else
-                        <a href="{{ url('/patient/login') }}" class="hidden font-semibold text-white hover:underline md:inline">{{ ui('header.loginAsPatient') }}</a>
-                    @endif
+                    <a href="{{ locale_route('join.choose') }}" class="hidden font-semibold text-white hover:underline md:inline">{{ ui('header.forProfessionals') }}</a>
                     <span class="hidden text-brand-300 md:inline" aria-hidden="true">|</span>
                     @auth
                         <a href="{{ auth()->user()->role->homePath() }}" class="hidden font-semibold text-white hover:underline md:inline">{{ auth()->user()->name }}</a>
+                    @elseif (session()->has(\App\Modules\Portal\Http\Middleware\EnsurePatientSession::KEY))
+                        <a href="{{ url('/patient') }}" class="hidden font-semibold text-white hover:underline md:inline">{{ ui('header.myHealth') }}</a>
                     @else
-                        <a href="{{ locale_route('login') }}" class="hidden font-semibold text-white hover:underline md:inline">{{ ui('header.loginAsDoctor') }}</a>
+                        <a href="{{ locale_route('login') }}" class="hidden font-semibold text-white hover:underline md:inline">{{ ui('header.login') }}</a>
                     @endauth
                 </div>
             </div>

@@ -88,7 +88,7 @@ export default function AdminOrganizationForm({ types }: Props) {
               <Field label="Trade licence no." htmlFor="o-trade" error={errors.tradeLicenseNo}>
                 <Input id="o-trade" value={values.tradeLicenseNo} onChange={(event) => set("tradeLicenseNo", event.target.value)} />
               </Field>
-              {values.type === "pharma" ? (
+              {["pharma", "pharmacy"].includes(values.type) ? (
                 <Field label="DGDA licence no." htmlFor="o-dgda" error={errors.dgdaLicenseNo}>
                   <Input id="o-dgda" value={values.dgdaLicenseNo} onChange={(event) => set("dgdaLicenseNo", event.target.value)} />
                 </Field>

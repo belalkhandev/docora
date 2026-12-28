@@ -22,7 +22,7 @@
                 <x-form.input size="lg" name="phone" type="tel" :label="$a('phone')" placeholder="+880 1XXX XXXXXX" />
                 <x-form.input size="lg" name="email" type="email" :label="$a('email')" />
                 <x-form.input size="lg" name="trade_license_no" :label="$a('trade')" />
-                <div x-show="type === 'pharma'" x-cloak>
+                <div x-show="['pharma', 'pharmacy'].includes(type)" x-cloak>
                     <x-form.input size="lg" name="dgda_license_no" :label="$a('dgda')" />
                 </div>
             </div>
@@ -54,6 +54,6 @@
 
     <p class="mt-6 text-center text-sm text-slate-600">
         {{ $a('already') }}
-        <a href="{{ locale_route('login') }}" class="font-medium text-brand-700 hover:underline">{{ $a('login_link') }}</a>
+        <a href="{{ locale_route('login', ['as' => 'doctor']) }}" class="font-medium text-brand-700 hover:underline">{{ $a('login_link') }}</a>
     </p>
 </x-layouts.auth>

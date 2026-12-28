@@ -16,7 +16,7 @@
             ],
             'text_ui' => ui('assistant'),
             'authenticated' => \App\Modules\Ai\Http\Middleware\RequireAssistantLogin::allows(request()),
-            'login' => ['doctor' => locale_route('login')],
+            'login' => ['doctor' => locale_route('login', ['as' => 'doctor'])],
         ];
     @endphp
 

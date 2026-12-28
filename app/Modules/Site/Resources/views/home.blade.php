@@ -106,9 +106,9 @@
                 <h2 class="mt-3 font-display text-2xl font-bold leading-tight tracking-tight text-slate-900 sm:text-[2.6rem]">{{ $doctorsCopy['title'] }}</h2>
                 <p class="mt-4 max-w-md text-base leading-7 text-slate-600">{{ $doctorsCopy['description'] }}</p>
                 <div class="mt-6 grid grid-cols-2 gap-3 sm:mt-8 sm:flex sm:flex-wrap">
-                    <x-ui.button :href="locale_route('register')" class="col-span-2 h-12 px-5 sm:col-auto sm:h-11">{{ $doctorsCopy['cta'] }}</x-ui.button>
-                    <x-ui.button variant="secondary" :href="locale_route('login')" class="h-11 px-3 text-center max-sm:h-auto! max-sm:min-h-11 max-sm:py-2 sm:px-5">{{ $doctorsCopy['login'] }}</x-ui.button>
-                    <x-ui.button variant="ghost" :href="locale_route('join')" class="h-11 border border-slate-200 px-3 text-center max-sm:h-auto! max-sm:min-h-11 max-sm:py-2 sm:border-0 sm:px-5">{{ __('site::join.nav.pricing') }}</x-ui.button>
+                    <x-ui.button :href="locale_route('join')" class="col-span-2 h-12 px-5 sm:col-auto sm:h-11">{{ ui('footer.joinDoctor') }}</x-ui.button>
+                    <x-ui.button variant="secondary" :href="locale_route('organizations.apply')" class="h-11 px-3 text-center max-sm:h-auto! max-sm:min-h-11 max-sm:py-2 sm:px-5">{{ ui('footer.joinOrganization') }}</x-ui.button>
+                    <x-ui.button variant="ghost" :href="locale_route('join').'#pricing'" class="h-11 border border-slate-200 px-3 text-center max-sm:h-auto! max-sm:min-h-11 max-sm:py-2 sm:border-0 sm:px-5">{{ __('site::join.nav.pricing') }}</x-ui.button>
                 </div>
             </div>
 

@@ -34,7 +34,7 @@ export default function LabReports({ reports: rawReports, pagination, filters }:
         <div className="border-b border-slate-100 p-4">
           <FilterBar path={routes.dashboardLabReports} search={{ value: filters.search, placeholder: "Search by patient, phone or test" }} />
         </div>
-        <DataTable headers={[{ label: "Test" }, { label: "Patient" }, { label: "Clinic" }, { label: "Ready" }, { label: "", align: "right" }]} minWidth={720} isEmpty={reports.length === 0} empty={filters.search ? "No reports match your search." : "No reports yet. They appear here when a clinic uploads one for your patient."}>
+        <DataTable headers={[{ label: "Test" }, { label: "Patient" }, { label: "Organization" }, { label: "Ready" }, { label: "", align: "right" }]} minWidth={720} isEmpty={reports.length === 0} empty={filters.search ? "No reports match your search." : "No reports yet. They appear here when an organization uploads one for your patient."}>
           {reports.map((report) => (
             <tr key={report.id}>
               <td className={cell}>
