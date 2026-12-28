@@ -1,0 +1,9 @@
+[Unit]
+Description=Look for a new Docora version when GitHub pings /deploy-check
+
+[Path]
+PathModified=/var/log/nginx/docora-deploy-check.log
+Unit=docora-deploy.service
+
+[Install]
+WantedBy=multi-user.target
