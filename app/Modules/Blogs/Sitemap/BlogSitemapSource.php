@@ -19,6 +19,7 @@ final class BlogSitemapSource implements SitemapSource
             ->published()
             ->join('doctors', 'doctors.id', '=', 'blog_posts.doctor_id')
             ->where('doctors.status', 'published')
+            ->where('doctors.is_listed', true)
             ->select(['blog_posts.id', 'blog_posts.slug', 'blog_posts.updated_at', 'doctors.slug as doctor_slug'])
             ->orderBy('blog_posts.id')
             ->lazyById(500, 'blog_posts.id', 'id');
