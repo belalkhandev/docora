@@ -109,6 +109,7 @@ it('lists reviews for the doctor dashboard', function (): void {
 });
 
 it('accepts a review only with the code sent to that mobile number', function (): void {
+    $this->freezeSecond();
     $url = '/api/v1/doctors/dr-review/reviews';
 
     $this->postJson($url, reviewPayload(['code' => null]))->assertUnprocessable()->assertJsonValidationErrors('code');

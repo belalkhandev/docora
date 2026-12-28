@@ -49,6 +49,7 @@ function patientBill(User $owner, string $phone, array $values = []): PatientBil
 }
 
 it('signs in anybody with a mobile number and the code sent to it', function (): void {
+    $this->freezeSecond();
     $this->postJson('/api/v1/patient/code', ['phone' => '+880 1711-223344'])->assertOk()
         ->assertJsonPath('data.phone', '01711223344')->assertJsonPath('data.resend_in', 60);
     expect(SmsLog::query()->count())->toBe(1);
