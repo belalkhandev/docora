@@ -67,3 +67,24 @@ it('keeps the doctor management routes admin-only', function (): void {
         $this->actingAs($doctorUser)->{$method}($url)->assertForbidden();
     }
 });
+
+it('hides a doctor from visitors and shows them again', function (): void {
+    $list = fn (int $count) => $this->getJson('/api/v1/doctors')->assertOk()->assertJsonCount($count, 'data');
+    $switch = fn (mixed $listed) => $this->actingAs($this->admin)->patch("/admin/doctors/{$this->doctor->id}/listed", ['listed' => $listed]);
+    $list(1);
+
+    $switch(false)->assertSessionHasNoErrors();
+    $list(0);
+    $this->getJson("/api/v1/doctors/{$this->doctor->slug}")->assertNotFound();
+    $this->actingAs($this->admin)->get('/admin/doctors')->assertInertia(fn (Assert $page) => $page->where('doctors.data.0.isListed', false));
+    $this->actingAs($this->admin)->get("/admin/doctors/{$this->doctor->id}/edit")->assertInertia(fn (Assert $page) => $page->where('is_listed', false));
+
+    $switch(true)->assertSessionHasNoErrors();
+    $list(1);
+    $switch('maybe')->assertSessionHasErrors('listed');
+});
+
+it('lets only an admin hide a doctor', function (): void {
+    $this->actingAs(User::factory()->role(UserRole::Doctor)->create())->patch("/admin/doctors/{$this->doctor->id}/listed", ['listed' => false])->assertForbidden();
+    expect($this->doctor->refresh()->is_listed)->toBeTrue();
+});

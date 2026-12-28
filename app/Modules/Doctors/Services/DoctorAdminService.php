@@ -43,7 +43,7 @@ final readonly class DoctorAdminService
                 ->orWhereHas('specialties', fn (Builder $specialtyQuery) => $specialtyQuery->where('name', 'like', "{$term}%"))))
             ->orderByRaw("status = 'pending' DESC")
             ->orderByDesc('id')
-            ->paginate($perPage, ['id', 'slug', 'title', 'first_name', 'last_name', 'email', 'phone', 'registration_number', 'type', 'status', 'rating', 'reviews_count', 'profile_photo_url', 'created_at'], 'page', $page);
+            ->paginate($perPage, ['id', 'slug', 'title', 'first_name', 'last_name', 'email', 'phone', 'registration_number', 'type', 'status', 'is_listed', 'rating', 'reviews_count', 'profile_photo_url', 'created_at'], 'page', $page);
     }
 
     public function stats(): array
@@ -105,5 +105,13 @@ final readonly class DoctorAdminService
         $this->sitemap->flush();
 
         return $doctor;
+    }
+
+    /** Whether visitors can find and book the doctor. The doctor's own work goes on either way. */
+    public function setListed(Doctor $doctor, bool $listed): void
+    {
+        $doctor->update(['is_listed' => $listed]);
+        $this->counts->handle();
+        $this->sitemap->flush();
     }
 }

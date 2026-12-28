@@ -93,6 +93,9 @@ export const deleteCampaign = (id: number) => run(() => submit(`/admin/campaigns
 export const approveDoctor = (id: number) =>
   run(() => submit(`/admin/doctors/${id}/status`, "PATCH", { status: "published" }), "Doctor approved and published.");
 
+export const setDoctorListed = (id: number, listed: boolean) =>
+  run(() => submit(`/admin/doctors/${id}/listed`, "PATCH", { listed }), listed ? "Shown in the public list." : "Hidden from the public list.");
+
 export const impersonateUser = (id: number) =>
   run(() => submit(`/admin/users/${id}/impersonate`, "POST"), "Signed in as this user.");
 

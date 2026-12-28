@@ -126,12 +126,14 @@ final class CreateReviewAccountsCommand extends Command
 
     private function doctor(User $user): Doctor
     {
+        // Hidden at first. Afterwards the switch in the admin panel decides.
+        $isListed = (bool) Doctor::query()->where('user_id', $user->id)->value('is_listed');
         $doctor = Doctor::query()->updateOrCreate(['user_id' => $user->id], [
             'slug' => 'review-demo-doctor', 'title' => 'Dr.', 'first_name' => 'Demo', 'last_name' => 'Doctor', 'degrees' => 'MBBS',
             'headline' => 'Test account for app reviewers', 'registration_number' => 'DEMO', 'currency' => 'BDT',
             'languages' => ['Bangla', 'English'], 'services' => [], 'education' => [], 'experience' => [],
             'social' => ['facebook' => '', 'youtube' => '', 'website' => '', 'linkedin' => ''],
-            'status' => DoctorStatus::Published, 'is_listed' => false, 'published_at' => now(), 'profile_paid_at' => now(),
+            'status' => DoctorStatus::Published, 'is_listed' => $isListed, 'published_at' => now(), 'profile_paid_at' => now(),
             'appointments_until' => now()->addYear(), 'prescriptions_until' => now()->addYear(),
         ]);
         $doctor->syncSpecialties([Specialty::query()->orderBy('id')->firstOrFail()->id]);

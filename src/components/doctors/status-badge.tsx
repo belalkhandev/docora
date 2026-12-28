@@ -9,6 +9,10 @@ const tones = {
   suspended: "danger",
 } as const satisfies Record<DoctorStatus, string>;
 
+export function HiddenBadge() {
+  return <Badge title="Patients cannot find or book this doctor">Hidden</Badge>;
+}
+
 export function StatusBadge({ status }: { status: DoctorStatus }) {
   return <Badge tone={tones[status]}>{capitalize(status)}</Badge>;
 }
