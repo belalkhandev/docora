@@ -1,0 +1,19 @@
+name: Tell the server
+
+# The server fetches a new version by itself. This only tells it to look now, so it needs no secret.
+on:
+  workflow_run:
+    workflows: [Code Style and Tests, Code Security Check]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  ping:
+    if: github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask the server to look for a new version
+        run: curl -fsS -m 20 --retry 3 --retry-delay 20 --retry-all-errors -X POST https://docora.com.bd/deploy-check

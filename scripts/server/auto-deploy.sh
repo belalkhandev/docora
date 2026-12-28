@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Puts the newest tested commit of `main` on this server. Run by docora-deploy.timer every minute.
+# Puts the newest tested commit of `main` on this server. Run when GitHub pings
+# /deploy-check (docora-deploy.path), and every ten minutes in case a ping got lost (docora-deploy.timer).
 # The new version is built beside the live site. The live site changes only when that build worked,
 # and goes back to the old files when the switch fails. Database changes are not taken back.
 set -Eeuo pipefail
@@ -28,9 +29,7 @@ old="$(git -C "$LIVE" rev-parse HEAD)"
 [ "$new" != "$old" ] || exit 0
 [ "$new" != "$(cat "$FAILED" 2>/dev/null || true)" ] || exit 0
 
-# GitHub allows 60 questions an hour without an account, so ask every second minute.
 if [ -z "${DEPLOY_SKIP_CHECKS:-}" ]; then
-    [ $((10#$(date +%M) % 2)) -eq 0 ] || exit 0
     results="$(curl -fsS -m 20 -H 'Accept: application/vnd.github+json' \
         "https://api.github.com/repos/$REPO/commits/$new/check-runs?per_page=100")"
     verdict="$(CHECKS="$CHECKS" python3 -c '
