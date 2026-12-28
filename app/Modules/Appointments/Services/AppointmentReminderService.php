@@ -42,7 +42,7 @@ final readonly class AppointmentReminderService
                     $owner = $accounts[$appointment->chamber_id]['owner'] ??= $this->accounts->for($doctor->id, $appointment->chamber_id);
                     $settings = $accounts[$appointment->chamber_id]['settings'] ??= $this->accounts->settings($owner);
 
-                    if (! $settings->sends(SmsKind::Reminder) || $settings->reminderTiming !== $timing) {
+                    if ($settings->reminderTiming !== $timing) {
                         continue;
                     }
 
@@ -59,6 +59,12 @@ final readonly class AppointmentReminderService
                     }
 
                     try {
+                        $this->notifier->push(SmsKind::Reminder, $appointment);
+
+                        if (! $settings->sends(SmsKind::Reminder)) {
+                            continue;
+                        }
+
                         $sent += $this->notifier->remind($appointment, $doctor, $chamber, $owner) ? 1 : 0;
                     } catch (Throwable $exception) {
                         report($exception);

@@ -48,6 +48,12 @@ final class PatientSessions
         return $session;
     }
 
+    /** @return list<int> the sign-ins of a number that still work */
+    public function idsOf(string $phone): array
+    {
+        return PatientSession::query()->where('phone', $phone)->where('last_used_at', '>=', $this->oldest())->pluck('id')->all();
+    }
+
     private function oldest(): CarbonInterface
     {
         return now()->subDays(self::IDLE_DAYS);
