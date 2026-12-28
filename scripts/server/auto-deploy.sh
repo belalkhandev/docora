@@ -30,9 +30,12 @@ old="$(git -C "$LIVE" rev-parse HEAD)"
 [ "$new" != "$(cat "$FAILED" 2>/dev/null || true)" ] || exit 0
 
 if [ -z "${DEPLOY_SKIP_CHECKS:-}" ]; then
-    results="$(curl -fsS -m 20 -H 'Accept: application/vnd.github+json' \
-        "https://api.github.com/repos/$REPO/commits/$new/check-runs?per_page=100")"
-    verdict="$(CHECKS="$CHECKS" python3 -c '
+    # GitHub repeats an old answer for a minute, so "waiting" right after a ping can be out of date. Look again.
+    for try in 1 2 3 4 5 6; do
+        [ "$try" = 1 ] || sleep 25
+        results="$(curl -fsS -m 20 -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/$REPO/commits/$new/check-runs?per_page=100")"
+        verdict="$(CHECKS="$CHECKS" python3 -c '
 import json, os, sys
 latest = {}
 for run in sorted(json.load(sys.stdin)["check_runs"], key=lambda run: run["id"]):
@@ -40,6 +43,8 @@ for run in sorted(json.load(sys.stdin)["check_runs"], key=lambda run: run["id"])
 wanted = [latest.get(name, "waiting") for name in os.environ["CHECKS"].split()]
 print("waiting" if "waiting" in wanted else "passed" if set(wanted) == {"success"} else "failed")
 ' <<<"$results")"
+        [ "$verdict" = waiting ] || break
+    done
     [ "$verdict" != waiting ] || exit 0
     if [ "$verdict" = failed ]; then
         say "Not deployed: the checks of ${new:0:7} failed"
