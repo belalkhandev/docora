@@ -9,6 +9,8 @@ use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Enums\DoctorStatus;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Support\NotificationSettings;
+use App\Modules\Notifications\Enums\PushKind;
+use App\Modules\Notifications\Services\PushSender;
 use App\Modules\Sms\Enums\SmsKind;
 use App\Modules\Sms\Services\SmsAccounts;
 use App\Modules\Sms\Services\SmsService;
@@ -19,10 +21,12 @@ use Illuminate\Support\Facades\Mail;
 
 final readonly class AppointmentNotifier
 {
-    public function __construct(private SmsService $sms, private BookingCalendar $calendar, private SmsTemplateService $templates, private SmsAccounts $accounts) {}
+    public function __construct(private SmsService $sms, private BookingCalendar $calendar, private SmsTemplateService $templates, private SmsAccounts $accounts, private PushSender $push) {}
 
     public function notify(SmsKind $kind, Appointment $appointment): void
     {
+        $this->push($kind, $appointment);
+
         $doctor = Doctor::query()->findOrFail($appointment->doctor_id, ['id', 'slug', 'title', 'first_name', 'last_name', 'currency', 'status', 'accepts_appointments', 'notification_settings']);
         $chamber = Chamber::query()->with('area.city')->findOrFail($appointment->chamber_id);
         $settings = NotificationSettings::from($doctor->notification_settings);
@@ -40,6 +44,19 @@ final readonly class AppointmentNotifier
     public function remind(Appointment $appointment, Doctor $doctor, Chamber $chamber, SmsOwner $owner): bool
     {
         return $this->sms->queue($appointment->patient_phone, SmsKind::Reminder, $this->smsBody(SmsKind::Reminder, $appointment, $doctor, $chamber, $owner), $appointment->id, $owner)->status !== 'blocked';
+    }
+
+    /** Costs nothing, so it does not depend on which SMS the doctor pays for. */
+    public function push(SmsKind $kind, Appointment $appointment): void
+    {
+        $push = PushKind::forPatient($kind);
+
+        // Someone who just booked in the app sees the answer there.
+        if ($push === null || ($appointment->wasRecentlyCreated && $appointment->source === 'app')) {
+            return;
+        }
+
+        $this->push->toPatient($appointment->patient_phone, $push, $appointment->id);
     }
 
     private function smsBody(SmsKind $kind, Appointment $appointment, Doctor $doctor, Chamber $chamber, SmsOwner $owner): string

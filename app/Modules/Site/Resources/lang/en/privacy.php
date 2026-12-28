@@ -62,6 +62,7 @@ return [
                 'So that the app works without internet, it keeps an encrypted copy on the phone: a doctor\'s recent patients, visits and prescriptions, or the pages a patient or clinic has opened. Signing out removes it.',
                 'If the phone has a fingerprint, face or screen lock, doctors and staff use it to open the app again. That check stays on the phone. We never receive it.',
                 'The app opens only the photos and files you choose, for example a lab report or a signature. It does not read your location, contacts, messages or call history.',
+                'Notifications travel through Google (Firebase). Google gets an address of the phone and what kind of news it is, for example a new or confirmed appointment, never a name, a date or medical details. You can turn notifications off in the phone\'s settings.',
                 'The app has no advertising and no tracking by other companies.',
             ],
         ],

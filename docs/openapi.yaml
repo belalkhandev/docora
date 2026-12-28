@@ -700,6 +700,36 @@ paths:
       responses:
         '204': { description: Deleted }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+  /patient/devices:
+    post:
+      tags: [Patient app]
+      summary: Register this phone for push notifications
+      description: Belongs to this sign-in and ends with it. A push carries only `kind` (confirmed, rescheduled, cancelled or reminder) and the `id` of the appointment. 201 when new, 200 when it already existed.
+      security: [{ patient: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, platform]
+              properties:
+                token: { type: string, maxLength: 255 }
+                platform: { type: string, enum: [android, ios] }
+                name: { type: string, nullable: true }
+      responses:
+        '200': { description: Already registered }
+        '201': { description: Registered }
+        '422': { $ref: '#/components/responses/Invalid' }
+    delete:
+      tags: [Patient app]
+      summary: Stop push notifications on this phone
+      security: [{ patient: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [token], properties: { token: { type: string } } } } }
+      responses:
+        '204': { description: Removed }
   /patient/home:
     get:
       tags: [Patient app]
@@ -1499,7 +1529,7 @@ paths:
     post:
       tags: [Auth]
       summary: Register this device for push notifications
-      description: Saves or moves the push token to the signed-in user. Call after login and whenever the token changes. 201 when new, 200 when it already existed.
+      description: Saves or moves the push token to the signed-in user and this sign-in, and ends with it. A push carries only `kind` (new_appointment) and the `id` of the appointment. Call after login and whenever the token changes. 201 when new, 200 when it already existed.
       security: [{ bearer: [] }]
       requestBody:
         required: true
