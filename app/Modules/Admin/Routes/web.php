@@ -33,6 +33,7 @@ Route::middleware(['auth', 'role:admin', 'inertia'])->prefix('admin')->name('adm
     Route::patch('doctors/{id}/chambers/{chamber}/active', [DoctorController::class, 'activeChamber'])->whereNumber(['id', 'chamber'])->name('doctors.chambers.active');
     Route::delete('doctors/{id}/chambers/{chamber}', [DoctorController::class, 'destroyChamber'])->whereNumber(['id', 'chamber'])->name('doctors.chambers.destroy');
     Route::patch('doctors/{id}/status', [DoctorController::class, 'status'])->whereNumber('id')->name('doctors.status');
+    Route::patch('doctors/{id}/listed', [DoctorController::class, 'listed'])->whereNumber('id')->name('doctors.listed');
 
     Route::get('invoices', [InvoiceController::class, 'index'])->name('invoices.index');
     Route::patch('invoices/{id}', [InvoiceController::class, 'review'])->whereNumber('id')->name('invoices.review');

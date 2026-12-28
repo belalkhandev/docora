@@ -2,7 +2,8 @@ import { Head, Link } from "@inertiajs/react";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { updateDoctorAsAdmin } from "@/actions/doctors";
 import { ChambersManager } from "@/components/dashboard/chambers-manager";
-import { StatusBadge } from "@/components/doctors/status-badge";
+import { ListedSwitch } from "@/components/doctors/listed-switch";
+import { HiddenBadge, StatusBadge } from "@/components/doctors/status-badge";
 import { PageHeader } from "@/components/layout/page-header";
 import { ProfileCard } from "@/components/profile-form/profile-card";
 import { ProfileForm } from "@/components/profile-form/profile-form";
@@ -18,10 +19,11 @@ interface Props {
   chambers: Parameters<typeof mapDoctor>[2];
   specialties: SpecialtyRef[];
   hospitals: HospitalOption[];
+  is_listed: boolean;
   has_bmdc_certificate: boolean;
 }
 
-export default function AdminDoctorEdit({ doctorId, profile, chambers, specialties, hospitals, has_bmdc_certificate: hasCertificate }: Props) {
+export default function AdminDoctorEdit({ doctorId, profile, chambers, specialties, hospitals, is_listed: isListed, has_bmdc_certificate: hasCertificate }: Props) {
   const doctor = mapDoctor(profile, specialties, chambers, { id: doctorId });
   const base = `${routes.adminDoctors}/${doctorId}`;
 
@@ -37,10 +39,14 @@ export default function AdminDoctorEdit({ doctorId, profile, chambers, specialti
         actions={
           <>
             <StatusBadge status={doctor.status} />
-            <Link href={routes.doctorProfile(doctor.slug)} target="_blank" className={buttonStyles({ variant: "secondary" })}>
-              <ExternalLink className="h-4 w-4" />
-              View profile
-            </Link>
+            {isListed ? (
+              <Link href={routes.doctorProfile(doctor.slug)} target="_blank" className={buttonStyles({ variant: "secondary" })}>
+                <ExternalLink className="h-4 w-4" />
+                View profile
+              </Link>
+            ) : (
+              <HiddenBadge />
+            )}
           </>
         }
       />
@@ -72,6 +78,7 @@ export default function AdminDoctorEdit({ doctorId, profile, chambers, specialti
           ]}
         />
         <div className="min-w-0 space-y-8">
+          <ListedSwitch doctorId={doctorId} listed={isListed} />
           <ProfileForm initialValues={toDoctorFormValues(doctor)} action={(values) => updateDoctorAsAdmin(doctorId, values, specialties)} specialties={specialties} canEditStatus canEditType />
           <section aria-labelledby="admin-chambers" className="-mt-12 space-y-4 pb-20">
             <h2 id="admin-chambers" className="font-display text-lg font-bold text-slate-900">

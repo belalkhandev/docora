@@ -6,7 +6,7 @@ import { routes } from "@/config/site";
 import { getDoctorFullName } from "@/lib/doctors/helpers";
 import { formatDate } from "@/lib/utils";
 import type { DoctorSummary } from "@/types/doctor";
-import { StatusBadge } from "./status-badge";
+import { HiddenBadge, StatusBadge } from "./status-badge";
 import { TypeBadge } from "./type-badge";
 
 const headCell = "px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500";
@@ -76,19 +76,24 @@ export function DoctorTable({ doctors }: { doctors: DoctorSummary[] }) {
                 </span>
               </td>
               <td className={cell}>
-                <StatusBadge status={doctor.status} />
+                <span className="inline-flex items-center gap-1.5">
+                  <StatusBadge status={doctor.status} />
+                  {doctor.isListed === false ? <HiddenBadge /> : null}
+                </span>
               </td>
               <td className={`${cell} whitespace-nowrap`}>{formatDate(doctor.createdAt)}</td>
               <td className={cell}>
                 <div className="flex justify-end gap-1">
-                  <Link
-                    href={routes.doctorProfile(doctor.slug)}
-                    target="_blank"
-                    aria-label={`View ${getDoctorFullName(doctor)} public profile`}
-                    className={buttonStyles({ variant: "ghost", size: "icon" })}
-                  >
-                    <ExternalLink className="h-4 w-4" />
-                  </Link>
+                  {doctor.isListed === false ? null : (
+                    <Link
+                      href={routes.doctorProfile(doctor.slug)}
+                      target="_blank"
+                      aria-label={`View ${getDoctorFullName(doctor)} public profile`}
+                      className={buttonStyles({ variant: "ghost", size: "icon" })}
+                    >
+                      <ExternalLink className="h-4 w-4" />
+                    </Link>
+                  )}
                   <Link
                     href={routes.adminDoctorEdit(doctor.id)}
                     aria-label={`Edit ${getDoctorFullName(doctor)}`}
