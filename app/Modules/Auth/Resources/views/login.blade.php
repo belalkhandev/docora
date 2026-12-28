@@ -1,7 +1,7 @@
 @php
     $t = fn (string $key): string => __("auth::messages.login_page.{$key}");
     $p = fn (string $key): string => __("auth::messages.patient_login.{$key}");
-    $tab = 'flex min-h-13 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg px-2 text-center text-sm font-semibold leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600';
+    $tab = 'flex min-h-13 min-w-0 items-center justify-center gap-2 rounded-lg px-2 text-center text-sm font-semibold leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600';
 @endphp
 
 <x-layouts.public>
@@ -10,7 +10,7 @@
             <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
                 <div role="group" aria-label="{{ $p('who') }}" class="mb-7 flex gap-1 rounded-xl bg-slate-100 p-1">
                     @foreach ([[false, 'patient', 'user-round'], [true, 'professional', 'stethoscope']] as [$isProfessional, $key, $icon])
-                        <a href="{{ locale_route('login', ['as' => $isProfessional ? 'doctor' : 'patient']) }}" role="button" @click.prevent="professional = @js($isProfessional)" @keydown.space.prevent="professional = @js($isProfessional)" aria-pressed="{{ $professional === $isProfessional ? 'true' : 'false' }}" :aria-pressed="professional === @js($isProfessional)" class="{{ $tab }}" :class="professional === @js($isProfessional) ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-700 hover:text-slate-900'">
+                        <a href="{{ locale_route('login', ['as' => $isProfessional ? 'doctor' : 'patient']) }}" role="button" @click.prevent="professional = @js($isProfessional)" @keydown.space.prevent="professional = @js($isProfessional)" aria-pressed="{{ $professional === $isProfessional ? 'true' : 'false' }}" :aria-pressed="professional === @js($isProfessional)" class="{{ $tab }} {{ $isProfessional ? 'flex-[1.6]' : 'flex-1' }}" :class="professional === @js($isProfessional) ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-700 hover:text-slate-900'">
                             <x-dynamic-component :component="'lucide-'.$icon" class="h-5 w-5 shrink-0" />
                             {{ $p($key) }}
                         </a>
