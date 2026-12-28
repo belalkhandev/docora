@@ -4,6 +4,7 @@ namespace App\Modules\Assistants\Data;
 
 use App\Modules\Assistants\Enums\AssistantPermission;
 use App\Modules\Assistants\Models\Assistant;
+use App\Modules\Sms\Support\SmsNumbers;
 use Illuminate\Validation\Rule;
 use Spatie\LaravelData\Data;
 
@@ -17,6 +18,16 @@ final class AssistantInputData extends Data
         public ?string $password = null,
         public ?array $permissions = null,
     ) {}
+
+    /** The phone is how they set their password, so it is kept in the one form SMS can reach. */
+    public static function prepareForPipeline(array $properties): array
+    {
+        if (is_string($properties['phone'] ?? null)) {
+            $properties['phone'] = SmsNumbers::normalize($properties['phone']) ?? $properties['phone'];
+        }
+
+        return $properties;
+    }
 
     public static function rules(): array
     {

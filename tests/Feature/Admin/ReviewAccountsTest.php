@@ -16,16 +16,16 @@ beforeEach(function (): void {
 function makeReviewAccounts($test, string $password = REVIEW_PASSWORD, ?string $again = null)
 {
     return $test->artisan('docora:review-accounts')
-        ->expectsQuestion('Password for the demo doctor and clinic (12 characters or more)', $password)
+        ->expectsQuestion('Password for the demo doctor and organization (12 characters or more)', $password)
         ->expectsQuestion('The same password again', $again ?? $password);
 }
 
-it('makes a doctor, a clinic and a patient that reviewers can use, without an SMS', function (): void {
+it('makes a doctor, an organization and a patient that reviewers can use, without an SMS', function (): void {
     makeReviewAccounts($this)->assertSuccessful()->run();
 
     $login = fn (string $email): string => $this->postJson('/api/v1/auth/login', ['email' => $email, 'password' => REVIEW_PASSWORD, 'device_name' => 'Docora app'])->json('data.token');
     $doctor = $login(CreateReviewAccountsCommand::DOCTOR);
-    $clinic = $login(CreateReviewAccountsCommand::CLINIC);
+    $clinic = $login(CreateReviewAccountsCommand::ORGANIZATION);
     $this->withToken($doctor)->getJson('/api/v1/doctor/appointments')->assertOk()->assertJsonPath('data.0.patient_name', 'Demo Patient');
     app('auth')->forgetGuards();
     $this->withToken($clinic)->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('data.role', 'organization');

@@ -13,7 +13,6 @@ use App\Modules\Organizations\Models\Organization;
 use App\Modules\Organizations\Models\OrganizationDoctor;
 use App\Modules\Organizations\Models\OrganizationMember;
 use App\Modules\Sms\Models\SmsLog;
-use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function (): void {
@@ -106,7 +105,7 @@ it('shares a chamber with one organization at a time and never one of another do
         ->and($this->membership->refresh()->appointment_chambers)->toBeNull();
 });
 
-it('registers a doctor directly, texts the login and opens chambers for them', function (): void {
+it('registers a doctor directly, texts how to set a password and opens chambers for them', function (): void {
     $payload = ['title' => 'Dr.', 'full_name' => 'Nadia Rahman', 'email' => 'nadia@example.test', 'phone' => '01799999999', 'gender' => 'female', 'doctor_type' => 'medical', 'registration_number' => 'A-99001', 'specialties' => ['cardiology'], 'degrees' => 'MBBS'];
 
     $this->actingAs($this->owner)->post('/org/doctors', [...$payload, 'specialties' => [], 'degrees' => ''])->assertSessionHasErrors(['specialties', 'degrees']);
@@ -115,12 +114,11 @@ it('registers a doctor directly, texts the login and opens chambers for them', f
     $doctor = Doctor::query()->where('registration_number', 'A-99001')->sole();
     $membership = OrganizationDoctor::query()->where('doctor_id', $doctor->id)->sole();
     $body = (string) SmsLog::query()->where('recipient', '01799999999')->value('body');
-    preg_match('/password (\S+)/', $body, $match);
 
     expect($doctor->status)->toBe(DoctorStatus::Pending)
         ->and($doctor->specialties()->pluck('slug')->all())->toBe(['cardiology'])
         ->and($membership->appointments_enabled)->toBeTrue()
-        ->and(Hash::check($match[1], $doctor->user->password))->toBeTrue();
+        ->and($body)->toEndWith(url('/start'));
 
     $this->post('/org/doctors', $payload)->assertSessionHasErrors(['email', 'phone', 'registration_number']);
     $this->get("/org/doctors/{$membership->id}/chambers")->assertOk();
