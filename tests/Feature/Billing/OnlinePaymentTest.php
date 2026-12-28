@@ -226,12 +226,12 @@ it('gives up on an unpaid payment only after three days', function (): void {
     expect($recent->refresh()->status)->toBe(OnlinePaymentStatus::Open)->and($old->refresh()->status)->toBe(OnlinePaymentStatus::Expired);
 });
 
-it('shows the EPS banner and contact details in the website footer', function (): void {
+it('shows the phone and email in the website footer, without the address or payment icons', function (): void {
     $this->get('/')->assertOk()
-        ->assertSee('images/eps/footer-desktop.png', false)
         ->assertSee('href="tel:01821112886"', false)
         ->assertSee('support@docora.com.bd')
-        ->assertSee('Sirajganj Sadar, Sirajganj');
+        ->assertDontSee('images/eps/', false)
+        ->assertDontSee('Sirajganj Sadar, Sirajganj');
 });
 
 it('opens the seats a clinic paid for online without an admin, however often the link is opened', function (): void {
