@@ -31,6 +31,7 @@ function resetBody(string $code, array $overrides = []): array
 }
 
 it('sets a new password with the sms code and signs out every device', function (UserRole $role): void {
+    $this->freezeSecond();
     $user = User::factory()->role($role)->create(['phone' => '+8801712345678']);
     $user->createToken('old phone');
 
@@ -46,6 +47,7 @@ it('sets a new password with the sms code and signs out every device', function 
 })->with(['doctor' => UserRole::Doctor, 'assistant' => UserRole::Assistant]);
 
 it('answers the same but sends nothing when the number cannot be reset', function (?array $account): void {
+    $this->freezeSecond();
     if ($account !== null) {
         User::factory()->create(['phone' => '01712345678', ...$account]);
     }
