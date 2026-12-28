@@ -691,6 +691,15 @@ paths:
       security: [{ patient: [] }]
       responses:
         '204': { description: Signed out }
+  /patient/account:
+    delete:
+      tags: [Patient app]
+      summary: Delete the account of the mobile number
+      description: Ends every sign-in of the number, cancels the visits the patient may still cancel, and hides everything older from the number. Doctors and clinics keep their records. A later sign-in starts empty.
+      security: [{ patient: [] }]
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
   /patient/home:
     get:
       tags: [Patient app]

@@ -18,7 +18,8 @@ final class HospitalService
             ->selectRaw('COUNT(DISTINCT chambers.doctor_id)')
             ->whereColumn('chambers.hospital_id', 'hospitals.id')
             ->where('chambers.is_active', true)
-            ->where('doctors.status', 'published')]);
+            ->where('doctors.status', 'published')
+            ->where('doctors.is_listed', true)]);
     }
 
     public function all(): array

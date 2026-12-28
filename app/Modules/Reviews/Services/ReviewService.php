@@ -5,7 +5,6 @@ namespace App\Modules\Reviews\Services;
 use App\Modules\Appointments\Enums\AppointmentStatus;
 use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Auth\Models\User;
-use App\Modules\Doctors\Enums\DoctorStatus;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Support\DoctorScope;
 use App\Modules\Reviews\Data\ReviewData;
@@ -72,7 +71,7 @@ final class ReviewService
 
     public function sendCode(string $doctorSlug, string $phone): int
     {
-        Doctor::query()->where('slug', $doctorSlug)->where('status', DoctorStatus::Published->value)->firstOrFail(['id']);
+        Doctor::query()->published()->where('slug', $doctorSlug)->firstOrFail(['id']);
 
         $number = $this->bangladeshNumber($phone);
         $wait = $this->otp->secondsUntilResend($number, self::OTP_PURPOSE);
@@ -88,7 +87,7 @@ final class ReviewService
 
     public function submit(string $doctorSlug, ReviewInputData $data, ?User $user = null): ReviewData
     {
-        $doctor = Doctor::query()->where('slug', $doctorSlug)->where('status', DoctorStatus::Published->value)->firstOrFail();
+        $doctor = Doctor::query()->published()->where('slug', $doctorSlug)->firstOrFail();
         $phone = $this->bangladeshNumber($data->phone);
         $codeNeeded = ! $this->alreadyVerified($user, $phone);
 
