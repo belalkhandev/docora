@@ -2,6 +2,7 @@
 
 use App\Modules\Auth\Enums\UserRole;
 use App\Modules\Auth\Models\User;
+use App\Modules\Catalog\Database\Seeders\CatalogSeeder;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Organizations\Enums\OrgRole;
@@ -26,6 +27,7 @@ it('leads from the login page to both', function (): void {
 });
 
 it('invites an assistant who then sets a password and logs in', function (): void {
+    $this->seed(CatalogSeeder::class);
     $doctor = Doctor::factory()->create(['user_id' => User::factory()->create()->id]);
     $chamber = Chamber::factory()->create(['doctor_id' => $doctor->id]);
 
