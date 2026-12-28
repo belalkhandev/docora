@@ -38,7 +38,8 @@ it('opens the form of the person who is logging in', function (): void {
 it('comes back to the form that had the mistake', function (): void {
     $this->from('/login')->post('/patient/login', ['phone' => '123'])->assertRedirect('/login');
     $page = $this->get('/login')->assertOk()->assertSee('Enter a valid mobile number, like 01712345678.');
-    expect($page->viewData('professional'))->toBeFalse();
+    expect($page->viewData('professional'))->toBeFalse()
+        ->and(substr_count($page->getContent(), 'Enter a valid mobile number'))->toBe(1);
 
     $this->from('/login')->post('/login', ['email' => 'nobody@docora.test', 'password' => 'wrong-pass'])->assertRedirect('/login');
     expect($this->get('/login')->assertOk()->viewData('professional'))->toBeTrue();

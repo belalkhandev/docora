@@ -36,7 +36,7 @@
 
             <form method="POST" action="{{ locale_route('login.store') }}" x-data="{ email: @js(old('email', '')), password: '', ...apiForm({ url: @js(url('/api/v1/auth/login')) }) }" @submit.prevent="submit($event)" class="mt-8 space-y-4">
                 @csrf
-                @if ($errors->any() && ! $errors->has('email') && ! $errors->has('password'))
+                @if ($errors->any() && ! $errors->hasAny(['email', 'password', 'phone']))
                     <p role="alert" class="flex items-center gap-2 rounded-md bg-rose-50 px-3 py-2.5 text-sm text-rose-700"><x-lucide-circle-alert class="h-4 w-4 shrink-0" />{{ $errors->first() }}</p>
                 @endif
                 <div class="space-y-1.5">
