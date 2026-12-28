@@ -16,6 +16,7 @@ Route::prefix('patient')->name('patient.')->group(function (): void {
     Route::withoutMiddleware('throttle:api')->middleware(['throttle:1200,1,patient', 'throttle:patient', EnsurePatientToken::class])->group(function (): void {
         Route::get('me', [PatientAuthController::class, 'me'])->name('me');
         Route::post('logout', [PatientAuthController::class, 'logout'])->name('logout');
+        Route::delete('account', [PatientAuthController::class, 'destroy'])->name('account.destroy');
         Route::get('home', [PatientController::class, 'home'])->name('home');
 
         Route::get('appointments', [PatientController::class, 'appointments'])->name('appointments.index');

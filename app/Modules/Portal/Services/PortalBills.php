@@ -14,6 +14,8 @@ final class PortalBills
     /** Notes staff write for each other. */
     private const array STAFF_ONLY = ['discount_reason', 'cancel_reason', 'cancelled_by', 'appointment_id'];
 
+    public function __construct(private readonly ClosedAccounts $closed) {}
+
     /** @return list<array<string, mixed>> */
     public function list(string $phone): array
     {
@@ -37,6 +39,6 @@ final class PortalBills
     /** @return Builder<PatientBill> */
     private function forPhone(string $phone): Builder
     {
-        return PatientBill::query()->whereIn('patient_phone', PhoneNumber::variants($phone));
+        return $this->closed->hideOld(PatientBill::query()->whereIn('patient_phone', PhoneNumber::variants($phone)), $phone);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Portal\Http\Controllers\Api\V1;
 
+use App\Modules\Portal\Actions\DeletePatientAccountAction;
 use App\Modules\Portal\Models\PatientSession;
 use App\Modules\Portal\Services\PatientSessions;
 use App\Modules\Portal\Services\PortalOtpService;
@@ -55,6 +56,13 @@ final class PatientAuthController extends ApiController
     public function logout(PatientSession $session): Response
     {
         $session->delete();
+
+        return $this->noContent();
+    }
+
+    public function destroy(PatientSession $session, DeletePatientAccountAction $delete): Response
+    {
+        $delete->handle($session->phone);
 
         return $this->noContent();
     }

@@ -3,7 +3,7 @@
 return [
     'title' => 'Privacy policy',
     'description' => 'What information Docora collects, why we need it, who can see it and what you can ask us to do with it.',
-    'updated' => 'Last updated: 26 December 2026',
+    'updated' => 'Last updated: 28 December 2026',
     'sections' => [
         [
             'title' => 'Information we collect',
@@ -77,6 +77,7 @@ return [
             'id' => 'delete',
             'title' => 'How to delete your information',
             'list' => [
+                'Patients can delete their account in the Docora app: open Account and tap Delete account. This signs the number out everywhere, cancels the coming visits and stops showing the old records. The doctors and clinics keep the records they made. To ask about those, contact us.',
                 'Write to us or call, using the contact details at the end of this page. Say whether you want your whole account deleted or only some information.',
                 'Doctors and clinics write from the email of the account. Patients call from, or write down, the mobile number their records are kept under. We check that it is you.',
                 'We answer within 30 days. We delete the account, the sign-ins and the contact details. Prescriptions, medical records and payment records are kept when the doctor or the law needs them, and we tell you which.',

@@ -2,7 +2,6 @@
 
 namespace App\Modules\Portal\Http\Controllers;
 
-use App\Modules\Organizations\Services\LabOrderService;
 use App\Modules\Portal\Http\Middleware\EnsurePatientSession;
 use App\Modules\Portal\Services\PortalRecords;
 use Illuminate\Http\RedirectResponse;
@@ -14,7 +13,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class PortalController
 {
-    public function __construct(private readonly PortalRecords $records, private readonly LabOrderService $labOrders) {}
+    public function __construct(private readonly PortalRecords $records) {}
 
     public function home(Request $request): Response
     {
@@ -88,7 +87,7 @@ final class PortalController
 
     public function report(Request $request, int $id): StreamedResponse
     {
-        return $this->labOrders->file($this->labOrders->forPhone($this->phone($request))->with('bill')->findOrFail($id));
+        return $this->records->reportFile($this->phone($request), $id);
     }
 
     private function account(Collection $family, string $phone): array

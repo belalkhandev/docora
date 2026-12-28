@@ -249,6 +249,56 @@ it('leaves a visit to the clinic once there is a bill for it', function (): void
     $this->postJson("/api/v1/patient/appointments/{$visit->id}/cancel")->assertOk();
 });
 
+it('deletes the account: signs out every phone, cancels coming visits and hides old records, which the doctor keeps', function (): void {
+    $visit = fn (array $values): Appointment => Appointment::factory()->create(['doctor_id' => $this->doctor->id, 'chamber_id' => $this->chamber->id, 'patient_phone' => '01711223344', 'date' => today(), 'status' => 'confirmed', ...$values]);
+    $rx = fn (int $patientId): Prescription => Prescription::query()->create([
+        'doctor_id' => $this->doctor->id, 'patient_id' => $patientId, 'status' => 'finalized', 'number' => 'RX-'.random_int(100000, 999999),
+        'revision' => 1, 'lock_version' => 1, 'date' => today(), 'finalized_at' => now(), 'content' => RxDefaults::content(),
+    ]);
+    $coming = $visit([]);
+    $calledIn = $visit(['called_at' => now()]);
+    $theirs = $visit(['patient_phone' => '01955555555']);
+    $patient = sharedPatient($this->doctor, ['name' => 'Rahela Khatun', 'phone' => '01711223344']);
+    $old = $rx($patient->id);
+    $bill = patientBill(User::factory()->role(UserRole::Organization)->create(), '01711223344');
+    $report = LabOrder::query()->where('patient_bill_id', $bill->id)->firstOrFail();
+    $report->update(['status' => LabOrderStatus::Ready, 'ready_at' => now(), 'report_path' => 'lab/1/report.pdf']);
+    $otherPhone = app(PatientSessions::class)->start('01711223344', 'Second phone');
+    $stranger = app(PatientSessions::class)->start('01955555555', 'Stranger');
+    patientApp($this);
+
+    $this->deleteJson('/api/v1/patient/account')->assertNoContent();
+
+    $this->getJson('/api/v1/patient/me')->assertUnauthorized();
+    $this->withToken($otherPhone)->getJson('/api/v1/patient/me')->assertUnauthorized();
+    $this->withToken($stranger)->getJson('/api/v1/patient/me')->assertOk();
+    expect($coming->refresh()->status)->toBe(AppointmentStatus::Cancelled)
+        ->and($calledIn->refresh()->status)->toBe(AppointmentStatus::Confirmed)
+        ->and($theirs->refresh()->status)->toBe(AppointmentStatus::Confirmed)
+        ->and($old->fresh())->not->toBeNull()
+        ->and($patient->fresh()->phone)->toBe('01711223344');
+
+    // The same number starts again with an empty account.
+    $this->travel(1)->minutes();
+    patientApp($this);
+    $this->getJson('/api/v1/patient/me')->assertOk()->assertJsonPath('data.name', '')->assertJsonPath('data.people', []);
+    $this->getJson('/api/v1/patient/appointments')->assertJsonCount(0, 'data.upcoming')->assertJsonCount(0, 'data.history');
+    foreach (['prescriptions' => $old->id, 'reports' => $report->id, 'bills' => $bill->id] as $kind => $id) {
+        $this->getJson("/api/v1/patient/{$kind}")->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson("/api/v1/patient/{$kind}/{$id}")->assertNotFound();
+    }
+
+    // A new visit to the same doctor shows, the old prescription still does not.
+    $new = $rx($patient->id);
+    $this->getJson('/api/v1/patient/me')->assertJsonPath('data.people.*.name', ['Rahela Khatun']);
+    expect($this->getJson('/api/v1/patient/prescriptions')->json('data.*.id'))->toBe([$new->id]);
+    $this->getJson("/api/v1/patient/prescriptions/{$old->id}")->assertNotFound();
+});
+
+it('needs a sign-in to delete an account', function (): void {
+    $this->deleteJson('/api/v1/patient/account')->assertUnauthorized();
+});
+
 it('counts requests by sign-in, so patients behind one address do not block each other', function (): void {
     patientApp($this);
     foreach (range(1, 120) as $time) {
