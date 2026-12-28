@@ -6,7 +6,6 @@ use App\Modules\Auth\Actions\VerifyCredentialsAction;
 use App\Modules\Auth\Data\AuthUserData;
 use App\Modules\Auth\Data\LoginData;
 use App\Modules\Auth\Data\MeData;
-use App\Modules\Auth\Data\RegisterData;
 use App\Modules\Auth\Services\AuthService;
 use App\Modules\Auth\Services\ContactVerificationService;
 use App\Modules\Doctors\Support\DoctorScopeResolver;
@@ -24,21 +23,16 @@ final class AuthController extends ApiController
         return $auth->respond($request, $verify->handle($data), 200, $data->remember, $data->device_name);
     }
 
-    public function register(RegisterData $data, AuthService $auth): JsonResponse
-    {
-        return $this->created($auth->registerApi($data));
-    }
-
     public function verify(Request $request, ContactVerificationService $verification, AuthService $auth): JsonResponse
     {
         $data = $request->validate(['code' => ['required', 'digits:6']], [
-            'code.required' => 'Enter the 6-digit code.',
-            'code.digits' => 'Enter all 6 digits of the code.',
+            'code.required' => __('auth::messages.verify_page.required'),
+            'code.digits' => __('auth::messages.verify_page.digits'),
         ]);
         $user = $request->user();
 
         if (! $verification->verify($user, $data['code'])) {
-            throw ValidationException::withMessages(['code' => 'That code is wrong or has expired. Request a new one.']);
+            throw ValidationException::withMessages(['code' => __('auth::messages.verify_page.wrong')]);
         }
 
         return $this->ok(['user' => AuthUserData::fromModel($user->fresh()), 'redirect' => $auth->landingPath($user->fresh())]);
@@ -50,12 +44,12 @@ final class AuthController extends ApiController
         $wait = $verification->secondsUntilResend($user);
 
         if ($wait > 0) {
-            throw ValidationException::withMessages(['code' => "Please wait {$wait} seconds before requesting another code."]);
+            throw ValidationException::withMessages(['code' => __('auth::messages.verify_page.wait', ['seconds' => ui_number($wait, 0)])]);
         }
 
         $verification->issue($user);
 
-        return $this->ok(['message' => 'A new code was sent to your email and phone.']);
+        return $this->ok(['message' => __('auth::messages.verify_page.sent')]);
     }
 
     public function me(Request $request, DoctorScopeResolver $scopes, OrgMemberships $memberships): JsonResponse

@@ -48,7 +48,7 @@ it('keeps the dashboard locked until the code is entered, then verifies both', f
     [$code] = registerDoctor();
 
     $this->get('/dashboard')->assertRedirect('/register/verify');
-    $this->get('/register/verify')->assertOk()->assertSee('Verify your account');
+    $this->withUnencryptedCookie('locale', 'en')->get('/register/verify')->assertOk()->assertSee('Verify your account');
 
     $this->post('/register/verify', ['code' => $code])->assertRedirect('/dashboard');
     $this->get('/dashboard')->assertRedirect('/dashboard/profile');

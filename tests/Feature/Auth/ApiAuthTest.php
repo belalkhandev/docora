@@ -4,28 +4,6 @@ use App\Modules\Auth\Enums\UserRole;
 use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Support\PhoneNumber;
 
-it('registers a patient and returns a bearer token', function (): void {
-    $response = $this->postJson('/api/v1/auth/register', [
-        'name' => 'Rahim Uddin',
-        'email' => 'rahim@example.com',
-        'phone' => '01712345678',
-        'password' => 'secret-pass',
-        'password_confirmation' => 'secret-pass',
-        'device_name' => 'pixel',
-    ]);
-
-    $response->assertCreated()
-        ->assertJsonPath('data.token_type', 'Bearer')
-        ->assertJsonPath('data.user.role', 'patient')
-        ->assertJsonStructure(['data' => ['token', 'user' => ['id', 'name', 'email', 'phone', 'role']]]);
-});
-
-it('rejects invalid registration payloads', function (): void {
-    $this->postJson('/api/v1/auth/register', ['email' => 'nope'])
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors(['name', 'email', 'phone', 'password']);
-});
-
 it('logs in with valid credentials and reads the profile with the token', function (): void {
     User::factory()->role(UserRole::Patient)->create(['email' => 'a@example.com']);
 

@@ -1,7 +1,7 @@
 <x-layouts.auth width="max-w-[35.5rem]">
-    <h1 class="font-display text-3xl font-bold tracking-tight text-slate-900">Verify your account</h1>
+    <h1 class="font-display text-3xl font-bold tracking-tight text-slate-900">{{ __('auth::messages.verify_page.title') }}</h1>
     <p class="mt-2 text-sm leading-6 text-slate-600">
-        We sent one 6-digit code to <span class="font-medium text-slate-900">{{ $email }}</span> and <span class="font-medium text-slate-900">{{ $phone }}</span>. Enter it below to verify both.
+        {!! __('auth::messages.verify_page.text', ['email' => '<span class="font-medium text-slate-900">'.e($email).'</span>', 'phone' => '<span class="font-medium text-slate-900">'.e($phone).'</span>']) !!}
     </p>
 
     @if (session('status'))
@@ -15,7 +15,7 @@
         <div x-data="otpInput()" @otp-reset.window="reset()">
         <input type="hidden" name="code" :value="code">
 
-        <div x-ref="boxes" role="group" aria-label="6-digit verification code" class="flex items-center justify-center gap-2 sm:gap-3">
+        <div x-ref="boxes" role="group" aria-label="{{ __('auth::messages.verify_page.code_label') }}" class="flex items-center justify-center gap-2 sm:gap-3">
             @foreach (range(0, 5) as $index)
                 <input
                     data-box
@@ -23,7 +23,7 @@
                     inputmode="numeric"
                     autocomplete="{{ $index === 0 ? 'one-time-code' : 'off' }}"
                     maxlength="6"
-                    aria-label="Digit {{ $index + 1 }}"
+                    aria-label="{{ __('auth::messages.verify_page.digit', ['n' => ui_number($index + 1, 0)]) }}"
                     @if ($index === 0) autofocus @endif
                     @input="input({{ $index }}, $event)"
                     @keydown="keydown({{ $index }}, $event)"
@@ -40,17 +40,17 @@
         <p data-error-for="code" class="mt-3 text-center text-sm text-rose-600">@error('code'){{ $message }}@enderror</p>
         </div>
 
-        <x-ui.button type="submit" class="mt-10 h-11 w-full" x-bind:disabled="busy" x-bind:class="busy && 'opacity-60'"><span x-text="busy ? 'Verifying…' : 'Verify'">Verify</span></x-ui.button>
+        <x-ui.button type="submit" class="mt-10 h-11 w-full" x-bind:disabled="busy" x-bind:class="busy && 'opacity-60'"><span x-text="busy ? @js(__('auth::messages.verify_page.busy')) : @js(__('auth::messages.verify_page.submit'))">{{ __('auth::messages.verify_page.submit') }}</span></x-ui.button>
     </form>
 
     <form x-data="apiForm({ url: @js(url('/api/v1/auth/verify/resend')) })" @submit.prevent="submit($event)" method="POST" action="{{ locale_route('verification.resend') }}" class="mt-5 text-center">
         @csrf
-        <button type="submit" class="text-sm font-medium text-brand-700 hover:underline">Send a new code</button>
-        @if ($wait > 0)<span class="text-xs text-slate-400"> · you can request another in {{ $wait }}s</span>@endif
+        <button type="submit" class="text-sm font-medium text-brand-700 hover:underline">{{ __('auth::messages.verify_page.again') }}</button>
+        @if ($wait > 0)<span class="text-xs text-slate-400"> · {{ __('auth::messages.verify_page.again_in', ['seconds' => ui_number($wait, 0)]) }}</span>@endif
     </form>
 
     <form method="POST" action="{{ locale_route('logout') }}" class="mt-8 text-center">
         @csrf
-        <button type="submit" class="text-sm text-slate-500 hover:text-slate-700 hover:underline">Log out</button>
+        <button type="submit" class="text-sm text-slate-500 hover:text-slate-700 hover:underline">{{ __('auth::messages.logout') }}</button>
     </form>
 </x-layouts.auth>

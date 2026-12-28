@@ -2,18 +2,26 @@ import { Head } from "@inertiajs/react";
 import { ShieldCheck, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+/** The texts of the patient's login pages, in the language of the reader. */
+export type PortalWords = Record<
+  | "login" | "welcome" | "help" | "phone" | "send" | "sending" | "enter" | "sent" | "code_label" | "digit"
+  | "checking" | "no_code" | "again" | "again_in" | "other" | "private" | "wrong",
+  string
+>;
+
 interface AuthShellProps {
   title: string;
   icon?: LucideIcon;
   heading: string;
   description: ReactNode;
+  note: string;
   children: ReactNode;
 }
 
-export function AuthShell({ title, icon: Icon, heading, description, children }: AuthShellProps) {
+export function AuthShell({ title, icon: Icon, heading, description, note, children }: AuthShellProps) {
   return (
     <div className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-white text-[#0F172A] sm:bg-[#F6F8FC]">
-      <Head title={`${title} · Patient`} />
+      <Head title={title} />
 
       <div
         aria-hidden
@@ -43,7 +51,7 @@ export function AuthShell({ title, icon: Icon, heading, description, children }:
 
           <p className="mt-8 flex items-center justify-center gap-2 text-center text-[13px] leading-5 text-slate-500">
             <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden />
-            Private to you. No password needed.
+            {note}
           </p>
         </div>
       </main>

@@ -210,3 +210,21 @@ it('treats doctors without a type as medical', function (): void {
 
     expect(Doctor::query()->findOrFail($id)->type)->toBe(DoctorType::Medical);
 });
+
+it('registers from an app, which is told that the code and the approval are still to come', function (): void {
+    $token = $this->postJson('/api/v1/doctor/register', registrationPayload(['device_name' => 'Docora app']))->assertCreated()->json('data.token');
+
+    $this->withToken($token)->getJson('/api/v1/auth/me')->assertOk()
+        ->assertJsonPath('data.contacts_verified', false)
+        ->assertJsonPath('data.doctor.status', 'pending');
+});
+
+it('shows the registration in bangla to a bangla reader', function (): void {
+    $this->withUnencryptedCookie('locale', 'bn')->get('/register')->assertOk()
+        ->assertSee('আপনার ডাক্তার অ্যাকাউন্ট তৈরি করুন')
+        ->assertDontSee('Full name')
+        ->assertDontSee('register_form.');
+
+    $this->withHeader('Accept-Language', 'bn')->postJson('/api/v1/doctor/register', [])->assertUnprocessable()
+        ->assertJsonPath('errors.registration_number.0', 'বিএমডিসি নম্বর দিতে হবে।');
+});

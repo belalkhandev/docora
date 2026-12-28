@@ -353,7 +353,7 @@ it('describes the doctor and permissions on /auth/me', function (): void {
         ->assertJsonPath('data.id', $doctorUser->id)
         ->assertJsonPath('data.role', 'doctor')
         ->assertJsonPath('data.contacts_verified', true)
-        ->assertJsonPath('data.doctor', ['id' => $doctor->id, 'name' => $doctor->fullName()])
+        ->assertJsonPath('data.doctor', ['id' => $doctor->id, 'name' => $doctor->fullName(), 'status' => 'published'])
         ->assertJsonPath('data.chambers', [['id' => $main->id, 'name' => $main->name], ['id' => $branch->id, 'name' => $branch->name]])
         ->assertJsonPath('data.permissions', [...AssistantPermission::values(), 'prescriptions.finalize', 'prescriptions.amend', 'prescriptions.void']);
 

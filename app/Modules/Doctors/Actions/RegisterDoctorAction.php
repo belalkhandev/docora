@@ -102,7 +102,7 @@ final readonly class RegisterDoctorAction
                 Storage::disk('local')->delete($path);
             }
 
-            throw ValidationException::withMessages(['bmdc_certificate' => 'We could not save your certificate. Please try again.']);
+            throw ValidationException::withMessages(['bmdc_certificate' => __('doctors::messages.register_form.certificate_failed')]);
         }
     }
 
