@@ -11,8 +11,9 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 /**
- * Sets a new password with a code sent by SMS. Only doctors and assistants can use it, and the answer is the same for
- * a number without an account, so nobody can find out who is registered.
+ * Sets a password with a code sent by SMS: the first one of somebody who was added, or a new one for a forgotten one.
+ * Admins cannot use it, and the answer is the same for a number without an account, so nobody can find out who is
+ * registered.
  */
 final readonly class PasswordResetService
 {
@@ -23,7 +24,7 @@ final readonly class PasswordResetService
     public function send(string $phone): int
     {
         if ($this->otp->secondsUntilResend($phone, self::PURPOSE) === 0) {
-            $this->otp->issue($phone, self::PURPOSE, 'password reset', $this->find($phone) !== null);
+            $this->otp->issue($phone, self::PURPOSE, 'password', $this->find($phone) !== null);
         }
 
         return $this->otp->secondsUntilResend($phone, self::PURPOSE);
@@ -58,7 +59,7 @@ final readonly class PasswordResetService
     {
         return User::query()
             ->whereIn('phone', PhoneNumber::variants($phone))
-            ->whereIn('role', [UserRole::Doctor->value, UserRole::Assistant->value])
+            ->whereIn('role', [UserRole::Doctor->value, UserRole::Assistant->value, UserRole::Organization->value])
             ->where('is_active', true)
             ->first();
     }

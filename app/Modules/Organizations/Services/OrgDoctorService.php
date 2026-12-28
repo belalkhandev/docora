@@ -53,7 +53,7 @@ final readonly class OrgDoctorService
 
         $this->guardNew($data, $phone);
 
-        $password = Str::password(10, symbols: false);
+        $password = Str::password(32);
 
         $membership = DB::transaction(function () use ($scope, $organization, $data, $phone, $password): OrganizationDoctor {
             $user = $this->register->handle(new RegisterDoctorData(
@@ -91,9 +91,7 @@ final readonly class OrgDoctorService
 
             $this->sms->queue($phone, SmsKind::Invitation, __('organizations::messages.sms_doctor_added', [
                 'name' => $organization->name,
-                'url' => url('/login'),
-                'email' => $data->email,
-                'password' => $password,
+                'url' => url('/start'),
             ], 'en'));
 
             OrgDrugFanout::dispatch($organization->id, 'upsert', null, [$doctor->id])->afterCommit();

@@ -205,7 +205,7 @@ export default function OrgStaff(props: Props) {
         open={adding}
         onClose={() => setAdding(false)}
         title="Add staff"
-        description="If they are new to Docora, we create their login and send the password to their phone."
+        description="If they are new to Docora, we create their login and send an SMS. They set their own password."
         submitLabel="Add staff"
         pending={isPending}
         disabled={chosen !== null && chosen.length === 0}

@@ -41,15 +41,15 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * A doctor, a clinic and a patient with invented data, for the people who review the app for an app store. The doctor
- * is not listed and the clinic has no page, so visitors never see them. Run it again for a new password, new visits, or
+ * A doctor, an organization and a patient with invented data, for the people who review the app for an app store. The doctor
+ * is not listed and the organization has no page, so visitors never see them. Run it again for a new password, new visits, or
  * after a reviewer deleted the patient's account.
  */
 final class CreateReviewAccountsCommand extends Command
 {
     public const string DOCTOR = 'review-doctor@docora.com.bd';
 
-    public const string CLINIC = 'review-clinic@docora.com.bd';
+    public const string ORGANIZATION = 'review-org@docora.com.bd';
 
     private const string PATIENT = 'Demo Patient';
 
@@ -80,7 +80,7 @@ final class CreateReviewAccountsCommand extends Command
             return self::FAILURE;
         }
 
-        $password = (string) $this->secret('Password for the demo doctor and clinic (12 characters or more)');
+        $password = (string) $this->secret('Password for the demo doctor and organization (12 characters or more)');
 
         if (mb_strlen($password) < 12 || $password !== $this->secret('The same password again')) {
             $this->error('The password is too short or not the same twice. Nothing was changed.');
@@ -89,18 +89,18 @@ final class CreateReviewAccountsCommand extends Command
         }
 
         DB::transaction(function () use ($phone, $password): void {
-            $owner = $this->user(self::CLINIC, 'Demo Clinic Owner', UserRole::Organization, $password);
-            $clinic = $this->clinic($owner);
+            $owner = $this->user(self::ORGANIZATION, 'Demo Organization Owner', UserRole::Organization, $password);
+            $organization = $this->organization($owner);
             $doctor = $this->doctor($this->user(self::DOCTOR, 'Dr. Demo Doctor', UserRole::Doctor, $password));
-            $chamber = $this->chamber($doctor, $clinic);
+            $chamber = $this->chamber($doctor, $organization);
 
             ClosedPatientAccount::query()->where('phone', $phone)->delete();
             $this->visits($chamber, $phone);
             $this->prescription($doctor, $chamber, $phone);
-            $this->bill($clinic, $owner, $doctor, $phone);
+            $this->bill($organization, $owner, $doctor, $phone);
         });
 
-        $this->info('Ready. Doctor: '.self::DOCTOR.'. Clinic: '.self::CLINIC.". Patient: {$phone}, with the code in OTP_REVIEW_CODE.");
+        $this->info('Ready. Doctor: '.self::DOCTOR.'. Organization: '.self::ORGANIZATION.". Patient: {$phone}, with the code in OTP_REVIEW_CODE.");
 
         return self::SUCCESS;
     }
@@ -113,15 +113,15 @@ final class CreateReviewAccountsCommand extends Command
         return $user;
     }
 
-    private function clinic(User $owner): Organization
+    private function organization(User $owner): Organization
     {
-        $clinic = Organization::query()->updateOrCreate(['slug' => 'review-demo-clinic'], [
-            'type' => OrganizationType::Hospital, 'name' => 'Demo Clinic', 'status' => OrganizationStatus::Active,
+        $organization = Organization::query()->updateOrCreate(['slug' => 'review-demo-clinic'], [
+            'type' => OrganizationType::Hospital, 'name' => 'Demo Organization', 'status' => OrganizationStatus::Active,
             'phone' => '01000000000', 'address' => 'Demo address, Dhaka', 'verified_at' => now(),
         ]);
-        OrganizationMember::query()->updateOrCreate(['organization_id' => $clinic->id, 'user_id' => $owner->id], ['role' => OrgRole::Owner]);
+        OrganizationMember::query()->updateOrCreate(['organization_id' => $organization->id, 'user_id' => $owner->id], ['role' => OrgRole::Owner]);
 
-        return $clinic;
+        return $organization;
     }
 
     private function doctor(User $user): Doctor
@@ -141,14 +141,14 @@ final class CreateReviewAccountsCommand extends Command
         return $doctor;
     }
 
-    private function chamber(Doctor $doctor, Organization $clinic): Chamber
+    private function chamber(Doctor $doctor, Organization $organization): Chamber
     {
-        $chamber = Chamber::query()->updateOrCreate(['doctor_id' => $doctor->id, 'name' => 'Demo Clinic'], [
-            'organization_id' => $clinic->id, 'area_id' => Area::query()->orderBy('id')->firstOrFail()->id, 'address' => 'Demo address, Dhaka',
+        $chamber = Chamber::query()->updateOrCreate(['doctor_id' => $doctor->id, 'name' => 'Demo Organization'], [
+            'organization_id' => $organization->id, 'area_id' => Area::query()->orderBy('id')->firstOrFail()->id, 'address' => 'Demo address, Dhaka',
             'phone' => '01000000000', 'fee' => 500, 'slot_minutes' => 15, 'daily_limit' => 40, 'advance_days' => 30, 'auto_confirm' => true, 'is_active' => true, 'position' => 0,
             'schedule' => array_map(fn (Weekday $day): array => ['day' => $day->value, 'is_open' => true, 'opens_at' => '09:00', 'closes_at' => '21:00'], Weekday::cases()),
         ]);
-        OrganizationDoctor::query()->updateOrCreate(['organization_id' => $clinic->id, 'doctor_id' => $doctor->id], [
+        OrganizationDoctor::query()->updateOrCreate(['organization_id' => $organization->id, 'doctor_id' => $doctor->id], [
             'status' => MembershipStatus::Active, 'appointments_enabled' => true, 'show_on_org_page' => false, 'joined_at' => now(),
         ]);
         $this->index->handle($doctor);
@@ -196,15 +196,15 @@ final class CreateReviewAccountsCommand extends Command
         $this->prescriptions->finalize($scope, $saved->id);
     }
 
-    private function bill(Organization $clinic, User $owner, Doctor $doctor, string $phone): void
+    private function bill(Organization $organization, User $owner, Doctor $doctor, string $phone): void
     {
-        $test = LabTest::query()->firstOrCreate(['organization_id' => $clinic->id, 'name' => 'CBC'], ['price' => 400]);
+        $test = LabTest::query()->firstOrCreate(['organization_id' => $organization->id, 'name' => 'CBC'], ['price' => 400]);
 
-        if (PatientBill::query()->where('organization_id', $clinic->id)->exists()) {
+        if (PatientBill::query()->where('organization_id', $organization->id)->exists()) {
             return;
         }
 
-        $this->bills->create(new OrgScope($clinic, OrgRole::Owner, $owner->id), new PatientBillInputData(
+        $this->bills->create(new OrgScope($organization, OrgRole::Owner, $owner->id), new PatientBillInputData(
             request_key: (string) Str::uuid(), patient_name: self::PATIENT,
             items: [['kind' => 'lab', 'lab_test_id' => $test->id, 'name' => $test->name, 'quantity' => 1, 'unit_price' => 400]],
             doctor_id: $doctor->id, patient_phone: $phone, patient_age: '34', patient_gender: 'female',

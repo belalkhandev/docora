@@ -106,7 +106,7 @@ export default function AdminOrganizationForm({ types }: Props) {
           </CardBody>
         </Card>
         <Card>
-          <CardHeader title="Owner login" description="Docora creates this account and sends the password to the owner's phone." />
+          <CardHeader title="Owner login" description="Docora creates this account and sends an SMS. The owner sets their own password." />
           <CardBody>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Full name" htmlFor="o-owner-name" error={errors.ownerName}>

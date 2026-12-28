@@ -41,7 +41,7 @@ final readonly class OrganizationAdminService
 
     public function create(OrganizationInputData $data, int $adminId): Organization
     {
-        $password = Str::password(10, symbols: false);
+        $password = Str::password(32);
 
         return DB::transaction(function () use ($data, $adminId, $password): Organization {
             $organization = Organization::query()->create([
@@ -73,7 +73,7 @@ final readonly class OrganizationAdminService
             $this->sms->queue(
                 $data->owner_phone,
                 SmsKind::Invitation,
-                "{$organization->name} is set up on Docora. Log in at ".url('/login')." with {$data->owner_email} and password {$password}",
+                "{$organization->name} is set up on Docora. Set your password with this phone number: ".url('/start'),
             );
 
             return $organization;

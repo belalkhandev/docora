@@ -3,6 +3,7 @@
 namespace App\Modules\Organizations\Data;
 
 use App\Modules\Organizations\Enums\OrganizationType;
+use App\Modules\Sms\Support\SmsNumbers;
 use Illuminate\Validation\Rule;
 use Spatie\LaravelData\Data;
 
@@ -22,6 +23,16 @@ final class OrganizationInputData extends Data
         public ?string $dgda_license_no = null,
         public bool $verified = false,
     ) {}
+
+    /** The phone is how they set their password, so it is kept in the one form SMS can reach. */
+    public static function prepareForPipeline(array $properties): array
+    {
+        if (is_string($properties['owner_phone'] ?? null)) {
+            $properties['owner_phone'] = SmsNumbers::normalize($properties['owner_phone']) ?? $properties['owner_phone'];
+        }
+
+        return $properties;
+    }
 
     public static function rules(): array
     {
