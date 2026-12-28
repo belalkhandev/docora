@@ -40,6 +40,7 @@ class Doctor extends Model
         'status' => DoctorStatus::class,
         'type' => DoctorType::class,
         'accepts_appointments' => 'boolean',
+        'is_listed' => 'boolean',
         'notification_settings' => 'array',
         'published_at' => 'datetime',
         'profile_paid_at' => 'datetime',
@@ -64,9 +65,10 @@ class Doctor extends Model
         return DoctorFactory::new();
     }
 
+    /** What visitors may find. An unlisted doctor uses Docora like everybody else but is not shown or booked in public. */
     public function scopePublished(Builder $query): void
     {
-        $query->where('doctors.status', DoctorStatus::Published->value);
+        $query->where('doctors.status', DoctorStatus::Published->value)->where('doctors.is_listed', true);
     }
 
     public function user(): BelongsTo

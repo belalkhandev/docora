@@ -96,6 +96,7 @@ it('lists the patients whose follow-up is due until something new is written', f
 
 it('offers the gynecology forms only to a gynecology doctor', function (): void {
     $path = '/api/v1/doctor/rx/specialty';
+    $this->doctor->syncSpecialties(Specialty::idsFor(['cardiology']));
     $this->getJson($path)->assertOk()->assertExactJson(['data' => ['packs' => [], 'findings' => []]]);
 
     $this->doctor->syncSpecialties(Specialty::idsFor(['gynecology']));
