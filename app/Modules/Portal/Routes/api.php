@@ -5,6 +5,7 @@ use App\Modules\Catalog\Http\Controllers\Api\V1\CatalogController;
 use App\Modules\Doctors\Http\Controllers\Api\V1\DoctorController;
 use App\Modules\Portal\Http\Controllers\Api\V1\PatientAuthController;
 use App\Modules\Portal\Http\Controllers\Api\V1\PatientController;
+use App\Modules\Portal\Http\Controllers\Api\V1\PatientDeviceController;
 use App\Modules\Portal\Http\Middleware\EnsurePatientToken;
 use Illuminate\Support\Facades\Route;
 
@@ -17,6 +18,8 @@ Route::prefix('patient')->name('patient.')->group(function (): void {
         Route::get('me', [PatientAuthController::class, 'me'])->name('me');
         Route::post('logout', [PatientAuthController::class, 'logout'])->name('logout');
         Route::delete('account', [PatientAuthController::class, 'destroy'])->name('account.destroy');
+        Route::post('devices', [PatientDeviceController::class, 'store'])->name('devices.store');
+        Route::delete('devices', [PatientDeviceController::class, 'destroy'])->name('devices.destroy');
         Route::get('home', [PatientController::class, 'home'])->name('home');
 
         Route::get('appointments', [PatientController::class, 'appointments'])->name('appointments.index');

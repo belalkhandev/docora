@@ -51,6 +51,11 @@ return [
         'review_code' => env('OTP_REVIEW_CODE'),
     ],
 
+    // Push notifications of the app. Off while this is empty.
+    'push' => [
+        'project' => env('FCM_PROJECT'),
+    ],
+
     'booking' => [
         'otp_required' => (bool) env('BOOKING_OTP_REQUIRED', false),
         'daily_per_phone' => (int) env('BOOKING_DAILY_PER_PHONE', 3),

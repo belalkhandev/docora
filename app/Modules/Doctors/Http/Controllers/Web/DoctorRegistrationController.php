@@ -24,6 +24,6 @@ final class DoctorRegistrationController extends Controller
         $user = $register->handle($data);
         $auth->signIn($user);
 
-        return redirect()->to(locale_route('verification.show'))->with('status', 'We sent a verification code to your email and phone.');
+        return redirect()->to(locale_route('verification.show'))->with('status', __('auth::messages.verify_page.first_sent'));
     }
 }

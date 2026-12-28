@@ -1,6 +1,6 @@
 import { Fragment, useRef } from "react";
 
-export function OtpInput({ value, onChange, onComplete, invalid }: { value: string; onChange: (code: string) => void; onComplete?: (code: string) => void; invalid?: boolean }) {
+export function OtpInput({ value, onChange, onComplete, invalid, words }: { value: string; onChange: (code: string) => void; onComplete?: (code: string) => void; invalid?: boolean; words: { code_label: string; digit: string } }) {
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
   const digits = Array.from({ length: 6 }, (_, index) => value[index] ?? "");
 
@@ -16,7 +16,7 @@ export function OtpInput({ value, onChange, onComplete, invalid }: { value: stri
   };
 
   return (
-    <div className="flex w-full items-center justify-center gap-1.5 sm:gap-2" role="group" aria-label="Verification code" onPaste={(event) => {
+    <div className="flex w-full items-center justify-center gap-1.5 sm:gap-2" role="group" aria-label={words.code_label} onPaste={(event) => {
       event.preventDefault();
       fill(0, event.clipboardData.getData("text"));
     }}>
@@ -32,7 +32,7 @@ export function OtpInput({ value, onChange, onComplete, invalid }: { value: stri
             autoFocus={index === 0}
             maxLength={6}
             value={digit}
-            aria-label={`Digit ${index + 1}`}
+            aria-label={`${words.digit} ${index + 1}`}
             aria-invalid={invalid}
             onFocus={(event) => event.target.select()}
             onChange={(event) => {

@@ -56,6 +56,22 @@ function alertBox(form, text) {
     form.prepend(note);
 }
 
+const words = {
+    en: {
+        failed: 'Something went wrong. Please try again.',
+        large: 'The file is too large. Choose a smaller one and try again.',
+        often: 'Too many attempts. Please wait a moment and try again.',
+        expired: 'Your session expired. Reload the page and try again.',
+    },
+    bn: {
+        failed: 'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।',
+        large: 'ফাইলটি অনেক বড়। ছোট একটি ফাইল বেছে আবার চেষ্টা করুন।',
+        often: 'অনেকবার চেষ্টা হয়েছে। একটু পরে আবার চেষ্টা করুন।',
+        expired: 'আপনার সেশনের মেয়াদ শেষ। পেজটি রিলোড করে আবার চেষ্টা করুন।',
+    },
+};
+const says = (name) => (words[document.documentElement.lang] ?? words.en)[name];
+
 /**
  * Submits a form to a JSON API endpoint instead of reloading the page.
  * Falls back to a normal form post if the request itself cannot be made.
@@ -85,6 +101,7 @@ export function apiForm({ url = '' } = {}) {
                     credentials: 'same-origin',
                     headers: {
                         Accept: 'application/json',
+                        'Accept-Language': document.documentElement.lang,
                         ...(multipart ? {} : { 'Content-Type': 'application/json' }),
                         'X-CSRF-TOKEN': csrf(),
                         'X-Requested-With': 'XMLHttpRequest',
@@ -107,18 +124,18 @@ export function apiForm({ url = '' } = {}) {
                     const unplaced = Object.entries(errors).filter(([field, messages]) => !addMessage(form, field, messages[0]));
 
                     if (unplaced.length > 0 || Object.keys(errors).length === 0) {
-                        alertBox(form, unplaced[0]?.[1][0] ?? json.message ?? 'Something went wrong.');
+                        alertBox(form, unplaced[0]?.[1][0] ?? json.message ?? says('failed'));
                     }
 
                     window.dispatchEvent(new CustomEvent('api-form-error', { detail: { form } }));
                 } else if (response.status === 413) {
-                    alertBox(form, 'The file is too large. Choose a smaller one and try again.');
+                    alertBox(form, says('large'));
                 } else if (response.status === 429) {
-                    alertBox(form, 'Too many attempts. Please wait a moment and try again.');
+                    alertBox(form, says('often'));
                 } else if (response.status === 419) {
-                    alertBox(form, 'Your session expired. Reload the page and try again.');
+                    alertBox(form, says('expired'));
                 } else {
-                    alertBox(form, json.message ?? 'Something went wrong. Please try again.');
+                    alertBox(form, json.message ?? says('failed'));
                 }
             } catch {
                 HTMLFormElement.prototype.submit.call(form);

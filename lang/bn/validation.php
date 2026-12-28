@@ -168,6 +168,7 @@ return [
         'area' => 'এলাকা',
         'birth_date' => 'জন্ম তারিখ',
         'blood_group' => 'রক্তের গ্রুপ',
+        'bmdc_certificate' => 'বিএমডিসি সার্টিফিকেট',
         'chamber_id' => 'চেম্বার',
         'chamber_ids' => 'চেম্বার',
         'city' => 'শহর',

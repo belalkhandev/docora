@@ -2,11 +2,9 @@
 
 namespace App\Modules\Auth\Services;
 
-use App\Modules\Auth\Actions\RegisterUserAction;
 use App\Modules\Auth\Actions\VerifyCredentialsAction;
 use App\Modules\Auth\Data\AuthUserData;
 use App\Modules\Auth\Data\LoginData;
-use App\Modules\Auth\Data\RegisterData;
 use App\Modules\Auth\Data\TokenData;
 use App\Modules\Auth\Enums\UserRole;
 use App\Modules\Auth\Models\User;
@@ -16,10 +14,7 @@ use Illuminate\Support\Facades\Auth;
 
 final readonly class AuthService
 {
-    public function __construct(
-        private VerifyCredentialsAction $verify,
-        private RegisterUserAction $register,
-    ) {}
+    public function __construct(private VerifyCredentialsAction $verify) {}
 
     public function loginWeb(LoginData $data): User
     {
@@ -48,11 +43,6 @@ final readonly class AuthService
     public function loginApi(LoginData $data): TokenData
     {
         return $this->issueToken($this->verify->handle($data), $data->device_name);
-    }
-
-    public function registerApi(RegisterData $data): TokenData
-    {
-        return $this->issueToken($this->register->handle($data, UserRole::Patient), $data->device_name);
     }
 
     /**
