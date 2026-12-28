@@ -29,7 +29,7 @@ final class MeData extends Data
     public static function fromModel(User $user, ?DoctorScope $scope, array $organizations = []): self
     {
         $base = AuthUserData::fromModel($user);
-        $doctor = $scope === null ? null : Doctor::query()->find($scope->doctorId, ['id', 'title', 'first_name', 'last_name']);
+        $doctor = $scope === null ? null : Doctor::query()->find($scope->doctorId, ['id', 'title', 'first_name', 'last_name', 'status']);
 
         return new self(
             $base->id,
@@ -38,7 +38,7 @@ final class MeData extends Data
             $base->phone,
             $base->role,
             $base->contacts_verified,
-            $doctor === null ? null : ['id' => $doctor->id, 'name' => $doctor->fullName()],
+            $doctor === null ? null : ['id' => $doctor->id, 'name' => $doctor->fullName(), 'status' => $doctor->status->value],
             $doctor === null ? [] : self::chambers($scope),
             match (true) {
                 $scope === null => [],

@@ -204,3 +204,8 @@ it('keeps the doctor login and the patient login apart', function (): void {
 
     $this->assertAuthenticatedAs($user);
 });
+
+it('shows the code page in the language of the reader', function (string $locale, string $heading): void {
+    $this->withUnencryptedCookie('locale', $locale)->withSession(['portal.pending' => '01811223344'])->get('/patient/verify')
+        ->assertInertia(fn (Assert $page) => $page->component('Portal/Verify')->where('words.enter', $heading));
+})->with(['bangla' => ['bn', 'কোডটি লিখুন'], 'english' => ['en', 'Enter your code']]);

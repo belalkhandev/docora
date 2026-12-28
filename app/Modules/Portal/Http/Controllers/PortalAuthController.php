@@ -24,7 +24,7 @@ final class PortalAuthController
             return redirect()->route('portal.home');
         }
 
-        return Inertia::render('Portal/Login');
+        return Inertia::render('Portal/Login', ['words' => __('auth::messages.portal')]);
     }
 
     public function send(Request $request): RedirectResponse
@@ -58,7 +58,7 @@ final class PortalAuthController
             return redirect()->route('portal.login');
         }
 
-        return Inertia::render('Portal/Verify', ['phone' => $phone, 'resendIn' => $this->otp->secondsUntilResend($phone)]);
+        return Inertia::render('Portal/Verify', ['phone' => $phone, 'resendIn' => $this->otp->secondsUntilResend($phone), 'words' => __('auth::messages.portal')]);
     }
 
     public function verify(Request $request): SymfonyResponse
@@ -72,7 +72,7 @@ final class PortalAuthController
         $request->validate(['code' => ['required', 'string', 'max:10']]);
 
         if (! $this->otp->verify($phone, (string) $request->input('code'))) {
-            throw ValidationException::withMessages(['code' => 'That code is not correct or has expired.']);
+            throw ValidationException::withMessages(['code' => __('auth::messages.portal.wrong')]);
         }
 
         $request->session()->regenerate();

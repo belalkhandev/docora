@@ -21,7 +21,7 @@ final class ContactVerificationController extends Controller
             return redirect($user->role->homePath());
         }
 
-        $seo->title('Verify your account')->noindex();
+        $seo->title(__('auth::messages.verify_page.title'))->noindex();
 
         return view('auth::verify', [
             'email' => $this->verification->maskedEmail($user),
@@ -33,16 +33,16 @@ final class ContactVerificationController extends Controller
     public function verify(Request $request): RedirectResponse
     {
         $data = $request->validate(['code' => ['required', 'digits:6']], [
-            'code.required' => 'Enter the 6-digit code.',
-            'code.digits' => 'Enter all 6 digits of the code.',
+            'code.required' => __('auth::messages.verify_page.required'),
+            'code.digits' => __('auth::messages.verify_page.digits'),
         ]);
         $user = $request->user();
 
         if (! $this->verification->verify($user, $data['code'])) {
-            return back()->withErrors(['code' => 'That code is wrong or has expired. Request a new one.']);
+            return back()->withErrors(['code' => __('auth::messages.verify_page.wrong')]);
         }
 
-        return redirect($user->role->homePath())->with('status', 'Your account is verified. Complete your profile to go live.');
+        return redirect($user->role->homePath())->with('status', __('auth::messages.verify_page.done'));
     }
 
     public function resend(Request $request): RedirectResponse
@@ -56,11 +56,11 @@ final class ContactVerificationController extends Controller
         $wait = $this->verification->secondsUntilResend($user);
 
         if ($wait > 0) {
-            return back()->withErrors(['code' => "Please wait {$wait} seconds before requesting another code."]);
+            return back()->withErrors(['code' => __('auth::messages.verify_page.wait', ['seconds' => ui_number($wait, 0)])]);
         }
 
         $this->verification->issue($user);
 
-        return back()->with('status', 'A new code was sent to your email and phone.');
+        return back()->with('status', __('auth::messages.verify_page.sent'));
     }
 }
