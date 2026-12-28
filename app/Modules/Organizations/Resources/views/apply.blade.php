@@ -54,6 +54,6 @@
 
     <p class="mt-6 text-center text-sm text-slate-600">
         {{ $a('already') }}
-        <a href="{{ locale_route('login') }}" class="font-medium text-brand-700 hover:underline">{{ $a('login_link') }}</a>
+        <a href="{{ locale_route('login', ['as' => 'doctor']) }}" class="font-medium text-brand-700 hover:underline">{{ $a('login_link') }}</a>
     </p>
 </x-layouts.auth>

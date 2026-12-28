@@ -104,7 +104,7 @@ it('lists published articles from all doctors on the site blog and in the header
         ->assertDontSee('Hidden draft')
         ->assertSee('href="'.route('blog.index').'"', false)
         ->assertSee('href="'.route('specialties.show', 'cardiology').'"', false)
-        ->assertDontSee('For doctors');
+        ->assertDontSee('Join as a clinic');
 });
 
 it('edits and deletes only the owners articles', function (): void {
