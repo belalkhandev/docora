@@ -48,6 +48,8 @@ interface ProfileFormProps {
   action: (values: DoctorUpdateInput) => Promise<ActionResult>;
   specialties: { name: string }[];
   canEditStatus?: boolean;
+  /** More for the Visibility tab. It saves by itself. */
+  visibility?: ReactNode;
   canEditType?: boolean;
 }
 
@@ -122,6 +124,7 @@ export function ProfileForm({
   action,
   specialties,
   canEditStatus = false,
+  visibility,
   canEditType = false,
 }: ProfileFormProps) {
   const [values, setValues] = useState(initialValues);
@@ -214,11 +217,12 @@ export function ProfileForm({
               title="Visibility"
               description="Control whether this profile is public."
             />
-            <CardBody>
+            <CardBody className="space-y-5">
               <Field
                 label="Status"
                 htmlFor="status"
                 error={errors.status}
+                hint="Only a published doctor can work in Docora and be shown to patients."
                 className="max-w-xs"
               >
                 <Select
@@ -235,6 +239,7 @@ export function ProfileForm({
                   ))}
                 </Select>
               </Field>
+              {visibility}
             </CardBody>
           </Card>
         </TabPanel>
