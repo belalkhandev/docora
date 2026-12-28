@@ -86,17 +86,15 @@
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-3">
-                        @if (session()->has(\App\Modules\Portal\Http\Middleware\EnsurePatientSession::KEY))
-                            <a href="{{ url('/patient') }}" class="{{ $outline }}">{{ ui('header.myHealth') }}</a>
-                        @else
-                            <a href="{{ url('/patient/login') }}" class="{{ $outline }}">{{ ui('header.loginAsPatient') }}</a>
-                        @endif
+                    <div class="grid gap-3">
                         @auth
                             <a href="{{ auth()->user()->role->homePath() }}" class="{{ $outline }}">{{ auth()->user()->name }}</a>
-                        @else
-                            <a href="{{ locale_route('login') }}" class="{{ $outline }}">{{ ui('header.loginAsDoctor') }}</a>
                         @endauth
+                        @if (session()->has(\App\Modules\Portal\Http\Middleware\EnsurePatientSession::KEY))
+                            <a href="{{ url('/patient') }}" class="{{ $outline }}">{{ ui('header.myHealth') }}</a>
+                        @elseif (auth()->guest())
+                            <a href="{{ locale_route('login') }}" class="{{ $outline }}">{{ ui('header.login') }}</a>
+                        @endif
                     </div>
                 </div>
             </div>

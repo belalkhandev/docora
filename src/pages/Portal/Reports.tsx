@@ -20,11 +20,11 @@ export default function Reports({ phone, reports }: { phone: string; reports: It
 
   return (
     <PortalLayout title="Lab reports" phone={phone} active="reports">
-      <PageHeader title="Lab reports" description={`${rows.length} ${rows.length === 1 ? "report" : "reports"} from your clinics`}>
+      <PageHeader title="Lab reports" description={`${rows.length} ${rows.length === 1 ? "report" : "reports"} from your organizations`}>
         {multiple ? <PersonTabs options={[{ key: "all", label: "Everyone" }, ...names.map((name) => ({ key: name, label: firstName(name) }))]} value={who} onChange={setWho} /> : null}
       </PageHeader>
       <div className={cn(cardClass, "mt-7 overflow-hidden")}>
-        {rows.length === 0 ? <EmptyState icon={FlaskConical} title="No lab reports yet" text="They appear here as soon as your clinic uploads one." /> : null}
+        {rows.length === 0 ? <EmptyState icon={FlaskConical} title="No lab reports yet" text="They appear here as soon as the organization uploads one." /> : null}
         <ul className="divide-y divide-slate-100">
           {rows.map((item) => (
             <li key={item.id}>

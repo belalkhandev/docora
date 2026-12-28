@@ -29,7 +29,7 @@ return [
         [
             'title' => 'Who can see it',
             'list' => [
-                'The doctor you book with, the assistants that doctor has allowed, and the clinic or hospital that manages the chamber.',
+                'The doctor you book with, the assistants that doctor has allowed, and the organization that manages the chamber.',
                 'The public can see doctor and organization profiles, and reviews that are published. Appointments and prescriptions are not public.',
                 'Companies that help us run the service, such as hosting, SMS, email and maps providers, only as far as they need to do their work.',
                 'Authorities, when the law requires it.',
@@ -59,7 +59,7 @@ return [
             'text' => ['The app shows and saves the same information as the website. The points below are only about the app.'],
             'list' => [
                 'Patients sign in with their mobile number and a code sent by SMS. Everyone who uses the same number sees the same family records.',
-                'So that the app works without internet, it keeps an encrypted copy on the phone: a doctor\'s recent patients, visits and prescriptions, or the pages a patient or clinic has opened. Signing out removes it.',
+                'So that the app works without internet, it keeps an encrypted copy on the phone: a doctor\'s recent patients, visits and prescriptions, or the pages a patient or organization has opened. Signing out removes it.',
                 'If the phone has a fingerprint, face or screen lock, doctors and staff use it to open the app again. That check stays on the phone. We never receive it.',
                 'The app opens only the photos and files you choose, for example a lab report or a signature. It does not read your location, contacts, messages or call history.',
                 'The app has no advertising and no tracking by other companies.',
@@ -77,9 +77,9 @@ return [
             'id' => 'delete',
             'title' => 'How to delete your information',
             'list' => [
-                'Patients can delete their account in the Docora app: open Account and tap Delete account. This signs the number out everywhere, cancels the coming visits and stops showing the old records. The doctors and clinics keep the records they made. To ask about those, contact us.',
+                'Patients can delete their account in the Docora app: open Account and tap Delete account. This signs the number out everywhere, cancels the coming visits and stops showing the old records. The doctors and organizations keep the records they made. To ask about those, contact us.',
                 'Write to us or call, using the contact details at the end of this page. Say whether you want your whole account deleted or only some information.',
-                'Doctors and clinics write from the email of the account. Patients call from, or write down, the mobile number their records are kept under. We check that it is you.',
+                'Doctors and organizations write from the email of the account. Patients call from, or write down, the mobile number their records are kept under. We check that it is you.',
                 'We answer within 30 days. We delete the account, the sign-ins and the contact details. Prescriptions, medical records and payment records are kept when the doctor or the law needs them, and we tell you which.',
             ],
         ],

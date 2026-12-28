@@ -28,8 +28,8 @@ it('lets a logged in user and a logged in patient through', function () use ($pa
     $this->withSession(['portal.phone' => '01711223344'])->postJson('/api/v1/assistant/chat', $payload)->assertOk()->assertJsonPath('data.reply', 'Hello');
 });
 
-it('shows the patient login link on the public pages', function (): void {
-    $this->get('/')->assertOk()->assertSee('/patient/login', false);
+it('shows the login link on the public pages', function (): void {
+    $this->get('/')->assertOk()->assertSee(locale_route('login'));
 });
 
 it('logs a patient in with a phone code right from the assistant', function () use ($payload): void {

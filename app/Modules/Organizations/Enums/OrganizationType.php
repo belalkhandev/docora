@@ -6,7 +6,9 @@ enum OrganizationType: string
 {
     case Hospital = 'hospital';
     case Clinic = 'clinic';
+    case Consultation = 'consultation';
     case Diagnostic = 'diagnostic';
+    case Pharmacy = 'pharmacy';
     case Pharma = 'pharma';
     case Other = 'other';
 
@@ -21,21 +23,34 @@ enum OrganizationType: string
         return match ($this) {
             self::Hospital => 'Hospital',
             self::Clinic => 'Clinic',
+            self::Consultation => 'Consultation centre',
             self::Diagnostic => 'Diagnostic centre',
+            self::Pharmacy => 'Pharmacy',
             self::Pharma => 'Pharmaceutical company',
             self::Other => 'Other',
         };
     }
 
-    /** Feature switches per type, so panels and policies never test the type directly. */
+    /** Sells or makes medicines, so it needs a licence of the drug administration (DGDA). */
+    public function needsDrugLicense(): bool
+    {
+        return $this === self::Pharma || $this === self::Pharmacy;
+    }
+
+    /**
+     * Feature switches per type, so panels and policies never test the type directly. A pharmacy can have doctors who
+     * see patients there, but it has no say in what they prescribe: no medicines, no priority and no paid seats.
+     */
     public function can(OrgCapability $capability): bool
     {
         return match ($capability) {
-            OrgCapability::Medicines => in_array($this, [self::Hospital, self::Clinic, self::Pharma], true),
+            OrgCapability::Medicines => in_array($this, [self::Hospital, self::Clinic, self::Consultation, self::Pharma], true),
             OrgCapability::Investigations => $this === self::Diagnostic,
-            OrgCapability::Letterhead, OrgCapability::HospitalLink, OrgCapability::Chambers => in_array($this, [self::Hospital, self::Clinic, self::Diagnostic], true),
+            OrgCapability::Letterhead, OrgCapability::HospitalLink => in_array($this, [self::Hospital, self::Clinic, self::Consultation, self::Diagnostic], true),
+            OrgCapability::Chambers => in_array($this, [self::Hospital, self::Clinic, self::Consultation, self::Diagnostic, self::Pharmacy], true),
             OrgCapability::LandingPage => true,
-            OrgCapability::Seats, OrgCapability::CatalogPriority, OrgCapability::Terms, OrgCapability::Appointments, OrgCapability::PatientBills, OrgCapability::Lab, OrgCapability::Sms => $this !== self::Pharma,
+            OrgCapability::Appointments, OrgCapability::PatientBills, OrgCapability::Sms => $this !== self::Pharma,
+            OrgCapability::Seats, OrgCapability::CatalogPriority, OrgCapability::Terms, OrgCapability::Lab => ! $this->needsDrugLicense(),
         };
     }
 

@@ -10,7 +10,9 @@ final class OrganizationSchema
     private const array TYPES = [
         'hospital' => 'Hospital',
         'clinic' => 'MedicalClinic',
+        'consultation' => 'MedicalClinic',
         'diagnostic' => 'DiagnosticLab',
+        'pharmacy' => 'Pharmacy',
         'pharma' => 'Organization',
         'other' => 'MedicalOrganization',
     ];

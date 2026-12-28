@@ -113,7 +113,7 @@ it('lists and filters organizations for admins only', function (): void {
         ->has('organizations.data.0.owner.id'));
 
     $this->actingAs($this->admin)->get('/admin/organizations?type=pharma')->assertInertia(fn (Assert $page) => $page->has('organizations.data', 1));
-    $this->actingAs($this->admin)->get('/admin/organizations/new')->assertInertia(fn (Assert $page) => $page->component('Admin/Organizations/Form')->has('types', 5));
+    $this->actingAs($this->admin)->get('/admin/organizations/new')->assertInertia(fn (Assert $page) => $page->component('Admin/Organizations/Form')->has('types', 7));
 });
 
 it('maps staff roles to permissions and types to capabilities', function (): void {
@@ -127,5 +127,7 @@ it('maps staff roles to permissions and types to capabilities', function (): voi
         ->and(OrganizationType::Pharma->can(OrgCapability::Letterhead))->toBeFalse()
         ->and(OrganizationType::Diagnostic->can(OrgCapability::Medicines))->toBeFalse()
         ->and(OrganizationType::Diagnostic->can(OrgCapability::Investigations))->toBeTrue()
+        ->and(OrganizationType::Consultation->capabilities())->toBe(OrganizationType::Clinic->capabilities())
+        ->and(OrganizationType::Pharmacy->capabilities())->toBe(['appointments', 'patient_bills', 'sms', 'landing_page', 'chambers'])
         ->and(UserRole::Organization->homePath())->toBe('/org');
 });

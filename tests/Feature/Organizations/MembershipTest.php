@@ -287,8 +287,12 @@ it('takes public applications as pending organizations', function (): void {
     $this->assertAuthenticatedAs($organization->owner());
 
     auth()->logout();
-    $this->post('/for-organizations', ['type' => 'pharma', 'name' => 'X', 'phone' => '1', 'address' => 'a', 'trade_license_no' => 't', 'owner_name' => 'n', 'owner_email' => 'n@x.test', 'owner_phone' => '01700000010', 'password' => 'secret-pass', 'password_confirmation' => 'secret-pass'])
-        ->assertSessionHasErrors('dgda_license_no');
+    $apply = fn (string $type, array $more = []) => $this->post('/for-organizations', ['type' => $type, ...$more, 'name' => 'X', 'phone' => '1', 'address' => 'a', 'trade_license_no' => 't', 'owner_name' => 'n', 'owner_email' => 'n@x.test', 'owner_phone' => '01700000010', 'password' => 'secret-pass', 'password_confirmation' => 'secret-pass']);
+
+    $apply('pharma')->assertSessionHasErrors('dgda_license_no');
+    $apply('pharmacy')->assertSessionHasErrors('dgda_license_no');
+    $apply('pharmacy', ['dgda_license_no' => 'DL-7'])->assertSessionHasNoErrors();
+    expect(Organization::query()->where('type', 'pharmacy')->sole()->dgda_license_no)->toBe('DL-7');
 });
 
 it('opens the application form on the organization type picked in the registration menu', function (): void {

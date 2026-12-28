@@ -7,6 +7,7 @@ use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Services\ContactVerificationService;
 use App\Modules\Organizations\Data\OrganizationApplicationData;
 use App\Modules\Organizations\Enums\OrganizationStatus;
+use App\Modules\Organizations\Enums\OrganizationType;
 use App\Modules\Organizations\Enums\OrgRole;
 use App\Modules\Organizations\Models\Organization;
 use App\Modules\Organizations\Services\OrgActivityLogger;
@@ -37,7 +38,7 @@ final readonly class ApplyForOrganization
                 'email' => $data->email,
                 'address' => $data->address,
                 'trade_license_no' => $data->trade_license_no,
-                'dgda_license_no' => $data->type === 'pharma' ? $data->dgda_license_no : null,
+                'dgda_license_no' => OrganizationType::from($data->type)->needsDrugLicense() ? $data->dgda_license_no : null,
             ]);
 
             $owner = User::query()->create([

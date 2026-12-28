@@ -32,13 +32,13 @@ final class PortalAuthController
         $phone = SmsNumbers::normalize((string) $request->input('phone'));
 
         if ($phone === null) {
-            throw ValidationException::withMessages(['phone' => 'Enter a valid mobile number, like 01712345678.']);
+            throw ValidationException::withMessages(['phone' => __('auth::messages.patient_login.phone_invalid')]);
         }
 
         $wait = $this->otp->secondsUntilResend($phone);
 
         if ($wait > 0 && $request->session()->get(self::PENDING) !== $phone) {
-            throw ValidationException::withMessages(['phone' => "Please wait {$wait} seconds before asking for another code."]);
+            throw ValidationException::withMessages(['phone' => __('auth::messages.patient_login.wait', ['seconds' => ui_number($wait, 0)])]);
         }
 
         if ($wait === 0) {
