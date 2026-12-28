@@ -31,7 +31,7 @@ final class OrganizationApplicationData extends Data
             'email' => ['nullable', 'email', 'max:255'],
             'address' => ['required', 'string', 'max:255'],
             'trade_license_no' => ['required', 'string', 'max:60'],
-            'dgda_license_no' => ['nullable', 'required_if:type,pharma', 'string', 'max:60'],
+            'dgda_license_no' => ['nullable', 'required_if:type,pharma,pharmacy', 'string', 'max:60'],
             'owner_name' => ['required', 'string', 'max:255'],
             'owner_email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'owner_phone' => ['required', 'regex:/^\+?[0-9]{10,15}$/', 'unique:users,phone'],

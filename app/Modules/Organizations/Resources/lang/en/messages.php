@@ -114,7 +114,9 @@ return [
     'types' => [
         'hospital' => 'Hospital',
         'clinic' => 'Clinic',
+        'consultation' => 'Consultation centre',
         'diagnostic' => 'Diagnostic centre',
+        'pharmacy' => 'Pharmacy',
         'pharma' => 'Pharmaceutical company',
         'other' => 'Other',
     ],
