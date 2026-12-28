@@ -84,7 +84,6 @@ return [
         'contact' => 'Contact us',
         'privacy' => 'Privacy policy',
         'refund' => 'Refund policy',
-        'payWith' => 'Pay with cards and mobile banking, verified by EPS',
         'rights' => 'All rights reserved.',
         'disclaimer' => 'Information on this site is not a substitute for medical advice.',
     ],
