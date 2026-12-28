@@ -1,8 +1,8 @@
 [Unit]
-Description=Look for a new Docora version every minute
+Description=Look for a new Docora version, in case a ping from GitHub got lost
 
 [Timer]
-OnCalendar=*-*-* *:*:00
+OnCalendar=*-*-* *:0/10:00
 AccuracySec=5s
 
 [Install]
