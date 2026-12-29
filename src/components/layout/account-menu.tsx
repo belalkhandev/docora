@@ -12,30 +12,6 @@ import { Tooltip } from "./tooltip";
 
 export const CHAMBER_STORAGE_KEY = "panel-chamber";
 
-export type PanelTheme = "light" | "split" | "dark";
-
-const THEME_OPTIONS = [
-  { value: "light", short: "Light", label: "Light", side: "bg-slate-200", page: "bg-slate-50", bar: "bg-slate-300", card: "bg-white" },
-  { value: "split", short: "Sidebar", label: "Dark sidebar, light content", side: "bg-slate-800", page: "bg-slate-50", bar: "bg-slate-500", card: "bg-white" },
-  { value: "dark", short: "Dark", label: "Dark", side: "bg-slate-800", page: "bg-slate-950", bar: "bg-slate-500", card: "bg-slate-900" },
-] as const;
-
-function ThemeThumb({ option }: { option: (typeof THEME_OPTIONS)[number] }) {
-  return (
-    <span aria-hidden className="flex h-full w-full overflow-hidden rounded-[5px]">
-      <span className={cn("flex w-[30%] flex-col gap-[3px] p-[3px]", option.side)}>
-        <span className={cn("h-[3px] rounded-full", option.bar)} />
-        <span className={cn("h-[3px] w-3/4 rounded-full", option.bar)} />
-        <span className={cn("h-[3px] w-3/4 rounded-full", option.bar)} />
-      </span>
-      <span className={cn("flex flex-1 flex-col gap-[3px] p-[3px]", option.page)}>
-        <span className={cn("h-[3px] w-1/2 rounded-full", option.bar)} />
-        <span className={cn("flex-1 rounded-[2px]", option.card)} />
-      </span>
-    </span>
-  );
-}
-
 export interface PanelAccount {
   name: string;
   caption: string;
@@ -53,9 +29,6 @@ export interface PanelAccount {
 interface AccountMenuProps {
   account: PanelAccount;
   collapsed: boolean;
-  theme: PanelTheme;
-  onThemeChange: (theme: PanelTheme) => void;
-  dark?: boolean;
 }
 
 const sectionLabel = "text-[0.68rem] font-semibold uppercase tracking-wider text-slate-400";
@@ -66,7 +39,7 @@ const badgeTones = {
   neutral: "bg-slate-100 text-slate-600",
 };
 
-export function AccountMenu({ account, collapsed, theme, onThemeChange, dark = false }: AccountMenuProps) {
+export function AccountMenu({ account, collapsed }: AccountMenuProps) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [chooserOpen, setChooserOpen] = useState(false);
@@ -110,19 +83,19 @@ export function AccountMenu({ account, collapsed, theme, onThemeChange, dark = f
           aria-label={collapsed ? `Account: ${account.name}` : undefined}
           className={cn(
             "flex w-full items-center rounded-lg text-left transition-colors",
-            dark ? "hover:bg-[rgba(255,255,255,0.1)]" : "hover:bg-slate-100",
+            "hover:bg-slate-100",
             collapsed ? "justify-center py-2" : "gap-3 px-2 py-2",
-            open && (dark ? "bg-[rgba(255,255,255,0.1)]" : "bg-slate-100"),
+            open && "bg-slate-100",
           )}
         >
           {account.avatar}
           {collapsed ? null : (
             <>
               <span className="min-w-0 flex-1">
-                <span className={cn("block truncate text-sm font-semibold", dark ? "text-white" : "text-slate-900")}>
+                <span className="block truncate text-sm font-semibold text-slate-900">
                   {account.name}
                 </span>
-                <span className={cn("block truncate text-xs", dark ? "text-[#94a3b8]" : "text-slate-500")}>
+                <span className="block truncate text-xs text-slate-500">
                   {currentChamber?.name ?? account.caption}
                 </span>
               </span>
@@ -241,44 +214,6 @@ export function AccountMenu({ account, collapsed, theme, onThemeChange, dark = f
                     ) : null}
                   </ul>
                 ) : null}
-
-                <div className="border-t border-slate-100 px-5 py-4">
-                  <p className={cn(sectionLabel, "mb-2")}>Appearance</p>
-                  <div className="grid grid-cols-3 gap-2">
-                    {THEME_OPTIONS.map((option) => {
-                      const selected = theme === option.value;
-
-                      return (
-                        <button
-                          key={option.value}
-                          type="button"
-                          onClick={() => onThemeChange(option.value)}
-                          aria-pressed={selected}
-                          aria-label={option.label}
-                          title={option.label}
-                          className="group flex flex-col items-center gap-1.5 outline-none"
-                        >
-                          <span
-                            className={cn(
-                              "relative block h-11 w-full rounded-lg p-1 ring-1 transition group-focus-visible:ring-2 group-focus-visible:ring-brand-600",
-                              selected ? "ring-2 ring-brand-600" : "ring-slate-200 group-hover:ring-slate-400",
-                            )}
-                          >
-                            <ThemeThumb option={option} />
-                            {selected ? (
-                              <span className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-brand-600 text-white">
-                                <Check className="h-2.5 w-2.5" strokeWidth={3} />
-                              </span>
-                            ) : null}
-                          </span>
-                          <span className={cn("text-[0.68rem] font-medium", selected ? "text-slate-900" : "text-slate-500")}>
-                            {option.short}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
               </div>
 
               {account.logout ? (
