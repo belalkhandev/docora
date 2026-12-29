@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -38,6 +38,7 @@ import { RX_STEP_TRACKS, RxStepLine } from "@/components/prescription/step-line"
 import { CHAMBER_STORAGE_KEY } from "@/components/layout/account-menu";
 import { PageHeader } from "@/components/layout/page-header";
 import { routes } from "@/config/site";
+import { withKnownAllergies } from "@/lib/prescription/allergies";
 import { ageYearsOf } from "@/lib/prescription/body-metrics";
 import {
   bodyMetricLines,
@@ -152,6 +153,8 @@ const barLink =
 /** Download, Share, Preview and Follow-up: square icon buttons, as tall as Save and with a quieter border. */
 const barIcon =
   "flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-600 transition hover:border-[#136AFB] hover:bg-blue-50 hover:text-[#136AFB] disabled:pointer-events-none disabled:opacity-40";
+
+const reviewedAlerts = new Map<number, string[]>();
 
 /** Shows the spinner over the label, so the button keeps its size and the ones beside it do not move. */
 function BusyLabel({ busy, children }: { busy: boolean; children: ReactNode }) {
@@ -512,7 +515,7 @@ export function PrescriptionWriter({
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [alerts, setAlerts] = useState<RxAlert[]>([]);
-  const [acknowledged, setAcknowledged] = useState(false);
+  const [reviewed, setReviewed] = useState<string[]>(() => (initial && reviewedAlerts.get(initial.id)) || []);
   const [booking, setBooking] = useState(false);
   const [errors, setErrors] = useState<string[] | null>(null);
   const [hideChrome, setHideChrome] = useState(false);
@@ -575,7 +578,9 @@ export function PrescriptionWriter({
   }));
   const env = { presets };
   const { medicines } = content;
-  const allergies = content.history.allergies;
+  const writtenAllergies = content.history.allergies;
+  const patientAllergies = (doc?.patient.allergies ?? []).join("\n");
+  const allergies = useMemo(() => withKnownAllergies(writtenAllergies, patientAllergies.split("\n")), [writtenAllergies, patientAllergies]);
 
   const contentRef = useRef(content);
   const past = useRef<RxContent[]>([]);
@@ -733,7 +738,6 @@ export function PrescriptionWriter({
     if (!editable || templateMode) return;
     const timer = window.setTimeout(async () => {
       setAlerts(await checkRxSafety({ medicines, allergies }));
-      setAcknowledged(false);
     }, 400);
 
     return () => window.clearTimeout(timer);
@@ -796,6 +800,12 @@ export function PrescriptionWriter({
     });
   }
 
+  function reviewAlerts(isReviewed: boolean) {
+    const ids = isReviewed ? alerts.map((alert) => alert.id) : [];
+    setReviewed(ids);
+    if (doc) reviewedAlerts.set(doc.id, ids);
+  }
+
   function finalize(printAfter: boolean) {
     if (!doc) return;
     setClicked(printAfter ? "print" : "save");
@@ -805,7 +815,8 @@ export function PrescriptionWriter({
           finalizeRx(
             doc.id,
             { content: contentForSave(contentRef.current, layout), chamberId, date: doc.date, lockVersion: lock.current },
-            acknowledged,
+            doc.patient.allergies,
+            reviewed,
             (lockVersion) => {
               lock.current = lockVersion;
             },
@@ -1403,6 +1414,12 @@ export function PrescriptionWriter({
           <button type="button" disabled={isPending} onClick={writeFollowUp} className={primaryButton}>
             <BusyLabel busy={isPending}>Write follow-up</BusyLabel>
           </button>
+        </div>
+      ) : null}
+
+      {editable && alerts.length > 0 ? (
+        <div className="mb-3 print:hidden">
+          <SafetyCard alerts={alerts} acknowledged={alerts.every((alert) => reviewed.includes(alert.id))} onAcknowledge={reviewAlerts} />
         </div>
       ) : null}
 

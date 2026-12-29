@@ -12,6 +12,8 @@ final class RxRules
 
     public const int MAX_CUSTOM_SECTIONS = 30;
 
+    public const int MAX_HISTORY_ITEMS = 30;
+
     public const array SECTION_KEYS = ['complaints', 'history', 'examinations', 'diagnoses', 'investigations', 'medicines', 'advices', 'followUp', 'referred', 'specialNote'];
 
     public const array PATIENT_FIELDS = ['name', 'age', 'gender', 'weight', 'code', 'phone', 'bloodGroup', 'date', 'number'];
@@ -66,7 +68,7 @@ final class RxRules
         ];
 
         foreach (['conditions', 'medications', 'investigations', 'family', 'lifestyle', 'surgeries', 'allergies'] as $key) {
-            $rules["{$prefix}.history.{$key}"] = ['nullable', 'array', 'max:30'];
+            $rules["{$prefix}.history.{$key}"] = ['nullable', 'array', 'max:'.self::MAX_HISTORY_ITEMS];
             $rules["{$prefix}.history.{$key}.*.text"] = ['required', 'string', 'max:200'];
             $rules["{$prefix}.history.{$key}.*.note"] = ['nullable', 'string', 'max:300'];
         }

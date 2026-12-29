@@ -3,6 +3,7 @@ import { idOf, pick, type Desk } from "./desk.ts";
 import type { ListsDesk } from "./lists.ts";
 import type { PatientsDesk } from "./patients.ts";
 import { newestFirst } from "./records.ts";
+import { withKnownAllergies } from "../lib/prescription/allergies.ts";
 
 export class RxDesk {
   private readonly desk: Desk;
@@ -152,7 +153,7 @@ export class RxDesk {
           patient_uuid: patient.uuid,
           appointment_uuid: visit?.uuid ?? null,
           chamber_id: chamberId ?? visit?.data.chamber_id ?? null,
-          content: this.firstContent(patient),
+          content: this.withAllergiesOf(patient, this.firstContent(patient)),
         })
       );
     });
@@ -215,6 +216,11 @@ export class RxDesk {
     }
     Object.assign(content.vitals, { weight: text(patient.data.weight), height: text(patient.data.height) });
     return structuredClone(content);
+  }
+
+  private withAllergiesOf(patient: Rec | null, content: Json): Json {
+    const history = { ...emptyContent().history, ...content.history };
+    return { ...content, history: { ...history, allergies: withKnownAllergies(history.allergies, listOf(patient?.data.allergies)) } };
   }
 
   private mayEdit({ data }: Rec) {
@@ -287,7 +293,7 @@ export class RxDesk {
           patient_uuid: original.data.patient_uuid,
           chamber_id: original.data.chamber_id,
           follow_up_of_uuid: original.uuid,
-          content: { ...structuredClone(original.data.content), followUp: emptyContent().followUp },
+          content: this.withAllergiesOf(this.records.byUuid("patient", original.data.patient_uuid), { ...structuredClone(original.data.content), followUp: emptyContent().followUp }),
         })
       );
     });

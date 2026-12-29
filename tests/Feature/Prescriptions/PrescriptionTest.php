@@ -45,6 +45,15 @@ function draftPayload(array $draft, array $content): array
     return ['content' => $content, 'date' => $draft['date'], 'lock_version' => $draft['lock_version'], 'chamber_id' => $draft['chamber_id']];
 }
 
+function savedRxWithAllergies($test, array $patient, array $allergies): array
+{
+    $draft = $test->postJson('/dashboard/rx-api/prescriptions', ['patient_id' => $patient['id']])->assertCreated()->json('data');
+    $content = rxContent(['history' => [...RxDefaults::content()['history'], 'allergies' => $allergies]]);
+    $test->putJson("/dashboard/rx-api/prescriptions/{$draft['id']}", draftPayload($draft, $content))->assertOk();
+
+    return $test->postJson("/dashboard/rx-api/prescriptions/{$draft['id']}/finalize")->assertOk()->json('data');
+}
+
 beforeEach(function (): void {
     $this->seed([CatalogSeeder::class]);
 
@@ -873,6 +882,38 @@ it('creates a follow-up draft from a finalized prescription and links it to the 
     expect($rows->firstWhere('id', $parent['id'])['follow_up_id'])->toBe($child['id'])
         ->and($rows->firstWhere('id', $child['id'])['follow_up_of_id'])->toBe($parent['id'])
         ->and($rows->firstWhere('id', $child['id'])['follow_up_of_number'])->toBe($parent['number']);
+});
+
+it('starts the next prescription and the follow-up with an allergy noted after the last one', function (string $kind): void {
+    [$user] = rxDoctor();
+    $this->actingAs($user);
+    $details = ['name' => 'Rahela Khatun', 'gender' => 'female', 'phone' => '01711223344'];
+    $patient = $this->postJson('/dashboard/rx-api/patients', [...$details, 'allergies' => ['Penicillin']])->assertCreated()->json('data');
+    $saved = savedRxWithAllergies($this, $patient, [['text' => 'Penicillin', 'note' => 'rash', 'severity' => 'severe']]);
+    $this->putJson("/dashboard/rx-api/patients/{$patient['id']}", [...$details, 'allergies' => ['penicillin', 'Sulfa drugs']])->assertOk();
+
+    $response = $kind === 'follow-up'
+        ? $this->postJson("/dashboard/rx-api/prescriptions/{$saved['id']}/follow-up")
+        : $this->postJson('/dashboard/rx-api/prescriptions', ['patient_id' => $patient['id']]);
+
+    $response->assertCreated()->assertJsonPath('data.content.history.allergies', [
+        ['text' => 'Penicillin', 'note' => 'rash', 'severity' => 'severe'],
+        ['text' => 'Sulfa drugs', 'note' => '', 'severity' => ''],
+    ]);
+})->with(['next prescription', 'follow-up']);
+
+it('never starts a prescription with more allergies than can be saved', function (): void {
+    [$user] = rxDoctor();
+    $this->actingAs($user);
+    $known = array_map(fn (int $number): string => "Allergy {$number}", range(1, 30));
+    $patient = $this->postJson('/dashboard/rx-api/patients', ['name' => 'Many Allergies', 'gender' => 'male', 'allergies' => $known])->assertCreated()->json('data');
+    savedRxWithAllergies($this, $patient, [['text' => 'Written by hand', 'note' => '']]);
+
+    $draft = $this->postJson('/dashboard/rx-api/prescriptions', ['patient_id' => $patient['id']])->assertCreated()->json('data');
+
+    expect($draft['content']['history']['allergies'])->toHaveCount(30)
+        ->and($draft['content']['history']['allergies'][0]['text'])->toBe('Written by hand');
+    $this->putJson("/dashboard/rx-api/prescriptions/{$draft['id']}", draftPayload($draft, $draft['content']))->assertOk();
 });
 
 it('shows a patient with their prescriptions', function (): void {

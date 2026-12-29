@@ -19,6 +19,7 @@ use App\Modules\Prescriptions\Models\Patient;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\RxTemplate;
 use App\Modules\Prescriptions\Support\RxDefaults;
+use App\Modules\Prescriptions\Support\RxRules;
 use App\Modules\Prescriptions\Support\VitalsRow;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -99,6 +100,7 @@ final readonly class PrescriptionService
 
             $content = $original->content;
             $content['followUp'] = RxDefaults::content()['followUp'];
+            $content['history']['allergies'] = $this->withKnownAllergies($content['history']['allergies'], $original->patientRecord());
 
             $copy = $existing ?? Prescription::query()->create([
                 'doctor_id' => $scope->doctorId,
@@ -249,6 +251,7 @@ final readonly class PrescriptionService
         $content = RxDefaults::content();
         $carried = $this->carried($scope, $patient);
         $content['history'] = $carried['history'];
+        $content['history']['allergies'] = $this->withKnownAllergies($carried['history']['allergies'], $patient);
         $content['gynaeHistory'] = $carried['gynaeHistory'] ?? $content['gynaeHistory'];
         $content['bodyMetrics']['activity_level'] = $carried['bodyMetrics']['activity_level'] ?? '';
         $content['bodyMetrics']['ideal_weight_unit'] = $carried['bodyMetrics']['ideal_weight_unit'] ?? 'kg';
@@ -277,6 +280,18 @@ final readonly class PrescriptionService
             'allergies' => $entries($patient->allergies),
             'conditions' => $entries($patient->conditions),
         ]];
+    }
+
+    private function withKnownAllergies(array $written, Patient $patient): array
+    {
+        $name = fn (string $text): string => mb_strtolower(trim($text));
+        $names = array_map($name, array_column($written, 'text'));
+        $missing = collect($patient->allergies ?? [])
+            ->unique($name)
+            ->reject(fn (string $text): bool => in_array($name($text), $names, true))
+            ->map(fn (string $text): array => ['text' => $text, 'note' => '']);
+
+        return collect($written)->concat($missing)->take(RxRules::MAX_HISTORY_ITEMS)->all();
     }
 
     public function find(DoctorScope $scope, int $id): PrescriptionData

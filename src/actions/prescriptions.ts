@@ -2,6 +2,7 @@ import { failure } from "@/lib/actions";
 import { api, camel } from "@/lib/api/client";
 import { mapChamber } from "@/lib/map";
 import { formatAge } from "@/lib/patient";
+import { withKnownAllergies } from "@/lib/prescription/allergies";
 import { completeContent } from "@/lib/prescription/content";
 import { normalizeContent } from "@/lib/prescription/custom-sections";
 import type { ActionResult, Paginated } from "@/types/api";
@@ -310,20 +311,23 @@ export async function checkRxSafety(input: SafetyInput): Promise<RxAlert[]> {
 export const finalizeRx = (
   id: number,
   payload: DraftPayload,
-  acknowledgedAlerts: boolean,
+  patientAllergies: string[],
+  reviewedAlerts: string[],
   onSaved: (lockVersion: number) => void,
 ): Promise<ActionResult<RxDocument>> =>
   guard(async () => {
     const alerts = await checkRxSafety({
       medicines: payload.content.medicines,
-      allergies: payload.content.history.allergies,
+      allergies: withKnownAllergies(payload.content.history.allergies, patientAllergies),
     });
 
-    if (alerts.length > 0 && !acknowledgedAlerts) {
+    const unseen = alerts.find((alert) => !reviewedAlerts.includes(alert.id));
+
+    if (unseen) {
       return {
         ok: false,
         message: "Acknowledge the safety alerts before saving.",
-        fieldErrors: { safety: alerts[0].message },
+        fieldErrors: { safety: unseen.message },
       };
     }
 

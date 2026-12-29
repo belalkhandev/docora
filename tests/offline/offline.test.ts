@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
-import { FIRST_LOCAL_ID, addDays, ageLabel, canKeepMine, followUpDay, type Json, type Waiting } from "../../src/offline/data.ts";
+import { FIRST_LOCAL_ID, addDays, ageLabel, canKeepMine, emptyContent, followUpDay, type Json, type Waiting } from "../../src/offline/data.ts";
 import { Browser, FakeServer, drug, written } from "./fakes.ts";
 
 const DAY = 86_400_000;
@@ -563,6 +563,21 @@ describe("the same rules as the server", () => {
     const rx = await treat();
     const next = await browser.json("POST", `${RX}/prescriptions/${rx.id}/follow-up`);
     assert.deepEqual([next.status, next.follow_up_of_id, next.content.medicines[0].name], ["draft", rx.id, "Napa 500 mg"]);
+  });
+
+  it("starts the next prescription and the follow-up with an allergy noted after the last one", async () => {
+    const history = { ...emptyContent().history, allergies: [{ text: "Penicillin", note: "rash", severity: "severe" }] };
+    const known = server.put("patient", { ...rahima, code: "PT-1", allergies: ["penicillin", "Sulfa drugs"] });
+    const last = server.put("prescription", { patient_uuid: known.uuid, status: "finalized", number: "RX-1", lock_version: 2, revision: 1, chamber_id: 1, date: "2026-12-24", finalized_at: "2026-12-24T10:00:00+06:00", content: written({ history }) });
+    await begin();
+    await browser.goOffline();
+
+    const next = await browser.json("POST", `${RX}/prescriptions`, { patient_id: known.id });
+    const followUp = await browser.json("POST", `${RX}/prescriptions/${last.id}/follow-up`);
+
+    for (const started of [next, followUp]) {
+      assert.deepEqual(started.content.history.allergies, [{ text: "Penicillin", note: "rash", severity: "severe" }, { text: "Sulfa drugs", note: "" }]);
+    }
   });
 
   it("works out ages and follow-up days as the server does", () => {
