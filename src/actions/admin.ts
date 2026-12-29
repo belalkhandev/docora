@@ -14,6 +14,12 @@ async function run(task: () => Promise<void>, message: string): Promise<ActionRe
 export const reviewInvoice = (id: number, action: "approve" | "reject", note: string) =>
   run(() => submit(`/admin/invoices/${id}`, "PATCH", { action, note }), action === "approve" ? "Payment approved." : "Payment rejected.");
 
+export const reviewClaim = (id: number, action: "approve" | "reject", note: string) =>
+  run(() => submit(`/admin/claims/${id}`, "PATCH", { action, note }), action === "approve" ? "Request accepted." : "Request rejected.");
+
+export const setClaimsEnabled = (enabled: boolean) =>
+  run(() => submit("/admin/claims/settings", "PUT", { enabled }), enabled ? "Doctors can now claim their profile." : "Claiming is switched off.");
+
 export const reviewSmsPurchase = (id: number, action: "approve" | "reject", note: string) =>
   run(() => submit(`/admin/sms/purchases/${id}`, "PATCH", { action, note }), action === "approve" ? "Purchase approved." : "Purchase rejected.");
 

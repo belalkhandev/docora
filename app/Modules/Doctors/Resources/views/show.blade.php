@@ -144,6 +144,12 @@
                             <p class="font-semibold">{{ $copy['unclaimed']['title'] }}</p>
                             <p>{{ $copy['unclaimed']['text'] }}</p>
                             <p class="mt-1 text-xs text-amber-800">{{ ui('doctorSite.unclaimed.collectedOn', ['date' => ui_date($doctor->collected_on)]) }}</p>
+                            <p class="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-medium">
+                                @if ($canClaim)
+                                    <a href="{{ locale_route('doctors.claim', ['doctor' => $doctor->slug]) }}" rel="nofollow" class="underline underline-offset-2 hover:text-amber-950">{{ __('claims::messages.profile.claim') }}</a>
+                                @endif
+                                <a href="{{ locale_route('doctors.report', ['doctor' => $doctor->slug]) }}" rel="nofollow" class="underline underline-offset-2 hover:text-amber-950">{{ __('claims::messages.profile.report') }}</a>
+                            </p>
                         </div>
                     </div>
                 @endif

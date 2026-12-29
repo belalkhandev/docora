@@ -19,6 +19,7 @@ return [
     'Portal',
     'Desktop',
     'Reviews',
+    'Claims',
     'Blogs',
     'Ai',
     'Admin',

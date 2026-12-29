@@ -4,6 +4,7 @@ namespace App\Modules\Admin\Http\Controllers;
 
 use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Auth\Models\User;
+use App\Modules\Claims\Services\DoctorRequestService;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Services\DoctorAdminService;
 use App\Modules\Reviews\Models\Review;
@@ -14,7 +15,7 @@ use Inertia\Response;
 
 final class DashboardController extends Controller
 {
-    public function __invoke(DoctorAdminService $doctors): Response
+    public function __invoke(DoctorAdminService $doctors, DoctorRequestService $requests): Response
     {
         return Inertia::render('Admin/Overview', [
             'doctorStats' => $doctors->stats(),
@@ -29,6 +30,7 @@ final class DashboardController extends Controller
                 'users' => User::query()->count(),
                 'appointments_today' => Appointment::query()->where('date', CarbonImmutable::now()->toDateString())->count(),
                 'reviews' => Review::query()->count(),
+                'claims' => $requests->waiting(),
             ],
         ]);
     }
