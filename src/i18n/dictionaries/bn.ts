@@ -81,7 +81,7 @@ export const bn: Dictionary = {
       eyebrow: "বিভাগ",
       title: "আপনার কী ধরনের সেবা প্রয়োজন?",
       description:
-        "যে ধরনের চিকিৎসা খুঁজছেন সেখান থেকে শুরু করুন। সংখ্যাটি দেখায় কতজন ডাক্তার অ্যাপয়েন্টমেন্ট নিচ্ছেন।",
+        "যে ধরনের চিকিৎসা খুঁজছেন সেখান থেকে শুরু করুন। সংখ্যাটি দেখায় কতজন ডাক্তার তালিকায় আছেন।",
     },
     featured: {
       nearEyebrow: "আপনার কাছে",
@@ -227,7 +227,7 @@ export const bn: Dictionary = {
     },
   },
   doctors: {
-    count: "{count} জন {noun} অ্যাপয়েন্টমেন্ট নিচ্ছেন",
+    count: "{count} জন {noun} পাওয়া গেছে",
     findTitle: "ডাক্তার খুঁজুন",
     titleAll: "ডাক্তার",
     titleSpecialty: "{specialty} বিশেষজ্ঞ",

@@ -14,6 +14,7 @@ use App\Modules\Organizations\Models\Organization;
 use App\Modules\Organizations\Models\OrganizationDoctor;
 use App\Modules\Sms\Enums\SmsKind;
 use App\Modules\Sms\Services\SmsService;
+use App\Support\RankedSearch;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -32,7 +33,7 @@ final readonly class OrganizationAdminService
     {
         return Organization::query()
             ->with(['members' => fn ($query) => $query->where('role', OrgRole::Owner->value)->with('user:id,name,email,phone'), 'page:id,organization_id,is_published'])
-            ->when($search, fn ($query, string $term) => $query->where(fn ($inner) => $inner->where('name', 'like', "%{$term}%")->orWhere('phone', 'like', "%{$term}%")))
+            ->tap(new RankedSearch($search, ['name', 'phone']))
             ->when(OrganizationStatus::tryFrom((string) $status), fn ($query, OrganizationStatus $value) => $query->where('status', $value->value))
             ->when(OrganizationType::tryFrom((string) $type), fn ($query, OrganizationType $value) => $query->where('type', $value->value))
             ->latest('id')

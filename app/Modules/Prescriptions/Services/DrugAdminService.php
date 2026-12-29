@@ -6,6 +6,7 @@ use App\Modules\Organizations\Data\MedicineInputData;
 use App\Modules\Organizations\Jobs\OrgDrugFanout;
 use App\Modules\Prescriptions\Models\Drug;
 use App\Modules\Prescriptions\Models\DrugGeneric;
+use App\Support\RankedSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -19,12 +20,10 @@ final class DrugAdminService
 {
     public function paginate(?string $search, ?string $status, ?string $owner, int $page, int $perPage = 25): LengthAwarePaginator
     {
-        $like = '%'.addcslashes(trim((string) $search), '%_\\').'%';
-
         return Drug::query()
             ->with(['doctor', 'organization', 'addedByDoctor', 'addedByOrganization'])
             ->when($owner, fn (Builder $query, string $value) => $query->ownedBy($value))
-            ->when(filled($search), fn (Builder $query) => $query->where(fn (Builder $inner) => $inner->where('brand', 'like', $like)->orWhere('generic', 'like', $like)->orWhere('company', 'like', $like)))
+            ->tap(new RankedSearch($search, ['brand', 'generic', 'company']))
             ->when($status === 'active', fn (Builder $query) => $query->where('is_active', true))
             ->when($status === 'inactive', fn (Builder $query) => $query->where('is_active', false))
             ->orderBy('brand')

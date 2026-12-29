@@ -13,6 +13,7 @@ use App\Modules\Prescriptions\Models\DoctorPatient;
 use App\Modules\Prescriptions\Models\Patient;
 use App\Modules\Prescriptions\Models\PatientVital;
 use App\Modules\Prescriptions\Models\Prescription;
+use App\Support\RankedSearch;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -22,20 +23,17 @@ use Illuminate\Support\Facades\DB;
 
 final class PatientService
 {
+    public const array SEARCHED = ['patients.name', 'patients.phone', 'doctor_patient.code'];
+
     public function __construct(private readonly DosageSuggestionService $dosages) {}
 
     public function search(DoctorScope $scope, ?string $term, int $limit = 10): array
     {
-        $term = trim((string) $term);
-
         $ids = DB::table('doctor_patient')
             ->join('patients', 'patients.id', '=', 'doctor_patient.patient_id')
             ->where('doctor_patient.doctor_id', $scope->doctorId)
             ->whereNull('doctor_patient.deleted_at')
-            ->when($term !== '', fn ($query) => $query->where(fn ($inner) => $inner
-                ->where('patients.name', 'like', "%{$term}%")
-                ->orWhere('patients.phone', 'like', "{$term}%")
-                ->orWhere('doctor_patient.code', 'like', "{$term}%")))
+            ->tap(new RankedSearch($term, self::SEARCHED))
             ->orderByDesc('doctor_patient.id')
             ->limit($limit)
             ->pluck('patients.id')
@@ -72,8 +70,6 @@ final class PatientService
 
     public function list(DoctorScope $scope, PatientFilterData $filters): LengthAwarePaginator
     {
-        $term = trim((string) $filters->search);
-
         $page = DB::table('doctor_patient')
             ->join('patients', 'patients.id', '=', 'doctor_patient.patient_id')
             ->leftJoin('prescriptions', fn ($join) => $join
@@ -83,10 +79,7 @@ final class PatientService
                 ->whereNull('prescriptions.deleted_at'))
             ->where('doctor_patient.doctor_id', $scope->doctorId)
             ->whereNull('doctor_patient.deleted_at')
-            ->when($term !== '', fn ($query) => $query->where(fn ($inner) => $inner
-                ->where('patients.name', 'like', "%{$term}%")
-                ->orWhere('patients.phone', 'like', "{$term}%")
-                ->orWhere('doctor_patient.code', 'like', "{$term}%")))
+            ->tap(new RankedSearch($filters->search, self::SEARCHED))
             ->when($filters->follow_up_due, fn ($query) => $query->whereExists($this->followUpDue($scope)))
             ->groupBy('doctor_patient.id')
             ->selectRaw('MAX(doctor_patient.patient_id) AS patient_id')

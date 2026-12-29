@@ -12,6 +12,7 @@ use App\Modules\Reviews\Data\ReviewInputData;
 use App\Modules\Reviews\Models\Review;
 use App\Modules\Sms\Services\PhoneOtpService;
 use App\Modules\Sms\Support\SmsNumbers;
+use App\Support\RankedSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -163,10 +164,7 @@ final class ReviewService
         return Review::query()
             ->join('doctors', 'doctors.id', '=', 'reviews.doctor_id')
             ->when($status, fn (Builder $query, string $value) => $query->where('reviews.status', $value))
-            ->when($search, fn (Builder $query, string $term) => $query->where(fn (Builder $inner) => $inner
-                ->where('reviews.patient_name', 'like', "%{$term}%")
-                ->orWhere('doctors.last_name', 'like', "%{$term}%")
-                ->orWhere('doctors.first_name', 'like', "%{$term}%")))
+            ->tap(new RankedSearch($search, ['reviews.patient_name', DB::raw("CONCAT_WS(' ', doctors.first_name, doctors.last_name)")]))
             ->orderByDesc('reviews.id')
             ->paginate($perPage, ['reviews.id', 'reviews.patient_name', 'reviews.rating', 'reviews.comment', 'reviews.status', 'reviews.verified', 'reviews.created_at', 'doctors.first_name', 'doctors.last_name', 'doctors.slug as doctor_slug'], 'page', $page);
     }

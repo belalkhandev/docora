@@ -1,6 +1,7 @@
 import { ageLabel, blankToNull, followUpDay, hasVitals, listOf, lower, mobile, phonePattern, text, type Json, type Rec } from "./data.ts";
 import { idOf, pick, type Desk } from "./desk.ts";
 import { newestFirst, time } from "./records.ts";
+import { searchIn } from "../lib/search.ts";
 
 const MOST: Record<string, number> = { age: 30, weight: 10, city: 80, address: 255, guardian_name: 120, notes: 2000 };
 
@@ -42,9 +43,8 @@ export class PatientsDesk {
     return { ...this.show(patient), visits: written.length, last_visit: written.reduce<string | null>((last, rx) => (last === null || rx.data.date > last ? rx.data.date : last), null) };
   }
 
-  matches(patient: Rec, search: string): boolean {
-    const { name, phone, code } = patient.data;
-    return search === "" || lower(name).includes(search) || lower(phone).startsWith(search) || lower(code).startsWith(search);
+  searched({ data }: Rec): string[] {
+    return [data.name, data.phone, data.code];
   }
 
   /** Asked to come back in the last 30 days, or today, and nothing was written for them since. */
@@ -56,24 +56,23 @@ export class PatientsDesk {
   }
 
   list(query: Json): { data: Json[]; meta: Json } {
-    const search = lower(query.search);
     const isDueOnly = [true, 1, "1", "true"].includes(query.follow_up_due);
     const seen = (patient: Rec) => this.writtenFor(patient).reduce((last, rx) => Math.max(last, time(rx.data.created_at)), 0) || time(patient.data.created_at);
     const found = this.records
       .all("patient")
-      .filter((patient) => this.matches(patient, search) && (!isDueOnly || this.isDue(patient)))
+      .filter((patient) => !isDueOnly || this.isDue(patient))
       .map((patient) => ({ patient, at: seen(patient) }))
       .sort((a, b) => b.at - a.at || b.patient.id - a.patient.id);
-    const page = this.desk.page(found, query, 20);
+    const page = this.desk.page(
+      searchIn(found, text(query.search), ({ patient }) => this.searched(patient)),
+      query,
+      20,
+    );
     return { ...page, data: page.data.map(({ patient }) => this.row(patient)) };
   }
 
   search(query: Json): Json[] {
-    const search = lower(query.q);
-    return this.records
-      .all("patient")
-      .filter((patient) => this.matches(patient, search))
-      .sort(newestFirst)
+    return searchIn(this.records.all("patient").sort(newestFirst), text(query.q), this.searched)
       .slice(0, 10)
       .map((patient) => this.show(patient));
   }

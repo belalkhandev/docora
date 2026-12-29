@@ -11,6 +11,7 @@ use App\Modules\Organizations\Enums\OrganizationType;
 use App\Modules\Organizations\Models\Organization;
 use App\Modules\Organizations\Models\OrganizationDoctor;
 use App\Modules\Organizations\Models\OrganizationPage;
+use App\Support\RankedSearch;
 use App\Support\RichText;
 use App\Support\WebpImage;
 use Illuminate\Database\Eloquent\Builder;
@@ -43,9 +44,7 @@ final readonly class OrgPublicPages
         return $this->live()
             ->with(['page'])
             ->when(OrganizationType::tryFrom((string) $type), fn ($query, OrganizationType $value) => $query->where('type', $value->value))
-            ->when($search, fn ($query, string $term) => $query->where(fn ($inner) => $inner
-                ->where('name', 'like', '%'.addcslashes($term, '%_\\').'%')
-                ->orWhere('name_bn', 'like', '%'.addcslashes($term, '%_\\').'%')))
+            ->tap(new RankedSearch($search, ['name', 'name_bn']))
             ->withCount(['memberships as doctors_count' => fn ($query) => $this->listable($query)])
             ->orderByDesc('doctors_count')
             ->orderBy('name')

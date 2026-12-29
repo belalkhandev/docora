@@ -1,6 +1,7 @@
 import { blankToNull, int, lower, mobile, text, type Json, type Rec } from "./data.ts";
 import { idOf, pick, type Desk } from "./desk.ts";
 import { newestFirst } from "./records.ts";
+import { searchIn } from "../lib/search.ts";
 
 const METHODS: Record<string, string> = { cash: "Cash", bkash: "bKash", nagad: "Nagad", card: "Card" };
 const money = (value: unknown): number => Math.round((Number(value) || 0) * 100) / 100;
@@ -67,15 +68,12 @@ export class BillsDesk {
       return (
         (!query.state || this.state(bill) === query.state) &&
         (!query.from || day >= query.from) &&
-        (!query.to || day <= query.to) &&
-        (search === "" ||
-          lower(data.patient_name).includes(search) ||
-          lower(data.patient_phone).includes(search) ||
-          lower(data.temporary_number).startsWith(search) ||
-          (sequence !== undefined && data.number && int(String(data.number).replace(/\D/g, "")) === int(sequence)))
+        (!query.to || day <= query.to)
       );
     });
-    const page = this.desk.page(found.sort(newestFirst), query, 20);
+    const isNumber = ({ number }: Json) => sequence !== undefined && number && int(String(number).replace(/\D/g, "")) === int(sequence);
+    const searched = ({ data }: Rec) => [data.patient_name, data.patient_phone, data.temporary_number, isNumber(data) ? search : null];
+    const page = this.desk.page(searchIn(found.sort(newestFirst), search, searched), query, 20);
     return { ...page, data: page.data.map((bill) => this.row(bill)) };
   }
 

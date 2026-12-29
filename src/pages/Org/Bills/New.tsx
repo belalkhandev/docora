@@ -11,6 +11,7 @@ import { camel } from "@/lib/api/client";
 import { formatTaka } from "@/lib/billing";
 import type { LabTest } from "@/lib/lab";
 import { createBill, requestKey, roundMoney, type NewBill, type PayMethod } from "@/lib/bills";
+import { searchIn } from "@/lib/search";
 
 interface AppointmentPrefill {
   id: number;
@@ -73,10 +74,10 @@ export default function OrgBillNew({ appointment: rawAppointment, doctors, labTe
   const due = roundMoney(total - paying);
   const hasFee = appointment?.feeBilled || lines.some((line) => line.kind === "consultation");
   const added = new Set(lines.map((line) => line.labTestId));
-  const term = testSearch.trim().toLowerCase();
-  const found = term ? labTests.filter((test) => !added.has(test.id) && test.name.toLowerCase().includes(term)).slice(0, 8) : [];
+  const unadded = labTests.filter((test) => !added.has(test.id));
+  const found = testSearch.trim() ? searchIn(unadded, testSearch, (test) => [test.name]).slice(0, 8) : [];
   const prescribed = appointment?.prescribed ?? [];
-  const ready = labTests.filter((test) => !added.has(test.id) && prescribed.some((item) => item.testId === test.id));
+  const ready = unadded.filter((test) => prescribed.some((item) => item.testId === test.id));
   const missing = prescribed.filter((item) => item.testId === null);
 
   const change = (lineKey: number, values: Partial<Line>) => setLines((current) => current.map((line) => (line.key === lineKey ? { ...line, ...values } : line)));
@@ -234,7 +235,7 @@ export default function OrgBillNew({ appointment: rawAppointment, doctors, labTe
                       if (found[0]) addTests([found[0]]);
                     }}
                   />
-                  {term ? (
+                  {testSearch.trim() ? (
                     <ul className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-md border border-slate-200 bg-white py-1 shadow-lg">
                       {found.map((test) => (
                         <li key={test.id}>

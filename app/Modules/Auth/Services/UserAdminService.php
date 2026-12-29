@@ -3,6 +3,7 @@
 namespace App\Modules\Auth\Services;
 
 use App\Modules\Auth\Models\User;
+use App\Support\RankedSearch;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Validation\ValidationException;
 
@@ -14,10 +15,7 @@ final readonly class UserAdminService
     {
         return User::query()
             ->when($role, fn ($query, string $value) => $query->where('role', $value))
-            ->when($search, fn ($query, string $term) => $query->where(fn ($inner) => $inner
-                ->where('name', 'like', "{$term}%")
-                ->orWhere('email', 'like', "{$term}%")
-                ->orWhere('phone', 'like', "{$term}%")))
+            ->tap(new RankedSearch($search, ['name', 'email', 'phone']))
             ->orderByDesc('id')
             ->paginate($perPage, ['id', 'name', 'email', 'phone', 'role', 'is_active', 'created_at'], 'page', $page);
     }

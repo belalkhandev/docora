@@ -6,6 +6,7 @@ use App\Modules\Doctors\Support\DoctorScope;
 use App\Modules\Prescriptions\Enums\RxStatus;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionCustomItem;
+use App\Support\RankedSearch;
 
 final class CustomSuggestionService
 {
@@ -51,7 +52,7 @@ final class CustomSuggestionService
 
         $matches = array_filter($groups, fn (array $group): bool => $needle === '' || str_contains($group['name'], $needle));
 
-        usort($matches, fn (array $a, array $b): int => $b['uses'] <=> $a['uses'] ?: $a['recency'] <=> $b['recency'] ?: strcmp($a['name'], $b['name']));
+        usort($matches, fn (array $a, array $b): int => RankedSearch::rank($needle, [$a['name']]) <=> RankedSearch::rank($needle, [$b['name']]) ?: $b['uses'] <=> $a['uses'] ?: $a['recency'] <=> $b['recency'] ?: strcmp($a['name'], $b['name']));
 
         return array_map(
             fn (array $group): array => ['text' => $group['text'], 'duration' => $group['duration'], 'note' => $group['note'], 'uses' => $group['uses']],
