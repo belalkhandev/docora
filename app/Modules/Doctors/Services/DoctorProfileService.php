@@ -12,6 +12,7 @@ use App\Support\RichText;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 final readonly class DoctorProfileService
 {
@@ -70,6 +71,10 @@ final readonly class DoctorProfileService
     public function updatePhoto(Doctor $doctor, UploadedFile $photo): string
     {
         $path = $photo->storePublicly('doctors', 'public');
+
+        if ($path === false) {
+            throw ValidationException::withMessages(['photo' => 'The photo could not be saved. Please try again.']);
+        }
 
         if ($doctor->profile_photo_url && str_contains($doctor->profile_photo_url, '/storage/doctors/')) {
             Storage::disk('public')->delete('doctors/'.basename($doctor->profile_photo_url));

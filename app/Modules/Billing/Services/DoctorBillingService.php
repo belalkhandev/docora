@@ -120,6 +120,10 @@ final readonly class DoctorBillingService
         $first = $doctor->profile_paid_at === null;
         $path = $attachment?->store("billing/{$doctor->id}", 'local');
 
+        if ($path === false) {
+            throw ValidationException::withMessages(['attachment' => 'The file could not be saved. Please try again.']);
+        }
+
         return DB::transaction(function () use ($doctor, $items, $first, $method, $reference, $details, $path): DoctorInvoice {
             $invoice = DoctorInvoice::query()->create([
                 'doctor_id' => $doctor->id,
@@ -133,7 +137,7 @@ final readonly class DoctorBillingService
                 'bank_name' => $details['bank_name'] ?? null,
                 'account_name' => $details['account_name'] ?? null,
                 'account_no' => $details['account_no'] ?? null,
-                'attachment_path' => $path === false ? null : $path,
+                'attachment_path' => $path,
             ]);
 
             return $this->number($invoice);
