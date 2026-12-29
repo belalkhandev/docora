@@ -1,4 +1,4 @@
-import { Link, router } from "@inertiajs/react";
+import { Link, router, usePage } from "@inertiajs/react";
 import { ArrowRight, BellRing, CalendarCheck, CalendarDays, ChevronRight, Clock, FileText, FlaskConical, Hash, Lightbulb, MapPin, Pill, Stethoscope } from "lucide-react";
 import type { ReactNode } from "react";
 import {
@@ -74,6 +74,7 @@ const tones = {
 };
 
 export default function Home({ phone, account, people, person_id, person, last, alerts, next_appointment, last_appointment, recent_appointments, recent_prescriptions }: HomeProps) {
+  const { routes } = usePage<{ routes?: { doctors?: string } }>().props;
   const name = firstName(person ?? account.name);
   const choose = (key: string) => router.get("/patient", { person: key }, { preserveScroll: true, preserveState: false });
 
@@ -118,7 +119,16 @@ export default function Home({ phone, account, people, person_id, person, last, 
             <LastCard appointment={last_appointment} />
           ) : (
             <section className={cardClass}>
-              <EmptyState icon={CalendarDays} title="No visits yet" text="Your appointments show up here once you book with a doctor." />
+              <EmptyState
+                icon={CalendarDays}
+                title="No visits yet"
+                text="Your appointments show up here once you book with a doctor."
+                action={
+                  <a href={routes?.doctors ?? "/doctors"} className="inline-flex h-10 items-center rounded-full bg-brand-600 px-5 text-sm font-medium text-white transition-colors hover:bg-brand-700 lg:hidden">
+                    Find doctors
+                  </a>
+                }
+              />
             </section>
           )}
 
