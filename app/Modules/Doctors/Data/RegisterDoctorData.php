@@ -3,6 +3,7 @@
 namespace App\Modules\Doctors\Data;
 
 use App\Modules\Doctors\Enums\DoctorType;
+use App\Modules\Doctors\Support\DoctorName;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
@@ -49,21 +50,10 @@ final class RegisterDoctorData extends Data
     }
 
     /**
-     * Splits "Dr. Nadia Rahman Karim" into ["Nadia Rahman", "Karim"], dropping a leading title.
-     *
      * @return array{0: string, 1: string}
      */
     public function nameParts(): array
     {
-        $name = trim(preg_replace('/^\s*dr\.?\s+/i', '', preg_replace('/\s+/u', ' ', $this->full_name)) ?? $this->full_name);
-        $words = explode(' ', $name);
-
-        if (count($words) === 1) {
-            return [$words[0], ''];
-        }
-
-        $last = array_pop($words);
-
-        return [implode(' ', $words), $last];
+        return DoctorName::split($this->full_name);
     }
 }

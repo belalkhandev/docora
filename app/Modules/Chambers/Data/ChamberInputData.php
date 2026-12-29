@@ -35,7 +35,7 @@ final class ChamberInputData extends Data
             'city' => ['nullable', 'string', 'exists:cities,slug'],
             'hospital' => ['nullable', 'string', 'exists:hospitals,slug'],
             'address' => ['required', 'string', 'max:255'],
-            'phone' => ['nullable', 'regex:/^\+?[0-9\s\-]{10,18}$/'],
+            'phone' => ['nullable', 'regex:/^\+?[0-9\s\-]{5,18}$/'],
             'is_active' => ['nullable', 'boolean'],
             'fee' => ['nullable', 'integer', 'between:0,100000'],
             'slot_minutes' => ['required', 'in:'.implode(',', self::SLOT_MINUTES)],

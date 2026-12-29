@@ -1,0 +1,62 @@
+{
+  "source": "sample",
+  "collected_on": "2026-12-29",
+  "photo_hosts": ["photos.example.com"],
+  "places": [
+    { "city": "Sirajganj", "city_bn": "সিরাজগঞ্জ", "area": "Sirajganj Sadar", "area_bn": "সিরাজগঞ্জ সদর", "latitude": 24.4534, "longitude": 89.7007 },
+    { "city": "Bogura", "city_bn": "বগুড়া", "area": "Bogura Sadar", "area_bn": "বগুড়া সদর", "latitude": 24.8465, "longitude": 89.3773 },
+    { "city": "Pabna", "city_bn": "পাবনা", "area": "Pabna Sadar", "area_bn": "পাবনা সদর", "latitude": 24.0064, "longitude": 89.2372 },
+    { "city": "Rajshahi", "city_bn": "রাজশাহী", "area": "Laxmipur", "area_bn": "লক্ষ্মীপুর" }
+  ],
+  "doctors": [
+    {
+      "key": "sample-person-one",
+      "url": "https://www.example.com/sample-person-one",
+      "photo": "https://photos.example.com/sample-person-one.jpg",
+      "type": "medical",
+      "title": "Dr.",
+      "name": "Sample Person One",
+      "name_bn": "ডা. নমুনা ব্যক্তি এক",
+      "gender": "male",
+      "degrees": "MBBS, FCPS (Medicine)",
+      "headline": "Consultant, Sample Hospital, Sirajganj",
+      "registration_number": "A-00001",
+      "specialties": ["Medicine", "Cardiologist"],
+      "chambers": [
+        {
+          "name": "Sample Clinic",
+          "address": "1 Sample Road, Sirajganj",
+          "city": "Sirajganj",
+          "area": "Sirajganj Sadar",
+          "phone": "01700000001",
+          "fee": 600,
+          "hours": "5pm to 9pm (Closed: Friday)"
+        },
+        {
+          "name": "Sample Diagnostic Center",
+          "address": "2 Sample Road, Bogura",
+          "city": "Bogura",
+          "area": "Bogura Sadar",
+          "phone": "01700000002",
+          "hours": "Friday morning, by phone only"
+        }
+      ]
+    },
+    {
+      "key": "sample-person-two",
+      "type": "dental",
+      "name": "Sample Person Two",
+      "degrees": "BDS",
+      "specialties": ["Dentist"],
+      "chambers": [
+        {
+          "name": "Sample Dental Care",
+          "address": "3 Sample Road, Sirajganj",
+          "city": "Sirajganj",
+          "area": "Sirajganj Sadar",
+          "phone": "01700000003"
+        }
+      ]
+    }
+  ]
+}
