@@ -16,6 +16,7 @@ import {
 } from "@/components/patient/patient-fields";
 import { routes } from "@/config/site";
 import { sessionsOn } from "@/lib/appointments/booking";
+import { appointmentDayQuery } from "@/lib/appointments/query";
 import { toastAction } from "@/lib/toast";
 import { capitalize, formatCurrency, formatTime } from "@/lib/utils";
 import type { ActionFailure } from "@/types/api";
@@ -89,7 +90,7 @@ export function AppointmentForm({
         }, basePath),
         id === null ? "Adding appointment…" : "Saving appointment…",
       );
-      if (result.ok) router.push(`${basePath}?view=all`);
+      if (result.ok) router.push(`${basePath}${appointmentDayQuery(values.date)}`);
       else setFailure(result);
     });
   }
