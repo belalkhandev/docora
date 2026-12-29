@@ -41,6 +41,14 @@ return [
         'new' => 'এখনো Docora-তে নেই?',
         'join' => 'ডাক্তার হিসেবে যোগ দিন',
     ],
+    'admin_login' => [
+        'title' => 'অ্যাডমিন লগইন',
+        'login' => 'ইমেইল বা ফোন',
+        'login_hint' => 'you@example.com বা 01XXXXXXXXX',
+        'password_hint' => 'আপনার পাসওয়ার্ড লিখুন',
+        'submit' => 'লগইন',
+        'busy' => 'লগইন হচ্ছে…',
+    ],
     'password_page' => [
         'forgot_title' => 'পাসওয়ার্ড ভুলে গেছেন?',
         'forgot_text' => 'আপনার অ্যাকাউন্টের মোবাইল নম্বর লিখুন। আমরা এসএমএসে একটি কোড পাঠাব।',

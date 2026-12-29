@@ -41,6 +41,14 @@ return [
         'new' => 'Not on Docora yet?',
         'join' => 'Join as Doctor',
     ],
+    'admin_login' => [
+        'title' => 'Admin login',
+        'login' => 'Email or phone',
+        'login_hint' => 'you@example.com or 01XXXXXXXXX',
+        'password_hint' => 'Enter your password',
+        'submit' => 'Log in',
+        'busy' => 'Logging in…',
+    ],
     'password_page' => [
         'forgot_title' => 'Forgot password?',
         'forgot_text' => 'Enter the mobile number of your account. We send you a code by SMS.',

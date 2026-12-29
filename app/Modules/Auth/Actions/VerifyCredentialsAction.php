@@ -3,6 +3,7 @@
 namespace App\Modules\Auth\Actions;
 
 use App\Modules\Auth\Data\LoginData;
+use App\Modules\Auth\Enums\UserRole;
 use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Support\PhoneNumber;
 use Illuminate\Support\Facades\Hash;
@@ -12,13 +13,13 @@ final class VerifyCredentialsAction
 {
     private static ?string $placeholderHash = null;
 
-    public function handle(LoginData $data): User
+    public function handle(LoginData $data, bool $asAdmin = false): User
     {
         $user = $this->find($data->email);
 
         $valid = Hash::check($data->password, $user instanceof User ? $user->password : self::placeholderHash());
 
-        if ($user === null || ! $valid || ! $user->is_active) {
+        if ($user === null || ! $valid || ! $user->is_active || $user->hasRole(UserRole::Admin) !== $asAdmin) {
             throw ValidationException::withMessages(['email' => __('auth.failed')]);
         }
 

@@ -23,7 +23,7 @@ beforeEach(function (): void {
 });
 
 it('limits the admin area to admins', function (): void {
-    $this->get('/admin')->assertRedirect(route('login'));
+    $this->get('/admin')->assertRedirect(route('admin.login'));
     $this->actingAs(User::factory()->create())->get('/admin')->assertForbidden();
 
     foreach (['/admin', '/admin/doctors', '/admin/reviews', '/admin/articles', '/admin/specialties', '/admin/hospitals', '/admin/hospitals/new', '/admin/users', '/admin/sms', '/admin/sms/purchases', '/admin/sms/settings', '/admin/invoices', '/admin/ai'] as $path) {
