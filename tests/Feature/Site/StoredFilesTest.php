@@ -59,7 +59,7 @@ it('says so when a photo could not be saved, and keeps the old one', function ()
     $user = User::factory()->create();
     $doctor = Doctor::factory()->create(['user_id' => $user->id, 'profile_photo_url' => 'https://docora.test/storage/doctors/old.webp']);
     Storage::shouldReceive('disk')->with('public')->andReturn($disk = Mockery::mock());
-    $disk->shouldReceive('putFileAs')->andReturn(false);
+    $disk->shouldReceive('put')->andReturn(false);
     $disk->shouldNotReceive('delete');
 
     $this->actingAs($user)->post('/dashboard/profile/photo', ['photo' => UploadedFile::fake()->image('me.jpg')])->assertSessionHasErrors('photo');

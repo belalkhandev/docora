@@ -9,12 +9,14 @@ use App\Modules\Doctors\Database\Factories\DoctorFactory;
 use App\Modules\Doctors\Enums\DoctorStatus;
 use App\Modules\Doctors\Enums\DoctorType;
 use App\Modules\Doctors\Services\DoctorDegrees;
+use App\Modules\Media\Models\Media;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Doctor extends Model
 {
@@ -98,6 +100,11 @@ class Doctor extends Model
     public function degreeList(): BelongsToMany
     {
         return $this->belongsToMany(Degree::class, 'doctor_degree')->withPivot('position')->orderByPivot('position');
+    }
+
+    public function photos(): MorphMany
+    {
+        return $this->morphMany(Media::class, 'mediable')->where('collection', 'photo');
     }
 
     public function chambers(): HasMany
