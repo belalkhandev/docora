@@ -3,7 +3,7 @@ import { ArrowLeft, Printer } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader, PortalLayout } from "@/components/portal/portal-layout";
 import { PrescriptionPad } from "@/components/prescription/pad";
-import { paperDims, type SheetDoctor } from "@/components/prescription/sheet";
+import { paperDims, withoutOwnPad, type SheetDoctor } from "@/components/prescription/sheet";
 import { camel } from "@/lib/api/client";
 import { mapChamber } from "@/lib/map";
 import { formatDay } from "@/lib/portal";
@@ -81,7 +81,7 @@ export default function Prescription({ phone, sheet }: SheetProps) {
             doctor={sheet.doctor}
             chamber={chamber}
             layout={layout}
-            print={print}
+            print={withoutOwnPad(print)}
             patient={patient}
             date={sheet.document.date}
             number={sheet.document.number}

@@ -30,6 +30,9 @@ export function paperDims(print: Pick<RxPrintLayout, "paper">) {
 
 export const isOwnPad = (print: Pick<RxPrintLayout, "showHeader">) => !print.showHeader;
 
+/** For a file or the patient's copy. Neither has pre-printed paper behind it, so the header and footer are always included. */
+export const withoutOwnPad = (print: RxPrintLayout): RxPrintLayout => ({ ...print, showHeader: true, showFooter: true });
+
 export const INK = "#0f172a";
 export const MUTED = "#475569";
 export const RULE = "#cbd5e1";
