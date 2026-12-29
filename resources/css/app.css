@@ -42,7 +42,7 @@
 /* In the base layer, so a page such as the waiting room screen can set its own colours on <body>. */
 @layer base {
   html {
-    color-scheme: light;
+    color-scheme: only light;
   }
 
   body {
