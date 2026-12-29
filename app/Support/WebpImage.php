@@ -42,7 +42,10 @@ final class WebpImage
         $bytes = (string) ob_get_clean();
 
         $path = trim($directory, '/').'/'.Str::random(32).'.webp';
-        Storage::disk($disk)->put($path, $bytes, $disk === 'public' ? 'public' : 'private');
+
+        if (! Storage::disk($disk)->put($path, $bytes, $disk === 'public' ? 'public' : 'private')) {
+            throw ValidationException::withMessages(['image' => 'The picture could not be saved. Please try again.']);
+        }
 
         return $path;
     }
