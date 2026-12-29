@@ -97,7 +97,7 @@ it('lets in somebody who has only booked a visit, whatever way the number was wr
     $this->get('/patient/reports')->assertOk();
 });
 
-it('rejects a wrong code, an unknown number and anonymous visitors', function (): void {
+it('rejects a wrong code, a wrong number and anonymous visitors', function (): void {
     [, $doctor] = portalDoctor();
     sharedPatient($doctor, ['name' => 'Karim', 'phone' => '01811223344']);
 
@@ -108,11 +108,22 @@ it('rejects a wrong code, an unknown number and anonymous visitors', function ()
     $this->post('/patient/login', ['phone' => '01811223344'])->assertRedirect('/patient/verify');
     $this->post('/patient/verify', ['code' => '000000'])->assertSessionHasErrors('code');
     $this->get('/patient')->assertRedirect('/patient/login');
+});
 
-    $this->flushSession();
-    $this->post('/patient/login', ['phone' => '01999999999'])->assertRedirect('/patient/verify');
-    $this->post('/patient/verify', ['code' => '123456'])->assertSessionHasErrors('code');
-    $this->get('/patient')->assertRedirect('/patient/login');
+it('lets in a new patient with no records and shows an empty account', function (): void {
+    portalLogin($this, '01999999999');
+
+    expect(SmsLog::query()->where('recipient', '01999999999')->count())->toBe(1);
+    $this->get('/patient')->assertInertia(fn (Assert $page) => $page
+        ->component('Portal/Home')
+        ->has('people', 0)
+        ->where('account.name', '')
+        ->where('last', null)
+        ->where('next_appointment', null));
+
+    foreach (['prescriptions', 'appointments', 'reports'] as $page) {
+        $this->get("/patient/{$page}")->assertOk();
+    }
 });
 
 it('locks the code after too many wrong attempts', function (): void {

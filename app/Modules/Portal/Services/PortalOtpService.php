@@ -13,24 +13,21 @@ final class PortalOtpService
 
     private const int HOUR_IN_SECONDS = 3600;
 
-    public function __construct(private readonly PhoneOtpService $otp, private readonly PortalRecords $records) {}
+    public function __construct(private readonly PhoneOtpService $otp) {}
 
     public function secondsUntilResend(string $phone): int
     {
         return $this->otp->secondsUntilResend($phone, self::PURPOSE);
     }
 
-    /**
-     * The website sends a code only when there is something to show for the number; the caller reveals nothing either
-     * way. In the app $anyone can sign in, because a new patient books their first visit there.
-     */
-    public function issue(string $phone, bool $anyone = false): void
+    /** Any number gets a code: a new patient signs in first and books the first visit afterwards. */
+    public function issue(string $phone): void
     {
         if ($this->isReviewer($phone)) {
             return;
         }
 
-        $this->otp->issue($phone, self::PURPOSE, 'patient login', $anyone || $this->records->exist($phone));
+        $this->otp->issue($phone, self::PURPOSE, 'patient login');
     }
 
     public function verify(string $phone, string $code): bool

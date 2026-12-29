@@ -24,7 +24,7 @@ final class PatientAuthController extends ApiController
 
         // Asking again too soon is not a problem: the code that was sent still works.
         if ($this->otp->secondsUntilResend($phone) === 0) {
-            $this->otp->issue($phone, anyone: true);
+            $this->otp->issue($phone);
         }
 
         return $this->ok(['phone' => $phone, 'resend_in' => $this->otp->secondsUntilResend($phone)]);
