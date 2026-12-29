@@ -6,8 +6,10 @@ use App\Modules\Auth\Models\User;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Validation\ValidationException;
 
-final class UserAdminService
+final readonly class UserAdminService
 {
+    public function __construct(private AuthService $auth) {}
+
     public function paginate(?string $search, ?string $role, int $page, int $perPage = 25): LengthAwarePaginator
     {
         return User::query()
@@ -30,7 +32,7 @@ final class UserAdminService
         $user->update(['is_active' => $active]);
 
         if (! $active) {
-            $user->tokens()->delete();
+            $this->auth->logoutEverywhere($user);
         }
     }
 }

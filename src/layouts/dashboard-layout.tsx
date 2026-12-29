@@ -133,17 +133,17 @@ const adminNav: PanelNavItem[] = [
   { href: routes.adminAi, label: "AI assistant", icon: <Bot className={icon} />, section: "Platform" },
 ];
 
-async function logout() {
+async function logout(next: string = routes.login) {
   try {
     await submit("/logout", "POST");
   } finally {
-    window.location.assign(routes.login);
+    window.location.assign(next);
   }
 }
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   const panel = usePage<{ panel: Panel | null }>().props.panel;
-  const signOut = useSignOut(logout);
+  const signOut = useSignOut(() => logout());
   const [offlineOpen, setOfflineOpen] = useState(false);
 
   if (!panel || panel.kind === "organization") return <>{children}</>;
@@ -167,7 +167,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             </span>
           ),
           details: [{ label: "Role", value: "Administrator" }],
-          logout,
+          logout: () => logout(panel.kind === "admin" ? routes.adminLogin : routes.login),
         }}
       >
         {children}

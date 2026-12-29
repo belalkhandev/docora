@@ -11,16 +11,18 @@ use App\Modules\Auth\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 final readonly class AuthService
 {
     public function __construct(private VerifyCredentialsAction $verify) {}
 
-    public function loginWeb(LoginData $data): User
+    public function loginWeb(LoginData $data, bool $asAdmin = false): User
     {
-        $user = $this->verify->handle($data);
+        $user = $this->verify->handle($data, $asAdmin);
 
-        $this->signIn($user, $data->remember);
+        $this->signIn($user, $data->remember && ! $asAdmin);
 
         return $user;
     }
@@ -38,6 +40,16 @@ final readonly class AuthService
 
         session()->invalidate();
         session()->regenerateToken();
+    }
+
+    public function logoutEverywhere(User $user): void
+    {
+        $user->forceFill(['remember_token' => Str::random(60)])->save();
+        $user->tokens()->delete();
+
+        if (config('session.driver') === 'database') {
+            DB::table(config('session.table'))->where('user_id', $user->id)->delete();
+        }
     }
 
     public function loginApi(LoginData $data): TokenData
