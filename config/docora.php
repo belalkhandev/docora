@@ -6,8 +6,9 @@ return [
         'en' => ['name' => 'English', 'short' => 'EN', 'og' => 'en_US'],
     ],
 
-    // Served without a URL prefix (bn at /, en at /en).
-    'default_locale' => 'bn',
+    'default_locale' => 'en',
+
+    'message_locale' => 'bn',
 
     // Language of the base database columns; other locales read the translations tables.
     'base_locale' => 'en',

@@ -33,7 +33,7 @@ it('saves several specialties in the order the doctor picked', function (): void
         expect(Specialty::query()->where('slug', $slug)->value('doctors_count'))->toBe(1);
     }
 
-    $this->get('/doctors/dr-many')->assertOk()->assertSee('স্নায়ুরোগ, হৃদরোগ, মেডিসিন');
+    $this->withUnencryptedCookie('locale', 'bn')->get('/doctors/dr-many')->assertOk()->assertSee('স্নায়ুরোগ, হৃদরোগ, মেডিসিন');
 });
 
 it('drops a removed specialty from search and counts', function (): void {

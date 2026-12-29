@@ -4,6 +4,9 @@ namespace App\Modules\Site\Http\Controllers;
 
 use App\Modules\Billing\Enums\Product;
 use App\Modules\Billing\Services\PricingService;
+use App\Modules\Organizations\Enums\OrganizationType;
+use App\Modules\Organizations\Enums\OrgProduct;
+use App\Modules\Organizations\Services\OrgPricingService;
 use App\Modules\Seo\Services\SeoBuilder;
 use Illuminate\Routing\Controller;
 use Illuminate\View\View;
@@ -51,7 +54,34 @@ final class JoinController extends Controller
         return view('site::join', ['copy' => $copy, 'videos' => config('docora.join.videos')]);
     }
 
-    /** Doctor or organization: the one place every "join" link of the site leads to. */
+    public function organization(SeoBuilder $seo, OrgPricingService $pricing): View
+    {
+        $copy = trans('site::organizations', ['appointments' => $this->money($pricing->perSeat(OrgProduct::SeatAppointments, 1))]);
+        $tiers = $pricing->tiers();
+
+        $plans = array_map(fn (OrgProduct $product): array => [
+            ...$copy['plans']['items'][$product->value],
+            'price' => $this->money($pricing->perSeat($product, 1)),
+            'period' => $copy['plans']['period'],
+            'tiers' => collect($tiers[$product->value])
+                ->pluck('min_seats')
+                ->filter(fn (int $seats): bool => $seats > 1)
+                ->map(fn (int $seats): string => strtr($copy['plans']['tier'], [':price' => $this->money($pricing->perSeat($product, $seats)), ':count' => ui_number($seats, 0)]))
+                ->values()
+                ->all(),
+        ], [OrgProduct::SeatAppointments, OrgProduct::SeatPrescriptions]);
+
+        $seo->title($copy['seo']['title'])
+            ->description($copy['seo']['description'])
+            ->breadcrumbs([
+                ['name' => __('site::messages.home'), 'url' => locale_route('home')],
+                ['name' => $copy['nav'], 'url' => locale_route('join.organization')],
+            ]);
+
+        return view('site::organizations', ['copy' => $copy, 'plans' => $plans, 'types' => OrganizationType::cases()]);
+    }
+
+    /** For someone who has not said yet whether they join as a doctor or as an organization. */
     public function choose(SeoBuilder $seo): View
     {
         $copy = trans('site::join.choose');

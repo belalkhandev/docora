@@ -5,7 +5,7 @@
             <p class="mt-2 text-center text-base text-slate-600 sm:text-lg">{{ $copy['question'] }}</p>
 
             <div class="mt-8 grid gap-5 sm:mt-10 md:grid-cols-2 md:gap-6">
-                @foreach ([['doctor', 'stethoscope', locale_route('join')], ['organization', 'building-2', locale_route('organizations.apply')]] as [$key, $icon, $href])
+                @foreach ([['doctor', 'stethoscope', locale_route('register')], ['organization', 'building-2', locale_route('organizations.apply')]] as [$key, $icon, $href])
                     <section class="flex flex-col rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
                         <x-dynamic-component :component="'lucide-'.$icon" class="h-10 w-10 text-brand-700" stroke-width="1.6" />
                         <h2 class="mt-4 font-display text-2xl font-bold text-slate-900">{{ $copy[$key]['title'] }}</h2>
