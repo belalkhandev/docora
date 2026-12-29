@@ -55,13 +55,6 @@ final readonly class PortalRecords
     }
 
     /** Somebody who only booked a visit, or only gave a sample at a clinic, has no patient record yet. */
-    public function exist(string $phone): bool
-    {
-        return $this->family($phone)->isNotEmpty()
-            || $this->visits($phone)->exists()
-            || $this->labBills($phone)->exists();
-    }
-
     public function holderName(Collection $family, string $phone): string
     {
         return (string) ($family->first()?->name
