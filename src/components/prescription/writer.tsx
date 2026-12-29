@@ -149,7 +149,7 @@ const outlineButton =
 const compact = "sm:max-2xl:px-4";
 const barLink =
   "text-sm text-slate-600 underline-offset-4 hover:text-[#136AFB] hover:underline disabled:pointer-events-none disabled:opacity-40";
-/** Download, Share, Preview and Follow-up: square icon buttons, as tall as Save and with a quieter border. */
+/** Download, Share and Preview: square icon buttons, as tall as Save and with a quieter border. Book follow-up keeps its name. */
 const barIcon =
   "flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-600 transition hover:border-[#136AFB] hover:bg-blue-50 hover:text-[#136AFB] disabled:pointer-events-none disabled:opacity-40";
 
@@ -1340,9 +1340,9 @@ export function PrescriptionWriter({
 
   const followUpButton =
     !templateMode && editable && doc?.status === "finalized" && chamber ? (
-      <button type="button" onClick={() => setBooking(true)} title="Book a follow-up" className={barIcon}>
+      <button type="button" onClick={() => setBooking(true)} className={cn(barIcon, "w-auto gap-1.5 whitespace-nowrap px-3 text-sm font-medium")}>
         <CalendarPlus className="h-[18px] w-[18px]" aria-hidden />
-        <span className="sr-only">Book a follow-up</span>
+        Book follow-up
       </button>
     ) : null;
 
@@ -1541,8 +1541,8 @@ export function PrescriptionWriter({
           {fileActions || previewButton ? (
             <span className="flex items-center gap-2">
               {fileActions}
-              {previewButton}
               {followUpButton}
+              {previewButton}
             </span>
           ) : null}
           {templateMode ? (
