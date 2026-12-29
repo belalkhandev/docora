@@ -185,6 +185,9 @@ components:
         visits: { type: array, items: { type: object, properties: { day: { type: string }, opens_at: { type: string }, closes_at: { type: string } } } }
         distance_km: { type: number, nullable: true }
         url: { type: string }
+        accepts_appointments: { type: boolean, description: 'False: no online booking. Hide the booking button.' }
+        is_claimed: { type: boolean, description: 'False: the information was collected by Docora and the doctor does not run the profile. There is no login, booking or review. Offer a call to the chamber.' }
+        call_phone: { type: string, nullable: true, description: 'Lists only: a chamber number to call, when is_claimed is false' }
     ScheduleDay:
       type: object
       properties:
@@ -199,7 +202,8 @@ components:
         name: { type: string }
         address: { type: string }
         phone: { type: string, nullable: true }
-        fee: { type: integer }
+        fee: { type: integer, nullable: true, description: 'Null when the fee is not known, only for a doctor who does not run the profile' }
+        hours_note: { type: string, nullable: true, description: 'Visiting hours as plain text, when they are not in schedule' }
         slot_minutes: { type: integer }
         daily_limit: { type: integer }
         advance_days: { type: integer }
@@ -217,6 +221,7 @@ components:
           properties:
             bio: { type: string, nullable: true, description: Plain text }
             bio_html: { type: string, nullable: true, description: Sanitised HTML }
+            collected_on: { type: string, format: date, nullable: true, description: 'When Docora collected the information, when is_claimed is false' }
             registration_number: { type: string, nullable: true }
             languages: { type: array, items: { type: string } }
             services: { type: array, items: { type: string } }

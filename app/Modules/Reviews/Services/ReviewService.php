@@ -71,7 +71,7 @@ final class ReviewService
 
     public function sendCode(string $doctorSlug, string $phone): int
     {
-        Doctor::query()->published()->where('slug', $doctorSlug)->firstOrFail(['id']);
+        Doctor::query()->published()->claimed()->where('slug', $doctorSlug)->firstOrFail(['id']);
 
         $number = $this->bangladeshNumber($phone);
         $wait = $this->otp->secondsUntilResend($number, self::OTP_PURPOSE);
@@ -87,7 +87,7 @@ final class ReviewService
 
     public function submit(string $doctorSlug, ReviewInputData $data, ?User $user = null): ReviewData
     {
-        $doctor = Doctor::query()->published()->where('slug', $doctorSlug)->firstOrFail();
+        $doctor = Doctor::query()->published()->claimed()->where('slug', $doctorSlug)->firstOrFail();
         $phone = $this->bangladeshNumber($data->phone);
         $codeNeeded = ! $this->alreadyVerified($user, $phone);
 

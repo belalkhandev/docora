@@ -9,13 +9,13 @@ import { routes } from "@/config/site";
 import { camel } from "@/lib/api/client";
 import { buildDoctorListQuery } from "@/lib/doctors/search-params";
 import type { Paginated } from "@/types/api";
-import type { DoctorListParams, DoctorStats as Stats, DoctorStatus, DoctorSummary } from "@/types/doctor";
+import type { DoctorListParams, DoctorStats as Stats, DoctorSummary } from "@/types/doctor";
 
 interface Props {
   doctors: unknown;
   stats: Stats;
   specialties: string[];
-  filters: { search: string | null; specialty: string | null; status: DoctorStatus | null };
+  filters: { search: string | null; specialty: string | null; status: DoctorListParams["status"] | null };
 }
 
 export default function AdminDoctorsIndex({ doctors: raw, stats, specialties, filters }: Props) {

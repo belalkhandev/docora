@@ -12,7 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { routes } from "@/config/site";
 import { mapChamber } from "@/lib/map";
 import { toastAction } from "@/lib/toast";
-import { capitalize, cn, formatCurrency, formatTime } from "@/lib/utils";
+import { capitalize, cn, formatFee, formatTime } from "@/lib/utils";
 import type { HospitalOption } from "@/types/hospital";
 
 interface Props {
@@ -129,7 +129,7 @@ export default function ChamberShow({ chamber: raw, hospitals }: Props) {
 
         <Card title="Fee and online booking" icon={<Wallet className="h-4 w-4" />} onEdit={() => setEditing("pricing")}>
           <dl className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            <Item label="Consultation fee">{formatCurrency(chamber.fee, "BDT")}</Item>
+            <Item label="Consultation fee">{formatFee(chamber.fee, "BDT")}</Item>
             <Item label="Average consultation">{chamber.slotMinutes} minutes</Item>
             <Item label="Booking approval">{chamber.booking.autoConfirm ? "Auto-confirm" : "Manual approval"}</Item>
             <Item label="Bookings per day">

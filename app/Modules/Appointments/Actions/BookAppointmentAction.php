@@ -36,7 +36,7 @@ final readonly class BookAppointmentAction
 
             abort_if($chamber === null || $chamber->doctor->status !== DoctorStatus::Published || ! $chamber->doctor->is_listed, 404);
 
-            if (! $chamber->doctor->accepts_appointments || ! $chamber->is_active) {
+            if (! $chamber->doctor->accepts_appointments || ! $chamber->is_active || $chamber->fee === null) {
                 throw ValidationException::withMessages(['chamber_id' => __('appointments::messages.not_accepting')]);
             }
 

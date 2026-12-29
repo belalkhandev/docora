@@ -75,10 +75,11 @@ export interface Chamber {
   area: string;
   city: string;
   phone: string;
-  fee: number;
+  fee: number | null;
   slotMinutes: number;
   schedule: ScheduleDay[];
   isActive: boolean;
+  hoursNote?: string | null;
   /** An organization letterhead the doctor chose for this chamber's prescriptions. */
   letterhead?: ChamberLetterhead | null;
 }
@@ -92,7 +93,7 @@ export interface ChamberLetterhead {
   logo: string | null;
 }
 
-export type ChamberInput = Omit<Chamber, "id" | "letterhead">;
+export type ChamberInput = Omit<Chamber, "id" | "letterhead" | "hoursNote">;
 
 export interface SocialLinks {
   facebook: string;
@@ -174,6 +175,7 @@ export type DoctorSummary = Pick<
   minFee: number | null;
   /** Only in the admin panel. */
   isListed?: boolean;
+  isUnclaimed?: boolean;
   distanceKm: number | null;
   visits: Pick<ScheduleDay, "day" | "opensAt" | "closesAt">[];
   bn: Pick<DoctorLocalized, "fullName" | "headline"> | null;
@@ -183,7 +185,7 @@ export interface DoctorListParams {
   search?: string;
   specialty?: string;
   area?: string;
-  status?: DoctorStatus;
+  status?: DoctorStatus | "unclaimed";
   near?: Coordinates;
   page?: number;
   perPage?: number;

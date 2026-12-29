@@ -51,7 +51,7 @@ final class DoctorProfileData extends Data
             'registration_number' => ['nullable', 'string', 'max:40'],
             'type' => ['nullable', Rule::enum(DoctorType::class)],
             'years_of_experience' => ['required', 'integer', 'between:0,70'],
-            'languages' => ['required', 'array', 'min:1', 'max:10'],
+            'languages' => [request()->routeIs('admin.doctors.update') ? 'present' : 'required', 'array', 'max:10'],
             'languages.*' => ['string', 'max:40'],
             'services' => ['present', 'array', 'max:30'],
             'services.*' => ['string', 'max:100'],

@@ -41,12 +41,12 @@ final readonly class AppointmentService
     public function availability(int $chamberId): array
     {
         $chamber = Chamber::query()
-            ->select(['id', 'doctor_id', 'daily_limit', 'advance_days', 'schedule'])
+            ->select(['id', 'doctor_id', 'fee', 'daily_limit', 'advance_days', 'schedule'])
             ->where('is_active', true)
             ->whereHas('doctor', fn ($query) => $query->published()->where('accepts_appointments', true))
             ->findOrFail($chamberId);
 
-        $dates = $this->calendar->bookableDates($chamber);
+        $dates = $chamber->fee === null ? [] : $this->calendar->bookableDates($chamber);
 
         if ($dates === []) {
             return [];

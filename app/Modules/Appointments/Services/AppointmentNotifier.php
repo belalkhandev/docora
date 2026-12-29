@@ -119,7 +119,7 @@ final readonly class AppointmentNotifier
             'session' => $this->sessionLabel($chamber, $date->toDateString(), (int) ($appointment->session ?? 0)),
             'chamber' => $chamber->name,
             'address' => implode(', ', array_filter([$chamber->address, $area?->name, $area?->city?->name])),
-            'fee' => ui_currency($chamber->fee, $doctor->currency ?: 'BDT'),
+            'fee' => $chamber->fee === null ? null : ui_currency($chamber->fee, $doctor->currency ?: 'BDT'),
             'phone' => $chamber->phone,
             'profile_url' => locale_route('doctors.show', ['doctor' => $doctor->slug]),
             'book_url' => $public && $doctor->accepts_appointments ? locale_route('doctors.book', ['doctor' => $doctor->slug]) : null,

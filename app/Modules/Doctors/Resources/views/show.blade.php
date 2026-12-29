@@ -3,11 +3,15 @@
     $name = $doctor->name;
     $chambers = collect($doctor->chambers);
     $accepting = $doctor->accepts_appointments;
+    $unclaimed = ! $doctor->is_claimed;
     $book = fn (?int $chamber = null) => locale_route('doctors.book', ['doctor' => $doctor->slug]).($chamber ? "?chamber={$chamber}" : '');
     $areas = $chambers->map(fn ($chamber) => $chamber->area?->name)->filter()->unique()->values();
     $textLink = 'inline-flex items-center gap-2 text-sm font-semibold max-lg:min-h-11 text-brand-700 underline decoration-brand-300 underline-offset-4 hover:decoration-brand-700';
     $duration = fn (int $years) => $years < 1 ? $copy['background']['underYear'] : ($years === 1 ? $copy['background']['oneYear'] : ui('doctorSite.background.manyYears', ['count' => ui_number($years)]));
-    $stats = [
+    $stats = $unclaimed ? array_values(array_filter([
+        $doctor->years_of_experience > 0 ? ['award', 'bg-brand-50 text-brand-700', ui_number($doctor->years_of_experience).'+', $copy['stats']['years'], null] : null,
+        $doctor->min_fee !== null ? ['wallet', 'bg-violet-50 text-violet-700', ui_currency($doctor->min_fee, $doctor->currency), $copy['stats']['feeFrom'], null] : null,
+    ])) : [
         ['award', 'bg-brand-50 text-brand-700', ui_number($doctor->years_of_experience).'+', $copy['stats']['years'], null],
         ['star', 'bg-accent-100 text-accent-500', ui_number($doctor->rating, 1), ui('doctorSite.stats.rating', ['count' => ui_number($doctor->reviews_count)]), '#reviews'],
         ['wallet', 'bg-violet-50 text-violet-700', $doctor->min_fee !== null ? ui_currency($doctor->min_fee, $doctor->currency) : '—', $copy['stats']['feeFrom'], null],
@@ -18,6 +22,7 @@
         [$copy['details']['languages'], collect($doctor->languages)->map(fn ($language) => ui_label('languages', $language))->implode(', ')],
         [$copy['bmdc'], $doctor->registration_number],
     ];
+    $details = $unclaimed ? array_filter($details, fn (array $detail): bool => filled($detail[1])) : $details;
     $weekOrder = ['saturday', 'sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
     $shortTime = fn (string $time): string => preg_replace('/[:：][0০]{2}/u', '', $time);
     $weekly = function ($chamber) use ($weekOrder, $shortTime): array {
@@ -68,7 +73,8 @@
             return ['label' => implode(', ', $parts), 'hours' => $hours, 'days' => array_map(fn (int $p): string => $week[$p]['day'], $positions)];
         }, $by, array_keys($by)));
     };
-    $chamberData = $chambers->map(function ($chamber) use ($doctor, $book, $weekly, $groupHours, $accepting) {
+    $chamberData = $chambers->map(function ($chamber) use ($doctor, $book, $weekly, $groupHours, $accepting, $unclaimed, $copy) {
+        $groups = $groupHours($weekly($chamber));
         $query = rawurlencode("{$chamber->name}, {$chamber->area?->name}, {$chamber->area?->city}, Bangladesh");
 
         return [
@@ -78,14 +84,16 @@
             'hospitalUrl' => $chamber->hospital_slug ? locale_route('hospitals.show', ['hospital' => $chamber->hospital_slug]) : null,
             'place' => "{$chamber->address}, {$chamber->area?->name}, {$chamber->area?->city}",
             'short' => "{$chamber->area?->name}, {$chamber->area?->city}",
-            'fee' => ui_currency($chamber->fee, $doctor->currency),
+            'fee' => $chamber->fee === null ? null : ui_currency($chamber->fee, $doctor->currency),
             'phone' => $chamber->phone,
             'tel' => preg_replace('/\s+/', '', (string) $chamber->phone),
-            'book' => $accepting ? $book($chamber->id) : null,
+            'book' => $accepting && $chamber->fee !== null ? $book($chamber->id) : null,
+            'callFirst' => $unclaimed,
+            'hoursNote' => $groups === [] ? ($chamber->hours_note ?? ($unclaimed ? $copy['chambers']['askHours'] : null)) : null,
             'directions' => "https://www.google.com/maps/search/?api=1&query={$query}",
             'map' => "https://maps.google.com/maps?q={$query}&z=15&output=embed",
             'weekly' => $weekly($chamber),
-            'groups' => $groupHours($weekly($chamber)),
+            'groups' => $groups,
         ];
     })->all();
     $servicePadSm = (2 - (count($doctor->services) % 2)) % 2;
@@ -100,7 +108,7 @@
         <div class="mx-auto grid max-w-site gap-6 px-4 pb-10 pt-4 sm:gap-8 sm:px-6 sm:pb-12 sm:pt-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:gap-16 lg:px-8 lg:py-20">
             <div data-reveal data-immediate data-y="20" class="min-w-0 max-lg:flex max-lg:flex-col max-lg:gap-4">
                 <p class="inline-flex items-center gap-2 rounded bg-brand-50 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-brand-700 max-lg:order-3 max-lg:self-start">
-                    <x-lucide-badge-check class="h-4 w-4 shrink-0" />
+                    <x-dynamic-component :component="$unclaimed ? 'lucide-stethoscope' : 'lucide-badge-check'" class="h-4 w-4 shrink-0" />
                     {{ ui('doctorSite.specialist', ['specialty' => $doctor->specialtyNames()]) }}
                 </p>
                 <h1 class="mt-6 break-words font-display text-[2rem] font-bold leading-[1.12] tracking-[-0.03em] text-slate-900 sm:text-6xl xl:text-7xl max-lg:order-1 max-lg:mt-0">{{ $name }}</h1>
@@ -108,11 +116,13 @@
                 <p class="mt-6 max-w-xl text-base leading-7 text-slate-700 sm:text-xl sm:leading-8 max-lg:order-4 max-lg:mt-0">{{ $doctor->headline }}</p>
 
                 <p class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-600 max-lg:order-5 max-lg:mt-0 {{ $areas->isEmpty() ? 'max-lg:hidden' : '' }}">
-                    <span class="inline-flex items-center gap-1.5 max-lg:hidden">
-                        <x-lucide-star class="h-4 w-4 fill-accent-500 text-accent-500" />
-                        <span class="font-semibold text-slate-900">{{ ui_number($doctor->rating, 1) }}</span>
-                        {{ ui('doctorSite.reviews', ['count' => ui_number($doctor->reviews_count)]) }}
-                    </span>
+                    @if (! $unclaimed)
+                        <span class="inline-flex items-center gap-1.5 max-lg:hidden">
+                            <x-lucide-star class="h-4 w-4 fill-accent-500 text-accent-500" />
+                            <span class="font-semibold text-slate-900">{{ ui_number($doctor->rating, 1) }}</span>
+                            {{ ui('doctorSite.reviews', ['count' => ui_number($doctor->reviews_count)]) }}
+                        </span>
+                    @endif
                     @if ($areas->isNotEmpty())
                         <span>{{ ui('doctorSite.sitsAt', ['areas' => $areas->implode($copy['and'])]) }}</span>
                     @endif
@@ -127,7 +137,24 @@
                     </p>
                 @endif
 
+                @if ($unclaimed)
+                    <div class="mt-6 flex max-w-xl items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 max-lg:order-6 max-lg:mt-0">
+                        <x-lucide-info class="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+                        <div class="min-w-0 text-sm leading-6 text-amber-900">
+                            <p class="font-semibold">{{ $copy['unclaimed']['title'] }}</p>
+                            <p>{{ $copy['unclaimed']['text'] }}</p>
+                            <p class="mt-1 text-xs text-amber-800">{{ ui('doctorSite.unclaimed.collectedOn', ['date' => ui_date($doctor->collected_on)]) }}</p>
+                        </div>
+                    </div>
+                @endif
+
                 <div class="mt-9 flex flex-wrap gap-3 max-lg:order-8 max-lg:mt-0 max-sm:flex-col">
+                    @if ($unclaimed && $callTel)
+                        <x-ui.button href="tel:{{ $callTel }}" class="h-12 px-7 text-base max-sm:w-full">
+                            <x-lucide-phone class="h-5 w-5" />
+                            {{ $copy['chambers']['call'] }}
+                        </x-ui.button>
+                    @endif
                     @if ($accepting)
                         <x-ui.button :href="$book()" data-hero-book class="h-12 px-7 text-base max-sm:w-full">
                             <x-lucide-calendar-days class="h-5 w-5" />
@@ -142,9 +169,9 @@
                     $website = $links->get('website');
                     $profiles = [['facebook', 'Facebook', 'facebook', 'hover:text-[#1877F2]'], ['youtube', 'YouTube', 'youtube', 'hover:text-[#FF0000]'], ['linkedin', 'LinkedIn', 'linkedin', 'hover:text-[#0A66C2]']];
                 @endphp
-                @if ($links->isNotEmpty() || $callTel)
+                @if ($links->isNotEmpty() || ($callTel && ! $unclaimed))
                     <div class="mt-5 flex flex-wrap items-center gap-3 max-lg:order-9 max-lg:mt-0 max-lg:gap-2 {{ $links->isEmpty() ? 'lg:hidden' : '' }}">
-                        @if ($callTel)
+                        @if ($callTel && ! $unclaimed)
                             <a href="tel:{{ $callTel }}" title="{{ $copy['chambers']['call'] }}" aria-label="{{ $copy['chambers']['call'] }}" class="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-white text-brand-700 transition-colors hover:border-brand-600 lg:hidden">
                                 <x-lucide-phone class="h-[18px] w-[18px]" />
                             </a>
@@ -166,6 +193,7 @@
                     </div>
                 @endif
 
+                @if ($stats)
                 <ul class="mt-10 grid grid-cols-3 gap-3 max-lg:order-7 max-lg:mt-0 max-sm:grid-cols-2 max-sm:gap-2.5">
                     @foreach ($stats as [$icon, $tone, $value, $caption, $href])
                         @php
@@ -192,6 +220,7 @@
                         </li>
                     @endforeach
                 </ul>
+                @endif
             </div>
 
             <div data-reveal data-immediate data-delay="0.2" data-y="36" class="relative w-full max-lg:order-first sm:max-lg:mx-auto sm:max-lg:max-w-md lg:mx-auto">
@@ -207,20 +236,24 @@
                         <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-slate-900/40 to-transparent lg:hidden"></div>
                     @endif
                 </div>
+                @if ($doctor->registration_number || ! $unclaimed)
                 <div class="absolute -bottom-5 left-6 rounded-lg border border-slate-200 bg-white px-5 py-4 max-lg:relative max-lg:bottom-auto max-lg:left-auto max-lg:z-10 max-lg:-mt-7 max-lg:mx-4 max-lg:flex max-lg:items-center max-lg:gap-3 max-lg:rounded-xl max-lg:px-4 max-lg:py-3 max-lg:shadow-lg max-lg:shadow-slate-900/10">
-                    <span aria-hidden="true" class="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700 max-lg:flex"><x-lucide-badge-check class="h-5 w-5" /></span>
+                    <span aria-hidden="true" class="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700 max-lg:flex"><x-dynamic-component :component="$unclaimed ? 'lucide-id-card' : 'lucide-badge-check'" class="h-5 w-5" /></span>
                     <div class="min-w-0">
                         <p class="text-xs uppercase tracking-[0.14em] text-slate-500">{{ $copy['bmdc'] }}</p>
                         <p class="mt-0.5 break-words text-base font-semibold text-slate-900">{{ $doctor->registration_number }}</p>
                     </div>
                 </div>
+                @endif
             </div>
         </div>
     </section>
 
     <x-doctor.site-section id="about" :eyebrow="$copy['about']['eyebrow']" :title="ui('doctorSite.about.title', ['name' => $name])" class="border-t border-slate-200 bg-white max-lg:order-3">
-        <div class="grid gap-8 sm:gap-10 lg:grid-cols-[1.5fr_1fr] lg:gap-16">
-            <div class="article-body article-body-compact article-body-fluid min-w-0 break-words">{!! $doctor->bio_html !!}</div>
+        <div class="grid gap-8 sm:gap-10 {{ $unclaimed && ! $doctor->bio_html ? 'max-w-3xl' : 'lg:grid-cols-[1.5fr_1fr] lg:gap-16' }}">
+            @if ($doctor->bio_html || ! $unclaimed)
+                <div class="article-body article-body-compact article-body-fluid min-w-0 break-words">{!! $doctor->bio_html !!}</div>
+            @endif
             <dl class="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
                 @foreach ($details as [$label, $value])
                     <div class="px-4 py-3.5 sm:px-6 sm:py-4">
@@ -305,6 +338,7 @@
         </x-doctor.site-section>
     @endif
 
+    @if (! $unclaimed)
     @php($review = ui('doctorSite.reviewSection'))
     <x-doctor.site-section id="reviews" :eyebrow="$review['eyebrow']" :title="ui('doctorSite.reviewSection.title', ['name' => $name])" class="border-t border-slate-200 max-lg:order-7">
         <div class="space-y-5" x-data="{ visible: 4, writing: {{ $errors->any() ? 'true' : 'false' }}, rating: {{ (int) old('rating', 0) }}, hover: 0, labels: @js($review['ratingLabels']) }">
@@ -438,6 +472,7 @@
             @endif
         </div>
     </x-doctor.site-section>
+    @endif
 
     @if ($articles)
         <x-doctor.site-section id="articles" :eyebrow="ui('doctorSite.articles.eyebrow')" :title="ui('doctorSite.articles.title', ['name' => $name])" class="border-t border-slate-200 bg-white max-lg:order-8">

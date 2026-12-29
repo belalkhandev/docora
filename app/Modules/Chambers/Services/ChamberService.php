@@ -49,7 +49,7 @@ final readonly class ChamberService
     {
         return DB::transaction(function () use ($doctorId, $data, $organizationId): ChamberData {
             $position = (int) Chamber::query()->where('doctor_id', $doctorId)->max('position') + 1;
-            $chamber = Chamber::query()->create(['is_active' => true, ...$this->attributes($data), 'doctor_id' => $doctorId, 'organization_id' => $organizationId, 'position' => $position]);
+            $chamber = Chamber::query()->create(['is_active' => true, ...$this->attributes($doctorId, $data), 'doctor_id' => $doctorId, 'organization_id' => $organizationId, 'position' => $position]);
 
             $this->refresh($doctorId);
 
@@ -61,7 +61,7 @@ final readonly class ChamberService
     {
         return DB::transaction(function () use ($doctorId, $id, $data): ChamberData {
             $chamber = Chamber::query()->where('doctor_id', $doctorId)->findOrFail($id);
-            $chamber->update($this->attributes($data));
+            $chamber->update($this->attributes($doctorId, $data));
 
             $this->refresh($doctorId);
 
@@ -104,8 +104,15 @@ final readonly class ChamberService
             ->with(['area.city', 'hospital:id,slug,name,name_bn']);
     }
 
-    private function attributes(ChamberInputData $data): array
+    private function attributes(int $doctorId, ChamberInputData $data): array
     {
+        $unclaimed = Doctor::query()->unclaimed()->whereKey($doctorId)->exists();
+        $schedule = $data->normalizedSchedule();
+
+        if ($data->fee === null && ! $unclaimed) {
+            throw ValidationException::withMessages(['fee' => __('validation.required', ['attribute' => 'fee'])]);
+        }
+
         $area = Area::query()
             ->where('slug', $data->area)
             ->when($data->city, fn ($query, string $city) => $query->whereHas('city', fn ($cities) => $cities->where('slug', $city)))
@@ -123,7 +130,8 @@ final readonly class ChamberService
             'advance_days' => $data->advance_days,
             'auto_confirm' => $data->auto_confirm,
             ...($data->is_active === null ? [] : ['is_active' => $data->is_active]),
-            'schedule' => $data->normalizedSchedule(),
+            'schedule' => $schedule,
+            ...($unclaimed && ! in_array(true, array_column($schedule, 'is_open'), true) ? [] : ['hours_note' => null]),
             'latitude' => $area->latitude,
             'longitude' => $area->longitude,
         ];

@@ -10,7 +10,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Switch } from "@/components/ui/switch";
 import { toastAction } from "@/lib/toast";
 import { summarizeSchedule } from "@/lib/doctors/helpers";
-import { capitalize, cn, formatCurrency, formatTime } from "@/lib/utils";
+import { capitalize, cn, formatFee, formatTime } from "@/lib/utils";
 import { DEFAULT_BOOKING, WEEKDAYS, type Chamber, type ChamberInput } from "@/types/doctor";
 import type { HospitalOption } from "@/types/hospital";
 import { routes } from "@/config/site";
@@ -24,6 +24,7 @@ interface ChambersManagerProps {
   headerTitle?: string;
   newHref?: string;
   detailsHref?: (id: number) => string;
+  feeCanBeUnknown?: boolean;
 }
 
 type Confirmation = { kind: "toggle"; chamber: Chamber; active: boolean } | { kind: "delete"; chamber: Chamber };
@@ -66,10 +67,10 @@ export function toChamberInput(chamber: Chamber): ChamberInput {
   };
 }
 
-function VisitingHours({ schedule }: { schedule: Chamber["schedule"] }) {
+function VisitingHours({ schedule, note }: { schedule: Chamber["schedule"]; note?: string | null }) {
   const open = schedule.filter((day) => day.isOpen);
 
-  if (open.length === 0) return <p className="text-sm text-slate-400">Not set</p>;
+  if (open.length === 0) return <p className={cn("text-sm", note ? "text-slate-700" : "text-slate-400")}>{note || "Not set"}</p>;
 
   const opens = open.map((day) => day.opensAt).sort()[0];
   const closes = open.map((day) => day.closesAt).sort().reverse()[0];
@@ -95,6 +96,7 @@ export function ChambersManager({
   headerTitle,
   newHref,
   detailsHref,
+  feeCanBeUnknown = false,
 }: ChambersManagerProps) {
   const [editing, setEditing] = useState<number | typeof NEW_CHAMBER | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
@@ -145,7 +147,7 @@ export function ChambersManager({
         <div className="rounded-lg border border-slate-200 bg-white p-5 sm:p-6">
           <h2 className="text-base font-semibold text-slate-900">New chamber</h2>
           <p className="mb-5 mt-0.5 text-sm text-slate-500">Add a location where you see patients.</p>
-          <ChamberForm basePath={basePath} id={null} initialValues={emptyChamber} currency={currency} hospitals={hospitals} onDone={close} />
+          <ChamberForm basePath={basePath} id={null} initialValues={feeCanBeUnknown ? { ...emptyChamber, fee: null } : emptyChamber} currency={currency} hospitals={hospitals} onDone={close} />
         </div>
       ) : null}
 
@@ -237,7 +239,7 @@ export function ChambersManager({
                   ) : null}
                   <div>
                     <p className={cn(label, "lg:hidden")}>Fee</p>
-                    <p className="text-sm font-semibold text-slate-900">{formatCurrency(chamber.fee, currency)}</p>
+                    <p className="text-sm font-semibold text-slate-900">{formatFee(chamber.fee, currency)}</p>
                     <p className="text-xs text-slate-500">{chamber.slotMinutes} min average consultation</p>
                   </div>
                   {paged ? null : (
@@ -255,7 +257,7 @@ export function ChambersManager({
                   <div>
                     <p className={cn(label, "lg:hidden")}>Visiting hours</p>
                     {paged ? (
-                      <VisitingHours schedule={chamber.schedule} />
+                      <VisitingHours schedule={chamber.schedule} note={chamber.hoursNote} />
                     ) : (
                       summarizeSchedule(chamber.schedule).map((group) => (
                         <p key={group.days} className="flex items-center gap-1.5 text-sm text-slate-700">

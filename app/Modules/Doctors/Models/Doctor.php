@@ -25,6 +25,7 @@ class Doctor extends Model
     public const array LISTING_COLUMNS = [
         'id', 'slug', 'title', 'first_name', 'last_name', 'gender', 'degrees', 'headline',
         'profile_photo_url', 'social', 'rating', 'reviews_count', 'years_of_experience', 'currency', 'min_fee', 'status', 'accepts_appointments',
+        'imported_at', 'claimed_at',
     ];
 
     protected $guarded = [];
@@ -45,6 +46,8 @@ class Doctor extends Model
         'is_listed' => 'boolean',
         'notification_settings' => 'array',
         'published_at' => 'datetime',
+        'imported_at' => 'datetime',
+        'claimed_at' => 'datetime',
         'profile_paid_at' => 'datetime',
         'appointments_until' => 'datetime',
         'prescriptions_until' => 'datetime',
@@ -71,6 +74,21 @@ class Doctor extends Model
     public function scopePublished(Builder $query): void
     {
         $query->where('doctors.status', DoctorStatus::Published->value)->where('doctors.is_listed', true);
+    }
+
+    public function scopeUnclaimed(Builder $query): void
+    {
+        $query->whereNotNull('doctors.imported_at')->whereNull('doctors.claimed_at');
+    }
+
+    public function scopeClaimed(Builder $query): void
+    {
+        $query->where(fn (Builder $inner) => $inner->whereNull('doctors.imported_at')->orWhereNotNull('doctors.claimed_at'));
+    }
+
+    public function isUnclaimed(): bool
+    {
+        return $this->imported_at !== null && $this->claimed_at === null;
     }
 
     public function user(): BelongsTo

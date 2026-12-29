@@ -39,6 +39,8 @@ final class DoctorDetailData extends Data
         public array $chambers,
         public string $url,
         public bool $accepts_appointments = true,
+        public bool $is_claimed = true,
+        public ?string $collected_on = null,
     ) {}
 
     public static function fromModel(Doctor $doctor): self
@@ -72,6 +74,8 @@ final class DoctorDetailData extends Data
             chambers: $chambers->map(ChamberData::fromModel(...))->all(),
             url: locale_route('doctors.show', ['doctor' => $doctor->slug]),
             accepts_appointments: (bool) ($doctor->accepts_appointments ?? true),
+            is_claimed: ! $doctor->isUnclaimed(),
+            collected_on: $doctor->isUnclaimed() ? $doctor->imported_at->toDateString() : null,
         );
     }
 
