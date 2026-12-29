@@ -6,10 +6,11 @@ use App\Modules\Ai\Http\Controllers\Api\V1\AssistantLoginController;
 use App\Modules\Ai\Http\Controllers\Api\V1\McpController;
 use App\Modules\Ai\Http\Middleware\RequireAssistantLogin;
 use Illuminate\Support\Facades\Route;
+use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 
 Route::post('ai/symptoms', [AiController::class, 'symptoms'])->middleware('throttle:10,1')->name('ai.symptoms');
 
-Route::prefix('assistant')->name('assistant.')->group(function (): void {
+Route::prefix('assistant')->name('assistant.')->withoutMiddleware(EnsureFrontendRequestsAreStateful::class)->group(function (): void {
     Route::get('config', [AssistantController::class, 'config'])->name('config');
     Route::get('tools', [AssistantController::class, 'tools'])->name('tools');
     Route::middleware('web')->group(function (): void {

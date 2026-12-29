@@ -25,6 +25,7 @@ async function post(url, body) {
         credentials: 'same-origin',
         headers: {
             Accept: 'application/json',
+            'Accept-Language': document.documentElement.lang || 'en',
             'Content-Type': 'application/json',
             'X-CSRF-TOKEN': csrf(),
             'X-Requested-With': 'XMLHttpRequest',
@@ -196,7 +197,9 @@ export function assistantWidget(config) {
             this.loginError = '';
 
             try {
-                await post(config.endpoints.loginVerify, { code: this.digits.join('') });
+                const data = await post(config.endpoints.loginVerify, { code: this.digits.join('') });
+
+                document.querySelector('meta[name="csrf-token"]')?.setAttribute('content', data.csrf_token);
 
                 clearInterval(this.timer);
                 this.locked = false;
