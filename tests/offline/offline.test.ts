@@ -224,6 +224,25 @@ describe("without internet", () => {
     assert.deepEqual(appointments.map((row: Json) => [row.patient_name, row.serial, row.expected_time]), [["Karim Mia", 1, "00:00"], ["Rahima Khatun", 2, "00:10"]]);
   });
 
+  it("does not let a patient hold two bookings by reopening one or by changing the phone", async () => {
+    await begin();
+    await browser.goOffline();
+    const mark = (id: number, status: string) => browser.json("PATCH", `${VISITS}/${id}/status`, { status });
+    await browser.json("POST", VISITS, booking("Rahima Khatun", "01711000001"));
+    await browser.json("POST", VISITS, booking("Karim Mia", "01711000002"));
+    const [old, other] = await today();
+
+    await mark(old.id, "cancelled");
+    await browser.json("PUT", `${VISITS}/${old.id}`, booking("Rahima Khatun", "01711000001"));
+    assert.deepEqual((await today()).map((row) => [row.patient_name, row.status, row.serial]), [["Rahima Khatun", "confirmed", 1], ["Karim Mia", "confirmed", 2]]);
+
+    await mark(old.id, "cancelled");
+    await browser.json("POST", VISITS, booking("Rahima Khatun", "1711000001"));
+    await assert.rejects(mark(old.id, "confirmed"), refusedWith(422, "patient_phone"));
+    await assert.rejects(browser.json("PUT", `${VISITS}/${old.id}`, booking("Rahima Khatun", "01711000001")), refusedWith(422, "patient_phone"));
+    await assert.rejects(browser.json("PUT", `${VISITS}/${other.id}`, booking("Karim Mia", "01711000001")), refusedWith(422, "patient_phone"));
+  });
+
   it("runs the queue", async () => {
     await begin();
     await browser.goOffline();

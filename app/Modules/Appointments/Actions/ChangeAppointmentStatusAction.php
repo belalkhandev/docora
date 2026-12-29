@@ -6,6 +6,7 @@ use App\Modules\Appointments\Enums\AppointmentStatus;
 use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Appointments\Queries\ScopedAppointments;
 use App\Modules\Appointments\Services\AppointmentNotifier;
+use App\Modules\Appointments\Services\AppointmentWriter;
 use App\Modules\Appointments\Services\SerialIssuer;
 use App\Modules\Assistants\Enums\AssistantPermission;
 use App\Modules\Chambers\Models\Chamber;
@@ -18,6 +19,7 @@ final readonly class ChangeAppointmentStatusAction
     public function __construct(
         private SerialIssuer $serials,
         private AppointmentNotifier $notifier,
+        private AppointmentWriter $writer,
     ) {}
 
     public function handle(DoctorScope $scope, int $id, AppointmentStatus $status): Appointment
@@ -38,6 +40,10 @@ final readonly class ChangeAppointmentStatusAction
             return $appointment;
         }
 
+        if ($appointment->status === AppointmentStatus::Cancelled) {
+            $this->assertStillFree($appointment);
+        }
+
         $appointment->status = $status;
 
         if ($status === AppointmentStatus::Cancelled) {
@@ -54,6 +60,14 @@ final readonly class ChangeAppointmentStatusAction
         $appointment->save();
 
         return $appointment;
+    }
+
+    /** The patient may have booked again since this one was cancelled. The chamber is locked, so nobody books meanwhile. */
+    private function assertStillFree(Appointment $appointment): void
+    {
+        Chamber::query()->lockForUpdate()->findOrFail($appointment->chamber_id);
+
+        $this->writer->assertNoDuplicate($appointment->chamber_id, $appointment->date->toDateString(), $appointment->patient_phone, $appointment->visit_type, $appointment->id);
     }
 
     private function confirm(Appointment $appointment): void
