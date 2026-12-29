@@ -24,11 +24,4 @@ final class ReviewInputData extends Data
             'code' => ['nullable', 'string', 'max:10'],
         ];
     }
-
-    public function normalizedPhone(): string
-    {
-        $digits = preg_replace('/\D/', '', $this->phone) ?? '';
-
-        return str_starts_with($digits, '880') && strlen($digits) === 13 ? '0'.substr($digits, 3) : $digits;
-    }
 }

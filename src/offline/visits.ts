@@ -238,14 +238,18 @@ export class VisitsDesk {
       const isMoved = chamber.id !== before.chamber_id || date !== before.date;
       const isOtherSeries = seriesOf(type) !== seriesOf(before.visit_type);
       if (isMoved && date < this.desk.today) throw this.desk.refusal("past_date", "date");
-      if (isMoved || isOtherSeries) this.notTwice(chamber.id, date, phone, type, now.uuid);
+      const isReopened = before.status === "cancelled";
+      if (status !== "cancelled" && (isMoved || isOtherSeries || isReopened || phone !== before.patient_phone)) this.notTwice(chamber.id, date, phone, type, now.uuid);
       if (status !== before.status && status !== "cancelled") this.desk.needs(this.desk.can("appointments.status"));
 
       const current = int(before.session);
       const session = !isMoved && (body.session === null || body.session === undefined) ? current : this.session(chamber, date, body.session);
       const data: Json = { ...before, ...this.written(body, chamber, phone), session, visit_type: type, status };
       if (status === "pending") Object.assign(data, { serial: null, expected_time: null });
-      else if (status !== "cancelled" && (!hadSerial || isMoved || isOtherSeries || session !== current)) Object.assign(data, this.serial(data, chamber, now.uuid));
+      else if (status === "cancelled") {
+        // Its serial belongs to the old day, so it must not come back when the visit is reopened.
+        if (isMoved || isOtherSeries || session !== current) Object.assign(data, { serial: null, expected_time: null });
+      } else if ((!hadSerial && !data.serial) || isMoved || isOtherSeries || session !== current) Object.assign(data, this.serial(data, chamber, now.uuid));
       return this.records.save("appointment", data, now.uuid);
     });
   }
@@ -255,6 +259,8 @@ export class VisitsDesk {
     if (visit.data.status === status) return visit;
     return this.desk.change(() => {
       const now = this.records.byUuid("appointment", visit.uuid) ?? visit;
+      // The patient may have booked again since this one was cancelled.
+      if (now.data.status === "cancelled" && status !== "cancelled") this.notTwice(now.data.chamber_id, now.data.date, now.data.patient_phone, now.data.visit_type ?? "new", now.uuid);
       const data: Json = { ...now.data, status };
       if (status === "pending") Object.assign(data, { serial: null, expected_time: null });
       const chamber = this.desk.chamber(data.chamber_id);
