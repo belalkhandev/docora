@@ -126,6 +126,25 @@ it('serves reference datasets in pages', function (): void {
     $this->getJson('/api/v1/desktop/bootstrap/users', desktopHeaders($token))->assertNotFound();
 });
 
+it('lets a new computer download everything without using up the requests of the panel', function (): void {
+    [$user] = desktopDoctor();
+    $headers = desktopHeaders(desktopLogin($this, $user)->json('data.token'));
+
+    foreach (range(1, 70) as $page) {
+        $this->getJson('/api/v1/desktop/bootstrap/advices?limit=1', $headers)->assertOk();
+    }
+
+    $this->getJson('/api/v1/desktop/sync/pull', $headers)->assertOk();
+    $this->getJson('/api/v1/desktop/profile', $headers)->assertOk()->assertHeader('X-RateLimit-Limit', 60)->assertHeader('X-RateLimit-Remaining', 59);
+});
+
+it('still limits how fast one person can download', function (): void {
+    [$user] = desktopDoctor();
+    $headers = desktopHeaders(desktopLogin($this, $user)->json('data.token'));
+
+    $this->getJson('/api/v1/desktop/bootstrap/advices', $headers)->assertOk()->assertHeader('X-RateLimit-Limit', 300);
+});
+
 it('delivers existing and new online records through pull with a moving cursor', function (): void {
     [$user, $doctor, $chamber] = desktopDoctor();
     $token = desktopLogin($this, $user)->json('data.token');

@@ -1,4 +1,5 @@
 import { first, type RawSearchParams } from "@/lib/doctors/search-params";
+import { toISODate } from "@/lib/utils";
 import {
   APPOINTMENT_STATUSES,
   APPOINTMENT_VIEWS,
@@ -52,4 +53,9 @@ export function buildAppointmentQuery(query: Partial<AppointmentQuery>) {
   const value = params.toString();
 
   return value ? `?${value}` : "";
+}
+
+/** The list of the day an appointment is on, so the one just saved is in view. */
+export function appointmentDayQuery(date: string) {
+  return date === toISODate(new Date()) ? "" : buildAppointmentQuery({ view: "all", from: date, to: date });
 }
