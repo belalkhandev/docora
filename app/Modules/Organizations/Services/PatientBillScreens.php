@@ -140,6 +140,7 @@ final readonly class PatientBillScreens
             'doctor_name' => $bill->doctor_name,
             'total' => $bill->total,
             'paid' => $bill->paid,
+            'refunded' => $bill->refunded,
             'due' => $bill->due(),
             'created_at' => $bill->created_at->toIso8601String(),
         ];

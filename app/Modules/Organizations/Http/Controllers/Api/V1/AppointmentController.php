@@ -14,6 +14,7 @@ use App\Modules\Organizations\Enums\OrgPermission;
 use App\Modules\Organizations\Services\ManagedChambers;
 use App\Modules\Organizations\Services\OrgAppointmentDesk;
 use App\Modules\Organizations\Services\PatientBillService;
+use App\Modules\Organizations\Services\WaitingRoomScreen;
 use App\Modules\Organizations\Support\OrgScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,18 +28,24 @@ final class AppointmentController extends OrgApiController
         private readonly OrgAppointmentDesk $desk,
         private readonly PatientBillService $bills,
         private readonly QueueService $queue,
+        private readonly WaitingRoomScreen $screen,
     ) {}
 
     /** Every chamber the organization runs, with its live serials. */
     public function today(OrgScope $scope): JsonResponse
     {
+        $chambers = $this->chambers->forOrganization($scope)->where('is_active', true);
+        $occupied = $this->queue->occupied($chambers->pluck('id')->all());
+
         return $this->ok([
             'date' => now()->toDateString(),
-            'chambers' => $this->chambers->forOrganization($scope)->where('is_active', true)->map(fn (Chamber $chamber): array => [
+            'screen_url' => $scope->mayUse(OrgPermission::AppointmentsStatus) ? $this->screen->url($scope->organization) : null,
+            'chambers' => $chambers->map(fn (Chamber $chamber): array => [
                 'id' => $chamber->id,
                 'name' => $chamber->name,
                 'doctor_name' => $chamber->doctor->fullName(),
                 ...$this->queue->state($chamber),
+                'in_room' => in_array($chamber->id, $occupied, true),
             ])->values()->all(),
         ]);
     }
