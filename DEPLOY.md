@@ -169,7 +169,6 @@ php artisan up
 
 * All public lists use indexed filters and constant-size eager loading (covered by a query-count test).
 * Specialty/area lists are cached for an hour and flushed on every change; sitemaps are cached for an hour and flushed when doctors, hospitals or articles change.
-* `SEARCH_FULLTEXT=true` uses MySQL FULLTEXT for doctor search; set it to `false` to fall back to `LIKE` matching if your host's MySQL build lacks it.
 * Keep `APP_DEBUG=false` and run `php artisan optimize` after every deploy.
 
 ## Medicine catalog

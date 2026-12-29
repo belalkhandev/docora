@@ -7,6 +7,7 @@ use App\Modules\Organizations\Jobs\OrgDrugFanout;
 use App\Modules\Organizations\Support\OrgScope;
 use App\Modules\Prescriptions\Models\Drug;
 use App\Modules\Prescriptions\Models\DrugGeneric;
+use App\Support\RankedSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -31,9 +32,7 @@ final readonly class OrgCatalogService
     {
         return Drug::query()
             ->fromOrganization($scope->organizationId())
-            ->when($search, fn ($query, string $term) => $query->where(fn ($inner) => $inner
-                ->where('brand', 'like', '%'.addcslashes($term, '%_\\').'%')
-                ->orWhere('generic', 'like', '%'.addcslashes($term, '%_\\').'%')))
+            ->tap(new RankedSearch($search, ['brand', 'generic']))
             ->when($status === 'active', fn ($query) => $query->where('is_active', true))
             ->when($status === 'inactive', fn ($query) => $query->where('is_active', false))
             ->orderBy('brand')
@@ -141,7 +140,7 @@ final readonly class OrgCatalogService
         $term = trim((string) $term);
 
         return DrugGeneric::query()
-            ->when($term !== '', fn ($query) => $query->where('name', 'like', addcslashes($term, '%_\\').'%')->orderByRaw('CHAR_LENGTH(name)'))
+            ->when($term !== '', fn ($query) => $query->tap(new RankedSearch($term, ['name']))->orderByRaw('CHAR_LENGTH(name)'))
             ->orderBy('name')
             ->limit($limit)
             ->pluck('name')

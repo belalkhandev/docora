@@ -7,6 +7,7 @@ use App\Modules\Organizations\Models\LabTest;
 use App\Modules\Organizations\Models\OrganizationActivity;
 use App\Modules\Organizations\Support\OrgScope;
 use App\Modules\Prescriptions\Models\Catalog\Investigation;
+use App\Support\RankedSearch;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -21,7 +22,7 @@ final readonly class LabTestService
     {
         return LabTest::query()
             ->where('organization_id', $organizationId)
-            ->when($search, fn ($query, string $term) => $query->where('name', 'like', '%'.addcslashes($term, '%_\\').'%'))
+            ->tap(new RankedSearch($search, ['name']))
             ->orderByDesc('is_active')->orderBy('name')
             ->paginate($perPage)->withQueryString();
     }
@@ -60,7 +61,7 @@ final readonly class LabTestService
 
         return $term === '' ? [] : Investigation::query()
             ->where(fn ($query) => $query->where('organization_id', $organizationId)->orWhere(fn ($shared) => $shared->whereNull('organization_id')->whereNull('doctor_id')))
-            ->where('en', 'like', '%'.addcslashes($term, '%_\\').'%')
+            ->tap(new RankedSearch($term, ['en']))
             ->orderByRaw('CHAR_LENGTH(en)')->limit(10)->pluck('en')->all();
     }
 

@@ -3,6 +3,7 @@ import { idOf, pick, type Desk } from "./desk.ts";
 import type { ListsDesk } from "./lists.ts";
 import type { PatientsDesk } from "./patients.ts";
 import { newestFirst } from "./records.ts";
+import { searchIn } from "../lib/search.ts";
 
 export class RxDesk {
   private readonly desk: Desk;
@@ -104,12 +105,14 @@ export class RxDesk {
         if ((query.from && data.date < query.from) || (query.to && data.date > query.to)) return false;
         if (isSubmitted === true && !(data.status === "draft" && data.submitted_at)) return false;
         if (isSubmitted === false && data.submitted_at) return false;
-        if (search === "" || lower(data.number).startsWith(search) || lower(data.ref) === search) return true;
-        const patient = this.records.byUuid("patient", data.patient_uuid);
-        return patient !== null && this.patients.matches(patient, search);
+        return true;
       })
       .sort(newestFirst);
-    const page = this.desk.page(found, query, 12);
+    const searched = ({ data }: Rec) => {
+      const patient = this.records.byUuid("patient", data.patient_uuid);
+      return [data.number, lower(data.ref) === search ? search : null, ...(patient ? this.patients.searched(patient) : [])];
+    };
+    const page = this.desk.page(searchIn(found, search, searched), query, 12);
     return { ...page, data: page.data.map((rx) => this.summary(rx, this.desk.chambers.length > 1)) };
   }
 

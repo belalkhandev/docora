@@ -1,4 +1,4 @@
-const norm = (text) => String(text ?? '').toLowerCase().normalize('NFC');
+import { bestMatchFirst, searchIn } from '../../src/lib/search';
 
 function scrollActive(root) {
     root.$nextTick(() => root.$refs.list?.querySelector('[data-active=true]')?.scrollIntoView({ block: 'nearest' }));
@@ -22,9 +22,7 @@ export function dropdown({ items, value = null, searchable = false, clearable = 
         },
 
         get filtered() {
-            const q = norm(this.query.trim());
-
-            return q === '' ? this.items : this.items.filter((item) => norm(item.text).includes(q));
+            return searchIn(this.items, this.query, (item) => [item.text]);
         },
 
         toggle() {
@@ -101,16 +99,13 @@ export function areaPicker({ areas, area = null, city = null, parentSelectable =
         },
 
         get rows() {
-            const q = norm(this.query.trim());
             const rows = [];
+            const named = (child) => [child.name, ...(child.terms ?? [])];
+            const cities = searchIn(this.cities, this.query, (group) => [...group.terms, ...group.children.flatMap(named)]);
 
-            this.cities.forEach((group) => {
-                const cityMatches = q === '' || group.terms.some((term) => norm(term).includes(q));
-                const children = cityMatches ? group.children : group.children.filter((child) => [child.name, ...(child.terms ?? [])].some((term) => norm(term).includes(q)));
-
-                if (children.length === 0) {
-                    return;
-                }
+            cities.forEach((group) => {
+                const cityMatches = searchIn([group], this.query, () => group.terms).length > 0;
+                const children = cityMatches ? bestMatchFirst(group.children, this.query, named) : searchIn(group.children, this.query, named);
 
                 rows.push({ kind: 'city', key: `c:${group.slug}`, slug: group.slug, text: group.name, count: this.cityCounts[group.slug] ?? '', selectable: this.parentSelectable });
                 children.forEach((child) => rows.push({ kind: 'area', key: `a:${child.slug}`, slug: child.slug, text: child.name, count: child.count, selectable: true }));

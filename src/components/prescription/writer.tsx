@@ -62,7 +62,7 @@ import {
   customOptions,
   normalizeContent,
 } from "@/lib/prescription/custom-sections";
-import { matchesTemplate, sortTemplates, templateGroupNames } from "@/lib/prescription/templates";
+import { searchTemplates, templateGroupNames } from "@/lib/prescription/templates";
 import { TEMPLATE_PATIENT } from "@/lib/prescription/template-patient";
 import { setResumePath, takePendingTemplate } from "@/lib/prescription/resume";
 import { formatAge } from "@/lib/patient";
@@ -204,8 +204,7 @@ function TemplateSearch({
   }, []);
   useOutside(box, close, open);
 
-  const term = query.trim().toLowerCase();
-  const items = sortTemplates(templates.filter((template) => matchesTemplate(template, term)));
+  const items = searchTemplates(templates, query);
   const count = items.length;
 
   return (

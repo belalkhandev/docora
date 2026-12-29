@@ -22,6 +22,7 @@ use App\Modules\Prescriptions\Enums\RxStatus;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionInvestigation;
 use App\Modules\Sms\Support\SmsNumbers;
+use App\Support\RankedSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -38,11 +39,9 @@ final readonly class PatientBillService
     /** @param  array{search?: ?string, state?: ?string, from?: ?string, to?: ?string}  $filters */
     public function paginate(int $organizationId, array $filters, int $perPage = 20): LengthAwarePaginator
     {
-        $search = trim((string) ($filters['search'] ?? ''));
-
         return PatientBill::query()
             ->where('organization_id', $organizationId)
-            ->when($search !== '', fn ($query) => $query->matching($search))
+            ->tap(new RankedSearch($filters['search'] ?? null, fn (Builder $inner, string $pattern) => $inner->scopes(['matching' => $pattern])))
             ->when($filters['state'] ?? null, fn ($query, string $state) => match ($state) {
                 'due' => $query->unpaid(),
                 'paid' => $query->whereNull('cancelled_at')->whereColumn('paid', '>=', 'total'),

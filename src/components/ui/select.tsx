@@ -17,6 +17,7 @@ import {
 } from "react";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { searchIn } from "@/lib/search";
 
 interface Option {
   value: string;
@@ -100,7 +101,7 @@ export function Select({
   const withSearch = searchable ?? options.length >= AUTO_SEARCH_FROM;
   const selected = options.find((option) => option.value === current);
   const placeholder = options.find((option) => option.value === "");
-  const shown = query.trim() === "" ? options : options.filter((option) => option.label.toLowerCase().includes(query.trim().toLowerCase()));
+  const shown = searchIn(options, query, (option) => [option.label]);
 
   function place() {
     const rect = button.current?.getBoundingClientRect();

@@ -11,7 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { routes } from "@/config/site";
 import { camel } from "@/lib/api/client";
-import { matchesTemplate, sortTemplates, templateGroupNames, templateSummary } from "@/lib/prescription/templates";
+import { searchTemplates, templateGroupNames, templateSummary } from "@/lib/prescription/templates";
 import { setPendingTemplate } from "@/lib/prescription/resume";
 import { toastAction } from "@/lib/toast";
 import { useStoredState } from "@/lib/use-stored-state";
@@ -108,14 +108,12 @@ export default function Templates({ templates: raw, settings, doctor, chambers, 
 
   const names = templateGroupNames(templates);
   const hasUngrouped = templates.some((template) => !template.group?.trim());
-  const term = query.trim().toLowerCase();
   const visible = templates.filter((template) => {
     const group = template.group?.trim() ?? "";
-    const inGroup = filter === ALL || (filter === UNGROUPED ? group === "" : group.toLowerCase() === filter.toLowerCase());
 
-    return inGroup && matchesTemplate(template, term);
+    return filter === ALL || (filter === UNGROUPED ? group === "" : group.toLowerCase() === filter.toLowerCase());
   });
-  const rows = sortTemplates(visible);
+  const rows = searchTemplates(visible, query);
 
   function save(name: string, group: string) {
     if (!editing) return;

@@ -162,7 +162,7 @@ return [
         'specialties' => [
             'eyebrow' => 'Specialties',
             'title' => 'What do you need help with?',
-            'description' => 'Start with the kind of care you are looking for. The number shows how many doctors are taking appointments.',
+            'description' => 'Start with the kind of care you are looking for. The number shows how many doctors are listed.',
             'viewAll' => 'View all specialties',
             'seeAll' => 'View all',
             'total' => 'specialties',
@@ -176,7 +176,7 @@ return [
             'doctorsResults' => 'Doctors',
             'indexEyebrow' => 'All specialties',
             'indexTitle' => 'Browse every specialty',
-            'indexDescription' => 'Pick a specialty to see the doctors taking appointments.',
+            'indexDescription' => 'Pick a specialty to see its doctors.',
         ],
         'featured' => [
             'nearEyebrow' => 'Near you',
@@ -307,13 +307,13 @@ return [
         ],
     ],
     'doctors' => [
-        'count' => '{count} {noun} taking appointments',
+        'count' => '{count} {noun} found',
         'findTitle' => 'Find a doctor',
         'titleAll' => 'Doctors',
         'titleSpecialty' => '{specialty} doctors',
         'titleInArea' => '{subject} in {area}',
         'emptyTitle' => 'No doctors match that search.',
-        'emptyText' => 'Try a nearby area or a broader specialty, or clear the search box to see everyone taking appointments.',
+        'emptyText' => 'Try a nearby area or a broader specialty, or clear the search box to see every doctor.',
         'loading' => 'Loading more doctors',
         'showingAll' => 'Showing all {count} {noun}',
     ],

@@ -5,6 +5,7 @@ namespace App\Modules\Prescriptions\Repositories;
 use App\Modules\Organizations\Services\OrganizationDirectory;
 use App\Modules\Prescriptions\Enums\CatalogKind;
 use App\Modules\Prescriptions\Models\Catalog\CatalogItem;
+use App\Support\RankedSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -46,13 +47,9 @@ final class CatalogRepository
 
     public function search(CatalogKind $kind, int $doctorId, ?string $term, int $limit): array
     {
-        $needle = addcslashes(trim((string) $term), '%_\\');
-
         return $kind->model()::query()
             ->visibleTo($doctorId, $this->organizations->termOrgIdsFor($doctorId))
-            ->when($needle !== '', fn (Builder $query) => $query
-                ->where(fn (Builder $inner) => $inner->where('en', 'like', "%{$needle}%")->orWhere('bn', 'like', "%{$needle}%"))
-                ->orderByRaw('(en LIKE ? OR bn LIKE ?) DESC', ["{$needle}%", "{$needle}%"]))
+            ->tap(new RankedSearch($term, ['en', 'bn']))
             ->orderByRaw('CHAR_LENGTH(COALESCE(en, bn))')
             ->limit($limit)
             ->get(['id', 'en', 'bn'])

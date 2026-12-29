@@ -1,6 +1,7 @@
 import { FIRST_LOCAL_ID, Refusal, blankToNull, int, itemsOf, lower, text, yearsOn, type Drug, type Json, type Rec, type Term } from "./data.ts";
 import { idOf, pick, type Desk } from "./desk.ts";
 import { newestFirst } from "./records.ts";
+import { bestMatchFirst, matchRank, searchIn } from "../lib/search.ts";
 
 type Step = { frequency: string; instruction: string; duration: string };
 type Dose = { steps: Step[]; count: number; position: number; name: string };
@@ -73,12 +74,14 @@ export class ListsDesk {
     const words = tokens(query.q);
     const phrase = words.join(" ");
     const first = new Set(this.organizations.first);
-    const found: { drug: Drug; score: number }[] = [];
+    const rankOf = (drug: Drug) => matchRank(phrase, [drug.brand, `${drug.brand} ${drug.strength}`, drug.generic, drug.strength, drug.form]) ?? 2;
+    const found: { drug: Drug; rank: number; score: number }[] = [];
     for (const drug of this.drugs()) {
       const low = { brand: drug.brand.toLowerCase(), strength: drug.strength.toLowerCase(), generic: drug.generic.toLowerCase(), form: drug.form.toLowerCase() };
       const isMatch = words.every((word) => low.brand.includes(word) || low.strength.includes(word) || low.generic.includes(word) || low.form.includes(word));
       if (!isMatch || !this.isVisible(drug)) continue;
       let score = 0;
+      const rank = rankOf(drug);
       if (words.length > 0) {
         score += `${low.brand} ${low.strength}`.startsWith(phrase) ? 1000 : 0;
         score += low.brand === words[0] ? 300 : 0;
@@ -86,15 +89,14 @@ export class ListsDesk {
         for (const word of words) for (const [field, points] of SCORES) score += low[field].startsWith(word) ? points : 0;
         score += drug.organization_id !== null && first.has(drug.organization_id) ? 5 : 0;
       }
-      found.push({ drug, score });
+      found.push({ drug, rank, score });
     }
     const best = found
-      .sort((a, b) => b.score - a.score || a.drug.brand.localeCompare(b.drug.brand) || a.drug.strength.length - b.drug.strength.length)
-      .slice(0, 8)
-      .map(({ drug }) => drug);
+      .sort((a, b) => a.rank - b.rank || b.score - a.score || a.drug.brand.localeCompare(b.drug.brand) || a.drug.strength.length - b.drug.strength.length)
+      .slice(0, 8);
     const used = this.used();
-    const isUsed = (drug: Drug) => used.has(lower(drug.display_name));
-    return [...best.filter(isUsed), ...best.filter((drug) => !isUsed(drug))].map((drug) => this.drugRow(drug, band(query)));
+    const isUnused = (drug: Drug) => Number(!used.has(lower(drug.display_name)));
+    return best.sort((a, b) => a.rank - b.rank || isUnused(a.drug) - isUnused(b.drug)).map(({ drug }) => this.drugRow(drug, band(query)));
   }
 
   private drugRow(drug: Drug, age: string): Json {
@@ -137,16 +139,16 @@ export class ListsDesk {
   alternatives(query: Json): Json {
     const drug = this.byName(text(query.name));
     if (!drug?.match_key.startsWith("generic|")) return { items: [], total: 0, has_more: false };
-    const search = lower(query.q);
     const used = this.used();
     const times = (row: Drug) => used.get(lower(row.display_name)) ?? 0;
     const first = new Set(this.organizations.first);
     const preferred = (row: Drug) => Number(row.organization_id !== null && first.has(row.organization_id));
     const seen = new Set([lower(drug.brand)]);
-    const found = this.drugs()
+    const others = this.drugs()
       .filter((row) => row.match_key === drug.match_key && this.isVisible(row))
       .sort((a, b) => times(b) - times(a) || preferred(b) - preferred(a) || naturally(a.brand, b.brand) || Number(a.company === null) - Number(b.company === null) || a.id - b.id)
-      .filter((row) => !seen.has(lower(row.brand)) && seen.add(lower(row.brand)) && (search === "" || `${row.brand} ${row.company ?? ""}`.toLowerCase().includes(search)));
+      .filter((row) => !seen.has(lower(row.brand)) && seen.add(lower(row.brand)));
+    const found = searchIn(others, text(query.q), (row) => [row.brand, row.company, `${row.brand} ${row.company ?? ""}`]);
     const page = Math.max(1, int(query.page, 1));
     return {
       items: found.slice((page - 1) * PER_PAGE, page * PER_PAGE).map((row) => ({ ...this.drugRow(row, band(query)), company: row.company, used: times(row) })),
@@ -249,19 +251,16 @@ export class ListsDesk {
 
   private termsOf(kind: string, search: string): string[] {
     const label = (term: Term) => term.en ?? term.bn ?? "";
-    const has = (term: Term, test: (value: string) => boolean) => test(lower(term.en)) || test(lower(term.bn));
-    return (this.desk.db.get("terms", kind) ?? [])
-      .filter((term) => search === "" || has(term, (value) => value.includes(search)))
-      .map((term) => ({ term, starts: search !== "" && has(term, (value) => value.startsWith(search)) }))
-      .sort((a, b) => Number(b.starts) - Number(a.starts) || label(a.term).length - label(b.term).length || a.term.id - b.term.id)
+    const terms = [...(this.desk.db.get("terms", kind) ?? [])].sort((a, b) => label(a).length - label(b).length || a.id - b.id);
+    return searchIn(terms, search, (term) => [term.en, term.bn])
       .slice(0, 12)
-      .map(({ term }) => label(term));
+      .map(label);
   }
 
   terms(query: Json): string[] {
     const search = lower(query.q);
     const found = [...this.termsOf(query.type, search), ...(query.type === "diagnosis" ? this.termsOf("complaint", search) : [])];
-    return [...new Set(found)].slice(0, 12);
+    return bestMatchFirst([...new Set(found)], search, (name) => [name]).slice(0, 12);
   }
 
   /** What the doctor typed becomes a suggestion here too, as it does on the server. */
@@ -329,9 +328,8 @@ export class ListsDesk {
           groups.set(name, { ...group, uses: group.uses + 1 });
         }
       });
-    return [...groups]
-      .filter(([name]) => name.includes(search))
-      .sort(([left, a], [right, b]) => b.uses - a.uses || a.recency - b.recency || left.localeCompare(right))
+    const ranked = [...groups].sort(([left, a], [right, b]) => b.uses - a.uses || a.recency - b.recency || left.localeCompare(right));
+    return searchIn(ranked, search, ([name]) => [name])
       .slice(0, 10)
       .map(([, group]) => ({ ...group.row, uses: group.uses }));
   }

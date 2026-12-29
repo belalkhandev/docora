@@ -4,6 +4,7 @@ namespace App\Modules\Sms\Services;
 
 use App\Modules\Sms\Models\SmsLog;
 use App\Modules\Sms\Support\SmsOwner;
+use App\Support\RankedSearch;
 use Carbon\CarbonImmutable;
 use Illuminate\Pagination\LengthAwarePaginator;
 
@@ -78,12 +79,10 @@ final class SmsReportService
 
     public function logs(SmsOwner|int $owner, int $page, ?string $status, ?string $search, int $perPage = 30): LengthAwarePaginator
     {
-        $search = trim((string) $search);
-
         return SmsLog::query()
             ->where(SmsOwner::of($owner)->attributes())
             ->when(in_array($status, self::STATUSES, true), fn ($query) => $query->where('status', $status))
-            ->when($search !== '', fn ($query) => $query->where('recipient', 'like', '%'.addcslashes($search, '%_\\').'%'))
+            ->tap(new RankedSearch($search, ['recipient']))
             ->orderByDesc('id')
             ->paginate($perPage, ['*'], 'page', $page)
             ->through(fn (SmsLog $log): array => $this->row($log));

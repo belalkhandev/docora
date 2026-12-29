@@ -18,6 +18,7 @@ use App\Modules\Doctors\Support\SpecialtyNames;
 use App\Modules\Doctors\Support\VisitingHoursText;
 use App\Modules\Media\Services\RemoteImage;
 use App\Modules\Seo\Services\SitemapCache;
+use App\Support\RichText;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Http\UploadedFile;
@@ -166,19 +167,26 @@ final readonly class DoctorImporter
         $known = DoctorImport::query()->where('source', $source)->where('source_key', $row['key'])->first();
 
         if ($known !== null) {
+            if (($row['photo'] ?? '') !== '' && $row['photo'] !== $known->photo_url) {
+                $known->update(['photo_url' => $row['photo'], 'photo_error' => null]);
+            }
+
+            if ($this->addMissingBio($known->doctor, $row)) {
+                return ['bio added', $known->doctor->slug];
+            }
+
             return ['skipped', $known->doctor_id === null ? 'Removed earlier, so it is not added again.' : 'Imported earlier. The profile was not changed.'];
         }
 
         $type = DoctorType::from($row['type'] ?? DoctorType::Medical->value);
         [$first, $last] = DoctorName::split($row['name']);
         $chambers = array_map(fn (array $chamber): array => $this->chamber($chamber), $row['chambers']);
-        $same = $this->sameDoctor($type, $row['registration_number'] ?? null, $first, $last, $chambers);
+        $specialties = $this->specialties($row['key'], $row['specialties'], $report);
+        $same = $this->sameDoctor($type, $row['registration_number'] ?? null, $first, $last, $chambers, $specialties);
 
         if ($same !== null) {
             return ['skipped', "Looks like a doctor who is already on Docora: {$same->slug} (id {$same->id})."];
         }
-
-        $specialties = $this->specialties($row['key'], $row['specialties'], $report);
 
         $doctor = Doctor::query()->create([
             'slug' => DoctorName::uniqueSlug($first, $last),
@@ -188,6 +196,7 @@ final readonly class DoctorImporter
             'gender' => $row['gender'] ?? null,
             'degrees' => $row['degrees'],
             'headline' => $row['headline'] ?? null,
+            'bio' => RichText::html($row['bio'] ?? null),
             'registration_number' => $row['registration_number'] ?? null,
             'type' => $type,
             'languages' => [],
@@ -204,7 +213,7 @@ final readonly class DoctorImporter
         $this->degrees->sync($doctor);
 
         if (($row['name_bn'] ?? '') !== '') {
-            $doctor->translations()->create(['locale' => 'bn', 'full_name' => $row['name_bn'], 'headline' => $row['headline_bn'] ?? null, 'services' => []]);
+            $doctor->translations()->create(['locale' => 'bn', 'full_name' => $row['name_bn'], 'headline' => $row['headline_bn'] ?? null, 'bio' => RichText::html($row['bio_bn'] ?? null), 'services' => []]);
         }
 
         foreach ($chambers as $position => $chamber) {
@@ -229,6 +238,31 @@ final readonly class DoctorImporter
     }
 
     /** @param  array<string, mixed>  $row */
+    private function addMissingBio(?Doctor $doctor, array $row): bool
+    {
+        if ($doctor === null || ! $doctor->isUnclaimed()) {
+            return false;
+        }
+
+        $bio = RichText::html($row['bio'] ?? null);
+        $banglaBio = RichText::html($row['bio_bn'] ?? null);
+        $bangla = $doctor->translations()->where('locale', 'bn')->first();
+        $added = false;
+
+        if ($bio !== null && $doctor->bio === null) {
+            $doctor->update(['bio' => $bio]);
+            $added = true;
+        }
+
+        if ($banglaBio !== null && $bangla?->bio === null) {
+            $doctor->translations()->updateOrCreate(['locale' => 'bn'], ['full_name' => $bangla->full_name ?? $row['name_bn'], 'bio' => $banglaBio]);
+            $added = true;
+        }
+
+        return $added;
+    }
+
+    /** @param  array<string, mixed>  $row */
     private function check(array $row): void
     {
         $check = Validator::make($row, [
@@ -238,11 +272,13 @@ final readonly class DoctorImporter
             'type' => ['nullable', Rule::enum(DoctorType::class)],
             'title' => ['nullable', 'string', 'max:20'],
             'name' => ['required', 'string', 'max:110'],
-            'name_bn' => ['nullable', 'string', 'max:255'],
+            'name_bn' => ['nullable', 'required_with:bio_bn', 'string', 'max:255'],
             'gender' => ['nullable', 'in:male,female,other'],
             'degrees' => ['required', 'string', 'max:255'],
             'headline' => ['nullable', 'string', 'max:255'],
             'headline_bn' => ['nullable', 'string', 'max:255'],
+            'bio' => ['nullable', 'string', 'max:20000', RichText::max(3000)],
+            'bio_bn' => ['nullable', 'string', 'max:20000', RichText::max(3000)],
             'registration_number' => ['nullable', 'string', 'max:40'],
             'specialties' => ['required', 'array', 'list', 'max:5'],
             'specialties.*' => ['required', 'string', 'max:80'],
@@ -325,8 +361,11 @@ final readonly class DoctorImporter
         return $ids;
     }
 
-    /** @param  list<array<string, mixed>>  $chambers */
-    private function sameDoctor(DoctorType $type, ?string $registration, string $first, string $last, array $chambers): ?Doctor
+    /**
+     * @param  list<array<string, mixed>>  $chambers
+     * @param  list<int>  $specialties
+     */
+    private function sameDoctor(DoctorType $type, ?string $registration, string $first, string $last, array $chambers, array $specialties): ?Doctor
     {
         $number = $this->digits($registration);
 
@@ -345,7 +384,17 @@ final readonly class DoctorImporter
             ->whereHas('chambers', fn ($query) => $query
                 ->whereIn('phone', array_column($chambers, 'phone'))
                 ->orWhereHas('area', fn ($area) => $area->whereIn('city_id', $cities)))
-            ->first();
+            ->with('specialties')
+            ->get()
+            ->first(function (Doctor $doctor) use ($number, $specialties): bool {
+                $other = $this->digits($doctor->registration_number);
+
+                if ($number !== '' && $other !== '') {
+                    return $number === $other;
+                }
+
+                return $doctor->specialties->isEmpty() || $doctor->specialties->pluck('id')->intersect($specialties)->isNotEmpty();
+            });
     }
 
     private function digits(?string $registration): string

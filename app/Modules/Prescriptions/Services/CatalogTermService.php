@@ -5,6 +5,7 @@ namespace App\Modules\Prescriptions\Services;
 use App\Modules\Prescriptions\Data\CatalogTermInputData;
 use App\Modules\Prescriptions\Enums\CatalogKind;
 use App\Modules\Prescriptions\Models\Catalog\CatalogItem;
+use App\Support\RankedSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -18,13 +19,11 @@ final class CatalogTermService
 {
     public function paginate(CatalogKind $kind, ?int $organizationId, ?string $search, int $page, ?string $owner = null, int $perPage = 25): LengthAwarePaginator
     {
-        $needle = '%'.addcslashes(trim((string) $search), '%_\\').'%';
-
         $items = $kind->model()::query()
             ->with(['doctor', 'organization', 'addedByDoctor', 'addedByOrganization'])
             ->when($organizationId, fn (Builder $query, int $id) => $query->fromOrganization($id))
             ->when($owner, fn (Builder $query, string $value) => $query->ownedBy($value))
-            ->when(filled($search), fn (Builder $query) => $query->where(fn (Builder $inner) => $inner->where('en', 'like', $needle)->orWhere('bn', 'like', $needle)))
+            ->tap(new RankedSearch($search, ['en', 'bn']))
             ->orderByRaw('COALESCE(en, bn)')
             ->orderBy('id')
             ->paginate($perPage, ['*'], 'page', $page);

@@ -77,10 +77,6 @@ return [
         'model' => env('ANTHROPIC_MODEL', 'claude-haiku-5-5'),
     ],
 
-    'search' => [
-        'fulltext' => (bool) env('SEARCH_FULLTEXT', true),
-    ],
-
     'join' => [
         'videos' => [
             'hero' => env('JOIN_VIDEO_HERO'),
