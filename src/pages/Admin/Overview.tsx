@@ -15,7 +15,7 @@ import type { AdminPending } from "@/types/admin";
 interface Props {
   doctorStats: Record<string, number>;
   pending: unknown;
-  totals: { users: number; appointments_today: number; reviews: number };
+  totals: { users: number; appointments_today: number; reviews: number; claims: number };
 }
 
 function Tile({ label, value, href }: { label: string; value: number; href?: string }) {
@@ -57,6 +57,7 @@ export default function AdminOverview({ doctorStats, pending: rawPending, totals
           <Tile label="Users" value={totals.users} />
           <Tile label="Appointments today" value={totals.appointments_today} />
           <Tile label="Reviews" value={totals.reviews} />
+          <Tile label="Profile claims waiting" value={totals.claims} href={`${routes.adminClaims}${queryString({ status: "pending" })}`} />
         </div>
 
         <Card>
