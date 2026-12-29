@@ -36,7 +36,7 @@ function campaignBody(array $overrides = []): array
 
 it('keeps pricing and campaigns for admins only', function (): void {
     foreach (['/admin/pricing', '/admin/campaigns'] as $path) {
-        $this->get($path)->assertRedirect(route('login'));
+        $this->get($path)->assertRedirect(route('admin.login'));
     }
 
     foreach (['/admin/pricing', '/admin/campaigns'] as $path) {

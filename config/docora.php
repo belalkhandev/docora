@@ -6,6 +6,8 @@ return [
         'en' => ['name' => 'English', 'short' => 'EN', 'og' => 'en_US'],
     ],
 
+    'admin_login_minutes' => (int) env('ADMIN_SESSION_LIFETIME', 1440),
+
     'default_locale' => 'en',
 
     'message_locale' => 'bn',

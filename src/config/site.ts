@@ -17,6 +17,7 @@ export const routes = {
   hospital: (slug: string) => `/hospitals/${slug}`,
   aiAssistant: "/ai-assistant",
   login: "/login",
+  adminLogin: "/admin/login",
   register: "/register",
   dashboard: "/dashboard",
   dashboardAppointments: "/dashboard/appointments",

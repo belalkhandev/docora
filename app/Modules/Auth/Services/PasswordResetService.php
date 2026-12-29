@@ -8,7 +8,6 @@ use App\Modules\Auth\Support\PhoneNumber;
 use App\Modules\Sms\Services\PhoneOtpService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 
 /**
  * Sets a password with a code sent by SMS: the first one of somebody who was added, or a new one for a forgotten one.
@@ -19,7 +18,7 @@ final readonly class PasswordResetService
 {
     private const string PURPOSE = 'password_reset';
 
-    public function __construct(private PhoneOtpService $otp) {}
+    public function __construct(private PhoneOtpService $otp, private AuthService $auth) {}
 
     public function send(string $phone): int
     {
@@ -44,12 +43,8 @@ final readonly class PasswordResetService
         }
 
         DB::transaction(function () use ($user, $password): void {
-            $user->forceFill(['password' => Hash::make($password), 'remember_token' => Str::random(60)])->save();
-            $user->tokens()->delete();
-
-            if (config('session.driver') === 'database') {
-                DB::table(config('session.table'))->where('user_id', $user->id)->delete();
-            }
+            $user->forceFill(['password' => Hash::make($password)])->save();
+            $this->auth->logoutEverywhere($user);
         });
 
         return true;
