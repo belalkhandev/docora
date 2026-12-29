@@ -21,6 +21,7 @@ import {
   Settings,
   Star,
   Tags,
+  UserCheck,
   UserRound,
   Users,
   UsersRound,
@@ -115,6 +116,7 @@ const assistantNav: PanelNavItem[] = [
 const adminNav: PanelNavItem[] = [
   { href: routes.admin, label: "Overview", icon: <LayoutDashboard className={icon} />, exact: true },
   { href: routes.adminDoctors, label: "Doctors", icon: <Users className={icon} />, section: "People" },
+  { href: routes.adminClaims, label: "Profile claims", icon: <UserCheck className={icon} />, section: "People" },
   { href: routes.adminUsers, label: "Users", icon: <UsersRound className={icon} />, section: "People" },
   { href: routes.adminOrganizations, label: "Organizations", icon: <Building className={icon} />, section: "People" },
   { href: routes.adminInvoices, label: "Invoices", icon: <CreditCard className={icon} />, section: "Billing" },

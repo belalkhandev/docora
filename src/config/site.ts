@@ -95,5 +95,6 @@ export const routes = {
   adminAi: "/admin/ai",
   adminSms: "/admin/sms",
   adminDoctors: "/admin/doctors",
+  adminClaims: "/admin/claims",
   adminDoctorEdit: (id: number) => `/admin/doctors/${id}/edit`,
 };

@@ -4,6 +4,7 @@ use App\Modules\Admin\Http\Controllers\AiSettingsController;
 use App\Modules\Admin\Http\Controllers\CampaignController;
 use App\Modules\Admin\Http\Controllers\CatalogController;
 use App\Modules\Admin\Http\Controllers\CatalogTermController;
+use App\Modules\Admin\Http\Controllers\ClaimController;
 use App\Modules\Admin\Http\Controllers\DashboardController;
 use App\Modules\Admin\Http\Controllers\DoctorController;
 use App\Modules\Admin\Http\Controllers\GenericController;
@@ -34,6 +35,11 @@ Route::middleware(['auth', 'role:admin', 'inertia'])->prefix('admin')->name('adm
     Route::delete('doctors/{id}/chambers/{chamber}', [DoctorController::class, 'destroyChamber'])->whereNumber(['id', 'chamber'])->name('doctors.chambers.destroy');
     Route::patch('doctors/{id}/status', [DoctorController::class, 'status'])->whereNumber('id')->name('doctors.status');
     Route::patch('doctors/{id}/listed', [DoctorController::class, 'listed'])->whereNumber('id')->name('doctors.listed');
+
+    Route::get('claims', [ClaimController::class, 'index'])->name('claims.index');
+    Route::put('claims/settings', [ClaimController::class, 'settings'])->name('claims.settings');
+    Route::get('claims/{id}/certificate', [ClaimController::class, 'certificate'])->whereNumber('id')->name('claims.certificate');
+    Route::patch('claims/{id}', [ClaimController::class, 'review'])->whereNumber('id')->name('claims.review');
 
     Route::get('invoices', [InvoiceController::class, 'index'])->name('invoices.index');
     Route::patch('invoices/{id}', [InvoiceController::class, 'review'])->whereNumber('id')->name('invoices.review');

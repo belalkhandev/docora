@@ -32,7 +32,7 @@ final readonly class DoctorAdminService
     {
         return Doctor::query()
             ->with(['specialties:id,name', 'chambers:id,doctor_id,area_id', 'chambers.area:id,name,city_id', 'chambers.area.city:id,name'])
-            ->when($status, fn (Builder $query, string $value) => $query->where('status', $value))
+            ->when($status, fn (Builder $query, string $value) => $value === 'unclaimed' ? $query->unclaimed() : $query->where('status', $value))
             ->when($specialty, fn (Builder $query, string $value) => $query->whereHas('specialties', fn (Builder $inner) => $inner->where('name', $value)))
             ->when($search, fn (Builder $query, string $term) => $query->where(fn (Builder $inner) => $inner
                 ->where('first_name', 'like', "{$term}%")
@@ -43,7 +43,7 @@ final readonly class DoctorAdminService
                 ->orWhereHas('specialties', fn (Builder $specialtyQuery) => $specialtyQuery->where('name', 'like', "{$term}%"))))
             ->orderByRaw("status = 'pending' DESC")
             ->orderByDesc('id')
-            ->paginate($perPage, ['id', 'slug', 'title', 'first_name', 'last_name', 'email', 'phone', 'registration_number', 'type', 'status', 'is_listed', 'rating', 'reviews_count', 'profile_photo_url', 'created_at'], 'page', $page);
+            ->paginate($perPage, ['id', 'slug', 'title', 'first_name', 'last_name', 'email', 'phone', 'registration_number', 'type', 'status', 'is_listed', 'rating', 'reviews_count', 'profile_photo_url', 'imported_at', 'claimed_at', 'created_at'], 'page', $page);
     }
 
     public function stats(): array
@@ -87,7 +87,7 @@ final readonly class DoctorAdminService
 
     public function setStatus(Doctor $doctor, DoctorStatus $status): Doctor
     {
-        if ($status === DoctorStatus::Published && ! $this->access->profileCovered($doctor)) {
+        if ($status === DoctorStatus::Published && $doctor->imported_at === null && ! $this->access->profileCovered($doctor)) {
             throw ValidationException::withMessages(['status' => 'The profile fee has not been paid yet, so this doctor cannot be published.']);
         }
 
@@ -98,6 +98,7 @@ final readonly class DoctorAdminService
 
         if ($status === DoctorStatus::Published) {
             $this->trials->startIfPending($doctor);
+            $this->hideImportedCopies($doctor);
         }
 
         $this->index->handle($doctor);
@@ -105,6 +106,25 @@ final readonly class DoctorAdminService
         $this->sitemap->flush();
 
         return $doctor;
+    }
+
+    private function hideImportedCopies(Doctor $doctor): void
+    {
+        $number = $this->registrationDigits($doctor);
+
+        if ($doctor->isUnclaimed() || $number === '') {
+            return;
+        }
+
+        Doctor::query()->unclaimed()->where('type', $doctor->type)->where('is_listed', true)->whereNotNull('registration_number')
+            ->get(['id', 'registration_number'])
+            ->filter(fn (Doctor $copy): bool => $this->registrationDigits($copy) === $number)
+            ->each(fn (Doctor $copy) => $copy->update(['is_listed' => false]));
+    }
+
+    private function registrationDigits(Doctor $doctor): string
+    {
+        return ltrim((string) preg_replace('/\D/', '', (string) $doctor->registration_number), '0');
     }
 
     /** Whether visitors can find and book the doctor. The doctor's own work goes on either way. */

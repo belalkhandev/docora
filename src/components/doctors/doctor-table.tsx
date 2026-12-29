@@ -6,7 +6,7 @@ import { routes } from "@/config/site";
 import { getDoctorFullName } from "@/lib/doctors/helpers";
 import { formatDate } from "@/lib/utils";
 import type { DoctorSummary } from "@/types/doctor";
-import { HiddenBadge, StatusBadge } from "./status-badge";
+import { HiddenBadge, StatusBadge, UnclaimedBadge } from "./status-badge";
 import { TypeBadge } from "./type-badge";
 
 const headCell = "px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500";
@@ -78,6 +78,7 @@ export function DoctorTable({ doctors }: { doctors: DoctorSummary[] }) {
               <td className={cell}>
                 <span className="inline-flex flex-col items-start gap-1">
                   <StatusBadge status={doctor.status} />
+                  {doctor.isUnclaimed ? <UnclaimedBadge /> : null}
                   {doctor.isListed === false ? <HiddenBadge /> : null}
                 </span>
               </td>

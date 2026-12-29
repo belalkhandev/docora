@@ -39,6 +39,24 @@ export interface AdminInvoice {
   reviewedAt: string | null;
 }
 
+export interface AdminClaim {
+  id: number;
+  kind: "claim" | "correction" | "removal";
+  status: "pending" | "approved" | "rejected";
+  createdAt: string;
+  doctorId: number | null;
+  doctorName: string;
+  doctorRegistrationNumber: string | null;
+  name: string;
+  phone: string;
+  email: string | null;
+  registrationNumber: string | null;
+  hasCertificate: boolean;
+  message: string | null;
+  note: string | null;
+  reviewedAt: string | null;
+}
+
 export interface AdminUser {
   id: number;
   name: string;

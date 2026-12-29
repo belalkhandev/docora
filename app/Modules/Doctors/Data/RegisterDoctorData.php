@@ -3,6 +3,8 @@
 namespace App\Modules\Doctors\Data;
 
 use App\Modules\Doctors\Enums\DoctorType;
+use App\Modules\Doctors\Support\DoctorName;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 use Spatie\LaravelData\Data;
@@ -39,7 +41,8 @@ final class RegisterDoctorData extends Data
             'phone' => ['required', 'regex:/^\+?[0-9\s\-]{10,18}$/', 'unique:users,phone'],
             'gender' => ['required', 'in:'.implode(',', self::GENDERS)],
             'doctor_type' => ['required', Rule::enum(DoctorType::class)],
-            'registration_number' => ['required', 'string', 'max:40', 'unique:doctors,registration_number'],
+            'registration_number' => ['required', 'string', 'max:40', Rule::unique('doctors', 'registration_number')->where(fn (Builder $query) => $query
+                ->where(fn (Builder $inner) => $inner->whereNull('imported_at')->orWhereNotNull('claimed_at')))],
             'password' => ['required', 'string', 'min:6', 'max:255', 'confirmed'],
             'device_name' => ['nullable', 'string', 'max:100'],
             'bmdc_certificate' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
@@ -47,21 +50,10 @@ final class RegisterDoctorData extends Data
     }
 
     /**
-     * Splits "Dr. Nadia Rahman Karim" into ["Nadia Rahman", "Karim"], dropping a leading title.
-     *
      * @return array{0: string, 1: string}
      */
     public function nameParts(): array
     {
-        $name = trim(preg_replace('/^\s*dr\.?\s+/i', '', preg_replace('/\s+/u', ' ', $this->full_name)) ?? $this->full_name);
-        $words = explode(' ', $name);
-
-        if (count($words) === 1) {
-            return [$words[0], ''];
-        }
-
-        $last = array_pop($words);
-
-        return [implode(' ', $words), $last];
+        return DoctorName::split($this->full_name);
     }
 }

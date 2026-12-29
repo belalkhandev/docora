@@ -13,7 +13,7 @@ final class ChamberData extends Data
         public string $name,
         public string $address,
         public ?string $phone,
-        public int $fee,
+        public ?int $fee,
         public int $slot_minutes,
         public int $daily_limit,
         public int $advance_days,
@@ -25,6 +25,7 @@ final class ChamberData extends Data
         public ?float $longitude,
         public array $schedule,
         public bool $is_active = true,
+        public ?string $hours_note = null,
     ) {}
 
     public static function fromModel(Chamber $chamber): self
@@ -46,6 +47,7 @@ final class ChamberData extends Data
             longitude: $chamber->longitude,
             schedule: $chamber->scheduleWithSessions(),
             is_active: (bool) ($chamber->is_active ?? true),
+            hours_note: $chamber->hours_note,
         );
     }
 }

@@ -348,6 +348,11 @@ return [
         'atHospital' => 'At this hospital',
     ],
     'doctorSite' => [
+        'unclaimed' => [
+            'title' => 'The doctor does not run this profile',
+            'text' => 'Docora collected this information. It can be old, so please check with the chamber before you go.',
+            'collectedOn' => 'Collected on {date}',
+        ],
         'visitWebsite' => 'Visit website',
         'nav' => [
             'about' => 'About',
@@ -436,6 +441,8 @@ return [
             'call' => 'Call chamber',
             'book' => 'Book appointment',
             'chamberN' => 'Chamber {n}',
+            'feeUnknown' => 'Not known',
+            'askHours' => 'Please ask the chamber for the visiting hours.',
         ],
         'background' => [
             'eyebrow' => 'Background',

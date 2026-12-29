@@ -3,7 +3,12 @@
 @php
     $nav = ui('doctorSite.nav');
     $profile = $doctor->url;
-    $links = [
+    $callPhone = $doctor->is_claimed ? null : collect($doctor->chambers)->pluck('phone')->filter()->first();
+    $links = ! $doctor->is_claimed ? [
+        [locale_route('doctors.index'), ui('header.findDoctors')],
+        ["{$profile}#about", $nav['about']],
+        ["{$profile}#chambers", $nav['chambers']],
+    ] : [
         [locale_route('doctors.index'), ui('header.findDoctors')],
         ["{$profile}#about", $nav['about']],
         ["{$profile}#services", $nav['services']],
@@ -60,6 +65,11 @@
                             <span class="hidden sm:inline">{{ ui('common.makeAppointment') }}</span>
                             <span class="sm:hidden">{{ ui('common.book') }}</span>
                         </x-ui.button>
+                    @elseif ($callPhone)
+                        <x-ui.button href="tel:{{ preg_replace('/\s+/', '', $callPhone) }}">
+                            <x-lucide-phone class="h-4 w-4" />
+                            {{ ui('doctorSite.chambers.call') }}
+                        </x-ui.button>
                     @endif
                     <button type="button" @click="$dispatch('drawer-open', { trigger: $el })" aria-haspopup="dialog" aria-label="{{ ui('header.menu') }}" class="inline-flex h-11 w-11 items-center justify-center rounded-md border border-slate-300 text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 lg:hidden">
                         <x-lucide-menu class="h-5 w-5" />
@@ -76,8 +86,10 @@
             <div class="mx-auto grid max-w-site gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1.2fr_2fr] lg:px-8">
                 <div>
                     <p class="font-display text-2xl font-bold text-white">{{ $doctor->name }}</p>
-                    <p class="mt-1 text-sm text-brand-300">{{ $doctor->specialtyNames() }} · {{ $doctor->degrees }}</p>
-                    <p class="mt-4 text-xs text-brand-400">{{ ui('doctorSite.footer.bmdc') }} {{ $doctor->registration_number }}</p>
+                    <p class="mt-1 text-sm text-brand-300">{{ collect([$doctor->specialtyNames(), $doctor->degrees])->filter()->implode(' · ') }}</p>
+                    @if ($doctor->registration_number || $doctor->is_claimed)
+                        <p class="mt-4 text-xs text-brand-400">{{ ui('doctorSite.footer.bmdc') }} {{ $doctor->registration_number }}</p>
+                    @endif
                 </div>
                 <ul class="grid gap-8 sm:grid-cols-2">
                     @foreach ($doctor->chambers as $chamber)
@@ -99,7 +111,7 @@
             </div>
             <div class="border-t border-brand-900">
                 <div class="mx-auto flex max-w-site flex-col gap-2 px-4 py-5 text-xs text-brand-400 sm:flex-row sm:justify-between sm:px-6 lg:px-8">
-                    <p>© {{ date('Y') }} {{ $doctor->name }}. {{ ui('doctorSite.footer.hosted') }} <a href="{{ locale_route('home') }}" class="font-semibold text-brand-200 hover:text-white">{{ config('docora.site.name') }}</a>.</p>
+                    <p>@if ($doctor->is_claimed)© {{ date('Y') }} {{ $doctor->name }}. {{ ui('doctorSite.footer.hosted') }}@else{{ ui('doctorSite.unclaimed.title') }}.@endif <a href="{{ locale_route('home') }}" class="font-semibold text-brand-200 hover:text-white">{{ config('docora.site.name') }}</a>.</p>
                     <p>{{ ui('doctorSite.footer.disclaimer') }}</p>
                 </div>
             </div>

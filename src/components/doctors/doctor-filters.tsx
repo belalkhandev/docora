@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import { buildDoctorListQuery } from "@/lib/doctors/search-params";
 import { capitalize } from "@/lib/utils";
-import { DOCTOR_STATUSES, type DoctorListParams, type DoctorStatus } from "@/types/doctor";
+import { DOCTOR_STATUSES, type DoctorListParams } from "@/types/doctor";
 
 interface DoctorFiltersProps {
   specialties: string[];
@@ -85,11 +85,11 @@ export function DoctorFilters({ specialties, values }: DoctorFiltersProps) {
           apply({
             ...values,
             search: search.trim() || undefined,
-            status: (event.target.value || undefined) as DoctorStatus | undefined,
+            status: (event.target.value || undefined) as DoctorListParams["status"],
           })
         }
         aria-label="Filter by status"
-        className="sm:w-40"
+        className="sm:w-52"
       >
         <option value="">All statuses</option>
         {DOCTOR_STATUSES.map((status) => (
@@ -97,6 +97,7 @@ export function DoctorFilters({ specialties, values }: DoctorFiltersProps) {
             {capitalize(status)}
           </option>
         ))}
+        <option value="unclaimed">Imported, not claimed</option>
       </Select>
       {hasFilters ? (
         <Button variant="ghost" onClick={handleReset}>

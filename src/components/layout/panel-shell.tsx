@@ -215,7 +215,7 @@ export function PanelShell({ homeHref, navItems, account, status, children }: Pa
         <div className={cn("flex h-16 shrink-0 items-center", collapsed ? "justify-center" : "px-5")}>
           <Brand href={homeHref} compact={collapsed} tone={darkSidebar ? "light" : "dark"} />
         </div>
-        <div className="flex-1 overflow-y-auto pb-6 pt-5">
+        <div className="no-scrollbar flex-1 overflow-y-auto pb-6 pt-5">
           <NavItems items={navItems} collapsed={collapsed} dark={darkSidebar} />
         </div>
         <div className={cn("border-t px-3 pt-3", darkSidebar ? "border-[rgba(255,255,255,0.15)]" : "border-slate-200")}>
@@ -276,7 +276,7 @@ export function PanelShell({ homeHref, navItems, account, status, children }: Pa
                   <X className="h-5 w-5" />
                 </button>
               </div>
-              <div className="flex-1 overflow-y-auto pb-6" onClick={() => setMobileOpen(false)}>
+              <div className="no-scrollbar flex-1 overflow-y-auto pb-6" onClick={() => setMobileOpen(false)}>
                 <NavItems items={navItems} collapsed={false} />
               </div>
               <AccountMenu account={account} collapsed={false} theme={theme} onThemeChange={setTheme} />

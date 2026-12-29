@@ -65,7 +65,7 @@ final class SmsBillingController extends Controller
                 'organizations' => SmsWallet::query()->whereNotNull('organization_id')->pluck('balance', 'organization_id')->map(fn ($balance): float => (float) $balance)->all(),
             ],
             'filters' => ['status' => is_string($status) ? $status : null],
-            'doctors' => Doctor::query()->orderBy('first_name')->get(['id', 'title', 'first_name', 'last_name'])
+            'doctors' => Doctor::query()->claimed()->orderBy('first_name')->get(['id', 'title', 'first_name', 'last_name'])
                 ->map(fn (Doctor $doctor): array => ['id' => $doctor->id, 'name' => $doctor->fullName()])->all(),
             'organizations' => Organization::query()->orderBy('name')->get(['id', 'name', 'type'])->filter(fn (Organization $organization): bool => $organization->type->can(OrgCapability::Sms))
                 ->map(fn (Organization $organization): array => ['id' => $organization->id, 'name' => $organization->name])->values()->all(),

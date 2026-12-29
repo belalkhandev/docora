@@ -36,6 +36,7 @@ final readonly class DoctorDirectoryService
     {
         return $this->search->builder(new DoctorSearchData(per_page: $limit))
             ->with($this->search->relations())
+            ->claimed()
             ->reorder('doctors.published_at', 'desc')
             ->orderByDesc('doctors.id')
             ->limit($limit)

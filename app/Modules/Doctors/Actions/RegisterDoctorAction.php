@@ -11,10 +11,10 @@ use App\Modules\Doctors\Data\RegisterDoctorData;
 use App\Modules\Doctors\Enums\DoctorStatus;
 use App\Modules\Doctors\Enums\DoctorType;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Support\DoctorName;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Throwable;
@@ -44,7 +44,7 @@ final readonly class RegisterDoctorAction
 
             $doctor = Doctor::query()->create([
                 'user_id' => $user->id,
-                'slug' => $this->uniqueSlug($firstName, $lastName),
+                'slug' => DoctorName::uniqueSlug($firstName, $lastName),
                 'title' => $data->title,
                 'first_name' => $firstName,
                 'last_name' => $lastName,
@@ -104,19 +104,5 @@ final readonly class RegisterDoctorAction
 
             throw ValidationException::withMessages(['bmdc_certificate' => __('doctors::messages.register_form.certificate_failed')]);
         }
-    }
-
-    private function uniqueSlug(string $firstName, string $lastName): string
-    {
-        $base = Str::slug("dr {$firstName} {$lastName}") ?: 'doctor';
-        $slug = $base;
-        $counter = 2;
-
-        while (Doctor::query()->where('slug', $slug)->exists()) {
-            $slug = "{$base}-{$counter}";
-            $counter++;
-        }
-
-        return $slug;
     }
 }

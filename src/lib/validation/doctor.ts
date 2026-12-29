@@ -93,7 +93,7 @@ export const chamberSchema = z.object({
   area: required(80),
   city: required(80),
   phone,
-  fee: z.number().min(0, "Must be 0 or more"),
+  fee: z.number().min(0, "Must be 0 or more").nullable(),
   slotMinutes: z.union(SLOT_DURATIONS.map((value) => z.literal(value))),
   schedule: z
     .array(

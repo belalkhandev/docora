@@ -3,7 +3,7 @@ import { ArrowLeft, ExternalLink } from "lucide-react";
 import { updateDoctorAsAdmin } from "@/actions/doctors";
 import { ChambersManager } from "@/components/dashboard/chambers-manager";
 import { ListedSwitch } from "@/components/doctors/listed-switch";
-import { HiddenBadge, StatusBadge } from "@/components/doctors/status-badge";
+import { HiddenBadge, StatusBadge, UnclaimedBadge } from "@/components/doctors/status-badge";
 import { PageHeader } from "@/components/layout/page-header";
 import { ProfileCard } from "@/components/profile-form/profile-card";
 import { ProfileForm } from "@/components/profile-form/profile-form";
@@ -20,10 +20,11 @@ interface Props {
   specialties: SpecialtyRef[];
   hospitals: HospitalOption[];
   is_listed: boolean;
+  is_unclaimed: boolean;
   has_bmdc_certificate: boolean;
 }
 
-export default function AdminDoctorEdit({ doctorId, profile, chambers, specialties, hospitals, is_listed: isListed, has_bmdc_certificate: hasCertificate }: Props) {
+export default function AdminDoctorEdit({ doctorId, profile, chambers, specialties, hospitals, is_listed: isListed, is_unclaimed: isUnclaimed, has_bmdc_certificate: hasCertificate }: Props) {
   const doctor = mapDoctor(profile, specialties, chambers, { id: doctorId });
   const base = `${routes.adminDoctors}/${doctorId}`;
 
@@ -39,6 +40,7 @@ export default function AdminDoctorEdit({ doctorId, profile, chambers, specialti
         actions={
           <>
             <StatusBadge status={doctor.status} />
+            {isUnclaimed ? <UnclaimedBadge /> : null}
             {isListed ? (
               <Link href={routes.doctorProfile(doctor.slug)} target="_blank" className={buttonStyles({ variant: "secondary" })}>
                 <ExternalLink className="h-4 w-4" />
@@ -83,7 +85,7 @@ export default function AdminDoctorEdit({ doctorId, profile, chambers, specialti
             <h2 id="admin-chambers" className="font-display text-lg font-bold text-slate-900">
               Chambers
             </h2>
-            <ChambersManager chambers={doctor.chambers} currency={doctor.currency} hospitals={hospitals} basePath={`${base}/chambers`} />
+            <ChambersManager chambers={doctor.chambers} currency={doctor.currency} hospitals={hospitals} basePath={`${base}/chambers`} feeCanBeUnknown={isUnclaimed} />
           </section>
         </div>
       </div>
