@@ -93,6 +93,32 @@ it('books, calls and finishes a patient in the chambers the clinic runs', functi
     expect(OrganizationActivity::query()->pluck('action')->all())->toBe(['appointment.booked', 'appointment.status']);
 });
 
+it('tells whether the called patient is still inside, and gives the page for the waiting room to who calls patients', function (): void {
+    appStaff($this->organization);
+    $visit = appVisit($this, ['status' => 'confirmed', 'serial' => 1, 'called_at' => null]);
+    $today = fn (string $path) => $this->getJson('/api/v1/org/today')->assertOk()->json("data.{$path}");
+
+    expect($today('chambers.0.in_room'))->toBeFalse();
+    $this->postJson("/api/v1/org/queue/{$this->chamber->id}/next")->assertOk();
+    expect($today('chambers.0.in_room'))->toBeTrue();
+    $this->patchJson("/api/v1/org/appointments/{$visit->id}/status", ['status' => 'completed'])->assertOk();
+    expect($today('chambers.0.in_room'))->toBeFalse()
+        ->and($today('chambers.0.now'))->toBe(1);
+
+    $this->get($today('screen_url'))->assertOk()->assertSee('Alpha Hospital')->assertDontSee($visit->patient_name);
+});
+
+it('shows in the list of bills what was given back', function (): void {
+    appStaff($this->organization, OrgRole::Manager);
+    $id = $this->postJson('/api/v1/org/bills', [
+        'request_key' => (string) Str::uuid(), 'patient_name' => 'Rahela', 'pay_amount' => 250, 'pay_method' => 'cash',
+        'items' => [['kind' => 'other', 'name' => 'Dressing', 'quantity' => 1, 'unit_price' => 250]],
+    ])->assertCreated()->json('data.id');
+    $this->postJson("/api/v1/org/bills/{$id}/refunds", ['request_key' => (string) Str::uuid(), 'amount' => 250, 'method' => 'cash', 'reason' => 'Not done'])->assertOk();
+
+    $this->getJson('/api/v1/org/bills')->assertOk()->assertJsonPath('data.0.paid', 250)->assertJsonPath('data.0.refunded', 250);
+});
+
 it('makes a bill from a visit, takes the rest of the money and closes the day', function (): void {
     appStaff($this->organization);
     $visit = appVisit($this);

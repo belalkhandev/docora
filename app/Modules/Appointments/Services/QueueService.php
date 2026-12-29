@@ -37,6 +37,27 @@ final readonly class QueueService
         return Cache::remember($this->key($chamber->id, $date), self::TTL, fn (): array => $this->build($chamber->id, $date));
     }
 
+    /**
+     * The chambers where the patient called last is still inside. The serial on the screens stays until the next call.
+     *
+     * @param  list<int>  $chamberIds
+     * @return list<int>
+     */
+    public function occupied(array $chamberIds): array
+    {
+        return Appointment::query()
+            ->whereIn('chamber_id', $chamberIds)
+            ->where('date', $this->today())
+            ->where('status', '!=', AppointmentStatus::Cancelled)
+            ->whereNotNull('called_at')
+            ->orderByDesc('called_at')->orderByDesc('id')
+            ->get(['id', 'chamber_id', 'status', 'called_at'])
+            ->unique('chamber_id')
+            ->where('status', AppointmentStatus::Confirmed)
+            ->pluck('chamber_id')
+            ->all();
+    }
+
     public function chambers(DoctorScope $scope): array
     {
         return Chamber::query()
