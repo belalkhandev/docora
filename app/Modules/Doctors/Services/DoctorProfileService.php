@@ -8,17 +8,21 @@ use App\Modules\Catalog\Models\Specialty;
 use App\Modules\Doctors\Actions\SyncDoctorIndexAction;
 use App\Modules\Doctors\Data\DoctorProfileData;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Media\Services\MediaService;
 use App\Support\RichText;
+use App\Support\WebpImage;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 final readonly class DoctorProfileService
 {
+    private const int PHOTO_PIXELS = 800;
+
     public function __construct(
         private SyncDoctorIndexAction $index,
         private RefreshCatalogCountsAction $counts,
+        private MediaService $media,
     ) {}
 
     public function forUser(User $user): Doctor
@@ -70,17 +74,22 @@ final readonly class DoctorProfileService
 
     public function updatePhoto(Doctor $doctor, UploadedFile $photo): string
     {
-        $path = $photo->storePublicly('doctors', 'public');
-
-        if ($path === false) {
-            throw ValidationException::withMessages(['photo' => 'The photo could not be saved. Please try again.']);
+        try {
+            $media = $this->media->upload($photo, $doctor, 'photo', 'doctors', self::PHOTO_PIXELS);
+        } catch (ValidationException $exception) {
+            throw ValidationException::withMessages(['photo' => $exception->getMessage()]);
         }
 
-        if ($doctor->profile_photo_url && str_contains($doctor->profile_photo_url, '/storage/doctors/')) {
-            Storage::disk('public')->delete('doctors/'.basename($doctor->profile_photo_url));
+        $previous = $doctor->profile_photo_url;
+        $doctor->update(['profile_photo_url' => $media->url()]);
+
+        if ($previous && str_contains($previous, '/storage/doctors/')) {
+            WebpImage::delete('doctors/'.basename($previous));
         }
 
-        $doctor->update(['profile_photo_url' => Storage::disk('public')->url($path)]);
+        foreach ($doctor->photos()->whereKeyNot($media->id)->get() as $old) {
+            $this->media->delete($old);
+        }
 
         return $doctor->profile_photo_url;
     }

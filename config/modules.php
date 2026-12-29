@@ -5,6 +5,7 @@ return [
     'Seo',
     'Auth',
     'Catalog',
+    'Media',
     'Hospitals',
     'Doctors',
     'Chambers',
