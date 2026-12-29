@@ -1,7 +1,7 @@
-/** Language the app sends to the backend (Accept-Language): the saved choice, Bangla by default. */
+/** Language the app sends to the backend (Accept-Language): the saved choice, English by default. */
 export function appLocale(): string {
   const saved = document.cookie.match(/(?:^|; )locale=([^;]*)/)?.[1];
-  return saved === "en" || saved === "bn" ? saved : "bn";
+  return saved === "en" || saved === "bn" ? saved : "en";
 }
 
 type Query = Record<string, string | number | boolean | null | undefined>;

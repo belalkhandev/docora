@@ -12,7 +12,10 @@ final class FollowUpReminderMail extends Mailable implements ShouldQueue
 {
     use Queueable;
 
-    public function __construct(public readonly array $data) {}
+    public function __construct(public readonly array $data, string $language)
+    {
+        $this->locale($language);
+    }
 
     public function envelope(): Envelope
     {

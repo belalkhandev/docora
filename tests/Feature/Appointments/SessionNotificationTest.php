@@ -149,10 +149,22 @@ it('renders the verification and follow-up templates', function (): void {
     $html = (new FollowUpReminderMail([
         'doctor' => 'Dr. Test', 'patient' => 'Karim', 'date' => 'Friday, 13 November 2026', 'last_visit' => 'Friday, 30 October 2026',
         'note' => 'Bring the ECG report', 'days' => 1, 'days_label' => '1', 'book_url' => null,
-    ]))->render();
+    ], 'en'))->render();
 
     expect($html)->toContain('Friday, 13 November 2026')->toContain('Bring the ECG report');
 });
+
+it('answers a booking in Bangla unless the visitor chose English or the mobile app is in English', function (array $cookies, array $headers, string $expected): void {
+    $this->withUnencryptedCookies($cookies)->withCredentials()
+        ->postJson('/api/v1/appointments', sessionBooking(sessionChamber()), $headers)->assertCreated();
+
+    expect(SmsLog::query()->where('kind', 'confirmed')->sole()->body)->toContain($expected);
+})->with([
+    'website, nothing chosen' => [[], ['Accept-Language' => 'en', 'referer' => 'http://localhost/doctors/x'], 'নিশ্চিত হয়েছে'],
+    'website, English chosen' => [['locale' => 'en'], ['Accept-Language' => 'en', 'referer' => 'http://localhost/doctors/x'], 'is confirmed'],
+    'mobile app in English' => [[], ['Accept-Language' => 'en'], 'is confirmed'],
+    'mobile app in Bangla' => [[], ['Accept-Language' => 'bn'], 'নিশ্চিত হয়েছে'],
+]);
 
 it('respects the notification switches of the doctor', function (): void {
     Mail::fake();
@@ -216,5 +228,5 @@ it('sends follow-up reminders once, on the configured day', function (): void {
         ->and($later->refresh()->follow_up_reminded_at)->toBeNull();
 
     Mail::assertQueued(FollowUpReminderMail::class, 1);
-    Mail::assertQueued(FollowUpReminderMail::class, fn (FollowUpReminderMail $mail): bool => $mail->hasTo('karim@example.com') && $mail->data['note'] === 'Bring reports');
+    Mail::assertQueued(FollowUpReminderMail::class, fn (FollowUpReminderMail $mail): bool => $mail->hasTo('karim@example.com') && $mail->data['note'] === 'Bring reports' && $mail->locale === 'bn');
 });

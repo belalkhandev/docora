@@ -31,7 +31,7 @@ it('keeps formatting and strips unsafe html in both languages', function (): voi
     expect($this->doctor->bio)->toContain('<h2>About me</h2>', '<strong>Dhaka</strong>', '<li>')->not->toContain('alert', 'onclick', 'javascript:')
         ->and($this->doctor->translations->first()->bio)->toBe('<p>আমি <strong>ঢাকায়</strong> রোগী দেখি।</p>');
 
-    $this->get('/doctors/dr-bio')->assertOk()->assertSee('<strong>ঢাকায়</strong>', false)
+    $this->withUnencryptedCookie('locale', 'bn')->get('/doctors/dr-bio')->assertOk()->assertSee('<strong>ঢাকায়</strong>', false)
         ->assertSee('<meta name="description" content="আমি ঢাকায় রোগী দেখি।">', false);
 });
 
