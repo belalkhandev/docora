@@ -9,6 +9,7 @@ class DoctorImport extends Model
 {
     protected $guarded = [];
 
+    /** @return BelongsTo<Doctor, $this> */
     public function doctor(): BelongsTo
     {
         return $this->belongsTo(Doctor::class);

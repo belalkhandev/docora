@@ -79,7 +79,7 @@ export const en = {
       eyebrow: "Specialties",
       title: "What do you need help with?",
       description:
-        "Start with the kind of care you are looking for. The number shows how many doctors are taking appointments.",
+        "Start with the kind of care you are looking for. The number shows how many doctors are listed.",
     },
     featured: {
       nearEyebrow: "Near you",
@@ -225,14 +225,14 @@ export const en = {
     },
   },
   doctors: {
-    count: "{count} {noun} taking appointments",
+    count: "{count} {noun} found",
     findTitle: "Find a doctor",
     titleAll: "Doctors",
     titleSpecialty: "{specialty} doctors",
     titleInArea: "{subject} in {area}",
     emptyTitle: "No doctors match that search.",
     emptyText:
-      "Try a nearby area or a broader specialty, or clear the search box to see everyone taking appointments.",
+      "Try a nearby area or a broader specialty, or clear the search box to see every doctor.",
     loading: "Loading more doctors",
     showingAll: "Showing all {count} {noun}",
   },

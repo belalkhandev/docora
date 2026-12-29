@@ -20,6 +20,8 @@
       "gender": "male",
       "degrees": "MBBS, FCPS (Medicine)",
       "headline": "Consultant, Sample Hospital, Sirajganj",
+      "bio": "Sample Person One treats adults with heart and general medical problems.\n\nThis is a made-up doctor.",
+      "bio_bn": "নমুনা ব্যক্তি এক প্রাপ্তবয়স্কদের হৃদরোগ ও সাধারণ রোগের চিকিৎসা করেন।",
       "registration_number": "A-00001",
       "specialties": ["Medicine", "Cardiologist"],
       "chambers": [

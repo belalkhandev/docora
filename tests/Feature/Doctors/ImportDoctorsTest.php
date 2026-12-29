@@ -4,12 +4,16 @@ use App\Modules\Auth\Models\User;
 use App\Modules\Catalog\Database\Seeders\CatalogSeeder;
 use App\Modules\Catalog\Models\Area;
 use App\Modules\Catalog\Models\City;
+use App\Modules\Catalog\Models\Specialty;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\DoctorImport;
 use App\Modules\Doctors\Support\VisitingHoursText;
 use App\Modules\Media\Models\Media;
+use Database\Seeders\ImportedDoctorsSeeder;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
@@ -44,7 +48,9 @@ it('adds the doctors of the file as call-only profiles without an account', func
 
     $doctor = Doctor::query()->where('slug', 'dr-sample-person-one')->sole();
     expect($doctor->isUnclaimed())->toBeTrue()
-        ->and($doctor->user_id)->toBeNull()->and($doctor->phone)->toBeNull()->and($doctor->email)->toBeNull()->and($doctor->bio)->toBeNull()
+        ->and($doctor->user_id)->toBeNull()->and($doctor->phone)->toBeNull()->and($doctor->email)->toBeNull()
+        ->and($doctor->bio)->toContain('<p>This is a made-up doctor.</p>')
+        ->and($doctor->translations()->sole()->bio)->toContain('হৃদরোগ')
         ->and($doctor->accepts_appointments)->toBeFalse()
         ->and($doctor->reviews_count)->toBe(0)
         ->and($doctor->imported_at->toDateString())->toBe('2026-12-29')
@@ -92,6 +98,57 @@ it('changes nothing the second time, and only tries the missing photo again', fu
     Http::assertSentCount(2);
 });
 
+it('takes a photo that was added to the file after the first import', function (): void {
+    Http::fake(['photos.example.com/*' => Http::response(photoAnswer())]);
+    $withoutPhoto = importFile(fn (array $file): array => [...$file, 'doctors' => [Arr::except($file['doctors'][0], ['photo'])]]);
+
+    $this->artisan('doctors:import', ['file' => $withoutPhoto])->assertSuccessful();
+    $doctor = Doctor::query()->sole();
+    expect($doctor->profile_photo_url)->toBeNull();
+
+    $withPhoto = importFile(fn (array $file): array => [...$file, 'doctors' => [$file['doctors'][0]]]);
+    $this->artisan('doctors:import', ['file' => $withPhoto])->assertSuccessful();
+    $this->artisan('doctors:import', ['file' => $withPhoto])->assertSuccessful();
+
+    expect($doctor->refresh()->profile_photo_url)->toContain('/storage/doctors/')->and(Doctor::query()->count())->toBe(1);
+    Http::assertSentCount(1);
+});
+
+it('fills in a bio that was added to the file later, but never replaces one', function (): void {
+    Http::fake(['photos.example.com/*' => Http::response(photoAnswer())]);
+    $withBio = fn (?string $bio, ?string $bangla): string => importFile(function (array $file) use ($bio, $bangla): array {
+        $file['doctors'] = [[...$file['doctors'][0], 'bio' => $bio, 'bio_bn' => $bangla]];
+
+        return $file;
+    });
+    $bios = fn (): array => [Doctor::query()->sole()->bio, Doctor::query()->sole()->translations()->sole()->bio];
+
+    $this->artisan('doctors:import', ['file' => $withBio(null, null)])->assertSuccessful();
+    expect($bios())->toBe([null, null]);
+
+    $this->artisan('doctors:import', ['file' => $withBio('<p><b>First</b> bio</p><script>alert(1)</script>', 'প্রথম পরিচিতি')])->expectsOutputToContain('[bio added]')->assertSuccessful();
+    expect($bios()[0])->toContain('First')->not->toContain('script')->and($bios()[1])->toContain('প্রথম পরিচিতি');
+
+    $before = $bios();
+    $this->artisan('doctors:import', ['file' => $withBio('Second bio', 'দ্বিতীয় পরিচিতি')])->assertSuccessful();
+    expect($bios())->toBe($before);
+});
+
+it('leaves the bio of a claimed profile alone', function (): void {
+    Http::fake(['photos.example.com/*' => Http::response(photoAnswer())]);
+    $this->artisan('doctors:import', ['file' => importFile(function (array $file): array {
+        unset($file['doctors'][0]['bio'], $file['doctors'][0]['bio_bn']);
+
+        return $file;
+    })])->assertSuccessful();
+    $doctor = Doctor::query()->where('slug', 'dr-sample-person-one')->sole();
+    $doctor->update(['user_id' => User::factory()->create()->id, 'claimed_at' => now()]);
+
+    $this->artisan('doctors:import', ['file' => importFile()])->assertSuccessful();
+
+    expect($doctor->refresh()->bio)->toBeNull();
+});
+
 it('takes photos only from the hosts the file names', function (): void {
     Http::fake();
 
@@ -105,6 +162,7 @@ it('leaves out a doctor who is already on Docora', function (array $doctor, bool
     Http::fake(['*' => Http::response(photoAnswer())]);
     $this->artisan('doctors:import', ['file' => importFile(fn (array $file): array => [...$file, 'doctors' => [$file['doctors'][1]]])]);
     $own = Doctor::factory()->create($doctor);
+    $own->syncSpecialties([Specialty::query()->where('slug', 'cardiology')->value('id')]);
     Chamber::factory()->create(['doctor_id' => $own->id, ...($sameTown ? ['area_id' => Area::query()->where('slug', 'sirajganj-sadar')->value('id')] : [])]);
 
     $this->artisan('doctors:import', ['file' => importFile()])->expectsOutputToContain("already on Docora: {$own->slug}")->assertSuccessful();
@@ -112,7 +170,7 @@ it('leaves out a doctor who is already on Docora', function (array $doctor, bool
     expect(Doctor::query()->unclaimed()->count())->toBe(1);
 })->with([
     'same BMDC number' => [['registration_number' => 'a 00001'], false],
-    'same name in the same town' => [['first_name' => 'Sample Person', 'last_name' => 'One'], true],
+    'same name in the same town, number unknown' => [['first_name' => 'Sample Person', 'last_name' => 'One', 'registration_number' => null], true],
 ]);
 
 it('goes on after a bad row and says what is wrong', function (): void {
@@ -179,3 +237,43 @@ it('reads clear visiting hours', function (string $text, array $days, string $op
 it('does not guess unclear visiting hours', function (string $text): void {
     expect(VisitingHoursText::schedule($text))->toBeNull();
 })->with(['5pm to 9pm', '4pm to 6pm & 7pm to 9pm (Closed: Friday)', 'Every day except Friday 5pm to 9pm', '9pm to 5pm every day', 'Call for the time', 'Monday evening', '5pm to 9pm (Closed: Eid)']);
+
+it('keeps two doctors with the same name apart', function (array $first, array $second, int $doctors): void {
+    $file = importFile(function (array $file) use ($first, $second): array {
+        $row = ['name' => 'Sample Same Name', ...Arr::except($file['doctors'][1], ['name'])];
+
+        return [...$file, 'doctors' => [[...$row, 'key' => 'one', ...$first], [...$row, 'key' => 'two', ...$second]]];
+    });
+
+    $this->artisan('doctors:import', ['file' => $file])->assertSuccessful();
+
+    expect(Doctor::query()->count())->toBe($doctors);
+})->with([
+    'different BMDC numbers' => [['registration_number' => 'A-00011'], ['registration_number' => 'A-00012'], 2],
+    'no number, another specialty' => [['specialties' => ['Urology']], ['specialties' => ['Orthopedics']], 2],
+    'no number, the same specialty' => [['specialties' => ['Urology']], ['specialties' => ['Urology']], 1],
+]);
+
+it('imports the file on the server when the seeder is run by hand', function (): void {
+    Http::fake(['*' => Http::response(photoAnswer())]);
+    $storage = sys_get_temp_dir().'/'.uniqid('storage');
+    $this->app->useStoragePath($storage);
+
+    expect(fn () => $this->seed(ImportedDoctorsSeeder::class))->toThrow(RuntimeException::class, 'Put the doctors file here first');
+
+    File::ensureDirectoryExists($storage.'/app/private/imports');
+    File::copy(importFile(), $storage.'/app/private/imports/doctors.json');
+    $this->seed(ImportedDoctorsSeeder::class);
+    $this->seed(ImportedDoctorsSeeder::class);
+
+    expect(Doctor::query()->unclaimed()->count())->toBe(2);
+
+    File::put($storage.'/app/private/imports/doctors.json', '{}');
+    expect(fn () => $this->seed(ImportedDoctorsSeeder::class))->toThrow(RuntimeException::class, 'nothing was imported');
+
+    File::deleteDirectory($storage);
+});
+
+it('is not part of the default or the live seeding', function (string $seeder): void {
+    expect((string) file_get_contents(database_path("seeders/{$seeder}.php")))->not->toContain('ImportedDoctorsSeeder');
+})->with(['DatabaseSeeder', 'ProductionSeeder']);
