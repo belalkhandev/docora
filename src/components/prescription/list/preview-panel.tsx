@@ -9,7 +9,7 @@ import { CHAMBER_STORAGE_KEY } from "@/components/layout/account-menu";
 import { PrescriptionPad } from "@/components/prescription/pad";
 import { PadSheet } from "@/components/prescription/pad-sheet";
 import { PdfActions } from "@/components/prescription/pdf-actions";
-import { paperDims } from "@/components/prescription/sheet";
+import { paperDims, withoutOwnPad } from "@/components/prescription/sheet";
 import { buttonStyles } from "@/components/ui/button";
 import { PanelLoading, PanelMessage, SidePanel } from "@/components/ui/side-panel";
 import { routes } from "@/config/site";
@@ -76,7 +76,7 @@ function FinalizedActions({ row, data }: { row: RxSummary; data: RxPadData }) {
         {row.followUpId ? "Open follow-up" : "Write follow-up"}
       </button>
       <PdfActions name={[doc.number ?? "Prescription", doc.patient.name].join(" ")} paper={paper} buttonClass={secondary}>
-        <PrescriptionPad {...pad} print={{ ...settings.print, showHeader: true }} />
+        <PrescriptionPad {...pad} print={withoutOwnPad(settings.print)} />
       </PdfActions>
       {createPortal(
         <div className="rx-print-root hidden print:block">
