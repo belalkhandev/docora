@@ -4,6 +4,7 @@ namespace App\Modules\Appointments\Data;
 
 use App\Modules\Appointments\Enums\AppointmentStatus;
 use App\Modules\Appointments\Enums\VisitType;
+use App\Modules\Sms\Support\SmsNumbers;
 use Illuminate\Validation\Rule;
 use Spatie\LaravelData\Data;
 
@@ -64,13 +65,7 @@ final class AppointmentInputData extends Data
 
     public function normalizedPhone(): string
     {
-        $digits = preg_replace('/\D/', '', $this->patient_phone) ?? '';
-
-        if (str_starts_with($digits, '880') && strlen($digits) === 13) {
-            return '0'.substr($digits, 3);
-        }
-
-        return $digits;
+        return SmsNumbers::normalize($this->patient_phone) ?? preg_replace('/\D/', '', $this->patient_phone) ?? '';
     }
 
     public function toModelAttributes(): array

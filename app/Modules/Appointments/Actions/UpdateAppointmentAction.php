@@ -41,7 +41,12 @@ final readonly class UpdateAppointmentAction
                 $this->writer->assertNotPast($data->date);
             }
 
-            if ($moved || $otherSeries) {
+            $before = $appointment->status;
+            $status = $data->status ?? $before;
+            $reopened = $before === AppointmentStatus::Cancelled;
+            $otherPhone = $data->normalizedPhone() !== $appointment->patient_phone;
+
+            if ($status !== AppointmentStatus::Cancelled && ($moved || $otherSeries || $otherPhone || $reopened)) {
                 $this->writer->assertNoDuplicate($chamber->id, $data->date, $data->normalizedPhone(), $type, $appointment->id);
             }
 
@@ -50,9 +55,6 @@ final readonly class UpdateAppointmentAction
                 ? $current
                 : $this->calendar->resolveSession($chamber, $data->date, $data->session);
             $moved = $moved || $otherSeries || $data->session !== $current;
-
-            $before = $appointment->status;
-            $status = $data->status ?? $before;
 
             abort_if($status !== $before && $status !== AppointmentStatus::Cancelled && ! $scope->can(AssistantPermission::AppointmentsStatus), 403);
 
@@ -79,11 +81,22 @@ final readonly class UpdateAppointmentAction
                 $this->notifier->notify(SmsKind::Cancelled, $appointment);
             }
 
+            $appointment->called_at = null;
+
+            // Its serial belongs to the old day, so it must not come back when the visit is reopened.
+            if ($moved) {
+                $this->serials->clear($appointment);
+            }
+
             return;
         }
 
         if (! $before->hasSerial()) {
-            $this->serials->issue($appointment, $chamber);
+            // A reopened visit keeps its serial, as with the status button. Serials are never given twice.
+            if ($moved || $appointment->serial === null) {
+                $this->serials->issue($appointment, $chamber);
+            }
+
             $this->notifier->notify(SmsKind::Confirmed, $appointment);
         } elseif ($moved) {
             $this->serials->issue($appointment, $chamber);
