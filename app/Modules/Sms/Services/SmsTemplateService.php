@@ -2,6 +2,7 @@
 
 namespace App\Modules\Sms\Services;
 
+use App\Modules\Locale\Services\LocaleService;
 use App\Modules\Sms\Enums\SmsKind;
 use App\Modules\Sms\Models\SmsTemplate;
 use App\Modules\Sms\Support\SmsOwner;
@@ -13,6 +14,8 @@ final class SmsTemplateService
     public const int MAX_CUSTOM = 30;
 
     private const array APPOINTMENT_VARIABLES = ['patient', 'doctor', 'chamber', 'date', 'serial', 'time', 'ref', 'track'];
+
+    public function __construct(private readonly LocaleService $locales) {}
 
     public static function fill(string $body, array $variables): string
     {
@@ -62,7 +65,7 @@ final class SmsTemplateService
         return [
             'system' => array_map(fn (string $kind): array => [
                 'kind' => $kind,
-                'default' => $this->default($kind),
+                'default' => $this->locales->forMessage(fn (): string => $this->default($kind)),
                 'body' => $overrides[$kind] ?? null,
                 'variables' => $this->variables($kind),
             ], self::KINDS),

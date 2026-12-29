@@ -15,15 +15,15 @@ function invitation(string $phone): string
 }
 
 it('shows the pages to set a password in both languages', function (string $path, string $english, string $bangla): void {
-    $this->get($path)->assertOk()->assertSee($bangla);
-    $this->withUnencryptedCookie('locale', 'en')->get($path)->assertOk()->assertSee($english);
+    $this->get($path)->assertOk()->assertSee($english)->assertSee('<header', false)->assertSee('<footer', false);
+    $this->withUnencryptedCookie('locale', 'bn')->get($path)->assertOk()->assertSee($bangla);
 })->with([
     ['/forgot-password', 'Forgot password?', 'পাসওয়ার্ড ভুলে গেছেন?'],
     ['/start', 'Set your password', 'আপনার পাসওয়ার্ড ঠিক করুন'],
 ]);
 
-it('leads from the login page to both', function (): void {
-    $this->get('/login')->assertOk()->assertSee(url('/forgot-password'))->assertSee(url('/start'));
+it('leads from the login page to a new password', function (): void {
+    $this->get('/login')->assertOk()->assertSee(url('/forgot-password'));
 });
 
 it('invites an assistant who then sets a password and logs in', function (): void {

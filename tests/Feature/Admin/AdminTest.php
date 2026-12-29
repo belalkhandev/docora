@@ -174,7 +174,7 @@ it('formats the hospital about text and strips unsafe html', function (): void {
     $hospital = Hospital::query()->sole();
     expect($hospital->about)->toBe('<p>Care in <strong>Gulshan</strong></p>');
 
-    $this->get('/hospitals/rich-hospital')->assertOk()->assertSee('<strong>সেবা</strong>', false)
+    $this->withUnencryptedCookie('locale', 'bn')->get('/hospitals/rich-hospital')->assertOk()->assertSee('<strong>সেবা</strong>', false)
         ->assertSee('<meta name="description" content="গুলশানে সেবা">', false);
 
     $this->getJson('/api/v1/hospitals/rich-hospital', ['Accept-Language' => 'en'])->assertOk()

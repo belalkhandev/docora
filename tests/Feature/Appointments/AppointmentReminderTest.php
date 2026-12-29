@@ -98,3 +98,24 @@ it('saves the reminder SMS settings', function (): void {
 
     expect($doctor->refresh()->notification_settings)->toMatchArray(['reminder_sms' => true, 'reminder_timing' => 'same_day', 'confirmed_sms' => true]);
 });
+
+it('writes to patients in Bangla although the site opens in English', function (): void {
+    $doctor = Doctor::factory()->create(['notification_settings' => ['reminder_sms' => true]]);
+    $chamber = Chamber::factory()->create(['doctor_id' => $doctor->id]);
+    reminderAppointment($doctor, $chamber, CarbonImmutable::now()->addDay()->toDateString());
+
+    $this->artisan('appointments:reminders day_before')->assertSuccessful();
+
+    expect(SmsLog::query()->where('kind', 'reminder')->sole()->body)->toContain('মনে করিয়ে দিচ্ছি')
+        ->and(app()->getLocale())->toBe('en');
+});
+
+it('confirms an appointment in the language chosen on the site, or else in Bangla', function (?string $chosen, string $expected): void {
+    $doctor = Doctor::factory()->create(['user_id' => User::factory()]);
+    $appointment = Appointment::factory()->create(['doctor_id' => $doctor->id, 'chamber_id' => Chamber::factory()->create(['doctor_id' => $doctor->id])->id, 'date' => CarbonImmutable::now()->addDay()->toDateString(), 'status' => 'pending']);
+
+    $this->actingAs($doctor->user)->withUnencryptedCookies(array_filter(['locale' => $chosen]))
+        ->patch("/dashboard/appointments/{$appointment->id}/status", ['status' => 'confirmed'])->assertSessionHasNoErrors();
+
+    expect(SmsLog::query()->where('kind', 'confirmed')->sole()->body)->toContain($expected);
+})->with([[null, 'নিশ্চিত হয়েছে'], ['en', 'is confirmed'], ['bn', 'নিশ্চিত হয়েছে']]);

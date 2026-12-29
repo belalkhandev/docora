@@ -1,4 +1,4 @@
-@props(['items', 'breakpoint' => 'md', 'bookHref' => null, 'bookLabel' => null])
+@props(['items', 'breakpoint' => 'md', 'actionHref' => null, 'actionLabel' => null])
 
 @inject('locales', 'App\Modules\Locale\Services\LocaleService')
 @php
@@ -99,9 +99,9 @@
                 </div>
             </div>
 
-            @if ($bookHref)
+            @if ($actionHref)
                 <div class="shrink-0 border-t border-slate-200 p-4">
-                    <x-ui.button :href="$bookHref" @click="hide()" class="h-12 w-full">{{ $bookLabel }}</x-ui.button>
+                    <x-ui.button :href="$actionHref" @click="hide()" class="h-12 w-full">{{ $actionLabel }}</x-ui.button>
                 </div>
             @endif
         </div>

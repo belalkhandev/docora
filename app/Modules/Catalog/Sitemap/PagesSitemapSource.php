@@ -22,6 +22,7 @@ final class PagesSitemapSource implements SitemapSource
         yield new SitemapEntry('blog.index', priority: 0.6);
         yield new SitemapEntry('ai.assistant', priority: 0.5);
         yield new SitemapEntry('join', priority: 0.7);
+        yield new SitemapEntry('join.organization', priority: 0.7);
         yield new SitemapEntry('contact', priority: 0.4);
         yield new SitemapEntry('privacy', priority: 0.3);
         yield new SitemapEntry('refund', priority: 0.3);

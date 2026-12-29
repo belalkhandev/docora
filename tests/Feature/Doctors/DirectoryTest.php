@@ -92,8 +92,8 @@ it('serves the bangla directory with localized names', function (): void {
     $doctor = makeDoctor('cardiology', 'dhanmondi', ['slug' => 'dr-bn']);
     $doctor->translations()->create(['locale' => 'bn', 'full_name' => 'ডা. বাংলা নাম', 'headline' => 'শিরোনাম']);
 
-    $this->get('/doctors')->assertOk()->assertSee('ডা. বাংলা নাম')->assertSee('হৃদরোগ');
-    $this->withUnencryptedCookie('locale', 'en')->get('/doctors')->assertOk()->assertDontSee('ডা. বাংলা নাম');
+    $this->get('/doctors')->assertOk()->assertDontSee('ডা. বাংলা নাম');
+    $this->withUnencryptedCookie('locale', 'bn')->get('/doctors')->assertOk()->assertSee('ডা. বাংলা নাম')->assertSee('হৃদরোগ');
 });
 
 it('keeps the listing query count constant', function (): void {

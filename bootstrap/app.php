@@ -6,6 +6,7 @@ use App\Modules\Auth\Http\Middleware\EnsureRole;
 use App\Modules\Billing\Http\Middleware\EnsureDoctorAccess;
 use App\Modules\Desktop\Http\Middleware\RunAsDevice;
 use App\Modules\Locale\Http\Middleware\SetLocale;
+use App\Modules\Locale\Services\LocaleService;
 use App\Modules\Organizations\Http\Middleware\EnsureOrgCapability;
 use App\Modules\Organizations\Http\Middleware\EnsureOrgMember;
 use App\Modules\Organizations\Http\Middleware\EnsureOrgPermission;
@@ -15,6 +16,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -45,6 +47,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectUsersTo(fn (Request $request) => $request->user()->role->homePath());
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->render(function (NotFoundHttpException $exception, Request $request): void {
+            app()->setLocale(app(LocaleService::class)->fromRequest($request));
+        });
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

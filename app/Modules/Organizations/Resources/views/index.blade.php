@@ -50,7 +50,7 @@
 
         <div class="mt-16 flex flex-col items-start justify-between gap-4 rounded-xl bg-brand-50 p-6 sm:flex-row sm:items-center">
             <p class="font-display text-lg font-bold text-slate-900">{{ $t('list_yours') }}</p>
-            <x-ui.button :href="locale_route('organizations.apply')">{{ $t('list_yours_cta') }}</x-ui.button>
+            <x-ui.button :href="locale_route('join.organization')">{{ $t('list_yours_cta') }}</x-ui.button>
         </div>
     </div>
 </x-layouts.public>

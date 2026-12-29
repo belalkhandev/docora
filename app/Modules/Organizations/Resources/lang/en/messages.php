@@ -88,8 +88,8 @@ return [
         'any_specialty' => 'All specialties',
     ],
     'apply' => [
-        'title' => 'Docora for organizations',
-        'lead' => 'For hospitals, diagnostic centres, pharmacies, medicine companies and other healthcare organizations. Apply here and Docora checks your documents before you can invite doctors.',
+        'title' => 'Create your organization account',
+        'lead' => 'For hospitals, diagnostic centres, pharmacies, medicine companies and other healthcare organizations. Docora checks your documents before you can invite doctors.',
         'organization' => 'Organization',
         'type' => 'Type',
         'name' => 'Name',
@@ -107,8 +107,8 @@ return [
         'password_hint' => 'At least 8 characters',
         'confirm' => 'Confirm password',
         'confirm_hint' => 'Re-enter your password',
-        'submit' => 'Apply',
-        'already' => 'Already applied?',
+        'submit' => 'Create account',
+        'already' => 'Already registered?',
         'login_link' => 'Log in',
     ],
     'types' => [

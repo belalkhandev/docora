@@ -28,8 +28,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::localized(function (): void {
     Route::middleware('guest')->group(function (): void {
-        Route::get('for-organizations', [ApplicationController::class, 'create'])->name('organizations.apply');
-        Route::post('for-organizations', [ApplicationController::class, 'store'])->middleware('throttle:5,1')->name('organizations.apply.store');
+        Route::get('register/organization', [ApplicationController::class, 'create'])->name('organizations.apply');
+        Route::post('register/organization', [ApplicationController::class, 'store'])->middleware('throttle:5,1')->name('organizations.apply.store');
     });
 });
 

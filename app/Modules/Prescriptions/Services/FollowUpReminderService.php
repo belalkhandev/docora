@@ -5,6 +5,7 @@ namespace App\Modules\Prescriptions\Services;
 use App\Modules\Doctors\Enums\DoctorStatus;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Support\NotificationSettings;
+use App\Modules\Locale\Services\LocaleService;
 use App\Modules\Prescriptions\Enums\RxStatus;
 use App\Modules\Prescriptions\Mail\FollowUpReminderMail;
 use App\Modules\Prescriptions\Models\Prescription;
@@ -17,7 +18,7 @@ use Illuminate\Support\Facades\Mail;
 
 final readonly class FollowUpReminderService
 {
-    public function __construct(private SmsService $sms, private SmsTemplateService $templates, private SmsAccounts $accounts) {}
+    public function __construct(private SmsService $sms, private SmsTemplateService $templates, private SmsAccounts $accounts, private LocaleService $locales) {}
 
     public function sendDue(?CarbonImmutable $today = null): int
     {
@@ -36,7 +37,7 @@ final readonly class FollowUpReminderService
             ])
             ->chunkById(200, function ($prescriptions) use ($today, &$sent): void {
                 foreach ($prescriptions as $prescription) {
-                    $sent += $this->remind($prescription, $today) ? 1 : 0;
+                    $sent += $this->locales->forMessage(fn (): bool => $this->remind($prescription, $today)) ? 1 : 0;
                 }
             });
 
@@ -91,7 +92,7 @@ final readonly class FollowUpReminderService
                 'days' => $days,
                 'days_label' => ui_number($days),
                 'book_url' => $bookUrl,
-            ]));
+            ], app()->getLocale()));
             $delivered = true;
         }
 

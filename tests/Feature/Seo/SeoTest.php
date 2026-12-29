@@ -15,10 +15,18 @@ it('renders canonical, open graph and website schema on the home page', function
         ->assertSee('index, follow', false);
 });
 
-it('serves the bangla home page with its own locale metadata', function (): void {
+it('opens in English for a first visit and offers Bangla', function (): void {
     $this->get('/')
         ->assertOk()
-        ->assertSee('lang="bn"', false)
+        ->assertSee('<html lang="en"', false)
+        ->assertSee('property="og:locale" content="en_US"', false)
+        ->assertSee(url('/language/bn'), false);
+});
+
+it('serves the bangla home page with its own locale metadata', function (): void {
+    $this->withUnencryptedCookie('locale', 'bn')->get('/')
+        ->assertOk()
+        ->assertSee('<html lang="bn"', false)
         ->assertSee('property="og:locale" content="bn_BD"', false)
         ->assertSee('আপনার কাছের বিশ্বস্ত ডাক্তার খুঁজুন');
 });
@@ -44,14 +52,14 @@ it('assumes English for api requests without Accept-Language', function (): void
 });
 
 it('switches language by cookie without changing the url', function (): void {
-    $this->get('/')->assertOk()->assertSee('lang="bn"', false);
+    $this->get('/')->assertOk()->assertSee('<html lang="en"', false);
 
     $this->withHeader('referer', url('/doctors?q=a'))
-        ->get('/language/en')
+        ->get('/language/bn')
         ->assertRedirect('/doctors?q=a')
-        ->assertCookie('locale', 'en', false);
+        ->assertCookie('locale', 'bn', false);
 
-    $this->withUnencryptedCookie('locale', 'en')->get('/')->assertOk()->assertSee('lang="en"', false)->assertSee('og:locale" content="en_US"', false);
+    $this->withUnencryptedCookie('locale', 'bn')->get('/')->assertOk()->assertSee('<html lang="bn"', false)->assertSee('og:locale" content="bn_BD"', false);
     $this->get('/language/fr')->assertNotFound();
     $this->get('/bn/doctors')->assertRedirect('/doctors')->assertStatus(301);
     $this->get('/en/doctors')->assertRedirect('/doctors')->assertStatus(301);

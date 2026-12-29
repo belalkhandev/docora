@@ -18,7 +18,7 @@ final class HandleInertiaRequests extends Middleware
 
     public function rootView(Request $request): string
     {
-        if ($request->routeIs('portal.*') && ! $request->routeIs('portal.login', 'portal.send', 'portal.verify', 'portal.verify.check')) {
+        if ($request->routeIs('portal.*')) {
             return 'portal';
         }
 

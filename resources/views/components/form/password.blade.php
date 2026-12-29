@@ -1,12 +1,15 @@
-@props(['name', 'invalid' => false, 'size' => 'md'])
+@props(['name', 'invalid' => false, 'size' => 'md', 'icon' => null])
 
 <div x-data="{ shown: false }" class="relative">
+    @if ($icon)
+        <x-dynamic-component :component="'lucide-'.$icon" class="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+    @endif
     <input
         id="{{ $attributes->get('id', $name) }}"
         name="{{ $name }}"
         type="password"
         x-bind:type="shown ? 'text' : 'password'"
-        {{ $attributes->except('id')->class([$size === 'lg' ? 'h-11' : 'h-10', 'w-full rounded-md border border-slate-200 bg-white pl-3 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20', 'border-rose-400' => $invalid]) }}
+        {{ $attributes->except('id')->class([['md' => 'h-10', 'lg' => 'h-11', 'xl' => 'h-12'][$size], $icon ? 'pl-11' : 'pl-3', 'w-full rounded-md border border-slate-200 bg-white pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20', 'border-rose-400' => $invalid]) }}
     >
     <button
         type="button"
