@@ -83,15 +83,11 @@ class PatientBill extends Model
      *
      * @param  Builder<PatientBill>  $query
      */
-    public function scopeMatching(Builder $query, string $search): void
+    public function scopeMatching(Builder $query, string $pattern): void
     {
-        $like = '%'.addcslashes($search, '%_\\').'%';
-
         $query->where(fn (Builder $inner) => $inner
-            ->where('patient_name', 'like', $like)
-            ->orWhere('patient_phone', 'like', $like)
-            ->orWhere('temporary_number', 'like', addcslashes($search, '%_\\').'%')
-            ->when(preg_match('/^(?:b-?)?0*(\d{1,9})$/i', $search, $match) === 1, fn (Builder $number) => $number->orWhere('sequence', (int) $match[1])));
+            ->whereAny(['patient_name', 'patient_phone', 'temporary_number'], 'like', $pattern)
+            ->when(preg_match('/^(?:b-?)?0*(\d{1,9})$/i', trim($pattern, '%'), $match) === 1, fn (Builder $number) => $number->orWhere('sequence', (int) $match[1])));
     }
 
     public function number(): string

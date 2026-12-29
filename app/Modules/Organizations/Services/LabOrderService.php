@@ -6,6 +6,7 @@ use App\Modules\Auth\Support\PhoneNumber;
 use App\Modules\Organizations\Enums\LabOrderStatus;
 use App\Modules\Organizations\Models\LabOrder;
 use App\Modules\Organizations\Support\OrgScope;
+use App\Support\RankedSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -157,12 +158,9 @@ final readonly class LabOrderService
      */
     private function search(Builder $query, ?string $search): Builder
     {
-        $search = trim((string) $search);
-        $like = '%'.addcslashes($search, '%_\\').'%';
-
-        return $query->when($search !== '', fn (Builder $outer) => $outer->where(fn (Builder $inner) => $inner
-            ->where('name', 'like', $like)
-            ->orWhereHas('bill', fn (Builder $bill) => $bill->where(fn (Builder $match) => $match->matching($search)))));
+        return $query->tap(new RankedSearch($search, fn (Builder $inner, string $pattern) => $inner
+            ->where('name', 'like', $pattern)
+            ->orWhereHas('bill', fn (Builder $bill) => $bill->matching($pattern))));
     }
 
     /**

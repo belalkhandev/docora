@@ -20,6 +20,7 @@ use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\RxTemplate;
 use App\Modules\Prescriptions\Support\RxDefaults;
 use App\Modules\Prescriptions\Support\VitalsRow;
+use App\Support\RankedSearch;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -45,10 +46,10 @@ final readonly class PrescriptionService
             ->when($filters->submitted === false, fn (Builder $query) => $query->whereNull('submitted_at'))
             ->when($filters->from, fn (Builder $query, string $from) => $query->where('date', '>=', $from))
             ->when($filters->to, fn (Builder $query, string $to) => $query->where('date', '<=', $to))
-            ->when($term, fn (Builder $query, string $term) => $query->forceIndex('prescriptions_doctor_id_deleted_at_id_index')->where(fn (Builder $inner) => $inner
-                ->where('number', 'like', "{$term}%")
+            ->when($term, fn (Builder $query, string $term) => $query->forceIndex('prescriptions_doctor_id_deleted_at_id_index')->tap(new RankedSearch($term, fn (Builder $inner, string $pattern) => $inner
+                ->where('number', 'like', $pattern)
                 ->orWhere('ref', $term)
-                ->orWhereIntegerInRaw('patient_id', $this->patientIdsMatching($scope, $term))))
+                ->orWhereIntegerInRaw('patient_id', $this->patientIdsMatching($scope, $pattern)))))
             ->orderByDesc('id')
             ->paginate($filters->per_page, self::SUMMARY_COLUMNS, page: $filters->page);
 
@@ -58,15 +59,12 @@ final readonly class PrescriptionService
     /**
      * @return list<int>
      */
-    private function patientIdsMatching(DoctorScope $scope, string $term): array
+    private function patientIdsMatching(DoctorScope $scope, string $pattern): array
     {
         return DoctorPatient::query()
             ->join('patients', 'patients.id', '=', 'doctor_patient.patient_id')
             ->where('doctor_patient.doctor_id', $scope->doctorId)
-            ->where(fn (Builder $query) => $query
-                ->where('patients.name', 'like', "%{$term}%")
-                ->orWhere('patients.phone', 'like', "{$term}%")
-                ->orWhere('doctor_patient.code', 'like', "{$term}%"))
+            ->whereAny(PatientService::SEARCHED, 'like', $pattern)
             ->pluck('doctor_patient.patient_id')
             ->all();
     }

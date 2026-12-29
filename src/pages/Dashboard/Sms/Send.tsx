@@ -13,6 +13,7 @@ import { useSmsPanel } from "@/lib/sms-paths";
 import { toastAction } from "@/lib/toast";
 import type { ActionResult } from "@/types/api";
 import type { SmsAccount, SmsCustomTemplate } from "@/types/sms";
+import { searchIn } from "@/lib/search";
 
 interface Patient {
   id: number;
@@ -47,11 +48,10 @@ export default function SmsSend({ account, patients, templates, doctorName, maxR
   const errors = result && !result.ok ? result.fieldErrors : {};
   const rate = account.rates[account.type];
 
-  const matches = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    if (!term) return patients;
-    return patients.filter((patient) => `${patient.name} ${patient.phone} ${patient.code}`.toLowerCase().includes(term));
-  }, [patients, search]);
+  const matches = useMemo(
+    () => searchIn(patients, search, ({ name, phone, code }) => [name, phone, code, `${name} ${phone} ${code}`]),
+    [patients, search],
+  );
   const visible = matches.slice(0, VISIBLE);
 
   const chosen = useMemo(() => {

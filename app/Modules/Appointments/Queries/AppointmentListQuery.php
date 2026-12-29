@@ -8,6 +8,7 @@ use App\Modules\Appointments\Enums\AppointmentView;
 use App\Modules\Appointments\Enums\VisitType;
 use App\Modules\Appointments\Models\Appointment;
 use App\Modules\Doctors\Support\DoctorScope;
+use App\Support\RankedSearch;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -26,15 +27,8 @@ final class AppointmentListQuery
 
         $this->restrictDates($query, $filters, $today);
 
-        if ($filters->search !== null) {
-            $term = $filters->search;
-            $query->where(fn (Builder $inner) => $inner
-                ->where('patient_name', 'like', "%{$term}%")
-                ->orWhere('patient_phone', 'like', "{$term}%")
-                ->orWhere('reference', 'like', "{$term}%"));
-        }
-
         $query
+            ->tap(new RankedSearch($filters->search, ['patient_name', 'patient_phone', 'reference']))
             ->when($filters->chamber_id, fn (Builder $inner, int $id) => $inner->where('chamber_id', $id))
             ->when($filters->doctor_id, fn (Builder $inner, int $id) => $inner->where('doctor_id', $id))
             ->when($filters->status, fn (Builder $inner, $status) => $inner->where('status', $status->value))

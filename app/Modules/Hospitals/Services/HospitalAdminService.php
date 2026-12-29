@@ -7,6 +7,7 @@ use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Hospitals\Data\HospitalInputData;
 use App\Modules\Hospitals\Models\Hospital;
 use App\Modules\Seo\Services\SitemapCache;
+use App\Support\RankedSearch;
 use App\Support\RichText;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Str;
@@ -19,7 +20,7 @@ final readonly class HospitalAdminService
     {
         return Hospital::query()
             ->with(['city:id,name', 'area:id,name'])
-            ->when($search, fn ($query, string $term) => $query->where('name', 'like', "%{$term}%"))
+            ->tap(new RankedSearch($search, ['name']))
             ->orderBy('name')
             ->paginate($perPage, ['id', 'slug', 'name', 'ownership', 'featured', 'city_id', 'area_id', 'beds'], 'page', $page);
     }

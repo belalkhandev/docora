@@ -1,6 +1,7 @@
 import { blankToNull, int, lower, mobile, phonePattern, randomCode, serialLabel, seriesOf, text, type Json, type Rec } from "./data.ts";
 import { idOf, pick, type Desk } from "./desk.ts";
 import { time } from "./records.ts";
+import { searchIn } from "../lib/search.ts";
 
 const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
@@ -65,7 +66,6 @@ export class VisitsDesk {
 
   list(query: Json): { data: Json[]; meta: Json } {
     const { today } = this.desk;
-    const search = lower(query.search);
     const [from, to] = query.from && query.to && query.from > query.to ? [query.to, query.from] : [query.from, query.to];
     const view = query.view ?? "today";
     const found = this.all().filter(({ data }) => {
@@ -78,12 +78,15 @@ export class VisitsDesk {
         (!query.doctor_id || this.desk.chamber(data.chamber_id)?.doctor_id === int(query.doctor_id)) &&
         (!query.chamber_id || data.chamber_id === int(query.chamber_id)) &&
         (!query.status || data.status === query.status) &&
-        (!query.visit_type || (data.visit_type ?? "new") === query.visit_type) &&
-        (search === "" || lower(data.patient_name).includes(search) || lower(data.patient_phone).startsWith(search) || lower(data.reference).startsWith(search))
+        (!query.visit_type || (data.visit_type ?? "new") === query.visit_type)
       );
     });
     found.sort(view === "past" && !from && !to ? newestDay : byDay);
-    const page = this.desk.page(found, query, 20);
+    const page = this.desk.page(
+      searchIn(found, text(query.search), ({ data }) => [data.patient_name, data.patient_phone, data.reference]),
+      query,
+      20,
+    );
     return { ...page, data: page.data.map((visit) => this.show(visit)) };
   }
 

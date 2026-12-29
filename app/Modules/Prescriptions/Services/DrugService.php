@@ -10,7 +10,9 @@ use App\Modules\Prescriptions\Models\DrugGeneric;
 use App\Modules\Prescriptions\Repositories\CatalogRepository;
 use App\Modules\Prescriptions\Repositories\DrugRepository;
 use App\Modules\Prescriptions\Support\DrugKey;
+use App\Support\RankedSearch;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 final class DrugService
 {
@@ -42,6 +44,7 @@ final class DrugService
     {
         $term = trim((string) $term);
         $tokens = $this->tokens($term);
+        $phrase = implode(' ', $tokens);
 
         $organizationIds = $doctorId === null ? [] : $this->organizations->catalogOrgIdsFor($doctorId);
 
@@ -59,10 +62,12 @@ final class DrugService
                     ->orWhere('form', 'like', $like));
             }
 
+            (new RankedSearch($phrase, ['brand', DB::raw("CONCAT(brand, ' ', strength)"), 'generic', 'strength', 'form']))->order($query);
+
             $prefix = fn (string $value): string => addcslashes($value, '%_\\').'%';
             $first = $tokens[0];
             $score = ["(CONCAT(brand, ' ', strength) LIKE ?) * 1000", '(brand = ?) * 300', '(brand LIKE ?) * 100'];
-            $bindings = [$prefix(implode(' ', $tokens)), $first, $prefix($first)];
+            $bindings = [$prefix($phrase), $first, $prefix($first)];
 
             foreach ($tokens as $token) {
                 array_push($score, '(strength LIKE ?) * 60', '(brand LIKE ?) * 30', '(generic LIKE ?) * 15', '(form LIKE ?) * 10');
@@ -96,11 +101,13 @@ final class DrugService
         $counts = $this->dosages->usedCounts($doctorId);
         $isUsed = fn (Drug $drug): bool => isset($counts[$this->dosages->nameKey($drug->display_name)]);
 
-        // The doctor's own usage always ranks above any organization brand (stable within each group).
-        $used = $results->keys()->filter(fn (int $index): bool => $isUsed($results[$index]));
-        $unused = $results->keys()->reject(fn (int $index): bool => $isUsed($results[$index]));
+        $rank = fn (Drug $drug): int => RankedSearch::rank($phrase, [$drug->brand, "{$drug->brand} {$drug->strength}", $drug->generic, $drug->strength, $drug->form]) ?? 2;
 
-        return $used->concat($unused)->map(fn (int $index): array => $rows[$index])->values()->all();
+        return $results
+            ->map(fn (Drug $drug, int $index): array => ['order' => [$rank($drug), $isUsed($drug) ? 0 : 1], 'row' => $rows[$index]])
+            ->sortBy('order')
+            ->pluck('row')
+            ->all();
     }
 
     public function alternatives(int $doctorId, string $name, ?string $term, int $page, ?int $age): array
@@ -120,7 +127,7 @@ final class DrugService
 
         $organizationIds = $this->organizations->catalogOrgIdsFor($doctorId);
         $counts = $this->dosages->usedCounts($doctorId);
-        $needle = mb_strtolower(trim((string) $term));
+        $rank = fn (Drug $item): ?int => RankedSearch::rank($term, [$item->brand, $item->company, "{$item->brand} {$item->company}"]);
         $brand = fn (Drug $item): string => $this->dosages->nameKey($item->brand);
         $used = fn (Drug $item): int => $counts[$this->dosages->nameKey($item->display_name)] ?? 0;
 
@@ -142,7 +149,8 @@ final class DrugService
                 fn (Drug $a, Drug $b): int => ($b->company !== null) <=> ($a->company !== null),
             ])
             ->unique($brand)
-            ->filter(fn (Drug $item): bool => $needle === '' || str_contains(mb_strtolower("{$item->brand} {$item->company}"), $needle))
+            ->filter(fn (Drug $item): bool => $rank($item) !== null)
+            ->sortBy($rank)
             ->values();
 
         $slice = $matches->forPage($page, self::ALTERNATIVES_PER_PAGE)->values();
@@ -185,7 +193,7 @@ final class DrugService
             $names = [...$names, ...$this->catalog->search($kind, $doctorId, $term, $limit)];
         }
 
-        return array_slice(array_values(array_unique($names)), 0, $limit);
+        return collect($names)->unique()->sortBy(fn (string $name): int => RankedSearch::rank($term, [$name]) ?? 2)->take($limit)->values()->all();
     }
 
     public function generic(string $name): ?array

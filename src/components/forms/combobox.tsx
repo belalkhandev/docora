@@ -4,6 +4,7 @@ import { useId, useMemo, useRef, useState } from "react";
 import { ChevronDown, Plus } from "lucide-react";
 import { Input } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
+import { searchIn } from "@/lib/search";
 
 interface ComboboxProps {
   id: string;
@@ -25,7 +26,7 @@ export function Combobox({ id, value, onChange, options, placeholder, autoFocus 
 
   const term = value.trim().toLowerCase();
   const matches = useMemo(
-    () => options.filter((option) => option.toLowerCase().includes(term)).slice(0, MAX_VISIBLE),
+    () => searchIn(options, term, (option) => [option]).slice(0, MAX_VISIBLE),
     [options, term],
   );
   const exact = options.some((option) => option.toLowerCase() === term);

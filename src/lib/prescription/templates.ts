@@ -1,5 +1,6 @@
 import type { RxTemplate } from "@/types/prescription";
 import { customItemCount } from "./custom-sections";
+import { searchIn } from "@/lib/search";
 
 const byText = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true });
 
@@ -17,10 +18,8 @@ export function sortTemplates(templates: RxTemplate[]): RxTemplate[] {
   return [...templates].sort((a, b) => byText(a.name, b.name));
 }
 
-export function matchesTemplate(template: RxTemplate, term: string): boolean {
-  if (!term) return true;
-
-  return template.name.toLowerCase().includes(term) || (template.group ?? "").toLowerCase().includes(term);
+export function searchTemplates(templates: RxTemplate[], term: string): RxTemplate[] {
+  return searchIn(sortTemplates(templates), term, (template) => [template.name, template.group]);
 }
 
 export function templateSummary(template: RxTemplate): string {

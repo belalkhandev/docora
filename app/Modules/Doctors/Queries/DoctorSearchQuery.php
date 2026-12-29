@@ -5,9 +5,11 @@ namespace App\Modules\Doctors\Queries;
 use App\Modules\Chambers\Models\Chamber;
 use App\Modules\Doctors\Data\DoctorSearchData;
 use App\Modules\Doctors\Models\Doctor;
+use App\Support\RankedSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 
 final class DoctorSearchQuery
 {
@@ -123,28 +125,22 @@ final class DoctorSearchQuery
     private function search(Builder $query, string $term): void
     {
         $words = preg_split('/\s+/u', trim($term), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-        $clean = array_values(array_filter(array_map(
-            fn (string $word): string => preg_replace('/[^\p{L}\p{N}]/u', '', $word) ?? '',
+        $clean = array_filter(array_map(
+            fn (string $word): string => preg_replace('/[^\p{L}\p{M}\p{N}]/u', '', $word) ?? '',
             $words,
-        )));
-
-        if ($clean === []) {
-            return;
-        }
-
-        $fulltext = config('docora.search.fulltext')
-            && collect($clean)->every(fn (string $word): bool => mb_strlen($word) >= 3);
-
-        if ($fulltext) {
-            $boolean = collect($clean)->map(fn (string $word): string => "+{$word}*")->implode(' ');
-            $query->whereRaw('MATCH(doctors.search_text) AGAINST (? IN BOOLEAN MODE)', [$boolean]);
-
-            return;
-        }
+        ), fn (string $word): bool => $word !== '');
 
         foreach ($clean as $word) {
             $query->where('doctors.search_text', 'like', '%'.$word.'%');
         }
+    }
+
+    private function bestMatchFirst(Builder $query, string $term): void
+    {
+        (new RankedSearch($term, fn (Builder $inner, string $pattern) => $inner
+            ->where(DB::raw("CONCAT_WS(' ', doctors.first_name, doctors.last_name)"), 'like', $pattern)
+            ->orWhereHas('translations', fn (Builder $translations) => $translations->where('full_name', 'like', $pattern))
+            ->orWhereHas('specialties', fn (Builder $specialties) => $specialties->whereAny(['name', 'name_bn'], 'like', $pattern))))->order($query);
     }
 
     private function distanceSubquery(array $coordinates): Builder
@@ -161,6 +157,10 @@ final class DoctorSearchQuery
 
     private function sort(Builder $query, DoctorSearchData $filters, bool $hasLocation): void
     {
+        if ($filters->q !== null && $filters->sort === null) {
+            $this->bestMatchFirst($query, $filters->q);
+        }
+
         $sort = $filters->sort ?? ($hasLocation ? 'distance' : 'rating');
         $claimedFirst = '(doctors.imported_at IS NOT NULL AND doctors.claimed_at IS NULL)';
 

@@ -6,6 +6,7 @@ use App\Modules\Organizations\Jobs\OrgDrugFanout;
 use App\Modules\Prescriptions\Data\GenericInputData;
 use App\Modules\Prescriptions\Models\Drug;
 use App\Modules\Prescriptions\Models\DrugGeneric;
+use App\Support\RankedSearch;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -19,10 +20,8 @@ final class GenericAdminService
 {
     public function paginate(?string $search, int $page, int $perPage = 25): LengthAwarePaginator
     {
-        $like = '%'.addcslashes(trim((string) $search), '%_\\').'%';
-
         $generics = DrugGeneric::query()
-            ->when(filled($search), fn ($query) => $query->where('name', 'like', $like))
+            ->tap(new RankedSearch($search, ['name']))
             ->orderBy('name')
             ->paginate($perPage, ['*'], 'page', $page);
 

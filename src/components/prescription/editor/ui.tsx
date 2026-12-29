@@ -15,6 +15,7 @@ import { createPortal } from "react-dom";
 import { Circle, Grip, Plus, Trash2, X } from "lucide-react";
 import { searchRxTerms, type RxTermType } from "@/actions/prescriptions";
 import { cn } from "@/lib/utils";
+import { bestMatchFirst, searchIn } from "@/lib/search";
 
 export const BRAND = "#136AFB";
 
@@ -418,8 +419,9 @@ export function SuggestInput({
     };
   }, [remoteType, open, term]);
 
-  const local = options.filter((option) => !filter || option.toLowerCase().includes(term));
-  const shown = [...local, ...remote.filter((option) => !local.includes(option))].slice(0, 30);
+  const local = filter ? searchIn(options, term, (option) => [option]) : options;
+  const all = [...local, ...remote.filter((option) => !local.includes(option))];
+  const shown = (filter ? bestMatchFirst(all, term, (option) => [option]) : all).slice(0, 30);
 
   function choose(option: string) {
     committed.current = true;

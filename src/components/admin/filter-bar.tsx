@@ -50,19 +50,29 @@ export function FilterBar({ path, search, selects = [] }: FilterBarProps) {
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
       {search ? (
-        <div className="relative flex-1">
-          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
-            <Search className="h-4 w-4" />
-          </span>
-          <Input
-            type="search"
-            value={term}
-            onChange={(event) => handleSearch(event.target.value)}
-            placeholder={search.placeholder}
-            aria-label={search.placeholder}
-            className="pl-9"
-          />
-        </div>
+        <form
+          role="search"
+          className="flex w-full gap-2 sm:w-auto"
+          onSubmit={(event) => {
+            event.preventDefault();
+            visit(term);
+          }}
+        >
+          <div className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
+            <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
+              <Search className="h-4 w-4" />
+            </span>
+            <Input
+              type="search"
+              value={term}
+              onChange={(event) => handleSearch(event.target.value)}
+              placeholder={search.placeholder}
+              aria-label={search.placeholder}
+              className="pl-9"
+            />
+          </div>
+          <Button type="submit">Search</Button>
+        </form>
       ) : null}
       {selects.map((select) => (
         <Select

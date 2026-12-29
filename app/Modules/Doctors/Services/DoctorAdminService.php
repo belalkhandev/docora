@@ -12,6 +12,7 @@ use App\Modules\Doctors\Enums\DoctorStatus;
 use App\Modules\Doctors\Enums\DoctorType;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Seo\Services\SitemapCache;
+use App\Support\RankedSearch;
 use App\Support\RichText;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -34,13 +35,9 @@ final readonly class DoctorAdminService
             ->with(['specialties:id,name', 'chambers:id,doctor_id,area_id', 'chambers.area:id,name,city_id', 'chambers.area.city:id,name'])
             ->when($status, fn (Builder $query, string $value) => $value === 'unclaimed' ? $query->unclaimed() : $query->where('status', $value))
             ->when($specialty, fn (Builder $query, string $value) => $query->whereHas('specialties', fn (Builder $inner) => $inner->where('name', $value)))
-            ->when($search, fn (Builder $query, string $term) => $query->where(fn (Builder $inner) => $inner
-                ->where('first_name', 'like', "{$term}%")
-                ->orWhere('last_name', 'like', "{$term}%")
-                ->orWhere('email', 'like', "{$term}%")
-                ->orWhere('registration_number', 'like', "{$term}%")
-                ->orWhere('phone', 'like', "{$term}%")
-                ->orWhereHas('specialties', fn (Builder $specialtyQuery) => $specialtyQuery->where('name', 'like', "{$term}%"))))
+            ->tap(new RankedSearch($search, fn (Builder $inner, string $pattern) => $inner
+                ->whereAny([DB::raw("CONCAT_WS(' ', first_name, last_name)"), 'email', 'registration_number', 'phone'], 'like', $pattern)
+                ->orWhereHas('specialties', fn (Builder $specialties) => $specialties->where('name', 'like', $pattern))))
             ->orderByRaw("status = 'pending' DESC")
             ->orderByDesc('id')
             ->paginate($perPage, ['id', 'slug', 'title', 'first_name', 'last_name', 'email', 'phone', 'registration_number', 'type', 'status', 'is_listed', 'rating', 'reviews_count', 'profile_photo_url', 'imported_at', 'claimed_at', 'created_at'], 'page', $page);
