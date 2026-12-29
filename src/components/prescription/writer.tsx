@@ -124,7 +124,7 @@ import {
   type PlacedSection,
 } from "./screen";
 import type { SheetDoctor } from "./sheet";
-import { paperDims } from "./sheet";
+import { paperDims, withoutOwnPad } from "./sheet";
 import { formatPadDate, type PadContext } from "./cells";
 
 interface WriterProps {
@@ -1325,8 +1325,7 @@ export function PrescriptionWriter({
         iconOnly
         buttonClass={barIcon}
       >
-        {/* A file has no pre-printed paper behind it, so the header is always included. */}
-        <PrescriptionPad {...pad} print={{ ...print, showHeader: true }} />
+        <PrescriptionPad {...pad} print={withoutOwnPad(print)} />
       </PdfActions>
     ) : null;
 
