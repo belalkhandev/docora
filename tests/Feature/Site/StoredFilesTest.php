@@ -9,17 +9,14 @@ use Illuminate\Support\Str;
 /** The settings with FILES_ON_R2 turned on or off. */
 function fileSettings(bool $onR2): array
 {
-    $before = $_ENV['FILES_ON_R2'] ?? null;
-    $_ENV['FILES_ON_R2'] = $onR2 ? 'true' : 'false';
+    // Laravel reads both, and which one has the value depends on the .env file.
+    [$server, $env] = [$_SERVER, $_ENV];
+    $_SERVER['FILES_ON_R2'] = $_ENV['FILES_ON_R2'] = $onR2 ? 'true' : 'false';
 
     try {
         return require config_path('filesystems.php');
     } finally {
-        if ($before === null) {
-            unset($_ENV['FILES_ON_R2']);
-        } else {
-            $_ENV['FILES_ON_R2'] = $before;
-        }
+        [$_SERVER, $_ENV] = [$server, $env];
     }
 }
 
