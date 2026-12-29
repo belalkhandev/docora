@@ -41,6 +41,10 @@
 
 /* In the base layer, so a page such as the waiting room screen can set its own colours on <body>. */
 @layer base {
+  html {
+    color-scheme: light;
+  }
+
   body {
     background: var(--color-paper);
     color: var(--color-slate-900);
@@ -54,81 +58,6 @@
 
 html:lang(bn) * {
   letter-spacing: 0 !important;
-}
-
-.theme-dark {
-  color-scheme: dark;
-
-  --color-white: #25272d;
-  --color-paper: #1c1e23;
-  --color-slate-50: #1c1e23;
-  --color-slate-100: #2e3138;
-  --color-slate-200: #393c44;
-  --color-slate-300: #4a4e58;
-  --color-slate-400: #6f7480;
-  --color-slate-500: #8d919b;
-  --color-slate-600: #a7abb5;
-  --color-slate-700: #c3c6ce;
-  --color-slate-800: #dcdee3;
-  --color-slate-900: #f1f2f4;
-
-  --color-brand-50: #18283d;
-  --color-brand-100: #1b3556;
-  --color-brand-200: #25497a;
-  --color-brand-700: #7cc0ff;
-  --color-brand-800: #a6d5ff;
-
-  --color-emerald-50: #1c2c29;
-  --color-emerald-200: #2b5448;
-  --color-emerald-700: #6ee7b7;
-  --color-amber-50: #2d2819;
-  --color-amber-200: #5c4a1c;
-  --color-amber-700: #fcd34d;
-  --color-rose-50: #33202a;
-  --color-rose-200: #6a3445;
-  --color-rose-400: #fb7185;
-  --color-rose-600: #fb7185;
-  --color-rose-700: #fda4af;
-  --color-accent-100: #2d2819;
-  --color-accent-700: #f0b65c;
-}
-
-.theme-dark .text-white {
-  color: #f2f2f2;
-}
-
-/*
- * Public site (landing, doctor profile, auth): theme is dark | light | system,
- * resolved by <x-theme.init> which toggles .theme-dark on <html>. The panel
- * palette above is reused; the always-dark brand bands (header strip, AI
- * section, CTA, footer) keep light-theme tokens so their white cards and pale
- * text stay readable.
- */
-.theme-auto:not(.theme-dark) {
-  color-scheme: light;
-}
-
-.theme-auto.theme-dark :is(.bg-brand-800, .bg-brand-900, .bg-brand-950) {
-  --color-white: #f2f2f2;
-  --color-slate-50: #f8fafc;
-  --color-slate-100: #f1f5f9;
-  --color-slate-200: #e2e8f0;
-  --color-slate-300: #cbd5e1;
-  --color-slate-400: #94a3b8;
-  --color-slate-500: #64748b;
-  --color-slate-600: #475569;
-  --color-slate-700: #334155;
-  --color-slate-800: #1e293b;
-  --color-slate-900: #0f172a;
-  --color-brand-50: #eff7ff;
-  --color-brand-100: #dbeeff;
-  --color-brand-200: #bfe0ff;
-  --color-brand-700: #0066d1;
-  --color-brand-800: #0052a8;
-}
-
-.theme-auto.theme-dark .bg-brand-600.hover\:bg-brand-700:hover {
-  background-color: var(--color-brand-500);
 }
 
 .article-body {

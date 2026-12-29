@@ -197,7 +197,7 @@ it('keeps the doctor login and the patient login apart', function (): void {
     sharedPatient($doctor, ['name' => 'Karim Uddin', 'phone' => '01811223344']);
 
     $this->actingAs($user)->get('/patient')->assertRedirect('/patient/login');
-    $this->get('/patient/login')->assertInertia(fn (Assert $page) => $page->component('Portal/Login'));
+    $this->get('/patient/login')->assertRedirect('/login?as=patient');
 
     portalLogin($this, '01811223344');
     $this->post('/patient/logout')->assertRedirect('/patient/login');
@@ -205,7 +205,19 @@ it('keeps the doctor login and the patient login apart', function (): void {
     $this->assertAuthenticatedAs($user);
 });
 
+it('shows a wrong code on the code page and lets the patient ask again or use another number', function (): void {
+    [, $doctor] = portalDoctor();
+    sharedPatient($doctor, ['name' => 'Karim', 'phone' => '01811223344']);
+
+    $this->post('/patient/login', ['phone' => '01811223344']);
+    $this->from('/patient/verify')->followingRedirects()->post('/patient/verify', ['code' => '000000'])->assertOk()
+        ->assertSee('That code is not correct or has expired.')
+        ->assertSee('action="'.route('portal.send').'"', false)
+        ->assertSee('href="'.locale_route('login', ['as' => 'patient']).'"', false);
+});
+
 it('shows the code page in the language of the reader', function (string $locale, string $heading): void {
     $this->withUnencryptedCookie('locale', $locale)->withSession(['portal.pending' => '01811223344'])->get('/patient/verify')
-        ->assertInertia(fn (Assert $page) => $page->component('Portal/Verify')->where('words.enter', $heading));
+        ->assertOk()->assertSee($heading)->assertSee('01811223344')->assertSee('noindex, nofollow', false)
+        ->assertSee('<header', false)->assertSee('<footer', false);
 })->with(['bangla' => ['bn', 'কোডটি লিখুন'], 'english' => ['en', 'Enter your code']]);

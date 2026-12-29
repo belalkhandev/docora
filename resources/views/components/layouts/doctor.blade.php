@@ -1,6 +1,5 @@
 @props(['doctor'])
 
-@inject('locales', 'App\Modules\Locale\Services\LocaleService')
 @php
     $nav = ui('doctorSite.nav');
     $profile = $doctor->url;
@@ -16,11 +15,9 @@
     ];
     $book = Route::has('doctors.book') ? locale_route('doctors.book', ['doctor' => $doctor->slug]) : $profile;
     $drawerItems = array_map(fn (array $link): array => ['href' => $link[0], 'label' => $link[1]], $links);
-    $other = $locales->other();
-    $switchUrl = $other ? $locales->switchUrl($other) : null;
 @endphp
 <!DOCTYPE html>
-<html lang="{{ app()->getLocale() }}" class="theme-auto h-full antialiased">
+<html lang="{{ app()->getLocale() }}" class="h-full antialiased">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -28,7 +25,6 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @include('seo::head')
     <script>document.documentElement.classList.add('js')</script>
-    <x-theme.init />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-full">
@@ -36,26 +32,17 @@
     <div data-scroll-progress aria-hidden="true" class="fixed inset-x-0 top-0 z-50 h-0.5 origin-left scale-x-0 bg-brand-600"></div>
 
     <div class="flex min-h-screen flex-col">
-        <div class="bg-brand-900 text-brand-100">
-            <div class="mx-auto flex h-10 max-w-site items-center justify-between gap-4 px-4 text-xs sm:px-6 lg:px-8">
-                <p class="inline-flex items-center gap-2">
-                    <x-lucide-phone class="h-3 w-3" />
-                    {{ ui('header.emergency') }} <span class="font-semibold text-white">{{ ui_number(999) }}</span>
-                </p>
-                <div class="flex items-center gap-3">
-                    <x-theme.switch />
-                    <a href="{{ locale_route('join.choose') }}" class="hidden font-semibold text-white hover:underline md:inline">{{ ui('header.forProfessionals') }}</a>
-                    <span class="hidden text-brand-300 md:inline" aria-hidden="true">|</span>
-                    @auth
-                        <a href="{{ auth()->user()->role->homePath() }}" class="hidden font-semibold text-white hover:underline md:inline">{{ auth()->user()->name }}</a>
-                    @elseif (session()->has(\App\Modules\Portal\Http\Middleware\EnsurePatientSession::KEY))
-                        <a href="{{ url('/patient') }}" class="hidden font-semibold text-white hover:underline md:inline">{{ ui('header.myHealth') }}</a>
-                    @else
-                        <a href="{{ locale_route('login') }}" class="hidden font-semibold text-white hover:underline md:inline">{{ ui('header.login') }}</a>
-                    @endauth
-                </div>
-            </div>
-        </div>
+        <x-layouts.partials.top-bar>
+            @auth
+                <a href="{{ auth()->user()->role->homePath() }}" class="hidden font-semibold text-white hover:underline md:inline">{{ auth()->user()->name }}</a>
+            @elseif (session()->has(\App\Modules\Portal\Http\Middleware\EnsurePatientSession::KEY))
+                <a href="{{ url('/patient') }}" class="hidden font-semibold text-white hover:underline md:inline">{{ ui('header.myHealth') }}</a>
+            @else
+                <a href="{{ locale_route('register') }}" class="hidden font-semibold text-white hover:underline md:inline">{{ ui('header.joinDoctor') }}</a>
+                <span class="hidden text-brand-300 md:inline" aria-hidden="true">|</span>
+                <a href="{{ locale_route('login') }}" class="hidden font-semibold text-white hover:underline md:inline">{{ ui('header.login') }}</a>
+            @endauth
+        </x-layouts.partials.top-bar>
 
         <header x-data="{ stuck: false }" x-init="stuck = window.scrollY > 0" @scroll.window.passive="stuck = window.scrollY > 0" :class="stuck ? 'border-slate-200 bg-paper/95 backdrop-blur' : 'border-transparent bg-transparent'" class="sticky top-0 z-30 border-b transition-colors duration-200">
             <div class="mx-auto flex h-16 max-w-site items-center justify-between gap-3 px-4 sm:px-6 lg:h-[5.25rem] lg:grid lg:grid-cols-[1fr_auto_1fr] lg:px-8">
@@ -68,9 +55,6 @@
                     @endforeach
                 </nav>
                 <div class="flex items-center justify-end gap-2 lg:gap-4">
-                    @if ($switchUrl)
-                        <a href="{{ $switchUrl }}" lang="{{ $other }}" rel="nofollow" aria-label="{{ ui('header.language') }}: {{ config("docora.locales.{$other}.name") }}" class="hidden rounded-md border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 lg:inline-flex">{{ config("docora.locales.{$other}.short") }}</a>
-                    @endif
                     @if ($doctor->accepts_appointments)
                         <x-ui.button :href="$book">
                             <span class="hidden sm:inline">{{ ui('common.makeAppointment') }}</span>

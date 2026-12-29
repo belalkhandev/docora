@@ -265,10 +265,10 @@ it('saves settings and switches between organizations', function (): void {
 });
 
 it('takes public applications as pending organizations', function (): void {
-    $this->withUnencryptedCookie('locale', 'en')->get('/for-organizations')->assertOk()->assertSee('Docora for organizations')->assertSee('Trade licence no.');
-    $this->withUnencryptedCookie('locale', 'bn')->get('/for-organizations')->assertOk()->assertSee('প্রতিষ্ঠানের জন্য Docora')->assertSee('ট্রেড লাইসেন্স নম্বর');
+    $this->withUnencryptedCookie('locale', 'en')->get('/register/organization')->assertOk()->assertSee('Create your organization account')->assertSee('Trade licence no.');
+    $this->withUnencryptedCookie('locale', 'bn')->get('/register/organization')->assertOk()->assertSee('আপনার প্রতিষ্ঠানের অ্যাকাউন্ট তৈরি করুন')->assertSee('ট্রেড লাইসেন্স নম্বর');
 
-    $this->post('/for-organizations', [
+    $this->post('/register/organization', [
         'type' => 'diagnostic',
         'name' => 'Popular Diagnostics',
         'phone' => '01700000000',
@@ -287,7 +287,7 @@ it('takes public applications as pending organizations', function (): void {
     $this->assertAuthenticatedAs($organization->owner());
 
     auth()->logout();
-    $apply = fn (string $type, array $more = []) => $this->post('/for-organizations', ['type' => $type, ...$more, 'name' => 'X', 'phone' => '1', 'address' => 'a', 'trade_license_no' => 't', 'owner_name' => 'n', 'owner_email' => 'n@x.test', 'owner_phone' => '01700000010', 'password' => 'secret-pass', 'password_confirmation' => 'secret-pass']);
+    $apply = fn (string $type, array $more = []) => $this->post('/register/organization', ['type' => $type, ...$more, 'name' => 'X', 'phone' => '1', 'address' => 'a', 'trade_license_no' => 't', 'owner_name' => 'n', 'owner_email' => 'n@x.test', 'owner_phone' => '01700000010', 'password' => 'secret-pass', 'password_confirmation' => 'secret-pass']);
 
     $apply('pharma')->assertSessionHasErrors('dgda_license_no');
     $apply('pharmacy')->assertSessionHasErrors('dgda_license_no');
@@ -295,17 +295,17 @@ it('takes public applications as pending organizations', function (): void {
     expect(Organization::query()->where('type', 'pharmacy')->sole()->dgda_license_no)->toBe('DL-7');
 });
 
-it('opens the application form on the organization type picked in the registration menu', function (): void {
+it('opens the application form on the organization type picked on the page for organizations', function (): void {
     $selected = function (string $url): ?string {
         $html = $this->withUnencryptedCookie('locale', 'en')->get($url)->assertOk()->getContent();
 
         return preg_match('~<option value="(\w+)"\s+selected~', $html, $match) ? $match[1] : null;
     };
 
-    expect($selected('/for-organizations'))->toBe('hospital')
-        ->and($selected('/for-organizations?type=clinic'))->toBe('clinic')
-        ->and($selected('/for-organizations?type=pharma'))->toBe('pharma')
-        ->and($selected('/for-organizations?type=bogus'))->toBe('hospital');
+    expect($selected('/register/organization'))->toBe('hospital')
+        ->and($selected('/register/organization?type=clinic'))->toBe('clinic')
+        ->and($selected('/register/organization?type=pharma'))->toBe('pharma')
+        ->and($selected('/register/organization?type=bogus'))->toBe('hospital');
 });
 
 it('drops a suspended organization from the directory', function (): void {

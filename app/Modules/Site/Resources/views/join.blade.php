@@ -16,50 +16,12 @@
         </div>
     </section>
 
-    <section class="border-b border-slate-200">
-        <div data-stagger class="mx-auto grid max-w-site gap-6 px-4 py-10 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
-            @foreach ($copy['pillars'] as $pillar)
-                <div data-stagger-item class="flex items-start gap-4">
-                    <span @class(['flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', 'bg-brand-100 text-brand-800' => ! $loop->last, 'bg-accent-100 text-accent-700' => $loop->last])>
-                        <x-dynamic-component :component="'lucide-'.$pillar['icon']" class="h-5 w-5" />
-                    </span>
-                    <div>
-                        <p class="font-display text-base font-bold text-slate-900">{{ $pillar['title'] }}</p>
-                        <p class="mt-0.5 text-sm leading-6 text-slate-600">{{ $pillar['text'] }}</p>
-                    </div>
-                </div>
-            @endforeach
-        </div>
-    </section>
+    <x-landing.pillars :items="$copy['pillars']" />
 
     <section class="pt-16 sm:pt-24">
         <div class="mx-auto grid max-w-site items-center gap-12 px-4 sm:px-6 lg:grid-cols-2 lg:gap-20 lg:px-8">
-            <div data-reveal>
-                <p class="text-xs font-semibold uppercase tracking-[0.16em] text-brand-700">{{ $copy['appointments']['eyebrow'] }}</p>
-                <h2 class="mt-3 font-display text-3xl font-bold leading-tight tracking-tight text-slate-900 sm:text-[2.5rem]">{{ $copy['appointments']['title'] }}</h2>
-                <p class="mt-5 text-lg leading-8 text-slate-600">{{ $copy['appointments']['description'] }}</p>
-                <ul class="mt-7 space-y-3.5">
-                    @foreach ($copy['appointments']['features'] as $feature)
-                        <li class="flex gap-3 text-base leading-7 text-slate-800"><x-lucide-check class="mt-1 h-5 w-5 shrink-0 text-brand-700" />{{ $feature }}</li>
-                    @endforeach
-                </ul>
-            </div>
-            <div data-reveal class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-brand-900/10">
-                <div class="flex items-center justify-between border-b border-slate-100 bg-paper px-6 py-4">
-                    <span class="font-display text-base font-bold text-slate-900">{{ $copy['appointments']['panel']['title'] }}</span>
-                    <span class="text-sm font-semibold text-brand-700">{{ $copy['appointments']['panel']['chamber'] }}</span>
-                </div>
-                @foreach ($copy['appointments']['panel']['rows'] as $index => $row)
-                    <div class="flex items-center gap-4 border-b border-slate-100 px-6 py-4 last:border-b-0">
-                        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-brand-50 text-sm font-bold text-brand-700">{{ ui_number($index + 1) }}</span>
-                        <div class="min-w-0 flex-1">
-                            <p class="text-sm font-semibold text-slate-900">{{ $row['name'] }}</p>
-                            <p class="text-xs text-slate-500">{{ $row['time'] }}</p>
-                        </div>
-                        <span @class(['rounded-full px-3 py-1 text-xs font-bold', 'bg-brand-100 text-brand-800' => $row['tone'] === 'confirmed', 'bg-accent-100 text-accent-700' => $row['tone'] !== 'confirmed'])>{{ $row['status'] }}</span>
-                    </div>
-                @endforeach
-            </div>
+            <x-landing.feature-text :copy="$copy['appointments']" />
+            <x-landing.serial-panel :panel="$copy['appointments']['panel']" />
         </div>
     </section>
 
@@ -68,16 +30,7 @@
             <div data-reveal class="order-2 lg:order-1">
                 <x-landing.video-frame :url="$videos['prescription']" :label="$copy['prescriptions']['video']" />
             </div>
-            <div data-reveal class="order-1 lg:order-2">
-                <p class="text-xs font-semibold uppercase tracking-[0.16em] text-brand-700">{{ $copy['prescriptions']['eyebrow'] }}</p>
-                <h2 class="mt-3 font-display text-3xl font-bold leading-tight tracking-tight text-slate-900 sm:text-[2.5rem]">{{ $copy['prescriptions']['title'] }}</h2>
-                <p class="mt-5 text-lg leading-8 text-slate-600">{{ $copy['prescriptions']['description'] }}</p>
-                <ul class="mt-7 space-y-3.5">
-                    @foreach ($copy['prescriptions']['features'] as $feature)
-                        <li class="flex gap-3 text-base leading-7 text-slate-800"><x-lucide-check class="mt-1 h-5 w-5 shrink-0 text-brand-700" />{{ $feature }}</li>
-                    @endforeach
-                </ul>
-            </div>
+            <x-landing.feature-text :copy="$copy['prescriptions']" class="order-1 lg:order-2" />
         </div>
     </section>
 
@@ -153,22 +106,7 @@
         </div>
     </section>
 
-    <x-landing.section id="how-to-join" :eyebrow="$copy['steps']['eyebrow']" :title="$copy['steps']['title']">
-        <div class="relative">
-            <div class="absolute bottom-6 left-6 top-6 w-0.5 bg-brand-100 lg:bottom-auto lg:left-6 lg:right-6 lg:top-6 lg:h-0.5 lg:w-auto" aria-hidden="true"></div>
-            <ol data-stagger class="relative grid gap-10 lg:grid-cols-5 lg:gap-6">
-                @foreach ($copy['steps']['items'] as $index => $step)
-                    <li data-stagger-item class="flex gap-5 lg:block">
-                        <span @class(['relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-brand-600 font-display text-lg font-bold', 'bg-brand-600 text-white' => $loop->last, 'bg-white text-brand-700' => ! $loop->last])>{{ ui_number($index + 1) }}</span>
-                        <div class="lg:mt-5">
-                            <h3 class="font-display text-lg font-bold leading-snug text-slate-900">{{ $step['title'] }}</h3>
-                            <p class="mt-2 text-sm leading-7 text-slate-600">{{ $step['description'] }}</p>
-                        </div>
-                    </li>
-                @endforeach
-            </ol>
-        </div>
-    </x-landing.section>
+    <x-landing.steps :copy="$copy['steps']" />
 
     <x-landing.section id="pricing" :eyebrow="$copy['plans']['eyebrow']" :title="$copy['plans']['title']" :description="$copy['plans']['description']" class="border-t border-slate-200 bg-paper">
         @isset($copy['plans']['trial'])
@@ -182,54 +120,13 @@
         @endisset
         <div data-stagger class="grid gap-6 md:grid-cols-3">
             @foreach ($copy['plans']['items'] as $plan)
-                @php($featured = $loop->last)
-                <article data-stagger-item @class(['relative flex flex-col overflow-hidden rounded-2xl bg-white p-7', 'border-2 border-brand-600 shadow-xl shadow-brand-600/10' => $featured, 'border border-slate-200' => ! $featured])>
-                    @isset($plan['off'])
-                        <span class="absolute -right-14 top-8 w-52 rotate-45 bg-[#E11D48] py-2 text-center text-base font-bold uppercase tracking-wide text-white shadow-md shadow-[#E11D48]/30">{{ $plan['off'] }}</span>
-                    @endisset
-                    <span class="text-sm font-bold text-brand-700">{{ $plan['tag'] }}</span>
-                    <h3 @class(['mt-3 font-display text-2xl font-bold leading-snug text-slate-900', 'pr-10' => isset($plan['off'])])>{{ $plan['name'] }}</h3>
-                    <p class="mt-2 min-h-[4.5rem] text-sm leading-6 text-slate-600">{{ $plan['description'] }}</p>
-                    <p class="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-0">
-                        @isset($plan['was'])
-                            <span class="w-full text-lg font-semibold text-slate-400 line-through decoration-2" aria-label="{{ $plan['was'] }}">{{ $plan['was'] }}</span>
-                        @endisset
-                        <span class="font-display text-5xl font-bold tracking-tight text-slate-900">{{ $plan['price'] }}</span>
-                        <span class="text-lg font-semibold text-slate-500">{{ $plan['period'] }}</span>
-                    </p>
-                    <ul class="mt-6 flex-1 space-y-3 border-t border-slate-200 pt-6 text-sm leading-6">
-                        @foreach ($plan['features'] as $feature)
-                            <li class="flex gap-3 text-slate-800"><x-lucide-check class="mt-1 h-4 w-4 shrink-0 text-brand-600" />{{ $feature }}</li>
-                        @endforeach
-                    </ul>
-                    <x-ui.button size="lg" :variant="$featured ? 'primary' : 'secondary'" :href="locale_route('register')" class="mt-8 w-full">{{ $plan['cta'] }}</x-ui.button>
-                </article>
+                <x-landing.plan :plan="$plan" :href="locale_route('register')" :featured="$loop->last" />
             @endforeach
         </div>
     </x-landing.section>
 
-    <x-landing.section id="faq" :eyebrow="$copy['faq']['eyebrow']" :title="$copy['faq']['title']" class="border-t border-slate-200">
-        <div class="max-w-4xl border-t border-slate-300">
-            @foreach ($copy['faq']['items'] as $item)
-                <details class="group border-b border-slate-200">
-                    <summary class="flex cursor-pointer list-none items-center justify-between gap-6 py-5 font-display text-xl font-bold text-slate-900 [&::-webkit-details-marker]:hidden">
-                        {{ $item['question'] }}
-                        <x-lucide-plus class="h-5 w-5 shrink-0 text-slate-400 transition-transform group-open:rotate-45" />
-                    </summary>
-                    <p class="max-w-2xl pb-6 text-base leading-7 text-slate-600">{{ $item['answer'] }}</p>
-                </details>
-            @endforeach
-        </div>
-    </x-landing.section>
+    <x-landing.questions :copy="$copy['faq']" />
 
-    <section class="bg-brand-800">
-        <div class="mx-auto flex max-w-site flex-col gap-8 px-4 py-16 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8 lg:py-20">
-            <h2 class="max-w-2xl font-display text-3xl font-bold leading-tight tracking-tight text-white sm:text-5xl sm:leading-tight">{{ $copy['cta']['title'] }} <span class="text-brand-200">{{ $copy['cta']['titleAccent'] }}</span></h2>
-            <div class="flex flex-wrap gap-3">
-                <a href="{{ locale_route('register') }}" class="inline-flex h-12 items-center rounded-md bg-white px-6 text-sm font-semibold text-brand-900 hover:bg-brand-50">{{ $copy['cta']['register'] }}</a>
-                <a href="{{ locale_route('login', ['as' => 'doctor']) }}" class="inline-flex h-12 items-center rounded-md border border-brand-500 px-6 text-sm font-semibold text-white hover:bg-brand-700">{{ $copy['cta']['login'] }}</a>
-            </div>
-        </div>
-    </section>
+    <x-landing.closing :copy="$copy['cta']" :href="locale_route('register')" />
     </div>
 </x-layouts.public>

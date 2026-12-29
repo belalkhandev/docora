@@ -4,12 +4,13 @@ namespace App\Modules\Portal\Http\Controllers;
 
 use App\Modules\Portal\Http\Middleware\EnsurePatientSession;
 use App\Modules\Portal\Services\PortalOtpService;
+use App\Modules\Seo\Services\SeoBuilder;
 use App\Modules\Sms\Support\SmsNumbers;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 use Inertia\Inertia;
-use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 final class PortalAuthController
@@ -18,13 +19,13 @@ final class PortalAuthController
 
     public function __construct(private readonly PortalOtpService $otp) {}
 
-    public function login(Request $request): Response|RedirectResponse
+    public function login(Request $request): SymfonyResponse
     {
         if ($request->session()->has(EnsurePatientSession::KEY)) {
             return redirect()->route('portal.home');
         }
 
-        return Inertia::render('Portal/Login', ['words' => __('auth::messages.portal')]);
+        return Inertia::location(locale_route('login', ['as' => 'patient']));
     }
 
     public function send(Request $request): RedirectResponse
@@ -50,7 +51,7 @@ final class PortalAuthController
         return redirect()->route('portal.verify');
     }
 
-    public function verifyForm(Request $request): Response|RedirectResponse
+    public function verifyForm(Request $request, SeoBuilder $seo): View|RedirectResponse
     {
         $phone = $request->session()->get(self::PENDING);
 
@@ -58,7 +59,9 @@ final class PortalAuthController
             return redirect()->route('portal.login');
         }
 
-        return Inertia::render('Portal/Verify', ['phone' => $phone, 'resendIn' => $this->otp->secondsUntilResend($phone), 'words' => __('auth::messages.portal')]);
+        $seo->title(__('auth::messages.portal.enter'))->noindex();
+
+        return view('portal::verify', ['phone' => $phone, 'resendIn' => $this->otp->secondsUntilResend($phone)]);
     }
 
     public function verify(Request $request): SymfonyResponse

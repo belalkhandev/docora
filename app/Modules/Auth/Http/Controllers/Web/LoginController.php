@@ -4,7 +4,6 @@ namespace App\Modules\Auth\Http\Controllers\Web;
 
 use App\Modules\Auth\Data\LoginData;
 use App\Modules\Auth\Services\AuthService;
-use App\Modules\Portal\Http\Middleware\EnsurePatientSession;
 use App\Modules\Seo\Services\SeoBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,19 +35,13 @@ final class LoginController extends Controller
         return redirect(locale_route('home'));
     }
 
-    /** Patients come here most. Someone stopped at a page of a doctor or an organization, or whose password was wrong, gets their own form. */
+    /** Doctors and organizations come first. Only someone who chose the patient form, or made a mistake in it, gets that one. */
     private function opensForProfessional(Request $request): bool
     {
         if ($request->has('as')) {
-            return $request->query('as') === 'doctor';
+            return $request->query('as') !== 'patient';
         }
 
-        if ($request->session()->hasOldInput('phone')) {
-            return false;
-        }
-
-        return $request->session()->hasOldInput('email')
-            || $request->session()->has('url.intended')
-            || $request->session()->has(EnsurePatientSession::KEY);
+        return ! $request->session()->hasOldInput('phone');
     }
 }
