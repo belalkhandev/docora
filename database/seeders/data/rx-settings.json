@@ -131,31 +131,31 @@
       "Dyslipidaemia"
     ],
     "investigations": [
-      "CBC",
+      "CBC with ESR",
       "ECG",
       "Echocardiogram",
-      "Lipid profile",
-      "RBS",
+      "Lipid Profile",
+      "Random Blood Sugar (RBS)",
       "HbA1c",
-      "S. creatinine",
-      "Chest X-ray P/A view",
+      "Serum Creatinine",
+      "X-ray Chest P/A View",
       "Urine R/M/E"
     ],
     "advices": [
-      "Take less salt and oily food",
-      "Walk for 30 minutes every day",
-      "Avoid smoking",
-      "Drink plenty of water",
+      "Do not eat very spicy, oily or fried food",
+      "Walk for 30 minutes every morning and afternoon",
+      "Smoking is strictly forbidden",
+      "Drink enough water",
       "Check blood pressure regularly",
-      "Take medicines on time"
+      "Take your medicines regularly"
     ],
     "medicines": [
       "Tablet Napa 500 mg",
       "Tablet Amdocal 5 mg",
-      "Tab. Angilock 50 mg",
-      "Tab. Atova 10 mg",
-      "Capsule Seclo 20mg",
-      "Tab. Comet 500 mg"
+      "Tablet Angilock 50 mg",
+      "Tablet Atova 10 mg",
+      "Capsule (Delayed Release) Seclo 20 mg",
+      "Tablet Comet 500 mg"
     ],
     "doses": [
       "1+0+1",
