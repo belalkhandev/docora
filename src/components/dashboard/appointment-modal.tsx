@@ -11,7 +11,7 @@ import { failure as failureFrom } from "@/lib/actions";
 import { sessionsOn } from "@/lib/appointments/booking";
 import { BLOOD_GROUPS, DOB_FROM_YEAR, ageFromDob } from "@/lib/patient";
 import { toastAction } from "@/lib/toast";
-import { cn, formatCurrency, formatTime, toISODate } from "@/lib/utils";
+import { cn, formatFee, formatTime, toISODate } from "@/lib/utils";
 import type { ActionFailure } from "@/types/api";
 import { GENDERS, VISIT_TYPES, visitTypeLabel, type VisitType } from "@/types/appointment";
 import type { Chamber } from "@/types/doctor";
@@ -395,7 +395,7 @@ export function AppointmentModal({ open, chambers: ownChambers = [], doctors, pr
               </div>
               <div className="rounded-md bg-gray-50 px-4 py-2.5">
                 <p className="text-xs text-gray-500">Consultation fee</p>
-                <p className="text-base font-bold text-gray-900">{chamber ? formatCurrency(chamber.fee, "BDT") : "—"}</p>
+                <p className="text-base font-bold text-gray-900">{chamber ? formatFee(chamber.fee, "BDT") : "—"}</p>
               </div>
             </div>
             <p className="mt-4 rounded-md bg-gray-50 px-4 py-3 text-xs text-gray-600">The serial number is issued when the appointment is confirmed, and the patient is notified.</p>

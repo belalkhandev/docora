@@ -127,6 +127,10 @@ final readonly class DoctorAccess
             }
         }
 
+        if ($doctor->chambers()->where(fn ($query) => $query->whereNull('fee')->orWhereNotNull('hours_note'))->exists()) {
+            $gaps['chamber_details'] = 'Fee and visiting hours of every chamber';
+        }
+
         return $gaps;
     }
 

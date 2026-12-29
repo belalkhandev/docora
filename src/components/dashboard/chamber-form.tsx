@@ -81,6 +81,7 @@ export function ChamberForm({
   const showSchedule = section === "all" || section === "schedule";
   const showBooking = section === "all" || section === "pricing";
   const busy = isPending || creating;
+  const feeCanBeUnknown = initialValues.fee === null;
 
   function leave() {
     if (returnTo) router.visit(returnTo);
@@ -220,8 +221,9 @@ export function ChamberForm({
                 id="chamber-fee"
                 type="number"
                 min={0}
+                placeholder={feeCanBeUnknown ? "Leave empty if not known" : undefined}
                 value={values.fee || ""}
-                onChange={(event) => set("fee", event.target.valueAsNumber || 0)}
+                onChange={(event) => set("fee", event.target.valueAsNumber || (feeCanBeUnknown ? null : 0))}
               />
             </Field>
             <Field label="Average consultation minutes" htmlFor="chamber-slot" error={errors.slotMinutes}>

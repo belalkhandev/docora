@@ -56,9 +56,9 @@ export function getDoctorContent(doctor: Doctor, locale: Locale) {
 }
 
 export function getMinFee(doctor: Pick<Doctor, "chambers">) {
-  return doctor.chambers.length > 0
-    ? Math.min(...doctor.chambers.map((chamber) => chamber.fee))
-    : null;
+  const fees = doctor.chambers.flatMap((chamber) => (chamber.fee === null ? [] : [chamber.fee]));
+
+  return fees.length > 0 ? Math.min(...fees) : null;
 }
 
 export function getProfileCompleteness(doctor: Doctor) {

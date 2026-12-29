@@ -222,7 +222,7 @@ final readonly class InvitationService
     /** @return array{0: string, 1: Doctor} */
     private function byRegistration(string $value): array
     {
-        $doctor = Doctor::query()->where('registration_number', trim($value))->first();
+        $doctor = Doctor::query()->claimed()->where('registration_number', trim($value))->first();
         $phone = $doctor ? SmsNumbers::normalize((string) ($doctor->phone ?: $doctor->user?->phone)) : null;
 
         if ($doctor === null) {

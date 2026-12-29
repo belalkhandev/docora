@@ -32,6 +32,10 @@ export function formatCurrency(amount: number, currency: string) {
   }).format(amount);
 }
 
+export function formatFee(amount: number | null, currency: string) {
+  return amount === null ? "Not known" : formatCurrency(amount, currency);
+}
+
 export function formatTime(value: string) {
   const [hours, minutes] = value.split(":").map(Number);
   const period = hours >= 12 ? "PM" : "AM";

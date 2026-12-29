@@ -40,12 +40,15 @@ final readonly class GetDoctorTool implements AssistantTool
             'id' => $chamber->id,
             'name' => $chamber->name,
             'address' => trim("{$chamber->address}, {$chamber->area?->name}, {$chamber->area?->city}", ', '),
-            'fee' => ui_currency($chamber->fee, $doctor->currency),
+            'fee' => $chamber->fee === null ? null : ui_currency($chamber->fee, $doctor->currency),
             'phone' => $chamber->phone,
             'open_days' => collect($chamber->schedule)->where('is_open', true)->map(
                 fn (array $day): string => ucfirst((string) $day['day']).' '.ui_time($day['opens_at']).' – '.ui_time($day['closes_at']),
             )->values()->all(),
+            'hours_note' => $chamber->hours_note,
         ], $doctor->chambers);
+        $years = $doctor->is_claimed || $doctor->years_of_experience > 0 ? $doctor->years_of_experience : null;
+        $rating = $doctor->is_claimed ? $doctor->rating : null;
 
         $summary = [
             'slug' => $doctor->slug,
@@ -53,12 +56,13 @@ final readonly class GetDoctorTool implements AssistantTool
             'specialty' => $doctor->specialtyNames(),
             'degrees' => $doctor->degrees,
             'headline' => $doctor->headline,
-            'experience_years' => $doctor->years_of_experience,
-            'rating' => $doctor->rating,
+            'experience_years' => $years,
+            'rating' => $rating,
             'reviews' => $doctor->reviews_count,
             'languages' => $doctor->languages,
             'services' => array_slice($doctor->services, 0, 8),
             'chambers' => $chambers,
+            'run_by_doctor' => $doctor->is_claimed,
             'profile_url' => $doctor->url,
         ];
 
@@ -68,15 +72,17 @@ final readonly class GetDoctorTool implements AssistantTool
             'name' => $doctor->name,
             'specialty' => $doctor->specialtyNames(),
             'degrees' => $doctor->degrees,
-            'rating' => $doctor->rating,
+            'rating' => $rating,
             'reviews' => $doctor->reviews_count,
-            'experience_years' => $doctor->years_of_experience,
+            'experience_years' => $years,
             'fee' => $doctor->min_fee !== null ? ui_currency($doctor->min_fee, $doctor->currency) : null,
             'areas' => collect($doctor->chambers)->map(fn ($chamber): ?string => $chamber->area ? "{$chamber->area->name}, {$chamber->area->city}" : null)->filter()->unique()->values()->all(),
             'visiting_hours' => $chambers[0]['open_days'] ?? [],
             'distance_km' => null,
             'photo_url' => $doctor->photo_url,
             'profile_url' => $doctor->url,
+            'run_by_doctor' => $doctor->is_claimed,
+            'call_phone' => $doctor->is_claimed ? null : collect($doctor->chambers)->pluck('phone')->filter()->first(),
             'accepting_appointments' => $open,
             'booking_url' => $open ? locale_route('doctors.book', ['doctor' => $doctor->slug]) : null,
         ];

@@ -17,7 +17,7 @@ import {
 import { routes } from "@/config/site";
 import { sessionsOn } from "@/lib/appointments/booking";
 import { toastAction } from "@/lib/toast";
-import { capitalize, formatCurrency, formatTime } from "@/lib/utils";
+import { capitalize, formatFee, formatTime } from "@/lib/utils";
 import type { ActionFailure } from "@/types/api";
 import { APPOINTMENT_STATUSES, VISIT_TYPES, visitTypeLabel } from "@/types/appointment";
 import type { AppointmentStatus, VisitType } from "@/types/appointment";
@@ -215,7 +215,7 @@ export function AppointmentForm({
             <div className="rounded-md bg-slate-50 px-4 py-2.5">
               <p className="text-xs text-slate-500">Consultation fee</p>
               <p className="text-base font-bold text-slate-900">
-                {chamber ? formatCurrency(chamber.fee, currency) : "—"}
+                {chamber ? formatFee(chamber.fee, currency) : "—"}
               </p>
             </div>
           </div>

@@ -33,6 +33,8 @@ final class DoctorSummaryData extends Data
         public ?float $distance_km,
         public string $url,
         public bool $accepts_appointments = true,
+        public bool $is_claimed = true,
+        public ?string $call_phone = null,
     ) {}
 
     public static function fromModel(Doctor $doctor): self
@@ -64,6 +66,8 @@ final class DoctorSummaryData extends Data
             distance_km: isset($doctor->distance_km) ? round((float) $doctor->distance_km, 1) : null,
             url: locale_route('doctors.show', ['doctor' => $doctor->slug]),
             accepts_appointments: (bool) ($doctor->accepts_appointments ?? true),
+            is_claimed: ! $doctor->isUnclaimed(),
+            call_phone: $doctor->isUnclaimed() ? $chambers->pluck('phone')->filter()->first() : null,
         );
     }
 

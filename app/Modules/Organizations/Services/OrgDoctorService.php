@@ -118,7 +118,7 @@ final readonly class OrgDoctorService
             $errors['phone'] = __('organizations::messages.doctor_exists');
         }
 
-        if (Doctor::query()->where('registration_number', trim($data->registration_number))->exists()) {
+        if (Doctor::query()->claimed()->where('registration_number', trim($data->registration_number))->exists()) {
             $errors['registration_number'] = __('organizations::messages.doctor_exists');
         }
 

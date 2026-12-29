@@ -78,6 +78,15 @@ final class DoctorFactory extends Factory
         return $this->state(['profile_paid_at' => null, 'appointments_until' => null, 'prescriptions_until' => null, 'status' => DoctorStatus::Pending, 'accepts_appointments' => false]);
     }
 
+    public function unclaimed(): static
+    {
+        return $this->state([
+            'user_id' => null, 'email' => null, 'phone' => null, 'bio' => null, 'languages' => [], 'services' => [], 'years_of_experience' => 0,
+            'rating' => 0, 'reviews_count' => 0, 'min_fee' => null, 'accepts_appointments' => false,
+            'profile_paid_at' => null, 'appointments_until' => null, 'prescriptions_until' => null, 'imported_at' => now(), 'claimed_at' => null,
+        ]);
+    }
+
     public function dental(): static
     {
         return $this->state(['type' => DoctorType::Dental]);

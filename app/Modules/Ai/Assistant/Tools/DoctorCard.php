@@ -18,9 +18,9 @@ final class DoctorCard
             'name' => $doctor->name,
             'specialty' => $doctor->specialtyNames(),
             'degrees' => $doctor->degrees,
-            'rating' => $doctor->rating,
+            'rating' => $doctor->is_claimed ? $doctor->rating : null,
             'reviews' => $doctor->reviews_count,
-            'experience_years' => $doctor->years_of_experience,
+            'experience_years' => $doctor->is_claimed || $doctor->years_of_experience > 0 ? $doctor->years_of_experience : null,
             'fee' => $doctor->min_fee !== null ? ui_currency($doctor->min_fee, $doctor->currency) : null,
             'areas' => array_map(fn ($area): string => "{$area->name}, {$area->city}", $doctor->areas),
             'visiting_hours' => array_map(
@@ -30,6 +30,8 @@ final class DoctorCard
             'distance_km' => $doctor->distance_km,
             'photo_url' => $doctor->photo_url,
             'profile_url' => $doctor->url,
+            'run_by_doctor' => $doctor->is_claimed,
+            'call_phone' => $doctor->call_phone,
             'accepting_appointments' => $accepting,
             'booking_url' => $accepting ? locale_route('doctors.book', ['doctor' => $doctor->slug]) : null,
         ];

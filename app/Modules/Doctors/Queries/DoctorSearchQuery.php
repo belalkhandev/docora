@@ -45,7 +45,7 @@ final class DoctorSearchQuery
     {
         $relations = [
             'specialties:id,slug,name,name_bn',
-            'activeChambers:id,doctor_id,area_id,position,schedule,is_active',
+            'activeChambers:id,doctor_id,area_id,position,phone,schedule,is_active',
             'activeChambers.area:id,city_id,slug,name,name_bn',
             'activeChambers.area.city:id,slug,name,name_bn',
         ];
@@ -162,6 +162,11 @@ final class DoctorSearchQuery
     private function sort(Builder $query, DoctorSearchData $filters, bool $hasLocation): void
     {
         $sort = $filters->sort ?? ($hasLocation ? 'distance' : 'rating');
+        $claimedFirst = '(doctors.imported_at IS NOT NULL AND doctors.claimed_at IS NULL)';
+
+        if (in_array($sort, ['experience', 'fee'], true)) {
+            $query->orderByRaw($claimedFirst);
+        }
 
         match ($sort) {
             'distance' => $hasLocation
@@ -172,6 +177,6 @@ final class DoctorSearchQuery
             default => $query->orderByDesc('doctors.rating'),
         };
 
-        $query->orderByDesc('doctors.reviews_count')->orderBy('doctors.id');
+        $query->orderByDesc('doctors.reviews_count')->orderByRaw($claimedFirst)->orderBy('doctors.id');
     }
 }

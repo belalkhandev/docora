@@ -10,7 +10,7 @@ interface ApiChamber {
   name: string;
   address: string;
   phone: string | null;
-  fee: number;
+  fee: number | null;
   slot_minutes: number;
   daily_limit: number;
   advance_days: number;
@@ -18,6 +18,7 @@ interface ApiChamber {
   is_active?: boolean;
   area: { name: string; city: string } | null;
   hospital_slug: string | null;
+  hours_note?: string | null;
   letterhead?: ChamberLetterhead | null;
   schedule: {
     day: Weekday;
@@ -50,6 +51,7 @@ export function mapChamber(raw: ApiChamber): Chamber {
       ),
     })),
     isActive: raw.is_active ?? true,
+    hoursNote: raw.hours_note ?? null,
     letterhead: raw.letterhead ?? null,
   };
 }

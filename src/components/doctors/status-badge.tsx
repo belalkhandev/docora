@@ -13,6 +13,10 @@ export function HiddenBadge() {
   return <Badge title="Patients cannot find or book this doctor">Hidden</Badge>;
 }
 
+export function UnclaimedBadge() {
+  return <Badge tone="brand" title="Imported by Docora. The doctor has no login and cannot be booked online.">Not claimed</Badge>;
+}
+
 export function StatusBadge({ status }: { status: DoctorStatus }) {
   return <Badge tone={tones[status]}>{capitalize(status)}</Badge>;
 }

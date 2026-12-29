@@ -19,7 +19,7 @@ final class PhysicianSchema
             'description' => $doctor->headline,
             'medicalSpecialty' => self::specialty($doctor->specialties),
             'knowsLanguage' => $doctor->languages,
-            'priceRange' => $chamber ? "{$doctor->currency} {$chamber->fee}" : null,
+            'priceRange' => $chamber?->fee !== null ? "{$doctor->currency} {$chamber->fee}" : null,
             'telephone' => $chamber?->phone,
             'address' => $chamber ? [
                 '@type' => 'PostalAddress',

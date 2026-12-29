@@ -9,6 +9,7 @@
     $pill = 'rounded bg-brand-50 px-2 py-0.5 text-[0.6875rem] font-bold uppercase tracking-[0.07em] text-brand-700';
     $primary = 'inline-flex h-11 items-center justify-center gap-2 rounded-md bg-brand-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-700 sm:px-6';
     $secondary = 'inline-flex h-11 items-center justify-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 transition-colors hover:border-brand-300 hover:bg-brand-50 sm:px-6';
+    $note = 'rounded-[10px] bg-slate-50 px-3.5 py-3 text-sm leading-6 text-slate-700';
     $textLink = 'inline-flex items-center gap-2 text-sm text-slate-700 hover:text-brand-700 max-lg:min-h-11';
     $state = [
         'today' => null,
@@ -43,11 +44,11 @@
                 <div class="mt-5"><x-doctor.chamber.facts :c="$c" /></div>
                 <div class="mt-6">
                     <span class="mb-2.5 block text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-slate-500">{{ $copy['weekly'] }}</span>
-                    <x-doctor.chamber.week :c="$c" />
+                    @if ($c['hoursNote'])<p class="{{ $note }}">{{ $c['hoursNote'] }}</p>@else<x-doctor.chamber.week :c="$c" />@endif
                 </div>
                 <div class="mt-6 flex flex-wrap gap-2.5">
                     @if ($c['book'])<a href="{{ $c['book'] }}" class="{{ $primary }} max-sm:flex-1"><x-lucide-calendar-days class="h-4 w-4" />{{ $copy['book'] }}</a>@endif
-                    @if ($c['phone'])<a href="tel:{{ $c['tel'] }}" class="{{ $secondary }} max-sm:flex-1"><x-lucide-phone class="h-4 w-4" />{{ $copy['call'] }}</a>@endif
+                    @if ($c['phone'])<a href="tel:{{ $c['tel'] }}" class="{{ $c['callFirst'] ? $primary : $secondary }} max-sm:flex-1"><x-lucide-phone class="h-4 w-4" />{{ $copy['call'] }}</a>@endif
                 </div>
             </div>
             <x-doctor.chamber.map :c="$c" class="min-h-64 border-t border-slate-100 md:min-h-full md:border-l md:border-t-0" />
@@ -67,14 +68,21 @@
                                 <p class="mt-1 text-sm leading-6 text-slate-500">{{ $c['place'] }}</p>
                             </div>
                             <div class="shrink-0 text-right">
-                                <b class="block text-[1.375rem] font-bold leading-tight tracking-tight text-slate-900">{{ $c['fee'] }}</b>
-                                <small class="text-xs text-slate-500">{{ $copy['perVisit'] }}</small>
+                                @if ($c['fee'] !== null)
+                                    <b class="block text-[1.375rem] font-bold leading-tight tracking-tight text-slate-900">{{ $c['fee'] }}</b>
+                                    <small class="text-xs text-slate-500">{{ $copy['perVisit'] }}</small>
+                                @endif
                             </div>
                         </div>
-                        <div class="mt-3.5"><x-doctor.chamber.dots :c="$c" /></div>
-                        <div class="mt-2.5"><x-doctor.chamber.hours :c="$c" /></div>
+                        @if ($c['hoursNote'])
+                            <p class="mt-3.5 {{ $note }}">{{ $c['hoursNote'] }}</p>
+                        @else
+                            <div class="mt-3.5"><x-doctor.chamber.dots :c="$c" /></div>
+                            <div class="mt-2.5"><x-doctor.chamber.hours :c="$c" /></div>
+                        @endif
                         <div class="mt-auto pt-4">
                             @if ($c['book'])<a href="{{ $c['book'] }}" class="{{ $primary }} w-full"><x-lucide-calendar-days class="h-4 w-4" />{{ $copy['bookHere'] }}</a>@endif
+                            @if ($c['callFirst'] && $c['phone'])<a href="tel:{{ $c['tel'] }}" class="{{ $primary }} w-full"><x-lucide-phone class="h-4 w-4" />{{ $copy['call'] }}</a>@endif
                             <div class="mt-3 flex flex-wrap justify-center gap-x-5 gap-y-1.5">
                                 @if ($c['phone'])<a href="tel:{{ $c['tel'] }}" class="{{ $textLink }}"><x-lucide-phone class="h-4 w-4 text-slate-400" />{{ $c['phone'] }}</a>@endif
                                 <a href="{{ $c['directions'] }}" target="_blank" rel="noopener noreferrer" class="{{ $textLink }}"><x-lucide-navigation class="h-4 w-4 text-slate-400" />{{ $copy['directions'] }}</a>
@@ -94,7 +102,7 @@
                             <span class="block text-base font-bold text-slate-900 group-hover:text-brand-700">{{ $c['name'] }}</span>
                             <span class="block text-[0.8125rem] text-slate-500">{{ $c['short'] }}</span>
                         </span>
-                        <span class="text-right text-base font-bold text-slate-900">{{ $c['fee'] }}<small class="block text-[0.6875rem] font-medium text-slate-500">{{ $copy['perVisit'] }}</small></span>
+                        <span class="text-right text-base font-bold text-slate-900">@if ($c['fee'] !== null){{ $c['fee'] }}<small class="block text-[0.6875rem] font-medium text-slate-500">{{ $copy['perVisit'] }}</small>@endif</span>
                         <button type="button" :aria-expanded="open === {{ $index }}" :aria-label="open === {{ $index }} ? @js($copy['hideDetails']) : @js($copy['viewDetails'])" :title="open === {{ $index }} ? @js($copy['hideDetails']) : @js($copy['viewDetails'])" aria-label="{{ $copy['viewDetails'] }}" aria-controls="chamber-panel-{{ $c['id'] }}" class="inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors hover:border-brand-300 hover:text-brand-700" :class="open === {{ $index }} ? 'border-brand-300 bg-brand-50 text-brand-700' : 'border-slate-200 bg-white text-slate-700'">
                             <x-lucide-chevron-down class="h-4 w-4 transition-transform" ::class="open === {{ $index }} && 'rotate-180'" />
                         </button>
@@ -122,11 +130,11 @@
                             <div class="mt-3.5"><x-doctor.chamber.facts :c="$c" compact /></div>
                             <div class="mt-4">
                                 <span class="mb-2 block text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-slate-500">{{ $copy['weekly'] }}</span>
-                                <x-doctor.chamber.week :c="$c" compact />
+                                @if ($c['hoursNote'])<p class="{{ $note }}">{{ $c['hoursNote'] }}</p>@else<x-doctor.chamber.week :c="$c" compact />@endif
                             </div>
                             <div class="mt-4 flex flex-wrap gap-2.5">
                                 @if ($c['book'])<a href="{{ $c['book'] }}" class="{{ $primary }} max-sm:flex-1"><x-lucide-calendar-days class="h-4 w-4" />{{ $copy['book'] }}</a>@endif
-                                @if ($c['phone'])<a href="tel:{{ $c['tel'] }}" class="{{ $secondary }} max-sm:flex-1"><x-lucide-phone class="h-4 w-4" />{{ $copy['call'] }}</a>@endif
+                                @if ($c['phone'])<a href="tel:{{ $c['tel'] }}" class="{{ $c['callFirst'] ? $primary : $secondary }} max-sm:flex-1"><x-lucide-phone class="h-4 w-4" />{{ $copy['call'] }}</a>@endif
                             </div>
                         </div>
                         <x-doctor.chamber.map :c="$c" class="min-h-56 border-t border-slate-100 md:min-h-full md:border-l md:border-t-0" />

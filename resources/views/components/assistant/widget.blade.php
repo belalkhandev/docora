@@ -59,7 +59,7 @@
                                             <a :href="card.profile_url" @click.prevent="go(card.profile_url)" class="block truncate font-display text-sm font-bold text-slate-900 hover:text-brand-700" x-text="card.name"></a>
                                             <p class="truncate text-xs font-semibold text-brand-700" x-text="card.specialty"></p>
                                             <p class="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
-                                                <span class="inline-flex items-center gap-0.5 font-semibold text-slate-700"><x-lucide-star class="h-3 w-3 fill-accent-500 text-accent-500" /><span x-text="num(card.rating, 1)"></span></span>
+                                                <span x-show="card.rating !== null" class="inline-flex items-center gap-0.5 font-semibold text-slate-700"><x-lucide-star class="h-3 w-3 fill-accent-500 text-accent-500" /><span x-text="num(card.rating, 1)"></span></span>
                                                 <span x-show="card.fee" x-text="card.fee"></span>
                                                 <span x-show="card.distance_km !== null" x-text="num(card.distance_km, 1) + ' km'"></span>
                                             </p>
@@ -68,7 +68,8 @@
                                             <div class="mt-2 flex flex-wrap items-center gap-2">
                                                 <button type="button" @click="go(card.profile_url)" class="inline-flex h-8 items-center rounded-md border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:border-brand-600 hover:text-brand-700">{{ ui('assistant.viewProfile') }}</button>
                                                 <button type="button" x-show="card.booking_url" @click="go(card.booking_url)" class="inline-flex h-8 items-center rounded-md bg-brand-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-brand-700">{{ ui('assistant.book') }}</button>
-                                                <span x-show="!card.booking_url" class="text-[0.7rem] text-slate-400">{{ ui('assistant.notAccepting') }}</span>
+                                                <a x-show="card.call_phone" :href="'tel:' + (card.call_phone || '').replace(/\s+/g, '')" class="inline-flex h-8 items-center gap-1 rounded-md bg-brand-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-brand-700"><x-lucide-phone class="h-3.5 w-3.5" />{{ ui('doctorSite.chambers.call') }}</a>
+                                                <span x-show="!card.booking_url && !card.call_phone" class="text-[0.7rem] text-slate-400">{{ ui('assistant.notAccepting') }}</span>
                                             </div>
                                         </div>
                                     </article>

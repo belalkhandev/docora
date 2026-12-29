@@ -37,6 +37,20 @@ final readonly class CheckAvailabilityTool implements AssistantTool
             return ToolResult::error('doctor_not_found', 'No published doctor has that slug.');
         }
 
+        if (! $doctor->is_claimed) {
+            return new ToolResult([
+                'doctor' => $doctor->name,
+                'slug' => $doctor->slug,
+                'open_for_appointments' => false,
+                'chambers' => array_map(fn ($chamber): array => [
+                    'name' => $chamber->name,
+                    'area' => $chamber->area?->name,
+                    'phone' => $chamber->phone,
+                ], $doctor->chambers),
+                'note' => 'This doctor does not run their Docora profile, so nothing can be booked online. Tell the patient to call the chamber and give the phone number if there is one.',
+            ]);
+        }
+
         if (! $doctor->accepts_appointments) {
             return new ToolResult([
                 'doctor' => $doctor->name,
@@ -56,7 +70,7 @@ final readonly class CheckAvailabilityTool implements AssistantTool
                 'chamber_id' => $chamber->id,
                 'name' => $chamber->name,
                 'area' => $chamber->area?->name,
-                'fee' => ui_currency($chamber->fee, $doctor->currency),
+                'fee' => $chamber->fee === null ? null : ui_currency($chamber->fee, $doctor->currency),
                 'available_dates' => $dates,
                 'booking_url' => $dates === [] ? null : locale_route('doctors.book', ['doctor' => $doctor->slug]).'?chamber='.$chamber->id,
             ];
