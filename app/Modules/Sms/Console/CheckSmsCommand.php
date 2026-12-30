@@ -2,23 +2,22 @@
 
 namespace App\Modules\Sms\Console;
 
-use App\Modules\Sms\Contracts\SmsProvider;
-use App\Modules\Sms\Services\AlphaSmsGateway;
 use App\Modules\Sms\Services\BulkSmsBdGateway;
-use App\Modules\Sms\Services\CompareSmsGateway;
 use App\Modules\Sms\Support\SmsNumbers;
 use Illuminate\Console\Command;
 use Throwable;
 
 final class CheckSmsCommand extends Command
 {
-    protected $signature = 'sms:check {phone? : Also send a test SMS to this number through every provider}';
+    protected $signature = 'sms:check {phone? : Also send a test SMS to this number}';
 
-    protected $description = 'Show the balance of each SMS provider and optionally send a test SMS through each';
+    protected $description = 'Show the bulksmsbd.net balance and optionally send a test SMS';
 
-    public function handle(AlphaSmsGateway $alpha, BulkSmsBdGateway $bulk): int
+    public function handle(BulkSmsBdGateway $gateway): int
     {
-        $this->line('SMS_DRIVER is "'.config('docora.sms.driver').'".');
+        if (config('docora.sms.driver') !== 'bulksmsbd') {
+            $this->warn('SMS_DRIVER is not "bulksmsbd", so Docora itself does not send through bulksmsbd.net yet.');
+        }
 
         $phone = $this->argument('phone');
         $number = $phone === null ? null : SmsNumbers::normalize($phone);
@@ -29,35 +28,19 @@ final class CheckSmsCommand extends Command
             return self::FAILURE;
         }
 
-        $providers = filled(config('docora.sms.bulksmsbd.key')) ? [$alpha, $bulk] : [$alpha];
-        $isFine = true;
-
-        foreach ($providers as $provider) {
-            $isFine = $this->showBalance($provider) && $isFine;
-        }
-
-        if ($number !== null) {
-            foreach ((new CompareSmsGateway($providers))->results($number, config('app.name').' test SMS, sent '.now()->format('H:i:s').'.') as $name => $result) {
-                $isFine = $result['accepted'] && $isFine;
-                $result['accepted']
-                    ? $this->info("{$name}: test SMS accepted for {$number} in {$result['ms']} ms.")
-                    : $this->error("{$name}: {$result['error']}");
-            }
-        }
-
-        return $isFine ? self::SUCCESS : self::FAILURE;
-    }
-
-    private function showBalance(SmsProvider $provider): bool
-    {
         try {
-            $this->info($provider->name().' balance: '.number_format($provider->balance(), 2).' taka');
-        } catch (Throwable $exception) {
-            $this->error($provider->name().': '.$exception->getMessage());
+            $this->info('Balance: '.number_format($gateway->balance(), 2).' taka');
 
-            return false;
+            if ($number !== null) {
+                $gateway->send($number, config('app.name').' test SMS, sent '.now()->format('H:i:s').'.');
+                $this->info("Test SMS accepted for {$number}.");
+            }
+        } catch (Throwable $exception) {
+            $this->error($exception->getMessage());
+
+            return self::FAILURE;
         }
 
-        return true;
+        return self::SUCCESS;
     }
 }
