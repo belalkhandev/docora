@@ -24,7 +24,8 @@ final readonly class CompareSmsGateway implements SmsGateway
     {
         $results = $this->results($recipient, $message, $masking);
 
-        Log::info('SMS provider comparison', $results);
+        // A warning, because the live log leaves out anything lower.
+        Log::warning('SMS provider comparison', $results);
 
         if (! in_array(true, array_column($results, 'accepted'), true)) {
             throw new RuntimeException(implode(' | ', array_column($results, 'error')));
