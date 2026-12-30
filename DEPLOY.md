@@ -56,7 +56,7 @@ FILESYSTEM_DISK=public
 
 ADMIN_EMAIL=you@your-domain.com
 ADMIN_PASSWORD=choose-a-long-password
-SMS_DRIVER=alpha           # sms.net.bd: set SMS_KEY; keep SMS_SENDER= empty until the sender ID is approved
+SMS_DRIVER=bulksmsbd       # bulksmsbd.net: set BULKSMSBD_KEY and BULKSMSBD_SENDER, and whitelist the server IP there
                            # check with: php artisan sms:check 01XXXXXXXXX
 ANTHROPIC_API_KEY=         # optional: enables the AI symptom checker (falls back to rules without it)
 ```
