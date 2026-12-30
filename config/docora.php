@@ -44,6 +44,10 @@ return [
         'key' => env('SMS_KEY'),
         'sender' => env('SMS_SENDER', 'Docora'),
         'non_masking_sender' => env('SMS_NON_MASKING_SENDER'),
+        'bulksmsbd' => [
+            'key' => env('BULKSMSBD_KEY'),
+            'sender' => env('BULKSMSBD_SENDER'),
+        ],
     ],
 
     'otp' => [
