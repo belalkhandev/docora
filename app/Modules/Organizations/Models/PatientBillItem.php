@@ -4,7 +4,7 @@ namespace App\Modules\Organizations\Models;
 
 use App\Modules\Organizations\Enums\BillItemKind;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PatientBillItem extends Model
 {
@@ -16,9 +16,9 @@ class PatientBillItem extends Model
         'amount' => 'float',
     ];
 
-    /** @return HasOne<LabOrder, $this> */
-    public function labOrder(): HasOne
+    /** @return HasMany<LabOrder, $this> */
+    public function labOrders(): HasMany
     {
-        return $this->hasOne(LabOrder::class);
+        return $this->hasMany(LabOrder::class);
     }
 }

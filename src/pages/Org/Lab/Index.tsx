@@ -1,9 +1,9 @@
 import { Head, Link } from "@inertiajs/react";
-import { FileText, ListChecks, LoaderCircle, Undo2, Upload } from "lucide-react";
-import { useRef, useState } from "react";
+import { FileText, ListChecks, LoaderCircle, Pencil, Undo2, Upload } from "lucide-react";
 import { cell, DataTable } from "@/components/admin/data-table";
 import { FilterBar } from "@/components/admin/filter-bar";
 import { PageHeader } from "@/components/layout/page-header";
+import { useLabActions } from "@/components/org/report-upload";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -12,53 +12,31 @@ import { routes } from "@/config/site";
 import { queryString } from "@/lib/admin";
 import { camel } from "@/lib/api/client";
 import { formatInvoiceTime, formatTaka } from "@/lib/billing";
-import { labStatusLabel, labStatusTone, moveLabOrder, uploadLabReport, type LabStatus } from "@/lib/lab";
-import { toastAction } from "@/lib/toast";
-import type { ActionResult, PaginationMeta } from "@/types/api";
-
-interface LabRow {
-  id: number;
-  name: string;
-  status: LabStatus;
-  billId: number;
-  billNumber: string;
-  due: number;
-  patientName: string;
-  patientPhone: string | null;
-  doctorName: string | null;
-  createdAt: string;
-  readyAt: string | null;
-}
+import { labReportHref, labStage, labStatusLabel, labStatusTone, moveLabOrder, type LabRow, type LabStatus, type Option } from "@/lib/lab";
+import { cn } from "@/lib/utils";
+import type { PaginationMeta } from "@/types/api";
 
 interface Props {
   orders: unknown;
   pagination: unknown;
-  filters: { search: string | null; status: string | null };
+  filters: { search: string | null; status: string | null; department?: string | null };
+  pathology?: { counts: Record<string, number>; departments: Option[] } | null;
   canPrice: boolean;
   canBill: boolean;
 }
 
+const steps = [
+  { status: "ordered", label: "Samples to take" },
+  { status: "collected", label: "Results to enter" },
+  { status: "submitted", label: "Waiting for check" },
+  { status: "ready", label: "Ready to deliver" },
+];
+
 const back: Partial<Record<LabStatus, LabStatus>> = { collected: "ordered", delivered: "ready" };
 
-export default function OrgLab({ orders: rawOrders, pagination, filters, canPrice, canBill }: Props) {
+export default function OrgLab({ orders: rawOrders, pagination, filters, pathology = null, canPrice, canBill }: Props) {
   const orders = camel<LabRow[]>(rawOrders);
-  const [busy, setBusy] = useState<number | null>(null);
-  const picker = useRef<HTMLInputElement>(null);
-  const uploadFor = useRef<number | null>(null);
-
-  async function act(id: number, task: Promise<ActionResult>, loading: string) {
-    setBusy(id);
-    try {
-      await toastAction(task, loading);
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  function choose(id: number) {
-    uploadFor.current = id;
-    picker.current?.click();
-  }
+  const { busy, act, choose, fileInput } = useLabActions();
 
   return (
     <>
@@ -74,42 +52,62 @@ export default function OrgLab({ orders: rawOrders, pagination, filters, canPric
           ) : null
         }
       />
-      <input
-        ref={picker}
-        type="file"
-        accept="application/pdf,image/jpeg,image/png,image/webp"
-        className="hidden"
-        aria-label="Report file"
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          const id = uploadFor.current;
-          event.target.value = "";
-          if (file && id !== null) void act(id, uploadLabReport(id, file), "Uploading…");
-        }}
-      />
+      {fileInput}
+      {pathology ? (
+        <nav aria-label="Work to do" className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {steps.map((step) => {
+            const isOn = filters.status === step.status;
+            return (
+              <Link
+                key={step.status}
+                href={`${routes.orgLab}${queryString({ ...filters, status: isOn ? null : step.status })}`}
+                aria-current={isOn ? "true" : undefined}
+                className={cn("rounded-2xl p-4 ring-1 transition-colors", isOn ? "bg-brand-50 ring-brand-500" : "bg-white ring-slate-200/70 hover:ring-brand-300")}
+              >
+                <span className="block text-2xl font-semibold tabular-nums text-slate-900">{pathology.counts[step.status] ?? 0}</span>
+                <span className="mt-0.5 block text-sm text-slate-600">{step.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      ) : null}
       <Card>
         <div className="border-b border-slate-100 p-4">
           <FilterBar
             path={routes.orgLab}
             search={{ value: filters.search, placeholder: "Search by patient, phone, bill or test" }}
-            selects={[{ name: "status", value: filters.status, placeholder: "Not delivered yet", options: [...Object.entries(labStatusLabel).map(([value, label]) => ({ value, label })), { value: "all", label: "All tests" }] }]}
+            selects={[
+              {
+                name: "status",
+                value: filters.status,
+                placeholder: "Not delivered yet",
+                options: [...Object.entries(labStatusLabel).map(([value, label]) => ({ value, label })), ...(pathology ? [{ value: "submitted", label: "Waiting for check" }] : []), { value: "all", label: "All tests" }],
+              },
+              ...(pathology ? [{ name: "department", value: filters.department ?? null, placeholder: "All departments", options: pathology.departments }] : []),
+            ]}
           />
         </div>
         <DataTable
           headers={[{ label: "Test" }, { label: "Patient" }, { label: "Doctor" }, { label: "Status" }, { label: "", align: "right" }]}
           minWidth={860}
           isEmpty={orders.length === 0}
-          empty={filters.search || filters.status ? "No tests match your filters." : "No tests waiting. Tests come here when they are on a patient bill."}
+          empty={filters.search || filters.status || filters.department ? "No tests match your filters." : "No tests waiting. Tests come here when they are on a patient bill."}
         >
           {orders.map((order) => {
             const working = busy === order.id;
-            const previous = back[order.status];
+            const isTyped = Boolean(pathology && order.isTyped);
+            const previous = order.status === "collected" && order.reportStatus ? undefined : back[order.status];
+            const stage = labStage(order);
             return (
               <tr key={order.id}>
                 <td className={cell}>
                   <span className="font-medium text-slate-900">{order.name}</span>
                   <span className="block text-xs text-slate-500">
-                    {canBill ? (
+                    {pathology ? (
+                      <Link href={routes.orgLabBill(order.billId)} className="text-brand-700 hover:underline">
+                        {order.billNumber}
+                      </Link>
+                    ) : canBill ? (
                       <Link href={routes.orgBill(order.billId)} className="text-brand-700 hover:underline">
                         {order.billNumber}
                       </Link>
@@ -118,6 +116,7 @@ export default function OrgLab({ orders: rawOrders, pagination, filters, canPric
                     )}
                     {" · "}
                     {formatInvoiceTime(order.createdAt)}
+                    {pathology && order.department ? ` · ${order.department}` : ""}
                   </span>
                 </td>
                 <td className={cell}>
@@ -126,7 +125,7 @@ export default function OrgLab({ orders: rawOrders, pagination, filters, canPric
                 </td>
                 <td className={cell}>{order.doctorName ?? "—"}</td>
                 <td className={cell}>
-                  <Badge tone={labStatusTone[order.status]}>{labStatusLabel[order.status]}</Badge>
+                  {pathology ? <Badge tone={stage.tone}>{stage.label}</Badge> : <Badge tone={labStatusTone[order.status]}>{labStatusLabel[order.status]}</Badge>}
                   {order.due > 0 ? <span className="mt-1 block text-xs font-medium text-amber-700">Bill due {formatTaka(order.due)}</span> : null}
                 </td>
                 <td className={cell}>
@@ -137,7 +136,20 @@ export default function OrgLab({ orders: rawOrders, pagination, filters, canPric
                         Sample taken
                       </Button>
                     ) : null}
-                    {order.status === "collected" ? (
+                    {isTyped && order.status === "collected" ? (
+                      <>
+                        <Link href={routes.orgLabResults(order.id)} className={buttonStyles({ size: "sm" })}>
+                          <Pencil className="h-3.5 w-3.5" />
+                          {order.reportStatus === "submitted" ? "Check results" : order.reportStatus === "draft" ? "Continue" : "Enter results"}
+                        </Link>
+                        {order.reportStatus ? null : (
+                          <Button size="icon" variant="ghost" disabled={working} title="Upload a file instead" aria-label={`Upload the ${order.name} report of ${order.patientName} as a file`} onClick={() => choose(order.id)}>
+                            <Upload className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </>
+                    ) : null}
+                    {!isTyped && order.status === "collected" ? (
                       <Button size="sm" disabled={working} onClick={() => choose(order.id)}>
                         <Upload className="h-3.5 w-3.5" />
                         Upload report
@@ -150,13 +162,15 @@ export default function OrgLab({ orders: rawOrders, pagination, filters, canPric
                     ) : null}
                     {order.status === "ready" || order.status === "delivered" ? (
                       <>
-                        <a href={routes.orgLabReport(order.id)} target="_blank" rel="noreferrer" className={buttonStyles({ variant: "secondary", size: "sm" })}>
+                        <a href={labReportHref(order)} target="_blank" rel="noreferrer" className={buttonStyles({ variant: "secondary", size: "sm" })}>
                           <FileText className="h-3.5 w-3.5" />
                           Open
                         </a>
-                        <Button size="icon" variant="ghost" disabled={working} title="Replace report" aria-label={`Replace the ${order.name} report of ${order.patientName}`} onClick={() => choose(order.id)}>
-                          <Upload className="h-4 w-4" />
-                        </Button>
+                        {order.isTyped ? null : (
+                          <Button size="icon" variant="ghost" disabled={working} title="Replace report" aria-label={`Replace the ${order.name} report of ${order.patientName}`} onClick={() => choose(order.id)}>
+                            <Upload className="h-4 w-4" />
+                          </Button>
+                        )}
                       </>
                     ) : null}
                     {previous ? (

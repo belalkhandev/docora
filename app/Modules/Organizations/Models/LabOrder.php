@@ -3,9 +3,12 @@
 namespace App\Modules\Organizations\Models;
 
 use App\Modules\Organizations\Enums\LabOrderStatus;
+use App\Modules\Organizations\Enums\LabReportKind;
+use App\Modules\Organizations\Enums\LabReportStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /** One billed lab test, from the sample to the report. A cancelled bill takes its tests, and their reports, out of sight. */
 class LabOrder extends Model
@@ -32,6 +35,23 @@ class LabOrder extends Model
         return $this->belongsTo(Organization::class);
     }
 
+    /** @return BelongsTo<LabTest, $this> */
+    public function labTest(): BelongsTo
+    {
+        return $this->belongsTo(LabTest::class);
+    }
+
+    /** @return HasOne<LabReport, $this> */
+    public function report(): HasOne
+    {
+        return $this->hasOne(LabReport::class);
+    }
+
+    public function isTyped(): bool
+    {
+        return $this->report !== null || ($this->report_path === null && $this->labTest !== null && $this->labTest->report_kind !== LabReportKind::File);
+    }
+
     /** @param  Builder<LabOrder>  $query */
     public function scopeLive(Builder $query): void
     {
@@ -41,6 +61,8 @@ class LabOrder extends Model
     /** @param  Builder<LabOrder>  $query */
     public function scopeReported(Builder $query): void
     {
-        $query->live()->whereNotNull('report_path')->whereIn('status', [LabOrderStatus::Ready->value, LabOrderStatus::Delivered->value]);
+        $query->live()
+            ->whereIn('status', [LabOrderStatus::Ready->value, LabOrderStatus::Delivered->value])
+            ->where(fn (Builder $either) => $either->whereNotNull('report_path')->orWhereHas('report', fn (Builder $report) => $report->where('status', LabReportStatus::Released->value)));
     }
 }

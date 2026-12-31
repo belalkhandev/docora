@@ -124,6 +124,58 @@ it('enforces each staff role on each panel route', function (): void {
     }
 });
 
+it('enforces each staff role on each pathology route, and hides the routes from a hospital', function (): void {
+    $org = sweepOrg('Alpha')['organization'];
+    $routes = [
+        ['get', '/org/bills/patients', OrgPermission::BillsManage],
+        ['get', '/org/lab/bills/1', OrgPermission::LabManage],
+        ['post', '/org/lab/bills/1/collect', OrgPermission::LabManage],
+        ['get', '/org/lab/bills/1/print', OrgPermission::LabManage],
+        ['get', '/org/lab/1/results', OrgPermission::LabManage],
+        ['put', '/org/lab/1/results', OrgPermission::LabManage],
+        ['delete', '/org/lab/1/results', OrgPermission::LabManage],
+        ['get', '/org/lab/1/print', OrgPermission::LabManage],
+        ['post', '/org/lab/1/results/return', OrgPermission::LabVerify],
+        ['post', '/org/lab/1/results/correct', OrgPermission::LabVerify],
+        ['get', '/org/lab/setup/tests/new', OrgPermission::LabPrices],
+        ['post', '/org/lab/setup/tests', OrgPermission::LabPrices],
+        ['get', '/org/lab/setup/tests/1', OrgPermission::LabPrices],
+        ['put', '/org/lab/setup/tests/1', OrgPermission::LabPrices],
+        ['get', '/org/lab/setup/library', OrgPermission::LabPrices],
+        ['post', '/org/lab/setup/library', OrgPermission::LabPrices],
+        ['get', '/org/lab/setup/packages', OrgPermission::LabPrices],
+        ['post', '/org/lab/setup/packages', OrgPermission::LabPrices],
+        ['put', '/org/lab/setup/packages/1', OrgPermission::LabPrices],
+        ['get', '/org/lab/setup/accessories', OrgPermission::LabPrices],
+        ['post', '/org/lab/setup/accessories', OrgPermission::LabPrices],
+        ['put', '/org/lab/setup/accessories/1', OrgPermission::LabPrices],
+        ['get', '/org/lab/setup/print', OrgPermission::LabPrices],
+        ['put', '/org/lab/setup/print', OrgPermission::LabPrices],
+        ['post', '/org/lab/setup/signatories', OrgPermission::LabPrices],
+        ['post', '/org/lab/setup/signatories/1', OrgPermission::LabPrices],
+    ];
+    $staff = collect(OrgRole::cases())->mapWithKeys(function (OrgRole $role) use ($org): array {
+        $user = User::factory()->role(UserRole::Organization)->create();
+        OrganizationMember::query()->create(['organization_id' => $org->id, 'user_id' => $user->id, 'role' => $role]);
+
+        return [$role->value => $user];
+    });
+
+    foreach ($routes as [$method, $uri, $permission]) {
+        $status = $this->actingAs($staff[OrgRole::Owner->value])->{$method.'Json'}($uri)->getStatusCode();
+        expect($status)->toBe(404, "hospital {$method} {$uri} returned {$status}");
+    }
+
+    $org->update(['type' => 'diagnostic']);
+
+    foreach (OrgRole::cases() as $role) {
+        foreach ($routes as [$method, $uri, $permission]) {
+            $status = $this->actingAs($staff[$role->value]->fresh())->{$method.'Json'}($uri)->getStatusCode();
+            expect($status === 403)->toBe(! $role->can($permission), "{$role->value} {$method} {$uri} returned {$status}");
+        }
+    }
+});
+
 it('keeps one organization out of another organization\'s records', function (): void {
     $a = sweepOrg('Alpha');
     $b = sweepOrg('Beta');

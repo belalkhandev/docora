@@ -24,7 +24,7 @@ export default function Reports({ phone, reports }: { phone: string; reports: It
         {multiple ? <PersonTabs options={[{ key: "all", label: "Everyone" }, ...names.map((name) => ({ key: name, label: firstName(name) }))]} value={who} onChange={setWho} /> : null}
       </PageHeader>
       <div className={cn(cardClass, "mt-7 overflow-hidden")}>
-        {rows.length === 0 ? <EmptyState icon={FlaskConical} title="No lab reports yet" text="They appear here as soon as the organization uploads one." /> : null}
+        {rows.length === 0 ? <EmptyState icon={FlaskConical} title="No lab reports yet" text="They appear here as soon as the lab releases one." /> : null}
         <ul className="divide-y divide-slate-100">
           {rows.map((item) => (
             <li key={item.id}>

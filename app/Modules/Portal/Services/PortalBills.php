@@ -12,7 +12,7 @@ use Illuminate\Support\Arr;
 final class PortalBills
 {
     /** Notes staff write for each other. */
-    private const array STAFF_ONLY = ['discount_reason', 'cancel_reason', 'cancelled_by', 'appointment_id'];
+    private const array STAFF_ONLY = ['discount_reason', 'cancel_reason', 'cancelled_by', 'appointment_id', 'note'];
 
     public function __construct(private readonly ClosedAccounts $closed) {}
 

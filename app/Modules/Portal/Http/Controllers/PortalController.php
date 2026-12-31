@@ -3,13 +3,14 @@
 namespace App\Modules\Portal\Http\Controllers;
 
 use App\Modules\Portal\Http\Middleware\EnsurePatientSession;
+use App\Modules\Portal\Services\PortalBills;
 use App\Modules\Portal\Services\PortalRecords;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 final class PortalController
 {
@@ -85,9 +86,32 @@ final class PortalController
         ]);
     }
 
-    public function report(Request $request, int $id): StreamedResponse
+    public function report(Request $request, int $id): HttpResponse
     {
         return $this->records->reportFile($this->phone($request), $id);
+    }
+
+    public function bills(Request $request, PortalBills $bills): Response
+    {
+        $phone = $this->phone($request);
+
+        return Inertia::render('Portal/Bills', [
+            'phone' => $phone,
+            'account' => $this->account($this->records->family($phone), $phone),
+            'bills' => $bills->list($phone),
+        ]);
+    }
+
+    public function bill(Request $request, int $id, PortalBills $bills): Response
+    {
+        $phone = $this->phone($request);
+
+        return Inertia::render('Portal/Bill', [
+            'phone' => $phone,
+            'account' => $this->account($this->records->family($phone), $phone),
+            ...$bills->receipt($phone, $id),
+            'reports' => $this->records->reports($phone, $id),
+        ]);
     }
 
     private function account(Collection $family, string $phone): array

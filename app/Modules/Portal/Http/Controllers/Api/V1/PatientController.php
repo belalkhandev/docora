@@ -11,7 +11,7 @@ use App\Modules\Portal\Services\PortalRecords;
 use App\Support\Http\Controllers\ApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 /** Everything here is found by the mobile number of the sign-in, never by an id alone. */
 final class PatientController extends ApiController
@@ -64,7 +64,7 @@ final class PatientController extends ApiController
         return $this->ok($this->records->reports($session->phone));
     }
 
-    public function report(int $id, PatientSession $session): StreamedResponse
+    public function report(int $id, PatientSession $session): Response
     {
         return $this->records->reportFile($session->phone, $id);
     }

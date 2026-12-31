@@ -45,7 +45,7 @@ enum OrganizationType: string
     {
         return match ($capability) {
             OrgCapability::Medicines => in_array($this, [self::Hospital, self::Clinic, self::Consultation, self::Pharma], true),
-            OrgCapability::Investigations => $this === self::Diagnostic,
+            OrgCapability::Investigations, OrgCapability::Pathology => $this === self::Diagnostic,
             OrgCapability::Letterhead, OrgCapability::HospitalLink => in_array($this, [self::Hospital, self::Clinic, self::Consultation, self::Diagnostic], true),
             OrgCapability::Chambers => in_array($this, [self::Hospital, self::Clinic, self::Consultation, self::Diagnostic, self::Pharmacy], true),
             OrgCapability::LandingPage => true,
