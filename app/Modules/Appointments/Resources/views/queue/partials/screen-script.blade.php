@@ -1,12 +1,16 @@
-{{-- What every waiting room screen shares: numbers in the reader's language, the clock and the chime. --}}
+{{-- What every waiting room screen shares: numbers in the reader's language, the clock, the chime and the voice. --}}
 <script>
     function screenBase(strings) {
+        const VOICE_KEY = 'docora-screen-voice';
+        const saved = localStorage.getItem(VOICE_KEY);
+        let speaker = null;
+
         return {
             strings,
             online: true,
             sound: false,
             clock: '',
-            audio: null,
+            voice: SERIAL_VOICES.includes(saved) ? saved : strings.locale.slice(0, 2),
             number(value) {
                 return String(value).replace(/\d+/g, (digits) => new Intl.NumberFormat(strings.locale, { useGrouping: false }).format(digits));
             },
@@ -14,24 +18,17 @@
                 this.clock = new Date().toLocaleTimeString(strings.locale, { hour: 'numeric', minute: '2-digit' });
             },
             enableSound() {
-                this.audio = new (window.AudioContext || window.webkitAudioContext)();
+                speaker = new SerialVoice(new (window.AudioContext || window.webkitAudioContext)(), this.voice);
                 this.sound = true;
-                this.chime();
+                speaker.chime(speaker.context.currentTime);
             },
-            chime() {
-                if (!this.audio) return;
-                [0, 0.35].forEach((offset, index) => {
-                    const osc = this.audio.createOscillator();
-                    const gain = this.audio.createGain();
-                    const at = this.audio.currentTime + offset;
-                    osc.frequency.value = index === 0 ? 880 : 660;
-                    gain.gain.setValueAtTime(0.0001, at);
-                    gain.gain.exponentialRampToValueAtTime(0.4, at + 0.03);
-                    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.6);
-                    osc.connect(gain).connect(this.audio.destination);
-                    osc.start(at);
-                    osc.stop(at + 0.65);
-                });
+            say(serial) {
+                return speaker?.call(serial);
+            },
+            chooseVoice(voice) {
+                this.voice = voice;
+                localStorage.setItem(VOICE_KEY, voice);
+                if (speaker) speaker.voice = voice;
             },
         };
     }
