@@ -40,7 +40,7 @@ it('invites an assistant who then sets a password and logs in', function (): voi
 
     $this->app['auth']->forgetGuards();
     $this->postJson('/api/v1/auth/password/forgot', ['phone' => '01712345678'])->assertOk();
-    preg_match('/\b\d{6}\b/', (string) SmsLog::query()->where('kind', 'verification')->latest('id')->value('body'), $code);
+    preg_match('/\b\d{4}\b/', (string) SmsLog::query()->where('kind', 'verification')->latest('id')->value('body'), $code);
     $this->postJson('/api/v1/auth/password/reset', ['phone' => '01712345678', 'code' => $code[0] ?? '', 'password' => 'my-own-one', 'password_confirmation' => 'my-own-one'])->assertNoContent();
     $this->postJson('/api/v1/auth/login', ['email' => '01712345678', 'password' => 'my-own-one'])->assertOk();
 });

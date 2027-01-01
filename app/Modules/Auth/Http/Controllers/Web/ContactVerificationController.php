@@ -4,6 +4,7 @@ namespace App\Modules\Auth\Http\Controllers\Web;
 
 use App\Modules\Auth\Services\ContactVerificationService;
 use App\Modules\Seo\Services\SeoBuilder;
+use App\Modules\Sms\Support\OtpCode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -32,7 +33,7 @@ final class ContactVerificationController extends Controller
 
     public function verify(Request $request): RedirectResponse
     {
-        $data = $request->validate(['code' => ['required', 'digits:6']], [
+        $data = $request->validate(['code' => ['required', 'digits:'.OtpCode::LENGTH]], [
             'code.required' => __('auth::messages.verify_page.required'),
             'code.digits' => __('auth::messages.verify_page.digits'),
         ]);

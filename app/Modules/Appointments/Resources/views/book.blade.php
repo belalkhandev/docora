@@ -164,7 +164,7 @@
                         <section class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
                             <label for="booking-code" class="block text-sm font-medium text-slate-700">{{ __('appointments::messages.code_label') }}</label>
                             <div class="mt-2 flex flex-wrap items-center gap-3">
-                                <input id="booking-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" x-model="values.otp_code" :aria-invalid="!!errors.otp_code" class="{{ $control }} h-10 max-w-[12rem]">
+                                <input id="booking-code" inputmode="numeric" autocomplete="one-time-code" maxlength="4" x-model="values.otp_code" :aria-invalid="!!errors.otp_code" class="{{ $control }} h-10 max-w-[12rem]">
                                 <button type="button" @click="sendCode()" :disabled="wait > 0 || sendingCode || !values.patient_phone.trim()" class="inline-flex h-10 items-center rounded-md border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:border-brand-500 disabled:pointer-events-none disabled:opacity-60">
                                     <span x-text="wait > 0 ? copy.resendIn.replace(':seconds', number(wait)) : @js(__('appointments::messages.send_code'))"></span>
                                 </button>

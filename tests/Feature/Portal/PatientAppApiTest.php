@@ -58,8 +58,8 @@ it('signs in anybody with a mobile number and the code sent to it', function ():
     $this->postJson('/api/v1/patient/code', ['phone' => '01711223344'])->assertOk();
     expect(SmsLog::query()->count())->toBe(1);
 
-    $this->postJson('/api/v1/patient/login', ['phone' => '01711223344', 'code' => '000000'])->assertJsonValidationErrorFor('code');
-    $token = $this->postJson('/api/v1/patient/login', ['phone' => '01711223344', 'code' => '123456', 'device_name' => 'Docora app'])->assertCreated()->json('data.token');
+    $this->postJson('/api/v1/patient/login', ['phone' => '01711223344', 'code' => '0000'])->assertJsonValidationErrorFor('code');
+    $token = $this->postJson('/api/v1/patient/login', ['phone' => '01711223344', 'code' => '1234', 'device_name' => 'Docora app'])->assertCreated()->json('data.token');
 
     $this->withToken($token)->getJson('/api/v1/patient/me')->assertOk()->assertJsonPath('data.phone', '01711223344')->assertJsonPath('data.people', []);
     $this->getJson('/api/v1/patient/home')->assertOk()->assertJsonPath('data.next_appointment', null);
@@ -75,29 +75,29 @@ it('refuses a number that cannot get a code', function (): void {
 
 it('lets app store reviewers in with a fixed code on one number, without an SMS', function (): void {
     $login = fn (string $phone, string $code) => $this->postJson('/api/v1/patient/login', ['phone' => $phone, 'code' => $code]);
-    $login('01700000001', '482913')->assertUnprocessable();
+    $login('01700000001', '4829')->assertUnprocessable();
 
-    config(['docora.otp.review_phone' => '01700000001', 'docora.otp.review_code' => '482913']);
+    config(['docora.otp.review_phone' => '01700000001', 'docora.otp.review_code' => '4829']);
     $this->postJson('/api/v1/patient/code', ['phone' => '01700000001'])->assertOk();
     expect(SmsLog::query()->count())->toBe(0);
-    $login('01711223344', '482913')->assertUnprocessable();
-    $login('01700000001', '482913')->assertCreated();
+    $login('01711223344', '4829')->assertUnprocessable();
+    $login('01700000001', '4829')->assertCreated();
 
     config(['docora.otp.review_code' => '12']);
     $login('01700000001', '12')->assertUnprocessable();
 });
 
 it('stops guessing of the reviewers\' code', function (): void {
-    config(['docora.otp.review_phone' => '01700000001', 'docora.otp.review_code' => '482913']);
+    config(['docora.otp.review_phone' => '01700000001', 'docora.otp.review_code' => '4829']);
     $login = fn (string $code) => $this->postJson('/api/v1/patient/login', ['phone' => '01700000001', 'code' => $code]);
 
     foreach (range(1, 10) as $guess) {
-        $login('111111')->assertUnprocessable();
+        $login('1111')->assertUnprocessable();
     }
-    $login('482913')->assertUnprocessable();
+    $login('4829')->assertUnprocessable();
 
     $this->travel(61)->minutes();
-    $login('482913')->assertCreated();
+    $login('4829')->assertCreated();
 });
 
 it('ends a sign-in that was not used for three months, and keeps one that is used', function (): void {

@@ -1,5 +1,6 @@
 const STORAGE_KEY = 'docora.assistant.v1';
 const MAX_STORED = 30;
+const CODE_LENGTH = 4;
 
 const csrf = () => document.querySelector('meta[name="csrf-token"]')?.content ?? '';
 
@@ -62,7 +63,7 @@ export function assistantWidget(config) {
         locked: !config.authenticated,
         step: 'phone',
         phone: '',
-        digits: ['', '', '', '', '', ''],
+        digits: Array(CODE_LENGTH).fill(''),
         loginBusy: false,
         loginError: '',
         resendIn: 0,
@@ -178,7 +179,7 @@ export function assistantWidget(config) {
                 const data = await post(config.endpoints.loginSend, { phone: this.phone });
 
                 this.step = 'code';
-                this.digits = ['', '', '', '', '', ''];
+                this.digits = Array(CODE_LENGTH).fill('');
                 this.countdown(data.resend_in);
                 this.$nextTick(() => this.box(0)?.focus());
             } catch (error) {
@@ -189,7 +190,7 @@ export function assistantWidget(config) {
         },
 
         async verifyCode() {
-            if (this.loginBusy || this.digits.join('').length < 6) {
+            if (this.loginBusy || this.digits.join('').length < CODE_LENGTH) {
                 return;
             }
 
@@ -204,7 +205,7 @@ export function assistantWidget(config) {
                 clearInterval(this.timer);
                 this.locked = false;
                 this.step = 'phone';
-                this.digits = ['', '', '', '', '', ''];
+                this.digits = Array(CODE_LENGTH).fill('');
                 this.$nextTick(() => this.$refs.input?.focus());
             } catch (error) {
                 this.loginError = error.message || text.error;
@@ -218,12 +219,12 @@ export function assistantWidget(config) {
         },
 
         fill(start, value) {
-            const chars = value.replace(/\D/g, '').slice(0, 6 - start).split('');
+            const chars = value.replace(/\D/g, '').slice(0, CODE_LENGTH - start).split('');
 
             chars.forEach((char, offset) => (this.digits[start + offset] = char));
-            this.box(Math.min(start + chars.length, 5))?.focus();
+            this.box(Math.min(start + chars.length, CODE_LENGTH - 1))?.focus();
 
-            if (this.digits.join('').length === 6) {
+            if (this.digits.join('').length === CODE_LENGTH) {
                 this.verifyCode();
             }
         },
@@ -260,7 +261,7 @@ export function assistantWidget(config) {
         changeNumber() {
             clearInterval(this.timer);
             this.step = 'phone';
-            this.digits = ['', '', '', '', '', ''];
+            this.digits = Array(CODE_LENGTH).fill('');
             this.loginError = '';
             this.resendIn = 0;
         },

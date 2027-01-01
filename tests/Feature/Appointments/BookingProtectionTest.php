@@ -74,11 +74,11 @@ it('books only with the code once it is required, and uses each code once', func
 
     $this->postJson('/api/v1/appointments', guardedBooking($chamber))->assertUnprocessable()->assertJsonValidationErrors('otp_code');
     $this->postJson('/api/v1/appointments/otp', ['patient_phone' => '01712345678'])->assertOk()->assertJsonPath('data.required', true);
-    $this->postJson('/api/v1/appointments', guardedBooking($chamber, ['otp_code' => '000000']))->assertUnprocessable()->assertJsonValidationErrors('otp_code');
-    $this->postJson('/api/v1/appointments', guardedBooking($chamber, ['otp_code' => '123456', 'patient_phone' => '01812345678']))->assertUnprocessable();
+    $this->postJson('/api/v1/appointments', guardedBooking($chamber, ['otp_code' => '0000']))->assertUnprocessable()->assertJsonValidationErrors('otp_code');
+    $this->postJson('/api/v1/appointments', guardedBooking($chamber, ['otp_code' => '1234', 'patient_phone' => '01812345678']))->assertUnprocessable();
 
-    $this->postJson('/api/v1/appointments', guardedBooking($chamber, ['otp_code' => '123456']))->assertCreated();
-    $this->postJson('/api/v1/appointments', guardedBooking(guardedChamber(), ['otp_code' => '123456']))->assertUnprocessable()->assertJsonValidationErrors('otp_code');
+    $this->postJson('/api/v1/appointments', guardedBooking($chamber, ['otp_code' => '1234']))->assertCreated();
+    $this->postJson('/api/v1/appointments', guardedBooking(guardedChamber(), ['otp_code' => '1234']))->assertUnprocessable()->assertJsonValidationErrors('otp_code');
 });
 
 it('keeps the code usable when the booking itself fails', function (): void {
@@ -86,9 +86,9 @@ it('keeps the code usable when the booking itself fails', function (): void {
     $chamber = guardedChamber();
     $this->postJson('/api/v1/appointments/otp', ['patient_phone' => '01712345678'])->assertOk();
 
-    $this->postJson('/api/v1/appointments', guardedBooking($chamber, ['otp_code' => '123456', 'date' => CarbonImmutable::now()->addDays(90)->toDateString()]))
+    $this->postJson('/api/v1/appointments', guardedBooking($chamber, ['otp_code' => '1234', 'date' => CarbonImmutable::now()->addDays(90)->toDateString()]))
         ->assertUnprocessable()->assertJsonValidationErrors('date');
-    $this->postJson('/api/v1/appointments', guardedBooking($chamber, ['otp_code' => '123456']))->assertCreated();
+    $this->postJson('/api/v1/appointments', guardedBooking($chamber, ['otp_code' => '1234']))->assertCreated();
 });
 
 it('shows the code field on the booking page only when required', function (): void {
@@ -117,7 +117,7 @@ it('lets the admin switch the booking code on and off', function (): void {
 });
 
 it('uses the fixed code only on local and test machines', function (): void {
-    expect(OtpCode::generate())->toBe('123456');
+    expect(OtpCode::generate())->toBe('1234');
 
     foreach (['staging', 'production', 'demo'] as $environment) {
         $this->app->detectEnvironment(fn (): string => $environment);

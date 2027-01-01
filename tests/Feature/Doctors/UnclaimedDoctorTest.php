@@ -87,7 +87,7 @@ it('cannot be booked or reviewed', function (): void {
         'patient_gender' => 'male',
     ])->assertUnprocessable();
     $this->postJson('/api/v1/doctors/dr-imported/reviews/code', ['phone' => '01711223344'])->assertNotFound();
-    $this->postJson('/api/v1/doctors/dr-imported/reviews', ['patient_name' => 'Rahim', 'phone' => '01711223344', 'rating' => 5, 'code' => '123456'])->assertNotFound();
+    $this->postJson('/api/v1/doctors/dr-imported/reviews', ['patient_name' => 'Rahim', 'phone' => '01711223344', 'rating' => 5, 'code' => '1234'])->assertNotFound();
 });
 
 it('tells the apps that nobody runs the profile and which number to call', function (): void {

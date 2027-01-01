@@ -3,6 +3,7 @@
 namespace App\Modules\Portal\Services;
 
 use App\Modules\Sms\Services\PhoneOtpService;
+use App\Modules\Sms\Support\OtpCode;
 use Illuminate\Support\Facades\RateLimiter;
 
 final class PortalOtpService
@@ -48,6 +49,6 @@ final class PortalOtpService
     /** Off unless both the number and a full code are set. No SMS goes to this number. */
     private function isReviewer(string $phone): bool
     {
-        return $phone === config('docora.otp.review_phone') && preg_match('/^\d{6}$/', (string) config('docora.otp.review_code')) === 1;
+        return $phone === config('docora.otp.review_phone') && preg_match('/^\d{'.OtpCode::LENGTH.'}$/', (string) config('docora.otp.review_code')) === 1;
     }
 }
