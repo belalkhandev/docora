@@ -36,7 +36,7 @@
                 <label for="code" class="block text-sm font-medium text-slate-700">{{ $t('code') }}</label>
                 <div class="relative">
                     <x-lucide-message-square-text class="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-                    <input id="code" x-ref="code" x-model="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" class="h-12 w-full rounded-md border border-slate-200 bg-white pl-11 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20">
+                    <input id="code" x-ref="code" x-model="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="4" class="h-12 w-full rounded-md border border-slate-200 bg-white pl-11 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20">
                 </div>
                 <p x-show="errors.code" x-cloak x-text="errors.code" class="text-xs text-rose-600"></p>
             </div>

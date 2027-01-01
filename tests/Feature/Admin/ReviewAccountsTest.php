@@ -10,7 +10,7 @@ const REVIEW_PASSWORD = 'a-long-demo-password';
 
 beforeEach(function (): void {
     $this->seed(CatalogSeeder::class);
-    config(['docora.otp.review_phone' => '01700000001', 'docora.otp.review_code' => '482913']);
+    config(['docora.otp.review_phone' => '01700000001', 'docora.otp.review_code' => '4829']);
 });
 
 function makeReviewAccounts($test, string $password = REVIEW_PASSWORD, ?string $again = null)
@@ -31,7 +31,7 @@ it('makes a doctor, an organization and a patient that reviewers can use, withou
     $this->withToken($clinic)->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('data.role', 'organization');
     app('auth')->forgetGuards();
 
-    $patient = $this->postJson('/api/v1/patient/login', ['phone' => '01700000001', 'code' => '482913'])->assertCreated()->json('data.token');
+    $patient = $this->postJson('/api/v1/patient/login', ['phone' => '01700000001', 'code' => '4829'])->assertCreated()->json('data.token');
     $this->withToken($patient)->getJson('/api/v1/patient/appointments')->assertJsonCount(6, 'data.upcoming');
     $this->getJson('/api/v1/patient/prescriptions')->assertJsonCount(1, 'data')->assertJsonPath('data.0.medicines', 1);
     $this->getJson('/api/v1/patient/bills')->assertJsonCount(1, 'data');
@@ -55,7 +55,7 @@ it('never shows the demo doctor in public', function (): void {
 
 it('brings the patient back after a reviewer deleted the account, and doubles nothing', function (): void {
     makeReviewAccounts($this)->assertSuccessful()->run();
-    $signIn = fn () => $this->withToken($this->postJson('/api/v1/patient/login', ['phone' => '01700000001', 'code' => '482913'])->json('data.token'));
+    $signIn = fn () => $this->withToken($this->postJson('/api/v1/patient/login', ['phone' => '01700000001', 'code' => '4829'])->json('data.token'));
     $signIn()->deleteJson('/api/v1/patient/account')->assertNoContent();
 
     makeReviewAccounts($this)->assertSuccessful()->run();

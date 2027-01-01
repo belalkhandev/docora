@@ -3,6 +3,7 @@
 namespace App\Modules\Auth\Http\Controllers\Api\V1;
 
 use App\Modules\Auth\Services\PasswordResetService;
+use App\Modules\Sms\Support\OtpCode;
 use App\Modules\Sms\Support\SmsNumbers;
 use App\Support\Http\Controllers\ApiController;
 use Illuminate\Http\JsonResponse;
@@ -23,7 +24,7 @@ final class PasswordResetController extends ApiController
     {
         $phone = $this->phone($request);
         $data = $request->validate([
-            'code' => ['required', 'digits:6'],
+            'code' => ['required', 'digits:'.OtpCode::LENGTH],
             'password' => ['required', 'string', 'min:8', 'max:255', 'confirmed'],
         ]);
 

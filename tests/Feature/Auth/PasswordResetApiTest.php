@@ -20,7 +20,7 @@ beforeEach(function (): void {
 
 function resetCode(ArrayObject $sent): string
 {
-    preg_match('/\b\d{6}\b/', $sent[count($sent) - 1], $match);
+    preg_match('/\b\d{4}\b/', $sent[count($sent) - 1], $match);
 
     return $match[0];
 }
@@ -76,7 +76,7 @@ it('keeps the old password when the code or the new password is wrong', function
     $this->postJson('/api/v1/auth/password/forgot', ['phone' => '01712345678'])->assertOk();
     $code = resetCode($this->sent);
 
-    $this->postJson('/api/v1/auth/password/reset', resetBody($code === '111111' ? '222222' : '111111'))->assertJsonValidationErrors('code');
+    $this->postJson('/api/v1/auth/password/reset', resetBody($code === '1111' ? '222222' : '1111'))->assertJsonValidationErrors('code');
     $this->postJson('/api/v1/auth/password/reset', resetBody($code, ['password_confirmation' => 'different']))->assertJsonValidationErrors('password');
     $this->postJson('/api/v1/auth/password/forgot', ['phone' => '123'])->assertJsonValidationErrors('phone');
 
