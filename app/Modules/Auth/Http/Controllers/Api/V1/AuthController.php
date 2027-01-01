@@ -10,6 +10,7 @@ use App\Modules\Auth\Services\AuthService;
 use App\Modules\Auth\Services\ContactVerificationService;
 use App\Modules\Doctors\Support\DoctorScopeResolver;
 use App\Modules\Organizations\Services\OrgMemberships;
+use App\Modules\Sms\Support\OtpCode;
 use App\Support\Http\Controllers\ApiController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,7 +26,7 @@ final class AuthController extends ApiController
 
     public function verify(Request $request, ContactVerificationService $verification, AuthService $auth): JsonResponse
     {
-        $data = $request->validate(['code' => ['required', 'digits:6']], [
+        $data = $request->validate(['code' => ['required', 'digits:'.OtpCode::LENGTH]], [
             'code.required' => __('auth::messages.verify_page.required'),
             'code.digits' => __('auth::messages.verify_page.digits'),
         ]);

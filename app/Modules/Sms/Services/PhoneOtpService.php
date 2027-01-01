@@ -62,7 +62,8 @@ final class PhoneOtpService
 
         $code = OtpCode::generate();
 
-        Cache::put($this->key($phone, $purpose, 'code'), ['hash' => $this->hash($phone, $purpose, $code), 'attempts' => 0], now()->addMinutes(self::TTL_MINUTES));
+        Cache::put($this->key($phone, $purpose, 'code'), $this->hash($phone, $purpose, $code), now()->addMinutes(self::TTL_MINUTES));
+        Cache::put($this->key($phone, $purpose, 'tries'), 0, now()->addMinutes(self::TTL_MINUTES));
 
         try {
             $this->sms->sendNow($phone, SmsKind::Verification, config('app.name')." {$label} code: {$code}. It expires in ".self::TTL_MINUTES.' minutes.');
@@ -73,20 +74,21 @@ final class PhoneOtpService
 
     public function check(string $phone, string $purpose, string $code): bool
     {
-        $key = $this->key($phone, $purpose, 'code');
-        $entry = Cache::get($key);
+        $hash = Cache::get($this->key($phone, $purpose, 'code'));
+        $tries = $this->key($phone, $purpose, 'tries');
 
-        if ($entry === null || $entry['attempts'] >= self::MAX_ATTEMPTS) {
+        // Counted before comparing, so that guesses sent at the same moment cannot pass the limit together.
+        if (! is_string($hash) || (int) Cache::increment($tries) > self::MAX_ATTEMPTS) {
             return false;
         }
 
-        if (hash_equals($entry['hash'], $this->hash($phone, $purpose, trim($code)))) {
-            return true;
+        if (! hash_equals($hash, $this->hash($phone, $purpose, trim($code)))) {
+            return false;
         }
 
-        Cache::put($key, [...$entry, 'attempts' => $entry['attempts'] + 1], now()->addMinutes(self::TTL_MINUTES));
+        Cache::decrement($tries);
 
-        return false;
+        return true;
     }
 
     public function consume(string $phone, string $purpose): void

@@ -25,7 +25,7 @@ function claimPayload(array $overrides = []): array
     return [
         'name' => 'Imported Person',
         'phone' => $phone,
-        'code' => '123456',
+        'code' => '1234',
         'email' => 'imported@example.com',
         'registration_number' => 'A-77777',
         'certificate' => UploadedFile::fake()->create('bmdc.pdf', 200, 'application/pdf'),
@@ -103,7 +103,7 @@ it('refuses a wrong code, a missing certificate, a known account and a second re
     User::factory()->create(['phone' => '01799999999', 'email' => 'known@example.com']);
     $send = fn (array $overrides) => $this->post('/api/v1/doctors/dr-imported/claim', claimPayload($overrides), ['Accept' => 'application/json'])->assertUnprocessable();
 
-    $send(['code' => '000000'])->assertJsonValidationErrors('code');
+    $send(['code' => '0000'])->assertJsonValidationErrors('code');
     $send(['certificate' => null])->assertJsonValidationErrors('certificate');
     $send(['certificate' => UploadedFile::fake()->create('page.html', 5, 'text/html')])->assertJsonValidationErrors('certificate');
     $send(['email' => 'known@example.com'])->assertJsonValidationErrors('email');

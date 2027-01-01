@@ -18,7 +18,7 @@ function reviewPayload(array $overrides = []): array
         'phone' => '+880 1711-223344',
         'rating' => 5,
         'comment' => 'Very patient and explained everything clearly.',
-        'code' => '123456',
+        'code' => '1234',
         ...$overrides,
     ];
 }
@@ -113,7 +113,7 @@ it('accepts a review only with the code sent to that mobile number', function ()
     $url = '/api/v1/doctors/dr-review/reviews';
 
     $this->postJson($url, reviewPayload(['code' => null]))->assertUnprocessable()->assertJsonValidationErrors('code');
-    $this->postJson($url, reviewPayload(['code' => '000000']))->assertUnprocessable()->assertJsonValidationErrors('code');
+    $this->postJson($url, reviewPayload(['code' => '0000']))->assertUnprocessable()->assertJsonValidationErrors('code');
     $this->postJson($url, reviewPayload(['phone' => '01933445566']))->assertUnprocessable()->assertJsonValidationErrors('code');
     expect(Review::query()->count())->toBe(0);
 

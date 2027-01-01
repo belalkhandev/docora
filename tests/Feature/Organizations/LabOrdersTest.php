@@ -166,7 +166,7 @@ it('lets a patient sign in who only had a lab test', function (): void {
     auth()->logout();
 
     $this->post('/patient/login', ['phone' => '01711111111'])->assertRedirect('/patient/verify');
-    $this->post('/patient/verify', ['code' => '123456'])->assertRedirect('/patient');
+    $this->post('/patient/verify', ['code' => '1234'])->assertRedirect('/patient');
     $this->get('/patient')->assertInertia(fn (Assert $page) => $page->where('account.name', 'Rahela Khatun'));
 });
 

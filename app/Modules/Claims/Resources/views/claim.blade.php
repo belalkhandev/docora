@@ -20,7 +20,7 @@
             </button>
         </div>
         <p x-show="note" x-text="note" x-cloak role="status" class="text-sm text-slate-600"></p>
-        <x-form.input size="lg" name="code" :label="__('reviews::messages.code')" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required />
+        <x-form.input size="lg" name="code" :label="__('reviews::messages.code')" inputmode="numeric" autocomplete="one-time-code" maxlength="4" required />
     </div>
     <div class="grid gap-4 sm:grid-cols-2">
         <x-form.input size="lg" name="email" type="email" :label="$text['email']" placeholder="you@example.com" autocomplete="email" required />
