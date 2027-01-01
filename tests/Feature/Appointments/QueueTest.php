@@ -336,6 +336,17 @@ it('generates a token lazily and keeps it stable', function (): void {
         ->and($service->token(Chamber::query()->findOrFail($chamber->id)))->toBe($first);
 });
 
+it('offers the voices a screen can call serials with', function (string $locale, array $voices): void {
+    [, , $chamber] = queueSetup();
+    app()->setLocale($locale);
+
+    $this->view('appointments::queue.display', ['chamber' => $chamber->name, 'doctor' => 'Dr. Rahman', 'state' => QueueService::blank(), 'token' => str_repeat('a', 40)])
+        ->assertSeeInOrder($voices);
+})->with([
+    ['en', ['Voice: Bangla', 'Voice: English', 'Voice: Bangla and English', 'Chime only', 'Turn on sound']],
+    ['bn', ['কণ্ঠ: বাংলা', 'কণ্ঠ: ইংরেজি', 'কণ্ঠ: বাংলা ও ইংরেজি', 'শুধু ঘণ্টা', 'শব্দ চালু করুন']],
+]);
+
 it('kills the old display url when the token is rotated', function (): void {
     [$user, , $chamber] = queueSetup();
     queueSeed($chamber, [1]);

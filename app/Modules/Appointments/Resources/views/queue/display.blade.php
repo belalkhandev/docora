@@ -29,12 +29,7 @@
                 <p class="mt-1 truncate text-base text-slate-400 sm:text-lg">{{ $chamber }}</p>
             </div>
             <div class="flex items-center gap-4">
-                <button
-                    type="button"
-                    x-show="!sound"
-                    @click="enableSound()"
-                    class="rounded-full border border-white/20 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                >{{ $q('sound_on') }}</button>
+                @include('appointments::queue.partials.sound')
                 <p class="font-display text-3xl font-semibold tabular-nums text-slate-200 sm:text-4xl" x-text="clock"></p>
             </div>
         </header>
@@ -96,7 +91,7 @@
                         this.online = true;
                         if (changed && next.now !== null) {
                             this.flash = true;
-                            this.chime();
+                            this.say(next.now);
                             setTimeout(() => (this.flash = false), 2500);
                         }
                     } catch (error) {
