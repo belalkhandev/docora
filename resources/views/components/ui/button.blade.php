@@ -2,7 +2,7 @@
 
 @php
     $variants = [
-        'primary' => 'bg-brand-600 text-white hover:bg-brand-700',
+        'primary' => 'bg-brand-700 text-white hover:bg-brand-800',
         'secondary' => 'border border-slate-300 bg-white text-slate-800 hover:border-slate-400 hover:bg-slate-50',
         'ghost' => 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
         'danger' => 'text-rose-600 hover:bg-rose-50',

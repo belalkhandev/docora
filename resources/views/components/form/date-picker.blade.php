@@ -73,7 +73,7 @@
                     x-bind:aria-label="cell.aria"
                     x-bind:aria-pressed="cell.selected"
                     x-bind:class="{
-                        'bg-brand-600 font-semibold text-white hover:bg-brand-700': cell.selected,
+                        'bg-brand-700 font-semibold text-white hover:bg-brand-800': cell.selected,
                         'cursor-not-allowed text-slate-300': cell.disabled && ! cell.selected,
                         'text-slate-400 hover:bg-slate-100': ! cell.disabled && ! cell.selected && cell.outside,
                         'text-slate-900 hover:bg-brand-50': ! cell.disabled && ! cell.selected && ! cell.outside,
@@ -87,13 +87,13 @@
 
         <div x-show="panel === 'months'" class="grid grid-cols-3 gap-1.5 py-2">
             <template x-for="(name, index) in monthNames" :key="index">
-                <button type="button" @click="pickMonth(index)" x-bind:class="index === month ? 'bg-brand-600 font-semibold text-white' : 'text-slate-900 hover:bg-slate-100'" class="{{ $option }}" x-text="name"></button>
+                <button type="button" @click="pickMonth(index)" x-bind:class="index === month ? 'bg-brand-700 font-semibold text-white' : 'text-slate-900 hover:bg-slate-100'" class="{{ $option }}" x-text="name"></button>
             </template>
         </div>
 
         <div x-show="panel === 'years'" class="grid grid-cols-3 gap-1.5 py-2">
             <template x-for="item in years" :key="item.value">
-                <button type="button" x-bind:disabled="item.disabled" @click="pickYear(item.value)" x-bind:class="item.value === year ? 'bg-brand-600 font-semibold text-white' : 'text-slate-900 hover:bg-slate-100'" class="{{ $option }}" x-text="item.label"></button>
+                <button type="button" x-bind:disabled="item.disabled" @click="pickYear(item.value)" x-bind:class="item.value === year ? 'bg-brand-700 font-semibold text-white' : 'text-slate-900 hover:bg-slate-100'" class="{{ $option }}" x-text="item.label"></button>
             </template>
         </div>
     </div>

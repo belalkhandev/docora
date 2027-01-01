@@ -12,6 +12,7 @@ import symptoms from './symptoms';
 import doctorDeck from './doctor-deck';
 import { initMotion, initScrollEffects } from './motion';
 import { initViewMore } from './view-more';
+import { initLazyFrames } from './lazy-frames';
 import { overlay } from './overlay';
 
 window.Alpine = Alpine;
@@ -34,4 +35,5 @@ document.addEventListener('DOMContentLoaded', () => {
     initScrollEffects();
     initAutoLocate();
     initViewMore();
+    initLazyFrames();
 });

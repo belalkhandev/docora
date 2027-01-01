@@ -1,4 +1,4 @@
-@props(['doctor'])
+@props(['doctor', 'heading' => 'h3', 'eager' => false])
 
 @php
     $bookUrl = Route::has('doctors.book') ? locale_route('doctors.book', ['doctor' => $doctor->slug]) : $doctor->url;
@@ -17,7 +17,7 @@
 <article class="group relative flex h-full overflow-hidden rounded-2xl border border-slate-200 bg-white p-3 transition-all duration-300 hover:border-brand-600 hover:shadow-lg hover:shadow-brand-900/10 max-sm:grid max-sm:grid-cols-[4rem_minmax(0,1fr)] max-sm:gap-x-3 max-sm:rounded-xl">
     <a href="{{ $doctor->url }}" tabindex="-1" aria-hidden="true" class="relative block shrink-0 self-stretch overflow-hidden rounded-xl bg-brand-50 max-sm:h-16 max-sm:w-16 max-sm:self-start sm:w-44 lg:w-48">
         @if ($doctor->photo_url)
-            <img src="{{ $doctor->photo_url }}" alt="{{ $doctor->name }}" width="192" height="256" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="absolute inset-0 h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105">
+            <x-photo :src="$doctor->photo_url" sizes="(max-width: 639px) 64px, 256px" :alt="$doctor->name" width="192" height="256" :loading="$eager ? 'eager' : 'lazy'" class="absolute inset-0 h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105" />
         @else
             <span class="absolute inset-0 flex items-center justify-center bg-brand-100 font-display text-5xl font-bold text-brand-800 max-sm:text-xl">{{ $doctor->initials }}</span>
         @endif
@@ -33,7 +33,7 @@
         <div class="min-w-0">
             <p class="truncate text-xs font-semibold uppercase tracking-wide text-brand-700 max-sm:text-[0.7rem]">{{ $doctor->specialtyNames() }}</p>
             <a href="{{ $doctor->url }}" class="mt-1 block min-w-0 max-sm:mt-0.5">
-                <h3 class="break-words font-display text-xl font-bold leading-snug text-slate-900 group-hover:text-brand-700 max-sm:line-clamp-2 max-sm:text-base sm:truncate">{{ $doctor->name }}</h3>
+                <{{ $heading }} class="break-words font-display text-xl font-bold leading-snug text-slate-900 group-hover:text-brand-700 max-sm:line-clamp-2 max-sm:text-base sm:truncate">{{ $doctor->name }}</{{ $heading }}>
             </a>
             <p class="mt-0.5 line-clamp-1 text-sm text-slate-500 max-sm:text-xs">{{ $doctor->degrees }}</p>
             @if ($showYears)
@@ -52,7 +52,7 @@
                 @if ($showYears)
                     <span class="font-medium text-slate-700">{{ ui('common.yrsExperience', ['count' => ui_number($doctor->years_of_experience)]) }}</span>
                 @endif
-                <span class="font-semibold text-slate-900">{{ $fee }}@if ($doctor->min_fee !== null)<span class="font-normal text-slate-400"> / {{ mb_strtolower(ui('common.visitFee')) }}</span>@endif</span>
+                <span class="font-semibold text-slate-900">{{ $fee }}@if ($doctor->min_fee !== null)<span class="font-normal text-slate-500"> / {{ mb_strtolower(ui('common.visitFee')) }}</span>@endif</span>
             </p>
 
             <p class="mt-3 flex items-start gap-1.5 text-sm text-slate-600 max-sm:mt-1.5 max-sm:text-xs">
@@ -71,7 +71,7 @@
                 <p class="flex items-baseline gap-1 max-sm:hidden">
                     <span class="{{ $doctor->is_claimed ? 'text-xl font-bold text-slate-900' : 'text-sm font-semibold text-slate-700' }}">{{ $fee }}</span>
                     @if ($doctor->min_fee !== null)
-                        <span class="text-xs text-slate-400">/ {{ mb_strtolower(ui('common.visitFee')) }}</span>
+                        <span class="text-xs text-slate-500">/ {{ mb_strtolower(ui('common.visitFee')) }}</span>
                     @endif
                 </p>
                 <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">

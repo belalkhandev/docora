@@ -16,7 +16,7 @@
                 </div>
                 @if (count($popular) > 8)
                     <div x-show="visible < {{ count($popular) }}" class="mt-6 flex justify-center">
-                        <button type="button" @click="visible += 8" class="inline-flex h-11 items-center gap-2 rounded-md border border-slate-300 bg-white px-6 text-sm font-semibold text-slate-700 transition-colors hover:border-brand-600 hover:text-brand-700"><x-lucide-chevron-down class="h-4 w-4" />{{ ui('common.viewMore') }}<span class="text-slate-400">(<span x-text="Math.max(0, {{ count($popular) }} - visible)"></span>)</span></button>
+                        <button type="button" @click="visible += 8" class="inline-flex h-11 items-center gap-2 rounded-md border border-slate-300 bg-white px-6 text-sm font-semibold text-slate-700 transition-colors hover:border-brand-600 hover:text-brand-700"><x-lucide-chevron-down class="h-4 w-4" />{{ ui('common.viewMore') }}<span class="text-slate-500">(<span x-text="Math.max(0, {{ count($popular) }} - visible)"></span>)</span></button>
                     </div>
                 @endif
             </div>
@@ -36,7 +36,7 @@
                     </div>
                     @if (count($others) > 8)
                         <div x-show="visible < {{ count($others) }}" class="mt-6 flex justify-center">
-                            <button type="button" @click="visible += 8" class="inline-flex h-11 items-center gap-2 rounded-md border border-slate-300 bg-white px-6 text-sm font-semibold text-slate-700 transition-colors hover:border-brand-600 hover:text-brand-700"><x-lucide-chevron-down class="h-4 w-4" />{{ ui('common.viewMore') }}<span class="text-slate-400">(<span x-text="Math.max(0, {{ count($others) }} - visible)"></span>)</span></button>
+                            <button type="button" @click="visible += 8" class="inline-flex h-11 items-center gap-2 rounded-md border border-slate-300 bg-white px-6 text-sm font-semibold text-slate-700 transition-colors hover:border-brand-600 hover:text-brand-700"><x-lucide-chevron-down class="h-4 w-4" />{{ ui('common.viewMore') }}<span class="text-slate-500">(<span x-text="Math.max(0, {{ count($others) }} - visible)"></span>)</span></button>
                         </div>
                     @endif
                 </div>

@@ -6,6 +6,7 @@ use App\Modules\Site\Console\MoveFilesToR2Command;
 use App\Modules\Site\Http\Controllers\PublicFileController;
 use App\Support\Http\Middleware\SecurityHeaders;
 use App\Support\Modules\ModuleServiceProvider;
+use App\Support\WebpImage;
 use Illuminate\Support\Facades\Route;
 
 final class SiteServiceProvider extends ModuleServiceProvider
@@ -25,8 +26,13 @@ final class SiteServiceProvider extends ModuleServiceProvider
 
         if (! $this->app->routesAreCached()) {
             // Without the "web" group: a picture needs no session, and a cookie would keep browsers from saving it.
-            Route::get('/storage/{path}', PublicFileController::class)
-                ->where('path', PublicFileController::PATH)
+            Route::get('/storage/w{width}/{path}', [PublicFileController::class, 'thumbnail'])
+                ->whereIn('width', WebpImage::WIDTHS)
+                ->where('path', WebpImage::PATH)
+                ->middleware(SecurityHeaders::class)
+                ->name('files.thumbnail');
+            Route::get('/storage/{path}', [PublicFileController::class, 'show'])
+                ->where('path', WebpImage::PATH)
                 ->middleware(SecurityHeaders::class)
                 ->name('files.public');
         }

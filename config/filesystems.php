@@ -72,6 +72,14 @@ return [
             'report' => false,
         ],
 
+        'thumbs' => [
+            'driver' => 'local',
+            'root' => storage_path('app/public'),
+            'visibility' => 'public',
+            'throw' => false,
+            'report' => false,
+        ],
+
         // The whole bucket, for "files:to-r2".
         'r2' => $r2(),
 

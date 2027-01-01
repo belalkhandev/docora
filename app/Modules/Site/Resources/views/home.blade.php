@@ -24,7 +24,7 @@
                         <div data-reveal data-immediate data-delay="0.26" data-y="12" class="mt-6 flex items-center gap-3 lg:hidden">
                             <span class="flex -space-x-2.5" aria-hidden="true">
                                 @foreach ($heroDoctors as $doctor)
-                                    <img src="{{ $doctor->photo_url }}" alt="" width="40" height="40" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="h-10 w-10 rounded-full bg-brand-100 object-cover object-top ring-2 ring-white">
+                                    <x-photo :src="$doctor->photo_url" sizes="40px" alt="" width="40" height="40" loading="lazy" class="h-10 w-10 rounded-full bg-brand-100 object-cover object-top ring-2 ring-white" />
                                 @endforeach
                             </span>
                         </div>
@@ -116,7 +116,7 @@
                 @foreach ($doctorsCopy['features'] as $index => $feature)
                     <div data-stagger-item class="min-w-0 border-t border-slate-200 py-5 sm:py-6">
                         <dt class="flex items-baseline gap-3">
-                            <span class="font-display text-sm text-slate-400">{{ str_pad(ui_number($index + 1), 2, ui_number(0), STR_PAD_LEFT) }}</span>
+                            <span class="font-display text-sm text-slate-500">{{ str_pad(ui_number($index + 1), 2, ui_number(0), STR_PAD_LEFT) }}</span>
                             <span class="min-w-0 break-words font-display text-lg font-bold text-slate-900 sm:text-xl">{{ $feature['title'] }}</span>
                         </dt>
                         <dd class="mt-2 pl-8 text-sm leading-6 text-slate-600">{{ $feature['description'] }}</dd>

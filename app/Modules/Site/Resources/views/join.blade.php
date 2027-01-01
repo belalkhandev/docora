@@ -37,7 +37,7 @@
     <section class="mt-16 border-y border-slate-200 bg-paper sm:mt-24">
         <div class="mx-auto grid max-w-site items-center gap-12 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-2 lg:gap-20 lg:px-8">
             <div data-reveal>
-                <span class="inline-flex h-8 items-center rounded-full bg-brand-600 px-4 text-sm font-bold text-white">{{ $copy['assistant']['badge'] }}</span>
+                <span class="inline-flex h-8 items-center rounded-full bg-brand-700 px-4 text-sm font-bold text-white">{{ $copy['assistant']['badge'] }}</span>
                 <h2 class="mt-5 font-display text-3xl font-bold leading-tight tracking-tight text-slate-900 sm:text-[2.5rem]">{{ $copy['assistant']['title'] }}</h2>
                 <p class="mt-5 text-lg leading-8 text-slate-600">{{ $copy['assistant']['description'] }}</p>
                 <div class="mt-8 rounded-2xl border border-slate-200 bg-white p-6">
@@ -47,7 +47,7 @@
                         <span class="text-lg font-bold text-slate-400">+</span>
                         <span class="rounded-lg bg-brand-50 px-3.5 py-2.5 text-brand-800">{{ $copy['assistant']['premium']['plus'] }} <span class="font-medium text-slate-500">{{ $copy['assistant']['premium']['or'] }}</span> {{ $copy['assistant']['premium']['plus2'] }}</span>
                         <span class="text-lg font-bold text-slate-400">=</span>
-                        <span class="rounded-lg bg-brand-600 px-3.5 py-2.5 text-white">{{ $copy['assistant']['premium']['result'] }}</span>
+                        <span class="rounded-lg bg-brand-700 px-3.5 py-2.5 text-white">{{ $copy['assistant']['premium']['result'] }}</span>
                     </div>
                 </div>
             </div>
@@ -57,7 +57,7 @@
                     <span class="rounded-full bg-brand-100 px-2.5 py-1 text-xs font-semibold text-brand-800">{{ $copy['assistant']['chat']['mode'] }}</span>
                 </div>
                 <div class="flex flex-col gap-3 p-5">
-                    <p class="max-w-[80%] self-end rounded-2xl bg-brand-600 px-4 py-2.5 text-sm leading-6 text-white">{{ $copy['assistant']['chat']['patient'] }}</p>
+                    <p class="max-w-[80%] self-end rounded-2xl bg-brand-700 px-4 py-2.5 text-sm leading-6 text-white">{{ $copy['assistant']['chat']['patient'] }}</p>
                     <p class="max-w-[86%] self-start rounded-2xl bg-slate-100 px-4 py-2.5 text-sm leading-6 text-slate-800">{{ $copy['assistant']['chat']['reply'] }}</p>
                     <div class="flex items-center gap-3 rounded-2xl border border-brand-200 bg-brand-50/50 p-3.5">
                         <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-100 font-bold text-brand-700"><x-lucide-user-round class="h-5 w-5" /></span>
@@ -65,13 +65,13 @@
                             <p class="truncate text-sm font-bold text-slate-900">{{ $copy['assistant']['chat']['doctor'] }}</p>
                             <p class="truncate text-xs text-slate-500">{{ $copy['assistant']['chat']['meta'] }}</p>
                         </div>
-                        <span class="rounded-lg bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white">{{ $copy['assistant']['chat']['book'] }}</span>
+                        <span class="rounded-lg bg-brand-700 px-3.5 py-2 text-xs font-semibold text-white">{{ $copy['assistant']['chat']['book'] }}</span>
                     </div>
                     <p class="max-w-[86%] self-start rounded-2xl bg-slate-100 px-4 py-2.5 text-sm leading-6 text-slate-800">{{ $copy['assistant']['chat']['ask'] }}</p>
                 </div>
                 <div class="flex items-center gap-2.5 border-t border-slate-100 px-5 py-3.5">
                     <div class="flex h-11 flex-1 items-center rounded-lg border border-slate-200 px-3.5 text-sm text-slate-400">{{ $copy['assistant']['chat']['placeholder'] }}</div>
-                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white" aria-label="{{ $copy['assistant']['chat']['mic'] }}"><x-lucide-mic class="h-5 w-5" /></span>
+                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-700 text-white" aria-label="{{ $copy['assistant']['chat']['mic'] }}"><x-lucide-mic class="h-5 w-5" /></span>
                 </div>
             </div>
         </div>
@@ -97,9 +97,9 @@
                     <x-lucide-phone class="h-5 w-5 text-brand-300" />
                     <span class="text-sm font-semibold text-brand-100">{{ $copy['call']['chat']['title'] }}</span>
                 </div>
-                <p class="max-w-[82%] self-end rounded-2xl bg-brand-600 px-4 py-2.5 text-sm leading-6 text-white ml-auto">{{ $copy['call']['chat']['patient'] }}</p>
+                <p class="max-w-[82%] self-end rounded-2xl bg-brand-700 px-4 py-2.5 text-sm leading-6 text-white ml-auto">{{ $copy['call']['chat']['patient'] }}</p>
                 <p class="max-w-[82%] rounded-2xl bg-brand-800 px-4 py-2.5 text-sm leading-6 text-brand-50">{{ $copy['call']['chat']['reply'] }}</p>
-                <p class="ml-auto max-w-[82%] rounded-2xl bg-brand-600 px-4 py-2.5 text-sm leading-6 text-white">{{ $copy['call']['chat']['patient2'] }}</p>
+                <p class="ml-auto max-w-[82%] rounded-2xl bg-brand-700 px-4 py-2.5 text-sm leading-6 text-white">{{ $copy['call']['chat']['patient2'] }}</p>
                 <p class="max-w-[82%] rounded-2xl bg-brand-800 px-4 py-2.5 text-sm leading-6 text-brand-50">{{ $copy['call']['chat']['confirm'] }}</p>
                 <p class="mt-2 rounded-xl bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-900">{{ $copy['call']['chat']['saved'] }}</p>
             </div>

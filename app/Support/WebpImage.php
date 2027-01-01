@@ -13,6 +13,11 @@ use Illuminate\Validation\ValidationException;
  */
 final class WebpImage
 {
+    public const array WIDTHS = [128, 256, 512, 768];
+
+    /** Only what the app puts there, so other addresses never reach R2. */
+    public const string PATH = '(?:doctors|articles|organizations)/[A-Za-z0-9/]+\.(?:webp|png|jpg|jpeg)';
+
     public static function store(UploadedFile $file, string $directory, int $max = 1600, string $disk = 'public'): string
     {
         $source = @imagecreatefromstring((string) file_get_contents($file->getRealPath()));
@@ -25,21 +30,7 @@ final class WebpImage
         imagealphablending($source, false);
         imagesavealpha($source, true);
         $source = self::upright($source, $file);
-        $width = imagesx($source);
-        $height = imagesy($source);
-        $scale = min(1, $max / max($width, $height));
-        $image = $source;
-
-        if ($scale < 1) {
-            $image = imagecreatetruecolor((int) round($width * $scale), (int) round($height * $scale));
-            imagealphablending($image, false);
-            imagesavealpha($image, true);
-            imagecopyresampled($image, $source, 0, 0, 0, 0, imagesx($image), imagesy($image), $width, $height);
-        }
-
-        ob_start();
-        imagewebp($image, null, 82);
-        $bytes = (string) ob_get_clean();
+        $bytes = self::encode(self::scaled($source, $max / max(imagesx($source), imagesy($source))), 82);
 
         $path = trim($directory, '/').'/'.Str::random(32).'.webp';
 
@@ -48,6 +39,29 @@ final class WebpImage
         }
 
         return $path;
+    }
+
+    private static function scaled(GdImage $source, float $scale): GdImage
+    {
+        if ($scale >= 1) {
+            return $source;
+        }
+
+        [$width, $height] = [imagesx($source), imagesy($source)];
+        $image = imagecreatetruecolor(max(1, (int) round($width * $scale)), max(1, (int) round($height * $scale)));
+        imagealphablending($image, false);
+        imagesavealpha($image, true);
+        imagecopyresampled($image, $source, 0, 0, 0, 0, imagesx($image), imagesy($image), $width, $height);
+
+        return $image;
+    }
+
+    private static function encode(GdImage $image, int $quality): string
+    {
+        ob_start();
+        imagewebp($image, null, $quality);
+
+        return (string) ob_get_clean();
     }
 
     private static function upright(GdImage $image, UploadedFile $file): GdImage
@@ -64,7 +78,34 @@ final class WebpImage
     {
         if ($path !== null && $path !== '') {
             Storage::disk('public')->delete($path);
+            Storage::disk('thumbs')->delete(array_map(fn (int $width): string => "w{$width}/{$path}", self::WIDTHS));
         }
+    }
+
+    public static function thumbnail(string $bytes, int $width): ?string
+    {
+        $source = @imagecreatefromstring($bytes);
+
+        if ($source === false) {
+            return null;
+        }
+
+        imagepalettetotruecolor($source);
+        imagealphablending($source, false);
+        imagesavealpha($source, true);
+
+        return self::encode(self::scaled($source, $width / imagesx($source)), 75);
+    }
+
+    public static function srcset(?string $url): ?string
+    {
+        if (preg_match('~/storage/'.self::PATH.'$~', (string) $url) !== 1) {
+            return null;
+        }
+
+        return collect(self::WIDTHS)
+            ->map(fn (int $width): string => str_replace('/storage/', "/storage/w{$width}/", $url)." {$width}w")
+            ->implode(', ');
     }
 
     public static function url(?string $path): ?string

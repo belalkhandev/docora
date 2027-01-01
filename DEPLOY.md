@@ -83,6 +83,23 @@ Make `storage/` and `bootstrap/cache/` writable (`chmod -R 775`).
 
 The scheduler runs the queue worker for up to 55 seconds each minute (SMS, notifications) and prunes old tokens and failed jobs. No long-running process is needed.
 
+### Page speed (Nginx)
+
+Copy `scripts/server/nginx-page-speed.conf` to `/etc/nginx/snippets/docora-page-speed.conf` and include it in the `server` block of the site that listens on 443, above `location /`:
+
+```nginx
+include snippets/docora-page-speed.conf;
+```
+
+Turn on HTTP/2 in the same block: add `http2 on;` with Nginx 1.25.1 or newer, or write `listen 443 ssl http2;` with an older version (`nginx -v` shows it). Then check and reload:
+
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+curl -sI --compressed https://your-domain.com/build/manifest.json | grep -iE 'HTTP/|content-encoding|cache-control'
+```
+
+The answer must show `HTTP/2`, `gzip` and `max-age`. PHP must be able to write to `storage/app/public`, where it keeps the small copies of the photos.
+
 ## 7. Live notifications (VPS or Google Cloud VM)
 
 The bell in the panel header gets new appointments through Laravel Reverb. Reverb and the queue worker must run all the time, which shared hosting does not allow. Without Reverb the bell still works, but checks for news once a minute.

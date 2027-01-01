@@ -6,7 +6,7 @@
 @endphp
 
 @if ($src)
-    <img src="{{ $src }}" alt="{{ $alt }}" width="{{ $pixels }}" height="{{ $pixels }}" loading="lazy" decoding="async" referrerpolicy="no-referrer" {{ $attributes->class(['shrink-0 rounded-md object-cover', $sizeClass]) }}>
+    <x-photo :src="$src" sizes="{{ $pixels }}px" :alt="$alt" width="{{ $pixels }}" height="{{ $pixels }}" loading="lazy" {{ $attributes->class(['shrink-0 rounded-md object-cover', $sizeClass]) }} />
 @else
     <span aria-hidden="true" {{ $attributes->class(['shrink-0 rounded-md object-cover inline-flex items-center justify-center bg-brand-100 font-display font-bold text-brand-800', $sizeClass]) }}>{{ $initials }}</span>
 @endif

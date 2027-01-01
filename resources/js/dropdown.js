@@ -22,6 +22,10 @@ export function dropdown({ items, value = null, searchable = false, clearable = 
         },
 
         get filtered() {
+            if (!this.open) {
+                return [];
+            }
+
             return searchIn(this.items, this.query, (item) => [item.text]);
         },
 
@@ -99,6 +103,10 @@ export function areaPicker({ areas, area = null, city = null, parentSelectable =
         },
 
         get rows() {
+            if (!this.open) {
+                return [];
+            }
+
             const rows = [];
             const named = (child) => [child.name, ...(child.terms ?? [])];
             const cities = searchIn(this.cities, this.query, (group) => [...group.terms, ...group.children.flatMap(named)]);

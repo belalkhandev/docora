@@ -7,7 +7,7 @@
         ? '<a href="'.e($c['hospitalUrl']).'" class="hover:text-brand-700">'.e($c['name']).'</a>'
         : e($c['name']);
     $pill = 'rounded bg-brand-50 px-2 py-0.5 text-[0.6875rem] font-bold uppercase tracking-[0.07em] text-brand-700';
-    $primary = 'inline-flex h-11 items-center justify-center gap-2 rounded-md bg-brand-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-700 sm:px-6';
+    $primary = 'inline-flex h-11 items-center justify-center gap-2 rounded-md bg-brand-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-800 sm:px-6';
     $secondary = 'inline-flex h-11 items-center justify-center gap-2 rounded-md border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900 transition-colors hover:border-brand-300 hover:bg-brand-50 sm:px-6';
     $note = 'rounded-[10px] bg-slate-50 px-3.5 py-3 text-sm leading-6 text-slate-700';
     $textLink = 'inline-flex items-center gap-2 text-sm text-slate-700 hover:text-brand-700 max-lg:min-h-11';
@@ -97,7 +97,7 @@
             @foreach ($chambers as $index => $c)
                 <article class="overflow-hidden rounded-[0.875rem] border bg-white transition-colors" :class="open === {{ $index }} ? 'border-brand-300 shadow-sm' : 'border-slate-200'">
                     <div @click="open = open === {{ $index }} ? -1 : {{ $index }}" class="group grid cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-2.5 px-3.5 py-4 sm:gap-x-4 sm:px-5">
-                        <span class="grid h-[1.875rem] w-[1.875rem] place-items-center rounded-full text-[0.8125rem] font-bold" :class="open === {{ $index }} ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-700'">{{ ui_number($index + 1) }}</span>
+                        <span class="grid h-[1.875rem] w-[1.875rem] place-items-center rounded-full text-[0.8125rem] font-bold" :class="open === {{ $index }} ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-700'">{{ ui_number($index + 1) }}</span>
                         <span class="min-w-0">
                             <span class="block text-base font-bold text-slate-900 group-hover:text-brand-700">{{ $c['name'] }}</span>
                             <span class="block text-[0.8125rem] text-slate-500">{{ $c['short'] }}</span>

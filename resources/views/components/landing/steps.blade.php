@@ -6,7 +6,7 @@
         <ol data-stagger class="relative grid gap-10 lg:grid-cols-5 lg:gap-6">
             @foreach ($copy['items'] as $index => $step)
                 <li data-stagger-item class="flex gap-5 lg:block">
-                    <span @class(['relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-brand-600 font-display text-lg font-bold', 'bg-brand-600 text-white' => $loop->last, 'bg-white text-brand-700' => ! $loop->last])>{{ ui_number($index + 1) }}</span>
+                    <span @class(['relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-brand-600 font-display text-lg font-bold', 'bg-brand-700 text-white' => $loop->last, 'bg-white text-brand-700' => ! $loop->last])>{{ ui_number($index + 1) }}</span>
                     <div class="lg:mt-5">
                         <h3 class="font-display text-lg font-bold leading-snug text-slate-900">{{ $step['title'] }}</h3>
                         <p class="mt-2 text-sm leading-7 text-slate-600">{{ $step['description'] }}</p>

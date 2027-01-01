@@ -39,7 +39,7 @@
 
             <aside class="space-y-5">
                 <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
-                    <iframe title="{{ $copy['location'] }}: {{ $hospital->name }}" src="https://maps.google.com/maps?q={{ $mapQuery }}&output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade" class="h-56 w-full border-0"></iframe>
+                    <iframe title="{{ $copy['location'] }}: {{ $hospital->name }}" data-src="https://maps.google.com/maps?q={{ $mapQuery }}&output=embed" referrerpolicy="no-referrer-when-downgrade" class="h-56 w-full border-0"></iframe>
                     <dl class="space-y-4 p-5 text-sm">
                         <div>
                             <dt class="text-xs uppercase tracking-wider text-slate-500">{{ $copy['address'] }}</dt>
@@ -89,7 +89,7 @@
                     </div>
                     @if (count($doctors) > 8)
                         <div x-show="visible < {{ count($doctors) }}" class="mt-6 flex justify-center">
-                            <button type="button" @click="visible += 8" class="inline-flex h-11 items-center gap-2 rounded-md border border-slate-300 bg-white px-6 text-sm font-semibold text-slate-700 transition-colors hover:border-brand-600 hover:text-brand-700"><x-lucide-chevron-down class="h-4 w-4" />{{ ui('common.viewMore') }}<span class="text-slate-400">(<span x-text="Math.max(0, {{ count($doctors) }} - visible)"></span>)</span></button>
+                            <button type="button" @click="visible += 8" class="inline-flex h-11 items-center gap-2 rounded-md border border-slate-300 bg-white px-6 text-sm font-semibold text-slate-700 transition-colors hover:border-brand-600 hover:text-brand-700"><x-lucide-chevron-down class="h-4 w-4" />{{ ui('common.viewMore') }}<span class="text-slate-500">(<span x-text="Math.max(0, {{ count($doctors) }} - visible)"></span>)</span></button>
                         </div>
                     @endif
                 </div>

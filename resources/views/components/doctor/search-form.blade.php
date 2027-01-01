@@ -4,7 +4,7 @@
     $compact = $variant === 'compact';
     $field = $compact ? 'relative min-w-0 border border-slate-200 bg-white shadow-sm shadow-brand-900/5' : 'relative border-b border-slate-200 md:border-b-0 md:border-r';
     $label = 'pointer-events-none absolute left-[3.75rem] top-2.5 text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-slate-500 max-md:text-[0.7rem]';
-    $control = 'h-16 w-full appearance-none bg-transparent pb-2 pl-[3.75rem] pr-4 pt-7 text-base font-medium text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:bg-brand-50/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 md:text-sm';
+    $control = 'h-16 w-full appearance-none bg-transparent pb-2 pl-[3.75rem] pr-4 pt-7 text-base font-medium text-slate-900 placeholder:font-normal placeholder:text-slate-500 focus:bg-brand-50/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 md:text-sm';
     $icon = 'pointer-events-none absolute left-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-100';
     $specialtyOptions = collect($specialties)->pluck('name', 'slug')->all();
 @endphp

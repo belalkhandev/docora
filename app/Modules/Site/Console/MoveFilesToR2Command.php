@@ -32,7 +32,7 @@ final class MoveFilesToR2Command extends Command
             $here = Storage::build(['driver' => 'local', 'root' => storage_path($folder)]);
 
             foreach ($here->allFiles() as $path) {
-                if (str_starts_with(basename($path), '.')) {
+                if (str_starts_with(basename($path), '.') || preg_match('~^w\d+/~', $path) === 1) {
                     continue;
                 }
 

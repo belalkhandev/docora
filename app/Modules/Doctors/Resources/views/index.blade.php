@@ -34,9 +34,9 @@
                         @foreach ($nearby as $area)
                             @php($active = $filters->area === $area['slug'])
                             <li>
-                                <a href="{{ locale_route('doctors.index').$query(['area' => $active ? null : $area['slug']]) }}" @if ($active) aria-current="true" @endif @class(['inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium', 'border-brand-600 bg-brand-600 text-white' => $active, 'border-slate-200 bg-white text-slate-700 hover:border-brand-600 hover:text-brand-700' => ! $active])>
+                                <a href="{{ locale_route('doctors.index').$query(['area' => $active ? null : $area['slug']]) }}" @if ($active) aria-current="true" @endif @class(['inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium', 'border-brand-700 bg-brand-700 text-white' => $active, 'border-slate-200 bg-white text-slate-700 hover:border-brand-600 hover:text-brand-700' => ! $active])>
                                     {{ $area['name'] }}
-                                    <span @class(['text-brand-100' => $active, 'text-slate-400' => ! $active])>{{ ui('search.kmAway', ['km' => ui_number($area['km'], 1)]) }} · {{ ui_number($area['count']) }}</span>
+                                    <span @class(['text-brand-100' => $active, 'text-slate-500' => ! $active])>{{ ui('search.kmAway', ['km' => ui_number($area['km'], 1)]) }} · {{ ui_number($area['count']) }}</span>
                                 </a>
                             </li>
                         @endforeach
@@ -48,7 +48,7 @@
         @if ($doctors->isNotEmpty())
             <div data-doctor-grid class="mt-8 grid gap-5 lg:grid-cols-2">
                 @foreach ($doctors as $doctor)
-                    <div data-reveal data-y="20" class="h-full"><x-doctor.card :doctor="$doctor" /></div>
+                    <div data-reveal data-y="20" @if ($loop->index < 2) data-immediate @endif class="h-full"><x-doctor.card :doctor="$doctor" heading="h2" :eager="$loop->index < 2" /></div>
                 @endforeach
             </div>
 
@@ -58,7 +58,7 @@
                     <a data-view-more rel="next" href="{{ $doctors->nextPageUrl() }}" class="inline-flex h-11 items-center gap-2 rounded-md border border-slate-300 bg-white px-6 text-sm font-semibold text-slate-700 transition-colors hover:border-brand-600 hover:text-brand-700 aria-disabled:opacity-60">
                         <x-lucide-chevron-down class="h-4 w-4" />
                         {{ ui('common.viewMore') }}
-                        <span data-remaining class="text-slate-400">({{ ui_number($doctors->total() - $doctors->currentPage() * $doctors->perPage()) }})</span>
+                        <span data-remaining class="text-slate-500">({{ ui_number($doctors->total() - $doctors->currentPage() * $doctors->perPage()) }})</span>
                     </a>
                 </div>
             @else

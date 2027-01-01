@@ -61,7 +61,7 @@
         @unless ($bar)
             <x-lucide-map-pin class="h-4 w-4 shrink-0 text-brand-700" />
         @endunless
-        <span class="min-w-0 flex-1 truncate" :class="label ? 'text-slate-900 {{ $bar ? '' : 'font-medium' }}' : 'text-slate-400 {{ $bar ? 'font-normal' : '' }}'" x-text="label ?? @js($placeholder)"></span>
+        <span class="min-w-0 flex-1 truncate" :class="label ? 'text-slate-900 {{ $bar ? '' : 'font-medium' }}' : 'text-slate-500 {{ $bar ? 'font-normal' : '' }}'" x-text="label ?? @js($placeholder)"></span>
         <span x-show="area || city" x-cloak role="button" tabindex="-1" @click.stop="pick(null)" aria-label="{{ ui('home.specialties.clear') }}" class="flex h-6 w-6 shrink-0 max-md:h-8 max-md:w-8 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700"><x-lucide-x class="h-4 w-4" /></span>
         <x-lucide-chevron-down class="h-4 w-4 shrink-0 text-slate-400 transition-transform" ::class="open && 'rotate-180'" />
     </button>
@@ -69,7 +69,7 @@
     <div x-show="open" x-cloak x-transition.opacity.duration.120ms class="absolute left-0 top-full z-40 mt-1.5 w-full min-w-[17rem] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl shadow-brand-900/10">
         <div class="relative border-b border-slate-100 p-2">
             <x-lucide-search class="pointer-events-none absolute left-5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input x-ref="search" x-model="query" @input="active = 0" @keydown.arrow-down.prevent="move(1)" @keydown.arrow-up.prevent="move(-1)" @keydown.enter.prevent="choose()" type="text" autocomplete="off" placeholder="{{ ui('home.specialties.areaSearch') }}" class="h-10 w-full rounded-lg bg-slate-50 pl-9 pr-3 text-sm font-normal max-md:text-base text-slate-900 placeholder:text-slate-400 focus:outline-none">
+            <input x-ref="search" x-model="query" @input="active = 0" @keydown.arrow-down.prevent="move(1)" @keydown.arrow-up.prevent="move(-1)" @keydown.enter.prevent="choose()" type="text" autocomplete="off" placeholder="{{ ui('home.specialties.areaSearch') }}" class="h-10 w-full rounded-lg bg-slate-50 pl-9 pr-3 text-sm font-normal max-md:text-base text-slate-900 placeholder:text-slate-500 focus:outline-none">
         </div>
         <ul x-ref="list" data-lenis-prevent role="listbox" class="thin-scroll max-h-72 overflow-y-auto p-1">
             <template x-for="row in rows" :key="row.key">
@@ -92,7 +92,7 @@
                         <span class="truncate" x-text="row.text"></span>
                     </span>
                     <x-lucide-check x-show="isSelected(row)" class="h-4 w-4 shrink-0 text-brand-600" />
-                    <span x-show="! isSelected(row)" class="shrink-0 text-xs tabular-nums text-slate-400" x-text="row.count"></span>
+                    <span x-show="! isSelected(row)" class="shrink-0 text-xs tabular-nums text-slate-500" x-text="row.count"></span>
                 </li>
             </template>
             <li x-show="rows.length === 0" class="px-3 py-6 text-center text-sm font-normal text-slate-500">{{ ui('home.specialties.areaNone') }}</li>

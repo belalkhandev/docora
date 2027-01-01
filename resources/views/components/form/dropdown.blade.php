@@ -54,7 +54,7 @@
         ])
         @unless ($bar) :class="open ? 'border-brand-500' : '{{ $invalid ? '' : 'border-slate-200 hover:border-slate-300' }}'" @endunless
     >
-        <span class="truncate" :class="current ? 'text-slate-900' : 'text-slate-400 {{ $bar ? 'font-normal' : '' }}'" x-text="current ? current.text : @js($placeholder)"></span>
+        <span class="truncate" :class="current ? 'text-slate-900' : 'text-slate-500 {{ $bar ? 'font-normal' : '' }}'" x-text="current ? current.text : @js($placeholder)"></span>
         <span class="flex shrink-0 items-center gap-1">
             @if ($clearable)
                 <span x-show="value" x-cloak role="button" tabindex="-1" @click.stop="pick(null)" aria-label="Clear" class="flex h-5 w-5 items-center max-md:h-8 max-md:w-8 justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700"><x-lucide-x class="h-3.5 w-3.5" /></span>
@@ -67,7 +67,7 @@
         @if ($searchable)
             <div class="relative border-b border-slate-100 p-2">
                 <x-lucide-search class="pointer-events-none absolute left-5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input x-ref="search" x-model="query" @input="active = 0" @keydown.arrow-down.prevent="move(1)" @keydown.arrow-up.prevent="move(-1)" @keydown.enter.prevent="choose()" type="text" autocomplete="off" placeholder="{{ $searchPlaceholder }}" class="h-9 w-full rounded-lg bg-slate-50 pl-9 pr-3 text-sm font-normal max-md:h-10 max-md:text-base text-slate-900 placeholder:text-slate-400 focus:outline-none">
+                <input x-ref="search" x-model="query" @input="active = 0" @keydown.arrow-down.prevent="move(1)" @keydown.arrow-up.prevent="move(-1)" @keydown.enter.prevent="choose()" type="text" autocomplete="off" placeholder="{{ $searchPlaceholder }}" class="h-9 w-full rounded-lg bg-slate-50 pl-9 pr-3 text-sm font-normal max-md:h-10 max-md:text-base text-slate-900 placeholder:text-slate-500 focus:outline-none">
             </div>
         @endif
         <ul x-ref="list" data-lenis-prevent role="listbox" class="thin-scroll max-h-60 overflow-y-auto p-1">

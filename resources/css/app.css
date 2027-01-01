@@ -375,12 +375,26 @@ html.lenis body {
   transform: none;
 }
 
+.js [data-reveal][data-immediate] {
+  opacity: 1;
+  transform: none;
+  transition: none;
+  animation: rise 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(16px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .js [data-reveal],
   .js [data-stagger-item] {
     opacity: 1;
     transform: none;
     transition: none;
+    animation: none;
   }
 }
 

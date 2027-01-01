@@ -1,7 +1,7 @@
 @php
     $copy = ui('booking');
     $stepTitle = 'flex items-center gap-3 text-base font-semibold text-slate-900';
-    $stepNumber = 'flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-semibold text-white';
+    $stepNumber = 'flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-700 text-xs font-semibold text-white';
     $control = 'w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 aria-invalid:border-rose-400';
     $js = [
         'doctor' => ['slug' => $doctor->slug, 'name' => $doctor->name, 'currency' => $doctor->currency, 'url' => $doctor->url],
@@ -107,8 +107,8 @@
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <span class="text-sm font-medium text-slate-700">{{ $copy['age'] }}</span>
                                     <div class="flex overflow-hidden rounded-md border border-slate-200" role="group" aria-label="{{ $copy['age'] }}">
-                                        <button type="button" @click="switchMode('age')" :aria-pressed="ageMode === 'age'" class="flex-1 whitespace-nowrap px-3 py-1.5 text-xs font-medium transition-colors" :class="ageMode === 'age' ? 'bg-brand-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'">{{ $copy['ageByAge'] }}</button>
-                                        <button type="button" @click="switchMode('dob')" :aria-pressed="ageMode === 'dob'" class="flex-1 whitespace-nowrap border-l border-slate-200 px-3 py-1.5 text-xs font-medium transition-colors" :class="ageMode === 'dob' ? 'bg-brand-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'">{{ $copy['ageByDob'] }}</button>
+                                        <button type="button" @click="switchMode('age')" :aria-pressed="ageMode === 'age'" class="flex-1 whitespace-nowrap px-3 py-1.5 text-xs font-medium transition-colors" :class="ageMode === 'age' ? 'bg-brand-700 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'">{{ $copy['ageByAge'] }}</button>
+                                        <button type="button" @click="switchMode('dob')" :aria-pressed="ageMode === 'dob'" class="flex-1 whitespace-nowrap border-l border-slate-200 px-3 py-1.5 text-xs font-medium transition-colors" :class="ageMode === 'dob' ? 'bg-brand-700 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'">{{ $copy['ageByDob'] }}</button>
                                     </div>
                                 </div>
 
@@ -180,7 +180,7 @@
                             <p class="mt-0.5 text-slate-500"><span x-text="chamber.name"></span> · <span x-text="money(chamber.fee)"></span> {{ $copy['payable'] }}</p>
                             <p x-show="message" role="alert" class="mt-2 flex items-center gap-1.5 text-rose-600"><x-lucide-circle-alert class="h-4 w-4 shrink-0" /><span x-text="message"></span></p>
                         </div>
-                        <button type="submit" :disabled="!date || submitting" class="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-brand-600 px-6 text-sm font-medium text-white transition-colors hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:pointer-events-none disabled:opacity-60">
+                        <button type="submit" :disabled="!date || submitting" class="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-brand-700 px-6 text-sm font-medium text-white transition-colors hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:pointer-events-none disabled:opacity-60">
                             <x-lucide-loader-circle x-show="submitting" class="h-4 w-4 animate-spin" />
                             {{ $copy['confirm'] }}
                         </button>

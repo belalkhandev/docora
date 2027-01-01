@@ -13,7 +13,7 @@
                 <textarea rows="3" x-model="text" placeholder="{{ $copy['placeholder'] }}" aria-label="{{ $copy['inputLabel'] }}" :aria-invalid="!!error" class="w-full resize-none rounded-md border-0 bg-white px-1 py-2 text-sm leading-6 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-0"></textarea>
                 <div class="mt-2 flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
                     <p class="text-xs" :class="error ? 'text-rose-600' : 'text-slate-500'" x-text="error || @js($copy['privacy'])"></p>
-                    <button type="submit" :disabled="pending || !text.trim()" class="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md bg-brand-600 px-4 text-sm font-medium text-white transition-colors hover:bg-brand-700 disabled:pointer-events-none disabled:opacity-60">
+                    <button type="submit" :disabled="pending || !text.trim()" class="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md bg-brand-700 px-4 text-sm font-medium text-white transition-colors hover:bg-brand-800 disabled:pointer-events-none disabled:opacity-60">
                         <x-lucide-loader-circle x-show="pending" class="h-4 w-4 animate-spin" />
                         <x-lucide-send x-show="!pending" class="h-4 w-4" />
                         <span x-text="pending ? @js($copy['analysing']) : @js($copy['ask'])"></span>

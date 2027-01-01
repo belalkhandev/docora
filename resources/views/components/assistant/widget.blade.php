@@ -20,7 +20,7 @@
     @endphp
 
     <div x-data="assistantWidget(@js($config))" x-cloak @assistant-open.window="show($event.detail?.voice ?? false)" @keydown.escape.window="open && close()" class="print:hidden">
-        <button type="button" x-show="!open" @click="show()" class="fixed bottom-5 right-5 z-[60] flex h-14 items-center gap-2.5 rounded-full bg-brand-600 pl-4 pr-5 text-sm font-semibold text-white shadow-xl shadow-brand-900/25 transition-all hover:-translate-y-0.5 hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600" aria-label="{{ ui('assistant.launcher') }}">
+        <button type="button" x-show="!open" @click="show()" class="fixed bottom-5 right-5 z-[60] flex h-14 items-center gap-2.5 rounded-full bg-brand-700 pl-4 pr-5 text-sm font-semibold text-white shadow-xl shadow-brand-900/25 transition-all hover:-translate-y-0.5 hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600" aria-label="{{ ui('assistant.launcher') }}">
             <span class="relative flex h-7 w-7 items-center justify-center rounded-full bg-white/15">
                 <x-lucide-sparkles class="h-4 w-4" />
                 <span class="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-brand-600 bg-emerald-400"></span>
@@ -45,7 +45,7 @@
             <div x-ref="scroller" x-show="!locked" data-lenis-prevent class="thin-scroll flex-1 space-y-4 overflow-y-auto bg-slate-50 px-4 py-4" aria-live="polite">
                 <template x-for="message in messages" :key="message.id">
                     <div :class="message.role === 'user' ? 'flex justify-end' : 'flex flex-col items-start gap-2'">
-                        <div x-text="message.text" class="max-w-[88%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-sm leading-6" :class="message.role === 'user' ? 'rounded-br-md bg-brand-600 text-white' : (message.error ? 'rounded-bl-md bg-rose-50 text-rose-700' : 'rounded-bl-md border border-slate-200 bg-white text-slate-800')"></div>
+                        <div x-text="message.text" class="max-w-[88%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-sm leading-6" :class="message.role === 'user' ? 'rounded-br-md bg-brand-700 text-white' : (message.error ? 'rounded-bl-md bg-rose-50 text-rose-700' : 'rounded-bl-md border border-slate-200 bg-white text-slate-800')"></div>
 
                         <template x-if="message.cards && message.cards.length">
                             <div class="w-full space-y-2">
@@ -67,8 +67,8 @@
                                             <p x-show="card.visiting_hours && card.visiting_hours.length" class="truncate text-xs text-slate-500" x-text="(card.visiting_hours || [])[0]"></p>
                                             <div class="mt-2 flex flex-wrap items-center gap-2">
                                                 <button type="button" @click="go(card.profile_url)" class="inline-flex h-8 items-center rounded-md border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:border-brand-600 hover:text-brand-700">{{ ui('assistant.viewProfile') }}</button>
-                                                <button type="button" x-show="card.booking_url" @click="go(card.booking_url)" class="inline-flex h-8 items-center rounded-md bg-brand-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-brand-700">{{ ui('assistant.book') }}</button>
-                                                <a x-show="card.call_phone" :href="'tel:' + (card.call_phone || '').replace(/\s+/g, '')" class="inline-flex h-8 items-center gap-1 rounded-md bg-brand-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-brand-700"><x-lucide-phone class="h-3.5 w-3.5" />{{ ui('doctorSite.chambers.call') }}</a>
+                                                <button type="button" x-show="card.booking_url" @click="go(card.booking_url)" class="inline-flex h-8 items-center rounded-md bg-brand-700 px-3 text-xs font-semibold text-white transition-colors hover:bg-brand-800">{{ ui('assistant.book') }}</button>
+                                                <a x-show="card.call_phone" :href="'tel:' + (card.call_phone || '').replace(/\s+/g, '')" class="inline-flex h-8 items-center gap-1 rounded-md bg-brand-700 px-3 text-xs font-semibold text-white transition-colors hover:bg-brand-800"><x-lucide-phone class="h-3.5 w-3.5" />{{ ui('doctorSite.chambers.call') }}</a>
                                                 <span x-show="!card.booking_url && !card.call_phone" class="text-[0.7rem] text-slate-400">{{ ui('assistant.notAccepting') }}</span>
                                             </div>
                                         </div>
@@ -94,7 +94,7 @@
             </div>
 
             <div x-show="voiceState !== 'idle'" x-cloak class="border-t border-slate-200 bg-white px-4 py-5 text-center">
-                <button type="button" @click="stopVoice()" class="group relative mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-brand-600 text-white shadow-lg shadow-brand-900/25 transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600" :style="`transform: scale(${1 + level * 0.35})`" aria-label="{{ ui('assistant.endVoice') }}">
+                <button type="button" @click="stopVoice()" class="group relative mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-brand-700 text-white shadow-lg shadow-brand-900/25 transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600" :style="`transform: scale(${1 + level * 0.35})`" aria-label="{{ ui('assistant.endVoice') }}">
                     <span class="absolute inset-0 rounded-full bg-brand-500/30" :class="voiceState === 'speaking' ? 'animate-ping' : ''"></span>
                     <x-lucide-mic x-show="voiceState !== 'speaking'" class="relative h-8 w-8" />
                     <x-lucide-audio-lines x-show="voiceState === 'speaking'" class="relative h-8 w-8" />
@@ -112,7 +112,7 @@
 
                 <form x-show="step === 'phone'" @submit.prevent="sendCode()" class="mt-4 space-y-3">
                     <input x-model="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="{{ ui('assistant.phonePlaceholder') }}" aria-label="{{ ui('assistant.phoneLabel') }}" class="h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/20">
-                    <button type="submit" :disabled="loginBusy || phone.trim() === ''" class="flex h-11 w-full items-center justify-center rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50">{{ ui('assistant.sendCode') }}</button>
+                    <button type="submit" :disabled="loginBusy || phone.trim() === ''" class="flex h-11 w-full items-center justify-center rounded-xl bg-brand-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-50">{{ ui('assistant.sendCode') }}</button>
                 </form>
 
                 <form x-show="step === 'code'" @submit.prevent="verifyCode()" class="mt-4 space-y-3">
@@ -124,7 +124,7 @@
                             </div>
                         </template>
                     </div>
-                    <button type="submit" :disabled="loginBusy || digits.join('').length < 6" class="flex h-11 w-full items-center justify-center rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50">{{ ui('assistant.verify') }}</button>
+                    <button type="submit" :disabled="loginBusy || digits.join('').length < 6" class="flex h-11 w-full items-center justify-center rounded-xl bg-brand-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-50">{{ ui('assistant.verify') }}</button>
                     <div class="flex items-center justify-between text-xs">
                         <button type="button" @click="changeNumber()" class="font-semibold text-brand-700 hover:underline">{{ ui('assistant.changeNumber') }}</button>
                         <button type="button" @click="sendCode()" :disabled="resendIn > 0 || loginBusy" class="font-semibold text-brand-700 hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline"><span x-show="resendIn === 0">{{ ui('assistant.resend') }}</span><span x-show="resendIn > 0" x-text="@js(ui('assistant.resendIn')) + ' ' + resendIn + 's'"></span></button>
@@ -140,7 +140,7 @@
                     <button type="button" x-show="voiceOn" @click="startVoice()" :class="textOn ? 'h-11 w-11 shrink-0 rounded-xl' : 'h-12 flex-1 rounded-xl gap-2'" class="flex items-center justify-center border border-brand-200 bg-brand-50 font-semibold text-brand-700 transition-colors hover:border-brand-600 hover:bg-brand-100" title="{{ ui('assistant.speak') }}" aria-label="{{ ui('assistant.speak') }}">
                         <x-lucide-mic class="h-5 w-5" /><span x-show="!textOn" class="text-sm">{{ ui('assistant.speak') }}</span>
                     </button>
-                    <button type="submit" x-show="textOn" :disabled="busy || draft.trim() === ''" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-40" aria-label="{{ ui('assistant.send') }}"><x-lucide-send-horizontal class="h-5 w-5" /></button>
+                    <button type="submit" x-show="textOn" :disabled="busy || draft.trim() === ''" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-700 text-white transition-colors hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-40" aria-label="{{ ui('assistant.send') }}"><x-lucide-send-horizontal class="h-5 w-5" /></button>
                 </div>
                 <p class="mt-2 text-center text-[0.68rem] leading-4 text-slate-400">{{ ui('assistant.disclaimer') }}</p>
             </form>

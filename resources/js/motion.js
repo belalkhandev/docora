@@ -1,5 +1,3 @@
-import Lenis from 'lenis';
-
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function observe(elements, options) {
@@ -36,12 +34,16 @@ export function initMotion() {
         });
     });
 
-    const immediate = [...document.querySelectorAll('[data-reveal][data-immediate]')];
-    requestAnimationFrame(() => immediate.forEach((element) => element.classList.add('is-visible')));
-
     observe(document.querySelectorAll('[data-reveal]:not([data-immediate])'), { threshold: 0.2, rootMargin: '0px 0px -60px 0px' });
     observe(document.querySelectorAll('[data-stagger-item]'), { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
 
+    if (window.matchMedia('(pointer: fine)').matches) {
+        initSmoothScroll();
+    }
+}
+
+async function initSmoothScroll() {
+    const { default: Lenis } = await import('lenis');
     const lenis = new Lenis({ duration: 1.1, anchors: { offset: -112 } });
     window.docoraLenis = lenis;
     const frame = (time) => {

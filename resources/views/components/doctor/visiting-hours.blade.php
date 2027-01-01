@@ -32,7 +32,7 @@
             <x-lucide-clock class="mt-px h-3.5 w-3.5 shrink-0 text-brand-600" />
             <span class="line-clamp-2">
                 <span class="font-medium text-slate-800">{{ $dayLabel($groups[$keys[0]]) }}</span> · {{ ui_time($from) }} - {{ ui_time($to) }}
-                @if ($rest > 0)<span class="text-slate-400"> +{{ ui_number($rest) }}</span>@endif
+                @if ($rest > 0)<span class="text-slate-500"> +{{ ui_number($rest) }}</span>@endif
             </span>
         </p>
     @else

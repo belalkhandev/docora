@@ -27,7 +27,7 @@
                         @class([$card, $stacked => $deck])
                     >
                         @if ($doctor->photo_url)
-                            <img src="{{ $doctor->photo_url }}" alt="" width="368" height="460" @if ($loop->first) loading="eager" fetchpriority="high" @else loading="lazy" @endif decoding="async" referrerpolicy="no-referrer" class="h-full w-full bg-brand-100 object-cover object-top transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03] motion-reduce:transition-none">
+                            <x-photo :src="$doctor->photo_url" sizes="(max-width: 1023px) 1px, 460px" alt="" width="368" height="460" :loading="$loop->first ? 'eager' : 'lazy'" :fetchpriority="$loop->first ? 'high' : 'auto'" class="h-full w-full bg-brand-100 object-cover object-top transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03] motion-reduce:transition-none" />
                         @else
                             <span class="flex h-full w-full items-center justify-center bg-brand-100 pb-24 font-display text-8xl font-bold text-brand-300">{{ $doctor->initials }}</span>
                         @endif
@@ -57,7 +57,7 @@
                         class="absolute inset-x-0 top-0 aspect-[4/5] -scale-y-100 overflow-hidden rounded-[1.75rem] bg-white"
                     >
                         @if ($doctor->photo_url)
-                            <img src="{{ $doctor->photo_url }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="h-full w-full bg-brand-100 object-cover object-top">
+                            <x-photo :src="$doctor->photo_url" sizes="460px" alt="" loading="lazy" class="h-full w-full bg-brand-100 object-cover object-top" />
                         @else
                             <span class="flex h-full w-full items-center justify-center bg-brand-100 pb-24 font-display text-8xl font-bold text-brand-300">{{ $doctor->initials }}</span>
                         @endif

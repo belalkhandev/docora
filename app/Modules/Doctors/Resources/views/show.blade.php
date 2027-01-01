@@ -233,7 +233,7 @@
                 <div data-parallax="24" class="relative aspect-[4/5] overflow-hidden rounded-xl bg-brand-50 max-lg:max-h-[70svh] max-lg:rounded-2xl max-lg:bg-gradient-to-br max-lg:from-brand-50 max-lg:to-brand-100 max-lg:*:transform-none!">
                     <div class="h-full w-full">
                         @if ($doctor->photo_url)
-                            <img src="{{ $doctor->photo_url }}" alt="{{ $name }}" fetchpriority="high" decoding="async" class="absolute inset-0 h-full w-full object-cover max-lg:object-top" referrerpolicy="no-referrer">
+                            <x-photo :src="$doctor->photo_url" sizes="(max-width: 639px) 100vw, 640px" :alt="$name" fetchpriority="high" class="absolute inset-0 h-full w-full object-cover max-lg:object-top" />
                         @else
                             <span class="absolute inset-0 flex items-center justify-center font-display text-8xl font-bold text-brand-300">{{ $doctor->initials }}</span>
                         @endif
@@ -309,7 +309,7 @@
                                     @endphp
                                     <li class="relative min-w-0 break-words">
                                         <span class="absolute -left-[1.8rem] top-1.5 h-2.5 w-2.5 rounded-full bg-brand-600 ring-4 ring-white"></span>
-                                        <p class="text-xs font-medium uppercase tracking-wider text-slate-400">{{ $period }}</p>
+                                        <p class="text-xs font-medium uppercase tracking-wider text-slate-500">{{ $period }}</p>
                                         <p class="mt-1 font-medium text-slate-900">{{ $kind === 'experience' ? $item['role'] : $item['degree'] }}</p>
                                         <p class="text-sm text-slate-600">{{ $kind === 'experience' ? $item['organization'] : collect([$item['institution'], $item['country']])->filter()->implode(', ') }}</p>
                                     </li>
@@ -364,7 +364,7 @@
                                     <x-lucide-star class="h-3.5 w-3.5 fill-accent-500 text-accent-500" />
                                 </span>
                                 <span class="h-2 flex-1 overflow-hidden rounded-full bg-slate-100"><span class="block h-full rounded-full bg-accent-500" style="width: {{ $share }}%"></span></span>
-                                <span class="w-7 shrink-0 text-right tabular-nums text-slate-400">{{ ui_number($reviewSummary['distribution'][$stars]) }}</span>
+                                <span class="w-7 shrink-0 text-right tabular-nums text-slate-500">{{ ui_number($reviewSummary['distribution'][$stars]) }}</span>
                             </li>
                         @endforeach
                     </ul>
@@ -375,7 +375,7 @@
                         <p class="font-display text-xl font-bold text-slate-900 sm:text-2xl">{{ $review['visited'] }}</p>
                         <p class="mt-1.5 text-sm leading-6 text-slate-500">{{ $review['writeText'] }}</p>
                     </div>
-                    <button type="button" @click="writing = true" aria-haspopup="dialog" class="inline-flex h-12 items-center justify-center gap-2 rounded-md bg-brand-600 px-8 text-base font-semibold text-white transition-colors hover:bg-brand-700 max-sm:w-full">
+                    <button type="button" @click="writing = true" aria-haspopup="dialog" class="inline-flex h-12 items-center justify-center gap-2 rounded-md bg-brand-700 px-8 text-base font-semibold text-white transition-colors hover:bg-brand-800 max-sm:w-full">
                         <x-lucide-pen-line class="h-4 w-4" />
                         {{ $review['write'] }}
                     </button>
@@ -471,7 +471,7 @@
                         <button type="button" @click="visible += 8" class="inline-flex h-11 items-center gap-2 rounded-md border border-slate-300 bg-white px-6 text-sm font-semibold text-slate-700 transition-colors hover:border-brand-600 hover:text-brand-700">
                             <x-lucide-chevron-down class="h-4 w-4" />
                             {{ ui('common.viewMore') }}
-                            <span class="text-slate-400">(<span x-text="Math.max(0, {{ $reviews->count() }} - visible)"></span>)</span>
+                            <span class="text-slate-500">(<span x-text="Math.max(0, {{ $reviews->count() }} - visible)"></span>)</span>
                         </button>
                     </div>
                 @endif
