@@ -1,16 +1,17 @@
 import { Head, Link, router, usePage } from "@inertiajs/react";
-import { ArrowRight, CalendarDays, FileText, FlaskConical, House, LogOut, Phone, Stethoscope, type LucideIcon } from "lucide-react";
+import { ArrowRight, CalendarDays, FileText, FlaskConical, House, LogOut, Phone, ReceiptText, Stethoscope, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { dateParts } from "@/lib/portal";
 import { cn } from "@/lib/utils";
 
-type Section = "home" | "prescriptions" | "reports" | "appointments";
+type Section = "home" | "prescriptions" | "reports" | "bills" | "appointments";
 
-const items: { key: Section; label: string; hint: string; href: string; icon: LucideIcon }[] = [
+const items: { key: Section; label: string; hint: string; short?: string; href: string; icon: LucideIcon }[] = [
   { key: "home", label: "Overview", hint: "Your health at a glance", href: "/patient", icon: House },
   { key: "prescriptions", label: "Prescriptions", hint: "From your doctors", href: "/patient/prescriptions", icon: FileText },
   { key: "reports", label: "Reports", hint: "Lab test results", href: "/patient/reports", icon: FlaskConical },
-  { key: "appointments", label: "Appointments", hint: "Visits and serials", href: "/patient/appointments", icon: CalendarDays },
+  { key: "bills", label: "Bills", hint: "What you paid and owe", href: "/patient/bills", icon: ReceiptText },
+  { key: "appointments", label: "Appointments", short: "Visits", hint: "Visits and serials", href: "/patient/appointments", icon: CalendarDays },
 ];
 
 interface PortalLayoutProps {
@@ -111,18 +112,18 @@ export function PortalLayout({ title, phone, active, children }: PortalLayoutPro
       </div>
 
       {phone ? (
-        <nav aria-label="Patient" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white/95 px-3 pb-2.5 pt-2 backdrop-blur lg:hidden print:hidden">
+        <nav aria-label="Patient" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white/95 px-1 pb-2.5 pt-2 backdrop-blur lg:hidden print:hidden">
           {items.map((item) => (
             <Link
               key={item.key}
               href={item.href}
               aria-current={active === item.key ? "page" : undefined}
-              className={cn("flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl py-1 text-xs font-medium", active === item.key ? "text-brand-700" : "text-slate-500")}
+              className={cn("flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl py-1 text-[11px] font-medium", active === item.key ? "text-brand-700" : "text-slate-500")}
             >
               <span className={cn("flex h-8 w-14 items-center justify-center rounded-full transition-colors", active === item.key && "bg-brand-50")}>
                 <item.icon className="h-5 w-5" aria-hidden />
               </span>
-              {item.label}
+              {item.short ?? item.label}
             </Link>
           ))}
         </nav>

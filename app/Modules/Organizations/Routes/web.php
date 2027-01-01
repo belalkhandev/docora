@@ -9,7 +9,10 @@ use App\Modules\Organizations\Http\Controllers\DoctorController;
 use App\Modules\Organizations\Http\Controllers\DoctorLabReportController;
 use App\Modules\Organizations\Http\Controllers\DoctorOrganizationController;
 use App\Modules\Organizations\Http\Controllers\JoinController;
+use App\Modules\Organizations\Http\Controllers\LabCatalogController;
 use App\Modules\Organizations\Http\Controllers\LabController;
+use App\Modules\Organizations\Http\Controllers\LabPrintSettingsController;
+use App\Modules\Organizations\Http\Controllers\LabReportController;
 use App\Modules\Organizations\Http\Controllers\LabTestController;
 use App\Modules\Organizations\Http\Controllers\MedicineController;
 use App\Modules\Organizations\Http\Controllers\OverviewController;
@@ -120,6 +123,7 @@ Route::middleware(['auth', 'role:organization', 'org', 'inertia'])
             Route::middleware('org.can:bills.manage')->group(function (): void {
                 Route::get('/', [PatientBillController::class, 'index'])->name('index');
                 Route::get('new', [PatientBillController::class, 'create'])->name('create');
+                Route::get('patients', [PatientBillController::class, 'patients'])->middleware('org.capability:pathology')->name('patients');
                 Route::post('/', [PatientBillController::class, 'store'])->name('store');
                 Route::get('{id}', [PatientBillController::class, 'show'])->name('show');
                 Route::get('{id}/receipt', [PatientBillController::class, 'receipt'])->name('receipt');
@@ -146,6 +150,42 @@ Route::middleware(['auth', 'role:organization', 'org', 'inertia'])
                 Route::get('names', [LabTestController::class, 'names'])->name('names');
                 Route::post('/', [LabTestController::class, 'store'])->name('store');
                 Route::put('{id}', [LabTestController::class, 'update'])->name('update');
+            });
+
+            Route::middleware('org.capability:pathology')->group(function (): void {
+                Route::middleware('org.can:lab.manage')->group(function (): void {
+                    Route::get('bills/{id}', [LabReportController::class, 'bill'])->name('bill');
+                    Route::post('bills/{id}/collect', [LabReportController::class, 'collect'])->name('bill.collect');
+                    Route::get('bills/{id}/print', [LabReportController::class, 'printBill'])->name('bill.print');
+                    Route::get('{id}/results', [LabReportController::class, 'edit'])->name('results');
+                    Route::put('{id}/results', [LabReportController::class, 'save'])->name('results.save');
+                    Route::delete('{id}/results', [LabReportController::class, 'discard'])->name('results.discard');
+                    Route::get('{id}/print', [LabReportController::class, 'print'])->name('print');
+                });
+
+                Route::middleware('org.can:lab.verify')->group(function (): void {
+                    Route::post('{id}/results/return', [LabReportController::class, 'sendBack'])->name('results.return');
+                    Route::post('{id}/results/correct', [LabReportController::class, 'correct'])->name('results.correct');
+                });
+
+                Route::middleware('org.can:lab.prices')->prefix('setup')->name('setup.')->group(function (): void {
+                    Route::get('tests/new', [LabCatalogController::class, 'create'])->name('tests.create');
+                    Route::post('tests', [LabCatalogController::class, 'store'])->name('tests.store');
+                    Route::get('tests/{id}', [LabCatalogController::class, 'edit'])->name('tests.edit');
+                    Route::put('tests/{id}', [LabCatalogController::class, 'update'])->name('tests.update');
+                    Route::get('library', [LabCatalogController::class, 'library'])->name('library');
+                    Route::post('library', [LabCatalogController::class, 'adopt'])->name('library.adopt');
+                    Route::get('packages', [LabCatalogController::class, 'packages'])->name('packages');
+                    Route::post('packages', [LabCatalogController::class, 'savePackage'])->name('packages.store');
+                    Route::put('packages/{id}', [LabCatalogController::class, 'savePackage'])->name('packages.update');
+                    Route::get('accessories', [LabCatalogController::class, 'accessories'])->name('accessories');
+                    Route::post('accessories', [LabCatalogController::class, 'saveAccessory'])->name('accessories.store');
+                    Route::put('accessories/{id}', [LabCatalogController::class, 'saveAccessory'])->name('accessories.update');
+                    Route::get('print', [LabPrintSettingsController::class, 'edit'])->name('print');
+                    Route::put('print', [LabPrintSettingsController::class, 'update'])->name('print.update');
+                    Route::post('signatories', [LabPrintSettingsController::class, 'saveSignatory'])->middleware('throttle:30,1')->name('signatories.store');
+                    Route::post('signatories/{id}', [LabPrintSettingsController::class, 'saveSignatory'])->middleware('throttle:30,1')->name('signatories.update');
+                });
             });
         });
 

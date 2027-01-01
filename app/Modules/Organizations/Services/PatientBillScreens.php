@@ -4,8 +4,11 @@ namespace App\Modules\Organizations\Services;
 
 use App\Modules\Appointments\Enums\VisitType;
 use App\Modules\Desktop\Services\UnsentBills;
+use App\Modules\Organizations\Enums\BillItemKind;
+use App\Modules\Organizations\Enums\OrgCapability;
 use App\Modules\Organizations\Enums\OrgPermission;
 use App\Modules\Organizations\Enums\PatientPaymentMethod;
+use App\Modules\Organizations\Models\LabOrder;
 use App\Modules\Organizations\Models\PatientBill;
 use App\Modules\Organizations\Models\PatientBillItem;
 use App\Modules\Organizations\Models\PatientBillPayment;
@@ -14,9 +17,9 @@ use App\Modules\Organizations\Support\OrgScope;
 /** What the bill screens of the website and the app show. */
 final readonly class PatientBillScreens
 {
-    public const array RELATIONS = ['items.labOrder', 'payments.receiver:id,name', 'creator:id,name', 'canceller:id,name'];
+    public const array RELATIONS = ['items.labOrders', 'payments.receiver:id,name', 'creator:id,name', 'canceller:id,name'];
 
-    public function __construct(private PatientBillService $bills, private LabTestService $labTests, private UnsentBills $unsent) {}
+    public function __construct(private PatientBillService $bills, private LabTestService $labTests, private UnsentBills $unsent, private PathologyCatalog $pathology) {}
 
     /**
      * What a new bill starts with, for an appointment or for somebody without one.
@@ -50,6 +53,7 @@ final readonly class PatientBillScreens
             'labTests' => $this->labTests->offered($scope->organizationId()),
             'methods' => self::methods(),
             'canDiscount' => $scope->can(OrgPermission::BillsAdjust),
+            'pathology' => $scope->organization->type->can(OrgCapability::Pathology) ? $this->pathology->billing($scope->organizationId()) : null,
         ];
     }
 
@@ -65,6 +69,9 @@ final readonly class PatientBillScreens
             ],
             'methods' => self::methods(),
             'canAdjust' => $scope->can(OrgPermission::BillsAdjust),
+            'pathology' => $scope->organization->type->can(OrgCapability::Pathology),
+            'canOpenLab' => $scope->can(OrgPermission::LabManage),
+            'canPrintReports' => $scope->can(OrgPermission::LabManage) && $scope->organization->type->can(OrgCapability::Pathology) && $this->bills->hasReports($bill),
         ];
     }
 
@@ -104,6 +111,9 @@ final readonly class PatientBillScreens
             'appointment_id' => $bill->appointment_id,
             'patient_age' => $bill->patient_age,
             'patient_gender' => $bill->patient_gender,
+            'referred_by' => $bill->referred_by,
+            'delivery_at' => $bill->delivery_at?->toIso8601String(),
+            'note' => $bill->note,
             'subtotal' => $bill->subtotal,
             'discount' => $bill->discount,
             'discount_reason' => $bill->discount_reason,
@@ -113,7 +123,12 @@ final readonly class PatientBillScreens
             'cancelled_at' => $bill->cancelled_at?->toIso8601String(),
             'cancelled_by' => $bill->canceller?->name,
             'cancel_reason' => $bill->cancel_reason,
-            'items' => $bill->items->map(fn (PatientBillItem $item): array => [...$item->only(['id', 'name', 'quantity', 'unit_price', 'amount']), 'lab_status' => $item->labOrder?->status->value])->all(),
+            'items' => $bill->items->map(fn (PatientBillItem $item): array => [
+                ...$item->only(['id', 'name', 'quantity', 'unit_price', 'amount']),
+                'kind' => $item->kind->value,
+                'lab_status' => $item->kind === BillItemKind::Lab ? $item->labOrders->first()?->status->value : null,
+                'tests' => $item->kind === BillItemKind::Package ? $item->labOrders->map(fn (LabOrder $order): array => ['name' => $order->name, 'status' => $order->status->value])->all() : [],
+            ])->all(),
             'payments' => $bill->payments->map(fn (PatientBillPayment $payment): array => [
                 'id' => $payment->id,
                 'is_refund' => $payment->is_refund,

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Organizations\Http\Controllers;
 
+use App\Modules\Organizations\Enums\OrgCapability;
 use App\Modules\Organizations\Models\LabTest;
 use App\Modules\Organizations\Services\LabTestService;
 use App\Modules\Organizations\Support\OrgScope;
@@ -21,11 +22,16 @@ final class LabTestController extends Controller
     {
         $search = $request->validate(['search' => ['nullable', 'string', 'max:120']])['search'] ?? null;
         $page = $this->tests->paginate($scope->organizationId(), $search);
+        $isPathology = $scope->organization->type->can(OrgCapability::Pathology);
 
         return Inertia::render('Org/Lab/Tests', [
-            'tests' => array_map(fn (LabTest $test): array => $test->only(['id', 'name', 'price', 'is_active']), $page->items()),
+            'tests' => array_map(fn (LabTest $test): array => [
+                ...$test->only(['id', 'name', 'price', 'is_active']),
+                ...($isPathology ? ['code' => $test->code, 'department' => $test->department?->label(), 'report_kind' => $test->report_kind->label()] : []),
+            ], $page->items()),
             'pagination' => Paginate::meta($page),
             'filters' => ['search' => $search],
+            'pathology' => $isPathology,
         ]);
     }
 

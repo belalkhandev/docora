@@ -9,7 +9,7 @@ use App\Modules\Organizations\Support\OrgScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 final class LabController extends OrgApiController
 {
@@ -38,7 +38,7 @@ final class LabController extends OrgApiController
         return $this->respond($scope, $id);
     }
 
-    public function report(int $id, OrgScope $scope): StreamedResponse
+    public function report(int $id, OrgScope $scope): Response
     {
         return $this->orders->file($this->orders->forOrganization($scope->organizationId(), $id));
     }

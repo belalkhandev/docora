@@ -19,6 +19,8 @@ Route::middleware('inertia')->prefix('patient')->name('portal.')->group(function
         Route::get('prescriptions/{id}', [PortalController::class, 'prescription'])->whereNumber('id')->name('prescriptions.show');
         Route::get('reports', [PortalController::class, 'reports'])->name('reports');
         Route::get('reports/{id}', [PortalController::class, 'report'])->whereNumber('id')->name('reports.show');
+        Route::get('bills', [PortalController::class, 'bills'])->name('bills');
+        Route::get('bills/{id}', [PortalController::class, 'bill'])->whereNumber('id')->name('bills.show');
         Route::post('logout', [PortalAuthController::class, 'logout'])->name('logout');
     });
 });

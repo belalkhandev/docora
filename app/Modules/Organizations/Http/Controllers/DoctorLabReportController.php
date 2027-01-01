@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Inertia\Inertia;
 use Inertia\Response;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 /** Reports of the tests a clinic did for this doctor's patients. */
 final class DoctorLabReportController extends Controller
@@ -37,7 +37,7 @@ final class DoctorLabReportController extends Controller
         ]);
     }
 
-    public function show(int $id, Request $request): StreamedResponse
+    public function show(int $id, Request $request): HttpResponse
     {
         $order = $this->orders->forDoctor($this->doctorId($request))->with('bill')->findOrFail($id);
         $response = $this->orders->file($order);

@@ -28,7 +28,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 final readonly class PortalRecords
 {
@@ -206,7 +206,7 @@ final readonly class PortalRecords
             && ! in_array($appointment->id, $billed, true);
     }
 
-    public function reportFile(string $phone, int $id): StreamedResponse
+    public function reportFile(string $phone, int $id): Response
     {
         return $this->labOrders->file($this->labReports($phone)->with('bill')->findOrFail($id));
     }
@@ -218,9 +218,9 @@ final readonly class PortalRecords
     }
 
     /** @return list<array<string, mixed>> */
-    public function reports(string $phone): array
+    public function reports(string $phone, ?int $billId = null): array
     {
-        return $this->labReports($phone)->with(['bill', 'organization:id,name'])->latest('ready_at')->latest('id')->limit(200)->get()
+        return $this->labReports($phone)->when($billId !== null, fn (Builder $query) => $query->where('patient_bill_id', $billId))->with(['bill', 'organization:id,name'])->latest('ready_at')->latest('id')->limit(200)->get()
             ->map(fn (LabOrder $order): array => [
                 'id' => $order->id,
                 'name' => $order->name,

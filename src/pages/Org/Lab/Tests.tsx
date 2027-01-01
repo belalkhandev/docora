@@ -1,11 +1,12 @@
-import { Head } from "@inertiajs/react";
-import { Pencil, Plus } from "lucide-react";
+import { Head, Link } from "@inertiajs/react";
+import { Library, Pencil, Plus } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
 import { cell, DataTable } from "@/components/admin/data-table";
 import { FilterBar } from "@/components/admin/filter-bar";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { LabSetupTabs } from "@/components/org/lab-setup-tabs";
+import { Button, buttonStyles } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/field";
 import { FormModal } from "@/components/ui/form-modal";
@@ -18,17 +19,18 @@ import { saveLabTest, type LabTest } from "@/lib/lab";
 import { toastAction } from "@/lib/toast";
 import type { PaginationMeta } from "@/types/api";
 
-type TestRow = LabTest & { isActive: boolean };
+type TestRow = LabTest & { isActive: boolean; code?: string | null; department?: string | null; reportKind?: string };
 
 interface Props {
   tests: unknown;
   pagination: unknown;
   filters: { search: string | null };
+  pathology?: boolean;
 }
 
 const blank = { name: "", price: "", isActive: true };
 
-export default function OrgLabTests({ tests: rawTests, pagination, filters }: Props) {
+export default function OrgLabTests({ tests: rawTests, pagination, filters, pathology = false }: Props) {
   const tests = camel<TestRow[]>(rawTests);
   const [editing, setEditing] = useState<TestRow | "new" | null>(null);
   const [values, setValues] = useState(blank);
@@ -73,26 +75,55 @@ export default function OrgLabTests({ tests: rawTests, pagination, filters }: Pr
         title="Tests and prices"
         crumbs={["Lab", "Tests and prices"]}
         actions={
-          <Button onClick={() => open("new")}>
-            <Plus className="h-4 w-4" />
-            Add test
-          </Button>
+          pathology ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Link href={routes.orgLabLibrary} className={buttonStyles({ variant: "secondary" })}>
+                <Library className="h-4 w-4" />
+                Add common tests
+              </Link>
+              <Link href={routes.orgLabTestNew} className={buttonStyles()}>
+                <Plus className="h-4 w-4" />
+                Add test
+              </Link>
+            </div>
+          ) : (
+            <Button onClick={() => open("new")}>
+              <Plus className="h-4 w-4" />
+              Add test
+            </Button>
+          )
         }
       />
+      {pathology ? <LabSetupTabs /> : null}
       <Card>
         <div className="border-b border-slate-100 p-4">
           <FilterBar path={routes.orgLabTests} search={{ value: filters.search, placeholder: "Search tests" }} />
         </div>
-        <DataTable headers={[{ label: "Test" }, { label: "Price", align: "right" }, { label: "Status" }, { label: "", align: "right" }]} minWidth={520} isEmpty={tests.length === 0} empty={filters.search ? "No tests match your search." : "No tests yet. Add the tests your lab does, with their prices."}>
+        <DataTable headers={[{ label: "Test" }, ...(pathology ? [{ label: "Department" }, { label: "Report" }] : []), { label: "Price", align: "right" }, { label: "Status" }, { label: "", align: "right" }]} minWidth={pathology ? 760 : 520} isEmpty={tests.length === 0} empty={filters.search ? "No tests match your search." : "No tests yet. Add the tests your lab does, with their prices."}>
           {tests.map((test) => (
             <tr key={test.id}>
-              <td className={`${cell} font-medium text-slate-900`}>{test.name}</td>
+              <td className={`${cell} font-medium text-slate-900`}>
+                {test.name}
+                {test.code ? <span className="block text-xs font-normal text-slate-500">{test.code}</span> : null}
+              </td>
+              {pathology ? (
+                <>
+                  <td className={cell}>{test.department ?? "—"}</td>
+                  <td className={cell}>{test.reportKind}</td>
+                </>
+              ) : null}
               <td className={`${cell} text-right tabular-nums text-slate-900`}>{formatTaka(test.price)}</td>
               <td className={cell}>{test.isActive ? <Badge tone="success">On</Badge> : <Badge>Off</Badge>}</td>
               <td className={`${cell} text-right`}>
-                <Button size="icon" variant="ghost" title="Edit" aria-label={`Edit ${test.name}`} onClick={() => open(test)}>
-                  <Pencil className="h-4 w-4" />
-                </Button>
+                {pathology ? (
+                  <Link href={routes.orgLabTest(test.id)} title="Edit" aria-label={`Edit ${test.name}`} className={buttonStyles({ size: "icon", variant: "ghost" })}>
+                    <Pencil className="h-4 w-4" />
+                  </Link>
+                ) : (
+                  <Button size="icon" variant="ghost" title="Edit" aria-label={`Edit ${test.name}`} onClick={() => open(test)}>
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                )}
               </td>
             </tr>
           ))}

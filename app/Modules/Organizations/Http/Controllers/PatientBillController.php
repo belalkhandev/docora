@@ -3,6 +3,7 @@
 namespace App\Modules\Organizations\Http\Controllers;
 
 use App\Modules\Organizations\Data\PatientBillInputData;
+use App\Modules\Organizations\Enums\OrgCapability;
 use App\Modules\Organizations\Enums\PatientPaymentMethod;
 use App\Modules\Organizations\Services\PatientBillScreens;
 use App\Modules\Organizations\Services\PatientBillService;
@@ -32,6 +33,11 @@ final class PatientBillController extends Controller
 
     public function __construct(private readonly PatientBillService $bills, private readonly PatientBillScreens $screens) {}
 
+    public function patients(Request $request, OrgScope $scope): JsonResponse
+    {
+        return response()->json($this->bills->patients($scope->organizationId(), mb_substr($request->string('q')->trim()->toString(), 0, 120)));
+    }
+
     public function index(Request $request, OrgScope $scope): Response
     {
         $filters = $request->validate(self::FILTER_RULES);
@@ -41,6 +47,7 @@ final class PatientBillController extends Controller
             'bills' => array_map(PatientBillScreens::row(...), $page->items()),
             'pagination' => Paginate::meta($page),
             'filters' => ['search' => $filters['search'] ?? null, 'state' => $filters['state'] ?? null, 'from' => $filters['from'] ?? null, 'to' => $filters['to'] ?? null],
+            'pathology' => $scope->organization->type->can(OrgCapability::Pathology),
         ]);
     }
 
@@ -63,7 +70,9 @@ final class PatientBillController extends Controller
 
     public function receipt(int $id, Request $request, OrgScope $scope): View
     {
-        return view('organizations::receipt', [
+        $isInvoice = $request->query('paper') !== '80mm' && $scope->organization->type->can(OrgCapability::Pathology);
+
+        return view($isInvoice ? 'organizations::invoice' : 'organizations::receipt', [
             'bill' => $this->bills->find($scope->organizationId(), $id),
             'letterhead' => $scope->organization->receiptHead(),
             'narrow' => $request->query('paper') === '80mm',

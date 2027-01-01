@@ -25,6 +25,7 @@ class PatientBill extends Model
         'paid' => 'float',
         'refunded' => 'float',
         'cancelled_at' => 'datetime',
+        'delivery_at' => 'datetime',
     ];
 
     protected static function booted(): void
@@ -52,6 +53,12 @@ class PatientBill extends Model
     public function items(): HasMany
     {
         return $this->hasMany(PatientBillItem::class);
+    }
+
+    /** @return HasMany<LabOrder, $this> */
+    public function labOrders(): HasMany
+    {
+        return $this->hasMany(LabOrder::class);
     }
 
     /** @return HasMany<PatientBillPayment, $this> */
