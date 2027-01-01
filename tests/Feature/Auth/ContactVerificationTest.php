@@ -31,7 +31,7 @@ function registerDoctor(): array
         return true;
     });
 
-    preg_match('/code: (\d{6})/', (string) SmsLog::query()->latest('id')->value('body'), $match);
+    preg_match('/code: (\d{4})/', (string) SmsLog::query()->latest('id')->value('body'), $match);
 
     return [$emailCode, $match[1] ?? null];
 }
@@ -39,7 +39,7 @@ function registerDoctor(): array
 it('sends the same single code to the email and the phone', function (): void {
     [$emailCode, $phoneCode] = registerDoctor();
 
-    expect($emailCode)->toMatch('/^\d{6}$/')
+    expect($emailCode)->toMatch('/^\d{4}$/')
         ->and($phoneCode)->toBe($emailCode)
         ->and(SmsLog::query()->where('recipient', '01912345678')->where('kind', 'verification')->exists())->toBeTrue();
 });
@@ -62,7 +62,7 @@ it('keeps the dashboard locked until the code is entered, then verifies both', f
 
 it('rejects a wrong or incomplete code and blocks after too many attempts', function (): void {
     [$code] = registerDoctor();
-    $wrong = $code === '000000' ? '111111' : '000000';
+    $wrong = $code === '0000' ? '1111' : '0000';
 
     $this->post('/register/verify', ['code' => $wrong])->assertSessionHasErrors('code');
     $this->post('/register/verify', ['code' => '123'])->assertSessionHasErrors('code');
@@ -93,7 +93,7 @@ it('verifies through the api with a bearer token', function (): void {
     Auth::guard('web')->logout();
     Sanctum::actingAs($user);
 
-    $this->postJson('/api/v1/auth/verify', ['code' => $code === '000000' ? '111111' : '000000'])
+    $this->postJson('/api/v1/auth/verify', ['code' => $code === '0000' ? '1111' : '0000'])
         ->assertUnprocessable()->assertJsonValidationErrors('code');
 
     $this->postJson('/api/v1/auth/verify', ['code' => $code])

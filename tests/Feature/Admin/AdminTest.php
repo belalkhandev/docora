@@ -109,8 +109,8 @@ it('moderates reviews and articles', function (): void {
     $doctor = Doctor::factory()->create(['slug' => 'dr-mod']);
     app(PhoneOtpService::class)->issue('01711111111', 'review', 'review');
     app(PhoneOtpService::class)->issue('01722222222', 'review', 'review');
-    $this->postJson('/api/v1/doctors/dr-mod/reviews', ['patient_name' => 'A', 'phone' => '01711111111', 'rating' => 1, 'comment' => 'Not a good experience at all.', 'code' => '123456']);
-    $this->postJson('/api/v1/doctors/dr-mod/reviews', ['patient_name' => 'B', 'phone' => '01722222222', 'rating' => 5, 'comment' => 'Wonderful and attentive care.', 'code' => '123456']);
+    $this->postJson('/api/v1/doctors/dr-mod/reviews', ['patient_name' => 'A', 'phone' => '01711111111', 'rating' => 1, 'comment' => 'Not a good experience at all.', 'code' => '1234']);
+    $this->postJson('/api/v1/doctors/dr-mod/reviews', ['patient_name' => 'B', 'phone' => '01722222222', 'rating' => 5, 'comment' => 'Wonderful and attentive care.', 'code' => '1234']);
     $review = Review::query()->where('rating', 1)->firstOrFail();
 
     $this->actingAs($this->admin)->patch("/admin/reviews/{$review->id}", ['visible' => 0])->assertRedirect();

@@ -1,7 +1,7 @@
 /**
- * Six single-digit boxes (grouped 2 · 2 · 2) that behave like one OTP field.
+ * Four single-digit boxes that behave like one OTP field.
  */
-export function otpInput({ length = 6 } = {}) {
+export function otpInput({ length = 4 } = {}) {
     return {
         digits: Array(length).fill(''),
 

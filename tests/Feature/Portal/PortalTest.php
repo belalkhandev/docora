@@ -37,7 +37,7 @@ function portalRx(Doctor $doctor, int $patientId, string $status = 'finalized'):
 function portalLogin($test, string $phone): void
 {
     $test->post('/patient/login', ['phone' => $phone])->assertRedirect('/patient/verify');
-    $test->post('/patient/verify', ['code' => '123456'])->assertRedirect('/patient');
+    $test->post('/patient/verify', ['code' => '1234'])->assertRedirect('/patient');
 }
 
 it('logs a patient in with a phone number and a code and shows the whole family', function (): void {
@@ -106,7 +106,7 @@ it('rejects a wrong code, a wrong number and anonymous visitors', function (): v
     $this->post('/patient/login', ['phone' => '123'])->assertSessionHasErrors('phone');
 
     $this->post('/patient/login', ['phone' => '01811223344'])->assertRedirect('/patient/verify');
-    $this->post('/patient/verify', ['code' => '000000'])->assertSessionHasErrors('code');
+    $this->post('/patient/verify', ['code' => '0000'])->assertSessionHasErrors('code');
     $this->get('/patient')->assertRedirect('/patient/login');
 });
 
@@ -136,7 +136,7 @@ it('locks the code after too many wrong attempts', function (): void {
         $this->post('/patient/verify', ['code' => '00000'.$attempt])->assertSessionHasErrors('code');
     }
 
-    $this->post('/patient/verify', ['code' => '123456'])->assertSessionHasErrors('code');
+    $this->post('/patient/verify', ['code' => '1234'])->assertSessionHasErrors('code');
 });
 
 it('lists appointments by phone and opens only the family prescriptions', function (): void {
@@ -221,7 +221,7 @@ it('shows a wrong code on the code page and lets the patient ask again or use an
     sharedPatient($doctor, ['name' => 'Karim', 'phone' => '01811223344']);
 
     $this->post('/patient/login', ['phone' => '01811223344']);
-    $this->from('/patient/verify')->followingRedirects()->post('/patient/verify', ['code' => '000000'])->assertOk()
+    $this->from('/patient/verify')->followingRedirects()->post('/patient/verify', ['code' => '0000'])->assertOk()
         ->assertSee('That code is not correct or has expired.')
         ->assertSee('action="'.route('portal.send').'"', false)
         ->assertSee('href="'.locale_route('login', ['as' => 'patient']).'"', false);

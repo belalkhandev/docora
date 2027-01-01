@@ -37,10 +37,10 @@ it('logs a patient in with a phone code right from the assistant', function () u
     sharedPatient(Doctor::factory()->create(), ['name' => 'Rahela', 'phone' => '01711223344']);
 
     $this->postJson('/api/v1/assistant/login/send', ['phone' => '01711223344'])->assertOk()->assertJsonPath('data.phone', '01711223344');
-    $this->postJson('/api/v1/assistant/login/verify', ['code' => '000000'])->assertUnprocessable();
+    $this->postJson('/api/v1/assistant/login/verify', ['code' => '0000'])->assertUnprocessable();
     $this->postJson('/api/v1/assistant/chat', $payload)->assertUnauthorized();
 
-    $this->postJson('/api/v1/assistant/login/verify', ['code' => '123456'])->assertOk()->assertJsonPath('data.authenticated', true);
+    $this->postJson('/api/v1/assistant/login/verify', ['code' => '1234'])->assertOk()->assertJsonPath('data.authenticated', true);
     $this->postJson('/api/v1/assistant/chat', $payload)->assertOk();
 });
 
@@ -51,7 +51,7 @@ it('explains a wrong number in the language of the visitor', function (string $l
 
 it('rejects a bad number and a code with no request', function (): void {
     $this->postJson('/api/v1/assistant/login/send', ['phone' => 'abc'])->assertUnprocessable();
-    $this->postJson('/api/v1/assistant/login/verify', ['code' => '123456'])->assertUnprocessable();
+    $this->postJson('/api/v1/assistant/login/verify', ['code' => '1234'])->assertUnprocessable();
 });
 
 it('keeps the session of the visitor when the page talks to the assistant', function (): void {
@@ -70,7 +70,7 @@ it('gives the page a fresh token after the login, and asks only patients to log 
     sharedPatient(Doctor::factory()->create(), ['name' => 'Rahela', 'phone' => '01711223344']);
 
     $this->postJson('/api/v1/assistant/login/send', ['phone' => '01711223344'])->assertOk();
-    $token = $this->postJson('/api/v1/assistant/login/verify', ['code' => '123456'])->assertOk()->json('data.csrf_token');
+    $token = $this->postJson('/api/v1/assistant/login/verify', ['code' => '1234'])->assertOk()->json('data.csrf_token');
 
     expect($token)->toBeString()->toBe(session()->token());
     $this->flushSession()->withUnencryptedCookie('locale', 'en')->get('/')->assertOk()->assertSee('Send code')->assertDontSee('Are you a doctor?');

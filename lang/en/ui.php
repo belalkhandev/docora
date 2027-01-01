@@ -93,10 +93,10 @@ return [
     'assistant' => [
         'launcher' => 'Ask AI',
         'loginTitle' => 'Log in to ask AI',
-        'codeText' => 'We sent a 6-digit code by SMS to',
+        'codeText' => 'We sent a 4-digit code by SMS to',
         'phonePlaceholder' => 'Mobile number, like 01712345678',
         'phoneLabel' => 'Mobile number',
-        'codePlaceholder' => '6-digit code',
+        'codePlaceholder' => '4-digit code',
         'codeLabel' => 'Verification code',
         'sendCode' => 'Send code',
         'verify' => 'Verify and continue',

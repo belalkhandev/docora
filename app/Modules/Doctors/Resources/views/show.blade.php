@@ -423,7 +423,7 @@
                             'networkNote' => __('reviews::messages.network'),
                         ]))">
                             <div class="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-                                <x-form.input name="code" :label="__('reviews::messages.code')" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required />
+                                <x-form.input name="code" :label="__('reviews::messages.code')" inputmode="numeric" autocomplete="one-time-code" maxlength="4" required />
                                 <button type="button" @click="sendCode($el.closest('form'))" :disabled="wait > 0 || sending" class="inline-flex h-10 items-center justify-center rounded-md border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:border-brand-600 hover:text-brand-700 disabled:pointer-events-none disabled:opacity-60 sm:mt-[1.625rem]">
                                     <span x-text="buttonLabel">{{ __('reviews::messages.send_code') }}</span>
                                 </button>
