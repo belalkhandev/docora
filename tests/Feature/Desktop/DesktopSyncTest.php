@@ -135,7 +135,7 @@ it('lets a new computer download everything without using up the requests of the
     }
 
     $this->getJson('/api/v1/desktop/sync/pull', $headers)->assertOk();
-    $this->getJson('/api/v1/desktop/profile', $headers)->assertOk()->assertHeader('X-RateLimit-Limit', 60)->assertHeader('X-RateLimit-Remaining', 59);
+    $this->getJson('/api/v1/desktop/profile', $headers)->assertOk()->assertHeader('X-RateLimit-Limit', 300)->assertHeader('X-RateLimit-Remaining', 299);
 });
 
 it('still limits how fast one person can download', function (): void {
