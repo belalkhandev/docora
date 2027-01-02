@@ -18,11 +18,15 @@ final class AppServiceProvider extends ServiceProvider
         Model::shouldBeStrict(! $this->app->isProduction());
 
         RateLimiter::for('api', function (Request $request): Limit {
-            $who = $request->user()?->id ?: $request->ip();
+            $user = $request->user()?->id;
+            $who = $user ?: $request->ip();
 
-            return $request->is(...self::DOWNLOADS)
-                ? Limit::perMinute(300)->by("download:{$who}")
-                : Limit::perMinute(60)->by($who);
+            if ($request->is(...self::DOWNLOADS)) {
+                return Limit::perMinute(300)->by("download:{$who}");
+            }
+
+            // The phone apps ask for everything, such as each search and each save while a prescription is written.
+            return $user ? Limit::perMinute(300)->by("user:{$user}") : Limit::perMinute(60)->by($who);
         });
     }
 }

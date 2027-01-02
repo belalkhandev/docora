@@ -29,8 +29,7 @@ import {
 import { useState, type ReactNode } from "react";
 import { AppToaster } from "@/components/layout/toaster";
 import { PanelShell, type PanelNavItem } from "@/components/layout/panel-shell";
-import { OfflineLine } from "@/components/offline/offline-line";
-import { useSignOut } from "@/components/offline/use-sign-out";
+import { UnsentWork } from "@/components/devices/unsent-work";
 import { Avatar } from "@/components/ui/avatar";
 import { routes } from "@/config/site";
 import { isPrescriptionSettingsPath } from "@/config/settings-nav";
@@ -145,13 +144,10 @@ async function logout(next: string = routes.login) {
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   const panel = usePage<{ panel: Panel | null }>().props.panel;
-  const signOut = useSignOut(() => logout());
-  const [offlineOpen, setOfflineOpen] = useState(false);
 
   if (!panel || panel.kind === "organization") return <>{children}</>;
 
   const toaster = <AppToaster />;
-  const status = <OfflineLine open={offlineOpen} onOpenChange={setOfflineOpen} />;
 
   const { doctor, assistant } = panel;
 
@@ -194,13 +190,11 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           badge: { label: "Assistant", tone: "neutral" },
           details: [{ label: "Doctor", value: doctor.fullName }],
           chambers: doctor.chambers,
-          onOffline: () => setOfflineOpen(true),
-          logout: signOut.logout,
+          logout: () => logout(),
         }}
-        status={status}
       >
         {children}
-        {signOut.dialog}
+        <UnsentWork />
         {toaster}
       </PanelShell>
     );
@@ -231,13 +225,11 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             : []),
         ],
         chambers: doctor.chambers,
-        onOffline: () => setOfflineOpen(true),
-        logout: signOut.logout,
+        logout: () => logout(),
       }}
-      status={status}
     >
       {children}
-      {signOut.dialog}
+      <UnsentWork />
       {toaster}
     </PanelShell>
   );

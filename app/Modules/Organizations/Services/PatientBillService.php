@@ -8,9 +8,11 @@ use App\Modules\Organizations\Data\PatientBillInputData;
 use App\Modules\Organizations\Enums\BillItemKind;
 use App\Modules\Organizations\Enums\LabOrderStatus;
 use App\Modules\Organizations\Enums\MembershipStatus;
+use App\Modules\Organizations\Enums\OrgCapability;
 use App\Modules\Organizations\Enums\OrgPermission;
 use App\Modules\Organizations\Enums\PatientPaymentMethod;
 use App\Modules\Organizations\Models\LabOrder;
+use App\Modules\Organizations\Models\LabPackage;
 use App\Modules\Organizations\Models\LabTest;
 use App\Modules\Organizations\Models\Organization;
 use App\Modules\Organizations\Models\OrganizationDoctor;
@@ -23,6 +25,7 @@ use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionInvestigation;
 use App\Modules\Sms\Support\SmsNumbers;
 use App\Support\RankedSearch;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -79,6 +82,22 @@ final readonly class PatientBillService
         return Appointment::query()->with(['doctor', 'chamber'])->findOrFail($id);
     }
 
+    public function hasReports(PatientBill $bill): bool
+    {
+        return LabOrder::query()->where('patient_bill_id', $bill->id)->reported()->whereHas('report')->exists();
+    }
+
+    /** @return list<array{name: string, phone: ?string, age: ?string, gender: ?string}> */
+    public function patients(int $organizationId, ?string $term): array
+    {
+        return PatientBill::query()->where('organization_id', $organizationId)
+            ->tap(new RankedSearch($term, ['patient_name', 'patient_phone']))
+            ->latest('id')->limit(80)->get(['id', 'patient_name', 'patient_phone', 'patient_age', 'patient_gender'])
+            ->unique(fn (PatientBill $bill): string => mb_strtolower($bill->patient_name).'|'.$bill->patient_phone)
+            ->take(8)->values()
+            ->map(fn (PatientBill $bill): array => ['name' => $bill->patient_name, 'phone' => $bill->patient_phone, 'age' => $bill->patient_age, 'gender' => $bill->patient_gender])->all();
+    }
+
     /** @return list<array{id: int, name: string}> */
     public function doctors(int $organizationId): array
     {
@@ -96,7 +115,8 @@ final readonly class PatientBillService
         $organizationId = $scope->organizationId();
         $appointment = $data->appointment_id === null ? null : $this->appointment($scope, $data->appointment_id);
         $doctor = $appointment?->doctor ?? $this->doctor($organizationId, $data->doctor_id);
-        $items = $this->priced($organizationId, $data->items, $offline);
+        $items = $this->priced($scope, $data->items, $offline);
+        $isPathology = $scope->organization->type->can(OrgCapability::Pathology);
         $lines = array_map(fn (array $item): array => [
             'kind' => $item['kind'],
             'name' => trim($item['name']),
@@ -116,7 +136,7 @@ final readonly class PatientBillService
             throw ValidationException::withMessages(['discount' => 'The discount is more than the bill.']);
         }
 
-        return DB::transaction(function () use ($scope, $data, $offline, $organizationId, $appointment, $doctor, $items, $lines, $subtotal, $discount, $total): PatientBill {
+        return DB::transaction(function () use ($scope, $data, $offline, $organizationId, $appointment, $doctor, $items, $lines, $subtotal, $discount, $total, $isPathology): PatientBill {
             // One bill at a time per organization keeps the numbers in order and without gaps.
             Organization::query()->whereKey($organizationId)->lockForUpdate()->firstOrFail(['id']);
 
@@ -143,6 +163,9 @@ final readonly class PatientBillService
                 'appointment_id' => $appointment?->id,
                 'doctor_id' => $doctor?->id,
                 'doctor_name' => $doctor?->fullName() ?? $offline?->doctorName,
+                'referred_by' => $isPathology && filled($data->referred_by) ? trim($data->referred_by) : null,
+                'delivery_at' => $isPathology ? $data->delivery_at ?? $this->deliveryAt($items, $offline) : null,
+                'note' => $isPathology && filled($data->note) ? trim($data->note) : null,
                 'patient_name' => trim($data->patient_name),
                 'patient_phone' => $data->patient_phone === null ? null : (SmsNumbers::normalize($data->patient_phone) ?? $data->patient_phone),
                 'patient_age' => $data->patient_age,
@@ -157,8 +180,8 @@ final readonly class PatientBillService
             $saved = $bill->items()->createMany($lines);
 
             foreach ($items as $index => $item) {
-                if ($item['kind'] === BillItemKind::Lab->value) {
-                    $saved[$index]->labOrder()->create(['organization_id' => $organizationId, 'patient_bill_id' => $bill->id, 'lab_test_id' => $item['lab_test_id'], 'name' => $item['name'], 'status' => LabOrderStatus::Ordered]);
+                foreach ($item['tests'] ?? [] as $test) {
+                    $saved[$index]->labOrders()->create(['organization_id' => $organizationId, 'patient_bill_id' => $bill->id, 'lab_test_id' => $test->id, 'name' => $test->name, 'status' => LabOrderStatus::Ordered]);
                 }
             }
 
@@ -386,12 +409,26 @@ final readonly class PatientBillService
      * @param  list<array<string, mixed>>  $items
      * @return list<array<string, mixed>>
      */
-    private function priced(int $organizationId, array $items, ?OfflineBill $offline): array
+    private function priced(OrgScope $scope, array $items, ?OfflineBill $offline): array
     {
+        $organizationId = $scope->organizationId();
+        $isPathology = $scope->organization->type->can(OrgCapability::Pathology);
+        $items = array_values($items);
         $ids = array_filter(array_column($items, 'lab_test_id'));
         $tests = $ids === [] ? collect() : LabTest::query()->where('organization_id', $organizationId)->when($offline === null, fn ($query) => $query->where('is_active', true))->whereIn('id', $ids)->get()->keyBy('id');
+        $packages = $this->packages($scope, array_filter(array_column($items, 'lab_package_id')));
 
-        return array_map(function (array $item, int $index) use ($tests, $offline): array {
+        $priced = array_map(function (array $item, int $index) use ($tests, $packages, $offline, $isPathology): array {
+            if ($item['kind'] === BillItemKind::Package->value) {
+                $package = $packages->get((int) ($item['lab_package_id'] ?? 0)) ?? throw ValidationException::withMessages(["items.{$index}.lab_package_id" => 'This package is no longer in your list.']);
+
+                return ['kind' => $item['kind'], 'name' => $package->name, 'quantity' => 1, 'unit_price' => $package->price, 'tests' => $package->tests->all()];
+            }
+
+            if ($item['kind'] === BillItemKind::Accessory->value && ! $isPathology) {
+                throw ValidationException::withMessages(["items.{$index}.kind" => 'Accessories are for diagnostic centres.']);
+            }
+
             if ($item['kind'] !== BillItemKind::Lab->value) {
                 return $item;
             }
@@ -404,8 +441,52 @@ final readonly class PatientBillService
                 throw ValidationException::withMessages(["items.{$index}.unit_price" => sprintf('%s costs %s taka in your list.', $test->name, $this->format($test->price))]);
             }
 
-            return ['kind' => $item['kind'], 'lab_test_id' => $test->id, 'name' => $test->name, 'quantity' => 1, 'unit_price' => $price];
-        }, array_values($items), array_keys(array_values($items)));
+            return ['kind' => $item['kind'], 'name' => $test->name, 'quantity' => 1, 'unit_price' => $price, 'tests' => [$test]];
+        }, $items, array_keys($items));
+
+        if ($packages->isNotEmpty()) {
+            $this->refuseRepeatedTests($priced);
+        }
+
+        return $priced;
+    }
+
+    /**
+     * @param  list<int|string>  $ids
+     * @return Collection<int, LabPackage>
+     */
+    private function packages(OrgScope $scope, array $ids): Collection
+    {
+        if ($ids === [] || ! $scope->organization->type->can(OrgCapability::Pathology)) {
+            return new Collection;
+        }
+
+        return LabPackage::query()->where('organization_id', $scope->organizationId())->where('is_active', true)->whereIn('id', $ids)
+            ->whereDoesntHave('tests', fn (Builder $test) => $test->where('is_active', false))->whereHas('tests')->with('tests')->get()->keyBy('id');
+    }
+
+    /** @param  list<array<string, mixed>>  $items */
+    private function refuseRepeatedTests(array $items): void
+    {
+        $seen = [];
+
+        foreach ($items as $index => $item) {
+            foreach ($item['tests'] ?? [] as $test) {
+                if (isset($seen[$test->id])) {
+                    throw ValidationException::withMessages(["items.{$index}.name" => "{$test->name} is on this bill twice. Remove one of them."]);
+                }
+
+                $seen[$test->id] = true;
+            }
+        }
+    }
+
+    /** @param  list<array<string, mixed>>  $items */
+    private function deliveryAt(array $items, ?OfflineBill $offline): ?CarbonImmutable
+    {
+        $hours = max([0, ...array_map(fn (LabTest $test): int => (int) $test->report_hours, array_merge(...array_map(fn (array $item): array => $item['tests'] ?? [], $items)))]);
+
+        return $hours === 0 ? null : ($offline?->madeAt ?? CarbonImmutable::now())->addHours($hours);
     }
 
     private function doctor(int $organizationId, ?int $id): ?Doctor

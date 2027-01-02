@@ -39,7 +39,7 @@ return [
     'pillars' => [
         ['icon' => 'user-round', 'title' => 'Directory profile', 'text' => 'Patients find you in search'],
         ['icon' => 'calendar-days', 'title' => 'Online appointments', 'text' => 'Serials for every chamber in one place'],
-        ['icon' => 'file-text', 'title' => 'Prescription writing', 'text' => 'On web and desktop, offline too'],
+        ['icon' => 'file-text', 'title' => 'Prescription writing', 'text' => 'On the web, and offline in the desktop app'],
         ['icon' => 'mic', 'title' => 'AI phone call booking', 'text' => 'Coming soon'],
     ],
     'appointments' => [

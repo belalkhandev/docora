@@ -71,3 +71,10 @@ it('builds every spelling of a Bangladeshi number', function (): void {
         ->toContain('01712345678', '8801712345678', '+8801712345678')
         ->and(PhoneNumber::variants('abc'))->toBe(['abc']);
 });
+
+it('leaves a signed-in person enough requests to write a prescription, and keeps guests to fewer', function (): void {
+    $token = User::factory()->create()->createToken('Docora app')->plainTextToken;
+
+    $this->getJson('/api/v1/cities')->assertOk()->assertHeader('X-RateLimit-Limit', 60);
+    $this->getJson('/api/v1/auth/me', ['Authorization' => "Bearer {$token}"])->assertOk()->assertHeader('X-RateLimit-Limit', 300);
+});

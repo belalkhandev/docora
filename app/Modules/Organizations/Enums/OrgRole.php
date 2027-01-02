@@ -51,7 +51,7 @@ enum OrgRole: string
     {
         return match ($this) {
             self::Owner, self::Admin => OrgPermission::cases(),
-            self::Manager => [OrgPermission::DoctorsManage, OrgPermission::SeatsManage, OrgPermission::AppointmentsView, OrgPermission::AppointmentsManage, OrgPermission::AppointmentsStatus, OrgPermission::BillsManage, OrgPermission::BillsAdjust, OrgPermission::BillsReport, OrgPermission::LabManage, OrgPermission::LabPrices, OrgPermission::SmsManage, OrgPermission::PageEdit, OrgPermission::ReportsView],
+            self::Manager => [OrgPermission::DoctorsManage, OrgPermission::SeatsManage, OrgPermission::AppointmentsView, OrgPermission::AppointmentsManage, OrgPermission::AppointmentsStatus, OrgPermission::BillsManage, OrgPermission::BillsAdjust, OrgPermission::BillsReport, OrgPermission::LabManage, OrgPermission::LabVerify, OrgPermission::LabPrices, OrgPermission::SmsManage, OrgPermission::PageEdit, OrgPermission::ReportsView],
             self::Reception => [OrgPermission::AppointmentsView, OrgPermission::AppointmentsManage, OrgPermission::AppointmentsStatus, OrgPermission::BillsManage, OrgPermission::LabManage],
             self::Lab => [OrgPermission::LabManage],
             self::Catalog => [OrgPermission::MedicinesManage, OrgPermission::CatalogManage, OrgPermission::ReportsView],

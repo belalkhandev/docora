@@ -13,6 +13,7 @@ import type { NotificationBellConfig } from "@/types/notification";
 import { AccountMenu, type PanelAccount } from "./account-menu";
 import { Brand } from "./brand";
 import { ImpersonationBanner, type Impersonating } from "./impersonation-banner";
+import { NoInternet } from "./no-internet";
 import { NotificationBell } from "./notification-bell";
 import { Tooltip } from "./tooltip";
 import { PANEL_ACTIONS_SLOT, PANEL_TITLE_SLOT } from "./page-header";
@@ -34,8 +35,6 @@ interface PanelShellProps {
   homeHref: string;
   navItems: PanelNavItem[];
   account: PanelAccount;
-  /** Beside the bell, for example whether everything was saved. */
-  status?: ReactNode;
   children: ReactNode;
 }
 
@@ -176,7 +175,7 @@ function NavItems({ items, collapsed }: { items: PanelNavItem[]; collapsed: bool
   );
 }
 
-export function PanelShell({ homeHref, navItems, account, status, children }: PanelShellProps) {
+export function PanelShell({ homeHref, navItems, account, children }: PanelShellProps) {
   const [sidebar, setSidebar] = useStoredState<"open" | "collapsed">("panel-sidebar", "open");
   const [mobileOpen, setMobileOpen] = useState(false);
   const collapsed = sidebar === "collapsed";
@@ -301,7 +300,7 @@ export function PanelShell({ homeHref, navItems, account, status, children }: Pa
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <div id={PANEL_ACTIONS_SLOT} className="flex shrink-0 items-center gap-2" />
-            {status}
+            <NoInternet />
             {notifications ? <NotificationBell config={notifications} /> : null}
           </div>
         </header>

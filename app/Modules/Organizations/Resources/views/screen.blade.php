@@ -26,12 +26,7 @@
         <header class="flex flex-wrap items-center justify-between gap-4">
             <p class="min-w-0 truncate font-display text-2xl font-bold tracking-tight sm:text-3xl">{{ $name }}</p>
             <div class="flex items-center gap-4">
-                <button
-                    type="button"
-                    x-show="!sound"
-                    @click="enableSound()"
-                    class="rounded-full border border-white/20 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                >{{ $q('sound_on') }}</button>
+                @include('appointments::queue.partials.sound')
                 <p class="font-display text-3xl font-semibold tabular-nums text-slate-200 sm:text-4xl" x-text="clock"></p>
             </div>
         </header>
@@ -89,6 +84,7 @@
                 rows: initial,
                 page: 0,
                 flashing: [],
+                calls: [],
                 pages() {
                     return Math.max(1, Math.ceil(this.rows.length / PER_PAGE));
                 },
@@ -110,7 +106,7 @@
                         if (!response.ok) throw new Error(String(response.status));
                         const next = await response.json();
                         const before = new Map(this.rows.map((row) => [row.id, row.called_at]));
-                        const called = next.filter((row) => row.called_at !== null && row.called_at !== before.get(row.id)).map((row) => row.id);
+                        const called = next.filter((row) => row.called_at !== null && row.called_at !== before.get(row.id)).map((row) => ({ id: row.id, serial: row.now }));
                         this.rows = next;
                         this.page = Math.min(this.page, this.pages() - 1);
                         this.online = true;
@@ -119,11 +115,21 @@
                         this.online = false;
                     }
                 },
-                announce(called) {
-                    this.flashing = called;
-                    this.page = Math.floor(this.rows.findIndex((row) => row.id === called[0]) / PER_PAGE);
-                    this.chime();
-                    setTimeout(() => (this.flashing = []), 4000);
+                {{-- One doctor at a time, so the card that lights up is the one the voice is calling for. --}}
+                async announce(called) {
+                    this.calls.push(...called);
+                    if (this.flashing.length > 0) return;
+
+                    while (this.calls.length > 0) {
+                        const call = this.calls.shift();
+                        const place = this.rows.findIndex((row) => row.id === call.id);
+                        if (place === -1) continue;
+
+                        this.flashing = [call.id];
+                        this.page = Math.floor(place / PER_PAGE);
+                        await Promise.all([this.say(call.serial), new Promise((done) => setTimeout(done, 4000))]);
+                    }
+                    this.flashing = [];
                 },
                 start() {
                     this.tick();

@@ -13,8 +13,11 @@ import doctorDeck from './doctor-deck';
 import { initMotion, initScrollEffects } from './motion';
 import { initViewMore } from './view-more';
 import { overlay } from './overlay';
+import { SerialVoice, VOICES } from './serial-voice';
 
 window.Alpine = Alpine;
+window.SerialVoice = SerialVoice;
+window.SERIAL_VOICES = VOICES;
 Alpine.data('booking', booking);
 Alpine.data('reviewForm', reviewForm);
 Alpine.data('datePicker', datePicker);

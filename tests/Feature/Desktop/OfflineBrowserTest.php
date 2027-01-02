@@ -1,8 +1,6 @@
 <?php
 
 use App\Modules\Appointments\Models\Appointment;
-use App\Modules\Assistants\Models\Assistant;
-use App\Modules\Auth\Enums\UserRole;
 use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Services\ImpersonationService;
 use App\Modules\Catalog\Database\Seeders\CatalogSeeder;
@@ -19,9 +17,7 @@ use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Services\PatientService;
 use App\Modules\Prescriptions\Services\PatientVitalService;
 use App\Modules\Prescriptions\Support\RxDefaults;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Inertia\Testing\AssertableInertia;
 
 beforeEach(function (): void {
     $this->seed(CatalogSeeder::class);
@@ -148,24 +144,4 @@ it('gives back a patient a browser had let go with all their records, by id or p
             ->and($changes[1]['data']['patient_uuid'])->toBe($mine->uuid);
     }
     expect($ask(['uuids' => [$theirs->uuid]]))->toBe([]);
-});
-
-it('serves the worker from the root of the site, and nothing before a build', function (): void {
-    $this->withoutVite();
-    $disk = Storage::fake('local');
-    $this->app->usePublicPath($disk->path(''));
-    $this->get('/sw.js')->assertNotFound();
-
-    $disk->put('build/manifest.json', json_encode(['src/offline/worker.ts' => ['file' => 'assets/worker-abc.js']]));
-
-    $this->get('/sw.js')->assertOk()->assertHeader('Service-Worker-Allowed', '/')->assertSee('import "/build/assets/worker-abc.js"', false);
-});
-
-it('shows the page for no internet to doctors and assistants', function (): void {
-    $assistant = User::factory()->role(UserRole::Assistant)->create();
-    Assistant::query()->create(['doctor_id' => $this->doctor->id, 'user_id' => $assistant->id, 'permissions' => ['appointments.view']])->chambers()->sync([$this->chamber->id]);
-
-    foreach ([$this->user, $assistant] as $person) {
-        $this->actingAs($person)->get('/dashboard/offline')->assertInertia(fn (AssertableInertia $page) => $page->component('Dashboard/Offline'));
-    }
 });

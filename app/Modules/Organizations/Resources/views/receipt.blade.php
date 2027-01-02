@@ -50,6 +50,8 @@
                 'Phone' => $bill->patient_phone,
                 'Age' => implode(', ', array_filter([$bill->patient_age, ucfirst((string) $bill->patient_gender)])),
                 'Doctor' => $bill->doctor_name,
+                'Referred by' => $bill->referred_by,
+                'Report' => $bill->delivery_at?->format('d M Y, g:i A'),
             ]) as $label => $value)
                 <div class="flex gap-1.5"><dt class="shrink-0">{{ $label }}:</dt><dd class="font-semibold">{{ $value }}</dd></div>
             @endforeach
@@ -66,7 +68,12 @@
             <tbody>
                 @foreach ($bill->items as $item)
                     <tr class="align-top">
-                        <td class="py-0.5 pr-2">{{ $item->name }}</td>
+                        <td class="py-0.5 pr-2">
+                            {{ $item->name }}
+                            @if ($item->kind === \App\Modules\Organizations\Enums\BillItemKind::Package)
+                                <span class="block">({{ $item->labOrders->pluck('name')->implode(', ') }})</span>
+                            @endif
+                        </td>
                         <td class="px-1 py-0.5 text-right tabular-nums">{{ $item->quantity }}</td>
                         <td class="py-0.5 pl-2 text-right tabular-nums">{{ $taka($item->amount) }}</td>
                     </tr>

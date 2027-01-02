@@ -20,7 +20,7 @@
     @endphp
 
     <div x-data="assistantWidget(@js($config))" x-cloak @assistant-open.window="show($event.detail?.voice ?? false)" @keydown.escape.window="open && close()" class="print:hidden">
-        <button type="button" x-show="!open" @click="show()" class="fixed bottom-5 right-5 z-[60] flex h-14 items-center gap-2.5 rounded-full bg-brand-600 pl-4 pr-5 text-sm font-semibold text-white shadow-xl shadow-brand-900/25 transition-all hover:-translate-y-0.5 hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600" aria-label="{{ ui('assistant.launcher') }}">
+        <button type="button" x-show="!open" @click="show()" class="ask-ai-button fixed bottom-5 right-5 z-[60] flex h-14 items-center gap-2.5 rounded-full bg-brand-600 pl-4 pr-5 text-sm font-semibold text-white shadow-xl shadow-brand-900/25 transition-all hover:-translate-y-0.5 hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600" aria-label="{{ ui('assistant.launcher') }}">
             <span class="relative flex h-7 w-7 items-center justify-center rounded-full bg-white/15">
                 <x-lucide-sparkles class="h-4 w-4" />
                 <span class="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-brand-600 bg-emerald-400"></span>

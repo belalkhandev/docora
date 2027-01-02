@@ -3,6 +3,8 @@ import type { LabStatus } from "@/lib/lab";
 import { failure } from "@/lib/actions";
 import type { ActionResult } from "@/types/api";
 
+export type BillItemKind = "consultation" | "lab" | "other" | "package" | "accessory";
+
 export type BillState = "due" | "paid" | "cancelled";
 
 export interface BillRow {
@@ -10,8 +12,6 @@ export interface BillRow {
   number: string;
   /** On the receipt that was given without internet. */
   temporaryNumber: string | null;
-  /** Not on the server yet, so the bill has no number of its own. */
-  isTemporary?: boolean;
   state: BillState;
   patientName: string;
   patientPhone: string | null;
@@ -37,7 +37,10 @@ export interface BillDetails extends BillRow {
   cancelledAt: string | null;
   cancelledBy: string | null;
   cancelReason: string | null;
-  items: { id: number; name: string; quantity: number; unitPrice: number; amount: number; labStatus: LabStatus | null }[];
+  referredBy?: string | null;
+  deliveryAt?: string | null;
+  note?: string | null;
+  items: { id: number; name: string; quantity: number; unitPrice: number; amount: number; labStatus: LabStatus | null; kind?: BillItemKind; tests?: { name: string; status: LabStatus }[] }[];
   payments: { id: number; isRefund: boolean; method: string; amount: number; reference: string | null; note: string | null; by: string | null; createdAt: string }[];
 }
 
@@ -54,7 +57,10 @@ export interface NewBill {
   patientPhone: string | null;
   patientAge: string | null;
   patientGender: string | null;
-  items: { kind: "consultation" | "lab" | "other"; name: string; quantity: number; unitPrice: number; labTestId?: number }[];
+  items: { kind: BillItemKind; name: string; quantity: number; unitPrice: number; labTestId?: number; labPackageId?: number }[];
+  referredBy?: string | null;
+  deliveryAt?: string | null;
+  note?: string | null;
   discount: number;
   discountReason: string | null;
   payAmount: number;

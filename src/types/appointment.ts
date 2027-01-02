@@ -39,8 +39,6 @@ export interface Appointment {
   date: string;
   serial: number | null;
   serialLabel: number | string | null;
-  /** Given without internet, so the server may still change it. */
-  serialTemporary?: boolean;
   visitType: VisitType;
   followUpOfId: number | null;
   expectedTime: string | null;

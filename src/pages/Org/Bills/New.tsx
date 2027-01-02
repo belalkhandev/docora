@@ -3,29 +3,16 @@ import { LoaderCircle, Plus, Trash2 } from "lucide-react";
 import { useState, useTransition, type FormEvent } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/page-header";
+import { PathologyBillForm, type AppointmentPrefill } from "@/components/org/pathology-bill-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/field";
 import { routes } from "@/config/site";
 import { camel } from "@/lib/api/client";
 import { formatTaka } from "@/lib/billing";
-import type { LabTest } from "@/lib/lab";
+import type { LabTest, Pathology } from "@/lib/lab";
 import { createBill, requestKey, roundMoney, type NewBill, type PayMethod } from "@/lib/bills";
 import { searchIn } from "@/lib/search";
-
-interface AppointmentPrefill {
-  id: number;
-  reference: string;
-  doctorId: number;
-  doctorName: string;
-  patientName: string;
-  patientPhone: string;
-  patientAge: string;
-  patientGender: string;
-  fee: number | null;
-  feeBilled: boolean;
-  prescribed: { name: string; testId: number | null }[];
-}
 
 interface Props {
   appointment: unknown;
@@ -33,6 +20,7 @@ interface Props {
   labTests: LabTest[];
   methods: PayMethod[];
   canDiscount: boolean;
+  pathology?: unknown;
 }
 
 interface Line {
@@ -47,7 +35,12 @@ interface Line {
 const numberOf = (value: string) => Number(value) || 0;
 const amountOf = (line: Line) => roundMoney(numberOf(line.quantity) * numberOf(line.unitPrice));
 
-export default function OrgBillNew({ appointment: rawAppointment, doctors, labTests, methods, canDiscount }: Props) {
+export default function OrgBillNew({ pathology, ...props }: Props) {
+  if (!pathology) return <SimpleBillForm {...props} />;
+  return <PathologyBillForm {...props} appointment={camel<AppointmentPrefill | null>(props.appointment)} pathology={camel<Pathology>(pathology)} />;
+}
+
+function SimpleBillForm({ appointment: rawAppointment, doctors, labTests, methods, canDiscount }: Omit<Props, "pathology">) {
   const appointment = camel<AppointmentPrefill | null>(rawAppointment);
   const [key] = useState(requestKey);
   const [patient, setPatient] = useState({
@@ -92,7 +85,6 @@ export default function OrgBillNew({ appointment: rawAppointment, doctors, labTe
     setTestSearch("");
   }
 
-  const cashOnly = methods.length === 1;
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -310,7 +302,6 @@ export default function OrgBillNew({ appointment: rawAppointment, doctors, labTe
               <span className="text-slate-600">Due</span>
               <span className={`font-semibold tabular-nums ${due > 0 ? "text-amber-700" : "text-slate-900"}`}>{formatTaka(due)}</span>
             </p>
-            {cashOnly ? <p className="text-sm text-amber-700">No internet, so only cash can be taken. The patient gets a temporary receipt.</p> : null}
             <Button type="submit" className="w-full" disabled={isPending}>
               {isPending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null}
               Save bill
