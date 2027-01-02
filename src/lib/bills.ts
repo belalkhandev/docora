@@ -12,8 +12,6 @@ export interface BillRow {
   number: string;
   /** On the receipt that was given without internet. */
   temporaryNumber: string | null;
-  /** Not on the server yet, so the bill has no number of its own. */
-  isTemporary?: boolean;
   state: BillState;
   patientName: string;
   patientPhone: string | null;

@@ -59,8 +59,8 @@ function Counter({ icon, label, value }: { icon: ReactNode; label: string; value
   );
 }
 
-/** One computer or phone that keeps data for offline use, and what it has not synced yet. */
-export function DeviceCard({ device, basePath, children }: { device: Device; basePath: string; children?: ReactNode }) {
+/** One device that keeps data of its own, and what it has not synced yet. */
+export function DeviceCard({ device, basePath }: { device: Device; basePath: string }) {
   const [isPending, startTransition] = useTransition();
   const status = state(device);
 
@@ -123,7 +123,6 @@ export function DeviceCard({ device, basePath, children }: { device: Device; bas
             </div>
           ))}
         </dl>
-        {children}
       </CardBody>
     </Card>
   );

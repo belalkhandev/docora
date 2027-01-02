@@ -66,7 +66,7 @@ export default function OrgBillReceipt({ bill: rawBill, letterhead, narrow }: Pr
             <p key={line}>{line}</p>
           ))}
         </header>
-        <p className="py-2 text-center font-bold">{bill.state === "cancelled" ? "CANCELLED BILL" : bill.isTemporary ? "TEMPORARY RECEIPT" : "MONEY RECEIPT"}</p>
+        <p className="py-2 text-center font-bold">{bill.state === "cancelled" ? "CANCELLED BILL" : "MONEY RECEIPT"}</p>
         <dl className={narrow ? "" : "grid grid-cols-2 gap-x-6"}>
           {about.map(([label, value]) => (
             <div key={label} className="flex gap-1.5">
