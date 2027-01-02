@@ -5,7 +5,7 @@ import { cell, DataTable } from "@/components/admin/data-table";
 import { PageHeader } from "@/components/layout/page-header";
 import { PathologyBillView } from "@/components/org/pathology-bill-view";
 import { Badge } from "@/components/ui/badge";
-import { Notice } from "@/components/offline/notice";
+import { Notice } from "@/components/ui/notice";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/field";
@@ -83,11 +83,6 @@ export default function OrgBillShow({ bill: rawBill, methods, canAdjust, patholo
           </div>
         }
       />
-      {bill.isTemporary ? (
-        <div className="mb-5">
-          <Notice tone="warning">This bill is only on this computer. It gets its own number when the internet is back. Refunds, discounts, more payments and cancelling need the internet.</Notice>
-        </div>
-      ) : null}
       {bill.feeAlsoOn.length > 0 ? (
         <div className="mb-5">
           <Notice tone="problem">The doctor's fee of this visit is also on {bill.feeAlsoOn.join(", ")}. If it was taken twice, refund one of them.</Notice>
@@ -153,7 +148,7 @@ export default function OrgBillShow({ bill: rawBill, methods, canAdjust, patholo
                   <dd className={`text-2xl font-semibold tabular-nums ${bill.due > 0 ? "text-amber-700" : "text-slate-900"}`}>{formatTaka(bill.due)}</dd>
                 </div>
               </dl>
-              {live && !bill.isTemporary ? (
+              {live ? (
                 <div className="grid gap-2">
                   {bill.due > 0 ? <Button onClick={() => start("payments")}>Take payment</Button> : null}
                   {canAdjust && bill.due > 0 ? (

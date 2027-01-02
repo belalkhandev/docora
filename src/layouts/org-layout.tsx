@@ -1,11 +1,10 @@
 import { usePage } from "@inertiajs/react";
-import { Banknote, BarChart3, CalendarDays, CreditCard, FlaskConical, Globe, LayoutDashboard, ListChecks, MessageSquareText, MonitorSmartphone, Pill, ReceiptText, Settings, Stethoscope, UsersRound } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { Banknote, BarChart3, CalendarDays, CreditCard, FlaskConical, Globe, LayoutDashboard, ListChecks, MessageSquareText, Pill, ReceiptText, Settings, Stethoscope, UsersRound } from "lucide-react";
+import type { ReactNode } from "react";
 import { myHealthRecords } from "@/components/layout/my-health-records";
 import { AppToaster } from "@/components/layout/toaster";
 import { PanelShell, type PanelNavItem } from "@/components/layout/panel-shell";
-import { OfflineLine } from "@/components/offline/offline-line";
-import { useSignOut } from "@/components/offline/use-sign-out";
+import { UnsentWork } from "@/components/devices/unsent-work";
 import { Avatar } from "@/components/ui/avatar";
 import { routes } from "@/config/site";
 import { submit } from "@/lib/api/client";
@@ -33,7 +32,6 @@ const navItems: (PanelNavItem & { permission?: string; capability?: string })[] 
   { href: routes.orgPage, label: "Public page", icon: <Globe className={icon} />, section: "Organization", permission: "page.edit", capability: "landing_page" },
   { href: routes.orgBilling, label: "Seats and billing", icon: <CreditCard className={icon} />, section: "Organization", permission: "billing.manage", capability: "seats" },
   { href: routes.orgStaff, label: "Staff", icon: <UsersRound className={icon} />, section: "Organization", permission: "staff.manage" },
-  { href: routes.orgDevices, label: "Devices", icon: <MonitorSmartphone className={icon} />, section: "Organization", permission: "staff.manage" },
   { href: routes.orgSettings, label: "Settings", icon: <Settings className={icon} />, section: "Organization", permission: "profile.edit" },
 ];
 
@@ -47,22 +45,17 @@ async function logout() {
 
 export default function OrgLayout({ children }: { children: ReactNode }) {
   const panel = usePage<{ panel: OrgPanel | null }>().props.panel;
-  const signOut = useSignOut(logout);
-  const [offlineOpen, setOfflineOpen] = useState(false);
 
   if (!panel || panel.kind !== "organization") return <>{children}</>;
 
   const { organization, user } = panel;
   const { permissions, capabilities } = organization;
-  // What a front desk computer can keep. A medicine company has neither.
-  const hasDesk = capabilities.includes("appointments") || capabilities.includes("patient_bills");
-  const canKeep = (capabilities.includes("appointments") && permissions.includes("appointments.view")) || (capabilities.includes("patient_bills") && permissions.includes("bills.manage"));
   const [first = "", ...rest] = user.name.split(" ");
 
   return (
     <PanelShell
       homeHref={routes.org}
-      navItems={navItems.filter((item) => (!item.permission || permissions.includes(item.permission)) && (!item.capability || capabilities.includes(item.capability)) && (item.href !== routes.orgDevices || hasDesk))}
+      navItems={navItems.filter((item) => (!item.permission || permissions.includes(item.permission)) && (!item.capability || capabilities.includes(item.capability)))}
       account={{
         name: user.name,
         caption: organization.name,
@@ -74,13 +67,11 @@ export default function OrgLayout({ children }: { children: ReactNode }) {
           { label: "Organization", value: organization.name },
           { label: "Type", value: organization.type },
         ],
-        onOffline: canKeep ? () => setOfflineOpen(true) : undefined,
-        logout: signOut.logout,
+        logout,
       }}
-      status={canKeep ? <OfflineLine open={offlineOpen} onOpenChange={setOfflineOpen} isClinic /> : undefined}
     >
       {children}
-      {signOut.dialog}
+      <UnsentWork />
       <AppToaster />
     </PanelShell>
   );

@@ -10,7 +10,7 @@ info:
     * Language: send `Accept-Language: bn` for Bangla names and messages (default `en`).
     * Success responses are wrapped in `{ "data": ... }`; lists add `{ "meta": { current_page, last_page, per_page, total, from, to } }`.
     * Validation errors are `422` with `{ "message": string, "errors": { field: [messages] } }`.
-    * Public endpoints are rate limited to 60 requests per minute; booking, auth, review and AI endpoints are stricter.
+    * Public endpoints are rate limited to 60 requests per minute, signed-in people to 300; booking, auth, review and AI endpoints are stricter.
     * Assistants sign in like doctors (role `assistant`) and act on behalf of their doctor. Each `/doctor/*` endpoint below names the assistant permission it needs (`x-assistant-permission`, any one listed key is enough); doctors always pass. Endpoints marked `doctor only` return 403 for assistants whatever their permissions. Assistants only reach appointments, and only write drafts, in their assigned chambers. `/auth/me` returns the permission keys to check in the app.
 servers:
   - url: /api/v1

@@ -2,7 +2,7 @@ import { Head, Link, router, usePage } from "@inertiajs/react";
 import { Printer } from "lucide-react";
 import { cell, DataTable } from "@/components/admin/data-table";
 import { PageHeader } from "@/components/layout/page-header";
-import { Notice } from "@/components/offline/notice";
+import { Notice } from "@/components/ui/notice";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -74,6 +74,15 @@ export default function OrgDayClosing({ date, today, everyone, methods, closing,
                 {device.last_seen_at ? `no news since ${formatInvoiceTime(device.last_seen_at)}` : ""}
               </span>
             ))}
+            {panel?.organization.permissions.includes("staff.manage") ? (
+              <span className="block">
+                A computer that is no longer used can be removed under{" "}
+                <Link href={routes.orgDevices} className="font-semibold underline">
+                  Devices
+                </Link>
+                .
+              </span>
+            ) : null}
           </Notice>
         ) : null}
         {feesTakenTwice.length > 0 ? (

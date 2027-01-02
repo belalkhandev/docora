@@ -2,7 +2,7 @@ import { Head, Link, router } from "@inertiajs/react";
 import { CircleCheck, Eye, LoaderCircle, Printer, RotateCcw, Send, Trash2 } from "lucide-react";
 import { Fragment, useEffect, useState, useTransition, type KeyboardEvent } from "react";
 import { PageHeader } from "@/components/layout/page-header";
-import { Notice } from "@/components/offline/notice";
+import { Notice } from "@/components/ui/notice";
 import { panelClass, smallInput, td, th } from "@/components/org/pathology-ui";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonStyles } from "@/components/ui/button";
